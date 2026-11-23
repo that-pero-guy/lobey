@@ -13,6 +13,7 @@ use Lobey\Database\Phase7Migrator;
 use Lobey\Database\Phase8Migrator;
 use Lobey\Database\Phase12Migrator;
 use Lobey\Database\Phase13Migrator;
+use Lobey\Database\Phase14Migrator;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -33,6 +34,7 @@ class SuperadminService {
         Phase5Migrator::ensure($pdo);
         Phase7Migrator::ensure($pdo);
         Phase8Migrator::ensure($pdo);
+        Phase14Migrator::ensure($pdo);
     }
 
     // ========================================================================
@@ -1472,5 +1474,270 @@ class SuperadminService {
         } catch (Throwable) {
             return [];
         }
+    }
+
+    // ========================================================================
+    // 14. N8N-STYLE WORKFLOW APP STUDIO MANAGEMENT & EXECUTION
+    // ========================================================================
+    public function listWorkflowApps(): array {
+        Phase14Migrator::ensure($this->pdo);
+
+        $stmt = $this->pdo->query("
+            SELECT a.id, a.name, a.slug, a.description, a.category, a.icon, a.color,
+                   a.status, a.nodes_json, a.edges_json, a.settings_json,
+                   a.created_by, a.created_at, a.updated_at,
+                   (SELECT COUNT(*) FROM platform_workflow_runs r WHERE r.app_id = a.id) as total_runs,
+                   (SELECT r.status FROM platform_workflow_runs r WHERE r.app_id = a.id ORDER BY r.started_at DESC LIMIT 1) as last_run_status,
+                   (SELECT r.started_at FROM platform_workflow_runs r WHERE r.app_id = a.id ORDER BY r.started_at DESC LIMIT 1) as last_run_at
+            FROM platform_workflow_apps a
+            ORDER BY a.updated_at DESC
+        ");
+        $apps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $totalRunsCount = (int)$this->pdo->query("SELECT COUNT(*) FROM platform_workflow_runs")->fetchColumn();
+        $successfulRuns = (int)$this->pdo->query("SELECT COUNT(*) FROM platform_workflow_runs WHERE status = 'success'")->fetchColumn();
+
+        $kpis = [
+            'total_apps' => count($apps),
+            'active_apps' => count(array_filter($apps, fn($a) => $a['status'] === 'active')),
+            'draft_apps' => count(array_filter($apps, fn($a) => $a['status'] === 'draft')),
+            'total_runs' => $totalRunsCount,
+            'success_rate' => $totalRunsCount > 0 ? (int)round(($successfulRuns / $totalRunsCount) * 100) : 100
+        ];
+
+        return [
+            'apps' => $apps,
+            'kpis' => $kpis
+        ];
+    }
+
+    public function getWorkflowApp(string $id): ?array {
+        Phase14Migrator::ensure($this->pdo);
+
+        $stmt = $this->pdo->prepare("SELECT * FROM platform_workflow_apps WHERE id = :id OR slug = :slug LIMIT 1");
+        $stmt->execute([':id' => $id, ':slug' => $id]);
+        $app = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$app) {
+            return null;
+        }
+
+        $runsStmt = $this->pdo->prepare("
+            SELECT id, trigger_type, status, started_at, finished_at, duration_ms, error_message, triggered_by
+            FROM platform_workflow_runs
+            WHERE app_id = :aid
+            ORDER BY started_at DESC
+            LIMIT 15
+        ");
+        $runsStmt->execute([':aid' => $app['id']]);
+        $app['recent_runs'] = $runsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return $app;
+    }
+
+    public function saveWorkflowApp(array $admin, array $payload): array {
+        Phase14Migrator::ensure($this->pdo);
+
+        $name = trim((string)($payload['name'] ?? 'Untitled Workflow App'));
+        if ($name === '') {
+            throw new RuntimeException('App name cannot be empty.', 422);
+        }
+
+        $id = trim((string)($payload['id'] ?? ''));
+        $slug = trim((string)($payload['slug'] ?? ''));
+        if ($slug === '') {
+            $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $name));
+            $slug = trim($slug, '-');
+        }
+
+        $category = trim((string)($payload['category'] ?? 'automation'));
+        $icon = trim((string)($payload['icon'] ?? 'zap'));
+        $color = trim((string)($payload['color'] ?? '#6366f1'));
+        $status = in_array($payload['status'] ?? '', ['active', 'draft', 'paused']) ? $payload['status'] : 'draft';
+        $description = trim((string)($payload['description'] ?? ''));
+
+        $nodes = $payload['nodes'] ?? $payload['nodes_json'] ?? [];
+        $edges = $payload['edges'] ?? $payload['edges_json'] ?? [];
+        $settings = $payload['settings'] ?? $payload['settings_json'] ?? [];
+
+        $nodesJson = is_string($nodes) ? $nodes : json_encode($nodes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $edgesJson = is_string($edges) ? $edges : json_encode($edges, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $settingsJson = is_string($settings) ? $settings : json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $now = (int)(microtime(true) * 1000);
+
+        if ($id === '') {
+            $id = sprintf(
+                '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
+                mt_rand(0, 0xffff), mt_rand(0, 0xffff),
+                mt_rand(0, 0xffff),
+                mt_rand(0, 0x0fff) | 0x4000,
+                mt_rand(0, 0x3fff) | 0x8000,
+                mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
+            );
+
+            // Ensure unique slug
+            $existing = (int)$this->pdo->query("SELECT COUNT(*) FROM platform_workflow_apps WHERE slug = " . $this->pdo->quote($slug))->fetchColumn();
+            if ($existing > 0) {
+                $slug .= '-' . substr(bin2hex(random_bytes(2)), 0, 4);
+            }
+
+            $stmt = $this->pdo->prepare("
+                INSERT INTO platform_workflow_apps (
+                    id, name, slug, description, category, icon, color, status,
+                    nodes_json, edges_json, settings_json, created_by, created_at, updated_at
+                ) VALUES (
+                    :id, :name, :slug, :description, :category, :icon, :color, :status,
+                    :nodes, :edges, :settings, :creator, :now, :now
+                )
+            ");
+            $stmt->execute([
+                ':id' => $id,
+                ':name' => $name,
+                ':slug' => $slug,
+                ':description' => $description,
+                ':category' => $category,
+                ':icon' => $icon,
+                ':color' => $color,
+                ':status' => $status,
+                ':nodes' => $nodesJson,
+                ':edges' => $edgesJson,
+                ':settings' => $settingsJson,
+                ':creator' => $admin['email'] ?? 'superadmin',
+                ':now' => $now
+            ]);
+
+            $this->logAudit($admin, 'workflow_app_created', 'workflow_app', $id, "Created app: {$name} ({$slug})");
+        } else {
+            $stmt = $this->pdo->prepare("
+                UPDATE platform_workflow_apps
+                SET name = :name,
+                    slug = :slug,
+                    description = :description,
+                    category = :category,
+                    icon = :icon,
+                    color = :color,
+                    status = :status,
+                    nodes_json = :nodes,
+                    edges_json = :edges,
+                    settings_json = :settings,
+                    updated_at = :now
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                ':id' => $id,
+                ':name' => $name,
+                ':slug' => $slug,
+                ':description' => $description,
+                ':category' => $category,
+                ':icon' => $icon,
+                ':color' => $color,
+                ':status' => $status,
+                ':nodes' => $nodesJson,
+                ':edges' => $edgesJson,
+                ':settings' => $settingsJson,
+                ':now' => $now
+            ]);
+
+            $this->logAudit($admin, 'workflow_app_updated', 'workflow_app', $id, "Updated app: {$name} ({$slug})");
+        }
+
+        return $this->getWorkflowApp($id);
+    }
+
+    public function deleteWorkflowApp(array $admin, string $id): void {
+        Phase14Migrator::ensure($this->pdo);
+
+        $app = $this->getWorkflowApp($id);
+        if (!$app) {
+            return;
+        }
+
+        $this->pdo->prepare("DELETE FROM platform_workflow_runs WHERE app_id = :id")->execute([':id' => $id]);
+        $this->pdo->prepare("DELETE FROM platform_workflow_apps WHERE id = :id")->execute([':id' => $id]);
+
+        $this->logAudit($admin, 'workflow_app_deleted', 'workflow_app', $id, "Deleted app: " . ($app['name'] ?? $id));
+    }
+
+    public function duplicateWorkflowApp(array $admin, string $id): array {
+        Phase14Migrator::ensure($this->pdo);
+
+        $app = $this->getWorkflowApp($id);
+        if (!$app) {
+            throw new RuntimeException("Workflow app not found.", 404);
+        }
+
+        $clone = $app;
+        $clone['id'] = '';
+        $clone['name'] = $app['name'] . ' (Copy)';
+        $clone['slug'] = $app['slug'] . '-copy-' . substr(bin2hex(random_bytes(2)), 0, 4);
+        $clone['status'] = 'draft';
+
+        return $this->saveWorkflowApp($admin, $clone);
+    }
+
+    public function executeWorkflowApp(
+        array $admin,
+        string $id,
+        array $payload = [],
+        string $triggerType = 'manual'
+    ): array {
+        Phase14Migrator::ensure($this->pdo);
+
+        $app = $this->getWorkflowApp($id);
+        if (!$app) {
+            throw new RuntimeException("Workflow app not found: {$id}", 404);
+        }
+
+        $engine = new WorkflowExecutionEngine($this->pdo, $this->masterKey);
+        $result = $engine->execute($app, $payload, $triggerType, $admin['email'] ?? 'superadmin');
+
+        $this->logAudit(
+            $admin,
+            'workflow_app_executed',
+            'workflow_app',
+            $app['id'],
+            "Executed {$app['name']} via {$triggerType} (Status: {$result['status']}, {$result['duration_ms']}ms)"
+        );
+
+        return $result;
+    }
+
+    public function listWorkflowRuns(string $appId, int $limit = 30): array {
+        Phase14Migrator::ensure($this->pdo);
+
+        $stmt = $this->pdo->prepare("
+            SELECT id, app_id, trigger_type, status, started_at, finished_at, duration_ms, error_message, triggered_by
+            FROM platform_workflow_runs
+            WHERE app_id = :aid
+            ORDER BY started_at DESC
+            LIMIT :lim
+        ");
+        $stmt->bindValue(':aid', $appId, PDO::PARAM_STR);
+        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getWorkflowRunDetail(string $runId): ?array {
+        Phase14Migrator::ensure($this->pdo);
+
+        $stmt = $this->pdo->prepare("
+            SELECT r.*, a.name as app_name, a.icon as app_icon, a.color as app_color
+            FROM platform_workflow_runs r
+            JOIN platform_workflow_apps a ON a.id = r.app_id
+            WHERE r.id = :rid
+            LIMIT 1
+        ");
+        $stmt->execute([':rid' => $runId]);
+        $run = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$run) {
+            return null;
+        }
+
+        $run['initial_payload'] = json_decode($run['initial_payload_json'] ?? '[]', true);
+        $run['node_results'] = json_decode($run['node_results_json'] ?? '[]', true);
+
+        return $run;
     }
 }
