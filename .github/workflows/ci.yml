@@ -109,7 +109,9 @@ jobs:
               mysql -h 127.0.0.1 -u root -pci_test_password lobey_os < "database/phase${phase}_schema.sql"
             fi
           done
-          echo "Database schema migrated successfully."
+          echo "Applying baseline school fixtures..."
+          mysql -h 127.0.0.1 -u root -pci_test_password lobey_os < database/ci_baseline_tenants.sql
+          echo "Database schema migrated and baseline tenants provisioned successfully."
 
       - name: Seed Database Relational Datasets
         run: |
