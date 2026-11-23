@@ -11,6 +11,7 @@ use Lobey\Core\RateLimiter;
 use Lobey\Database\Phase5Migrator;
 use Lobey\Database\Phase7Migrator;
 use Lobey\Database\Phase8Migrator;
+use Lobey\Database\Phase12Migrator;
 use Lobey\Database\Phase13Migrator;
 use PDO;
 use RuntimeException;

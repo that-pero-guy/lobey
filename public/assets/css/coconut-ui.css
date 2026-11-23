@@ -1254,3 +1254,440 @@
     transition: transform 0.22s var(--co-spring), box-shadow 0.22s ease, border-color 0.18s ease;
 }
 
+/* ============================================================================
+   21. MODERN PRINCIPLES OF WEBDESIGN & OPTICAL CENTERING POLISH
+   Precise alignment, optical baseline balance, and layout ergonomics
+   ============================================================================ */
+
+/* 21.1 Optical Centering & Alignment Containers */
+.co-center,
+.center-both {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.co-center-col,
+.center-col {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+
+.co-center-screen {
+    min-height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 1.5rem !important;
+}
+
+/* 21.2 Empty States — Perfectly Centered Visual Anchors */
+.lobey-empty-state,
+.empty-state,
+.co-empty {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: clamp(2.5rem, 6vw, 4rem) 1.5rem !important;
+    border: 1px dashed var(--border-subtle) !important;
+    border-radius: 0.85rem !important;
+    background-color: rgba(255, 255, 255, 0.015) !important;
+    min-height: 240px !important;
+    margin-inline: auto !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.lobey-empty-icon,
+.empty-state-icon,
+.co-empty-icon {
+    width: 52px !important;
+    height: 52px !important;
+    border-radius: 50% !important;
+    margin: 0 auto 1.25rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background-color: var(--bg-elevated) !important;
+    border: 1px solid var(--border-subtle) !important;
+    color: var(--ink-secondary) !important;
+    font-size: 1.2rem !important;
+    flex-shrink: 0 !important;
+    transition: transform var(--co-dur-normal) var(--co-spring), border-color var(--co-dur-fast) ease, color var(--co-dur-fast) ease !important;
+}
+
+.lobey-empty-state:hover .lobey-empty-icon,
+.empty-state:hover .empty-state-icon,
+.co-empty:hover .co-empty-icon {
+    transform: translateY(-3px) scale(1.08) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--ink-primary) !important;
+}
+
+.lobey-empty-state h3,
+.empty-state h3,
+.co-empty-title {
+    font-size: 0.98rem !important;
+    font-weight: 600 !important;
+    color: var(--ink-primary) !important;
+    margin-bottom: 0.5rem !important;
+    text-wrap: balance !important;
+}
+
+.lobey-empty-state p,
+.empty-state p,
+.co-empty-desc {
+    max-width: 400px !important;
+    margin-inline: auto !important;
+    margin-bottom: 1.25rem !important;
+    font-size: 0.83rem !important;
+    color: var(--ink-secondary) !important;
+    line-height: 1.6 !important;
+    text-wrap: pretty !important;
+}
+
+.lobey-empty-state .btn,
+.empty-state .btn,
+.co-empty .btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin-inline: auto !important;
+}
+
+/* 21.3 Modals & Dialogs — True Optical Centering & Smooth Entrance */
+.modal-dialog,
+.modal.lobey-bs-modal .modal-dialog {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: calc(100dvh - 2rem) !important;
+    margin: 1rem auto !important;
+}
+
+.modal-dialog-centered {
+    display: flex !important;
+    align-items: center !important;
+    min-height: calc(100dvh - 2rem) !important;
+}
+
+.modal-content,
+.lobey-modal-surface {
+    margin: auto !important;
+    width: 100% !important;
+    border-radius: 0.85rem !important;
+    border: 1px solid var(--border-strong) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--border-subtle) !important;
+}
+
+.lobey-modal-header,
+.modal-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 1rem 1.25rem !important;
+}
+
+.lobey-modal-footer,
+.modal-footer {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 0.5rem !important;
+    padding: 0.9rem 1.25rem !important;
+}
+
+/* 21.4 Auth & Wizard Card Centering */
+.lobey-form-narrow {
+    width: 100% !important;
+    max-width: 520px !important;
+    margin-inline: auto !important;
+}
+
+.lobey-wizard-container {
+    width: 100% !important;
+    max-width: 760px !important;
+    margin-inline: auto !important;
+}
+
+.lobey-auth-center {
+    min-height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 1.5rem !important;
+}
+
+/* 21.5 Buttons & Optical Baseline Icon Alignment */
+.btn,
+button,
+[role="button"],
+.co-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.45em !important;
+    vertical-align: middle !important;
+    line-height: 1.25 !important;
+}
+
+.btn > i,
+.btn > svg,
+button > i,
+button > svg,
+.co-btn > i,
+.co-btn > svg,
+.nav-link > i,
+.nav-link > svg,
+.os-sb-link > i,
+.os-sb-link > svg {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1 !important;
+    position: relative !important;
+    top: var(--co-optical-nudge, -0.5px) !important;
+    flex-shrink: 0 !important;
+}
+
+/* 21.6 Data Tables — Status Badges, Numeric Tabular Values & Actions */
+.lobey-table th,
+.table th {
+    vertical-align: middle !important;
+}
+
+.lobey-table td,
+.table td {
+    vertical-align: middle !important;
+}
+
+.table-col-status,
+.lobey-table td.table-col-status {
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+
+.table-col-status .badge,
+.table-col-status .lobey-pill,
+.table-col-status .co-badge {
+    margin-inline: auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.table-col-numeric,
+.lobey-table td.table-col-numeric {
+    text-align: right !important;
+    vertical-align: middle !important;
+    font-variant-numeric: tabular-nums !important;
+}
+
+.table-col-actions,
+.lobey-table td.table-col-actions {
+    text-align: right !important;
+    vertical-align: middle !important;
+    white-space: nowrap !important;
+}
+
+.table-col-actions .btn,
+.lobey-table td.table-col-actions .btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* Empty table row cell */
+.table td[colspan],
+.lobey-table td[colspan] {
+    text-align: center !important;
+    vertical-align: middle !important;
+    padding: 3rem 1.5rem !important;
+}
+
+/* 21.7 Avatars, Presence Dots & Monograms */
+.lobey-operator-avatar,
+.lobey-brand-monogram,
+.co-avatar {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    border-radius: 50% !important;
+    overflow: hidden !important;
+}
+
+.lobey-brand-monogram {
+    border-radius: 0.5rem !important;
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    color: var(--ink-primary) !important;
+    font-weight: 700 !important;
+}
+
+.os-avatar-presence-wrap {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.lobey-presence-dot.is-avatar-badge {
+    position: absolute !important;
+    bottom: -1px !important;
+    right: -1px !important;
+    width: 10px !important;
+    height: 10px !important;
+    border: 2px solid var(--bg-canvas) !important;
+    border-radius: 50% !important;
+    z-index: 2 !important;
+}
+
+/* 21.8 Pagination & Segmented Tabs */
+.pagination,
+.data-pagination {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.35rem !important;
+    margin: 1.5rem 0 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+.page-item,
+.pagination-item {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.page-link,
+.pagination-link {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    padding: 0 0.5rem !important;
+    border-radius: 0.45rem !important;
+    border: 1px solid var(--border-subtle) !important;
+    background-color: var(--bg-surface) !important;
+    color: var(--ink-secondary) !important;
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    text-decoration: none !important;
+    transition: all var(--co-dur-fast) ease !important;
+}
+
+.page-link:hover,
+.pagination-link:hover {
+    background-color: var(--bg-elevated) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--ink-primary) !important;
+}
+
+.page-item.active .page-link,
+.pagination-item.active .pagination-link {
+    background-color: var(--ink-primary) !important;
+    border-color: var(--ink-primary) !important;
+    color: var(--bg-canvas) !important;
+    font-weight: 600 !important;
+}
+
+/* 21.9 OS Dock Centering */
+.os-dock-wrap {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+}
+
+.os-dock {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.os-dock-item {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+
+/* 21.10 Notification Toast Centering */
+.lobey-toast-stack,
+.co-toast-region {
+    position: fixed !important;
+    bottom: 1.5rem !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.5rem !important;
+    z-index: 10050 !important;
+    pointer-events: none !important;
+    max-width: calc(100vw - 2rem) !important;
+}
+
+.lobey-toast,
+.co-toast {
+    pointer-events: auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* 21.11 KPI Metric Cards Optical Polish */
+.lobey-kpi-card,
+.stat-card,
+.metric-card,
+.co-stat-card {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    min-height: 120px !important;
+}
+
+.lobey-kpi-icon,
+.stat-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 0.6rem !important;
+    width: 36px !important;
+    height: 36px !important;
+    background-color: var(--bg-canvas) !important;
+    border: 1px solid var(--border-subtle) !important;
+    color: var(--ink-primary) !important;
+    font-size: 0.9rem !important;
+    flex-shrink: 0 !important;
+}
+
+.lobey-kpi-value,
+.stat-value {
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: -0.02em !important;
+    line-height: 1.15 !important;
+}
+
+.lobey-kpi-delta,
+.stat-delta {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.3em !important;
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+}
+
+

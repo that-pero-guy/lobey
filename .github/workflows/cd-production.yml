@@ -59,25 +59,25 @@ jobs:
       - name: Package Production Release Artifact
         run: |
           echo "Packaging production release..."
-          mkdir -p build_output
-          RELEASE_TAG="${{ github.ref_name }}-${{ github.sha }}"
+          mkdir -p /tmp/build_output
           tar --exclude='./.git' \
               --exclude='./.github' \
               --exclude='./.env*' \
               --exclude='./tests' \
+              --exclude='./build_output' \
               --exclude='./storage/temp/*' \
               --exclude='./storage/logs/*' \
               --exclude='./backups/*' \
               --exclude='./scratch' \
-              -czf build_output/lobey-prod-release.tar.gz .
+              -czf /tmp/build_output/lobey-prod-release.tar.gz .
 
-          echo "Production release artifact ready: build_output/lobey-prod-release.tar.gz"
+          echo "Production release artifact ready: /tmp/build_output/lobey-prod-release.tar.gz"
 
       - name: Upload Production Release Artifact
         uses: actions/upload-artifact@v4
         with:
           name: lobey-production-release-${{ github.sha }}
-          path: build_output/lobey-prod-release.tar.gz
+          path: /tmp/build_output/lobey-prod-release.tar.gz
           retention-days: 30
 
       - name: Deploy to Production Server (SSH / Atomic Symlink Swap)
@@ -95,7 +95,7 @@ jobs:
           ssh-keyscan -H "$PROD_SSH_HOST" >> ~/.ssh/known_hosts
 
           RELEASE_DIR="$PROD_DEPLOY_PATH/releases/${{ github.sha }}"
-          scp build_output/lobey-prod-release.tar.gz "$PROD_SSH_USER@$PROD_SSH_HOST:/tmp/"
+          scp /tmp/build_output/lobey-prod-release.tar.gz "$PROD_SSH_USER@$PROD_SSH_HOST:/tmp/"
           
           ssh "$PROD_SSH_USER@$PROD_SSH_HOST" "
             set -e

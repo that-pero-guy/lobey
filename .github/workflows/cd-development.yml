@@ -43,24 +43,25 @@ jobs:
       - name: Package Development Release Artifact
         run: |
           echo "Packaging development build..."
-          mkdir -p build_output
+          mkdir -p /tmp/build_output
           tar --exclude='./.git' \
               --exclude='./.github' \
               --exclude='./.env*' \
               --exclude='./tests' \
+              --exclude='./build_output' \
               --exclude='./storage/temp/*' \
               --exclude='./storage/logs/*' \
               --exclude='./backups/*' \
               --exclude='./scratch' \
-              -czf build_output/lobey-dev-build-${{ github.sha }}.tar.gz .
+              -czf /tmp/build_output/lobey-dev-build-${{ github.sha }}.tar.gz .
 
-          echo "Development artifact packaged: build_output/lobey-dev-build-${{ github.sha }}.tar.gz"
+          echo "Development artifact packaged: /tmp/build_output/lobey-dev-build-${{ github.sha }}.tar.gz"
 
       - name: Upload Development Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: lobey-dev-build-${{ github.sha }}
-          path: build_output/lobey-dev-build-${{ github.sha }}.tar.gz
+          path: /tmp/build_output/lobey-dev-build-${{ github.sha }}.tar.gz
           retention-days: 7
 
       - name: Deploy to Development Server (SSH / Rsync)
@@ -78,7 +79,7 @@ jobs:
           ssh-keyscan -H "$DEV_SSH_HOST" >> ~/.ssh/known_hosts
 
           # Transfer archive and unpack
-          scp build_output/lobey-dev-build-${{ github.sha }}.tar.gz "$DEV_SSH_USER@$DEV_SSH_HOST:/tmp/"
+          scp /tmp/build_output/lobey-dev-build-${{ github.sha }}.tar.gz "$DEV_SSH_USER@$DEV_SSH_HOST:/tmp/"
           ssh "$DEV_SSH_USER@$DEV_SSH_HOST" "
             mkdir -p $DEV_DEPLOY_PATH
             tar -xzf /tmp/lobey-dev-build-${{ github.sha }}.tar.gz -C $DEV_DEPLOY_PATH

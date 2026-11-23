@@ -1201,12 +1201,12 @@ class TenantConfigService {
         $logo = $this->sanitizeImageDataUrl((string)($raw['logo_data_url'] ?? ''));
         $signature = $this->sanitizeImageDataUrl((string)($raw['signature_data_url'] ?? ''), 500000);
 
-        $logoSize = in_array($raw['logo_size'] ?? 'md', ['sm', 'md', 'lg'], true) ? $raw['logo_size'] : 'md';
-        $fontFamily = in_array($raw['font_family'] ?? 'sans', ['sans', 'serif', 'mono'], true) ? $raw['font_family'] : 'sans';
-        $headerAlign = in_array($raw['header_alignment'] ?? 'left', ['left', 'center', 'split'], true) ? $raw['header_alignment'] : 'left';
+        $logoSize = isset($raw['logo_size']) && in_array($raw['logo_size'], ['sm', 'md', 'lg'], true) ? $raw['logo_size'] : 'md';
+        $fontFamily = isset($raw['font_family']) && in_array($raw['font_family'], ['sans', 'serif', 'mono'], true) ? $raw['font_family'] : 'sans';
+        $headerAlign = isset($raw['header_alignment']) && in_array($raw['header_alignment'], ['left', 'center', 'split'], true) ? $raw['header_alignment'] : 'left';
 
         $rcRaw = is_array($raw['receipt_config'] ?? null) ? $raw['receipt_config'] : [];
-        $rcStyle = in_array($rcRaw['style'] ?? 'classic', ['classic', 'minimal', 'executive', 'thermal'], true)
+        $rcStyle = isset($rcRaw['style']) && in_array($rcRaw['style'], ['classic', 'minimal', 'executive', 'thermal'], true)
             ? $rcRaw['style']
             : 'classic';
         $receiptConfig = [
@@ -1230,7 +1230,7 @@ class TenantConfigService {
         ];
 
         $repRaw = is_array($raw['report_card_config'] ?? null) ? $raw['report_card_config'] : [];
-        $repStyle = in_array($repRaw['style'] ?? 'classic', ['classic', 'minimal', 'executive', 'compact'], true)
+        $repStyle = isset($repRaw['style']) && in_array($repRaw['style'], ['classic', 'minimal', 'executive', 'compact'], true)
             ? $repRaw['style']
             : 'classic';
         $reportCardConfig = [

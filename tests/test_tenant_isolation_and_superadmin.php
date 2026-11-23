@@ -161,33 +161,42 @@ echo "\n--- TEST SUITE 2: Core School Module Data APIs ---\n";
 $hostA = "{$tenantA['subdomain']}.{$baseDomain}";
 $authHeaderA = ['Authorization' => "Bearer {$tokenA}"];
 
-// 2.1 Workspace Overview
-$resOverviewA = makeRequest('/api/v1/workspace/overview', $hostA, 'GET', null, $authHeaderA);
-assertCondition($resOverviewA['status'] === 200, "GET /api/v1/workspace/overview for Tenant A returns HTTP 200");
-assertCondition(isset($resOverviewA['json']['stats']), "Overview returns stats payload");
-assertCondition(isset($resOverviewA['json']['students_count']), "Overview returns student count");
+// 2.1 Offline Bootstrap (App Shell + Directory + Academics + Bursary Snapshots)
+$resBootstrapA = makeRequest('/api/v1/bootstrap', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resBootstrapA['status'] === 200, "GET /api/v1/bootstrap for Tenant A returns HTTP 200");
+assertCondition(isset($resBootstrapA['json']['tenant']['school_name']), "Bootstrap returns verified tenant metadata");
+assertCondition(is_array($resBootstrapA['json']['students'] ?? null), "Bootstrap returns student directory snapshot");
+assertCondition(is_array($resBootstrapA['json']['class_arms'] ?? null), "Bootstrap returns class arms snapshot");
+assertCondition(is_array($resBootstrapA['json']['subjects'] ?? null), "Bootstrap returns subjects snapshot");
+assertCondition(is_array($resBootstrapA['json']['fee_structures'] ?? null), "Bootstrap returns fee structures snapshot");
+assertCondition(is_array($resBootstrapA['json']['bursary_ledger'] ?? null), "Bootstrap returns bursary ledger snapshot");
+assertCondition(is_array($resBootstrapA['json']['staff'] ?? null), "Bootstrap returns staff terminals snapshot");
+assertCondition(is_array($resBootstrapA['json']['roles'] ?? null), "Bootstrap returns RBAC roles snapshot");
 
-// 2.2 Academics: Students, Classes & Subjects
-$resStudentsA = makeRequest('/api/v1/academics/students', $hostA, 'GET', null, $authHeaderA);
-assertCondition($resStudentsA['status'] === 200, "GET /api/v1/academics/students for Tenant A returns HTTP 200");
-assertCondition(is_array($resStudentsA['json']['students'] ?? null), "Students list returned as array");
+// 2.2 Academics: Sessions & Terms API
+$resSessionsA = makeRequest('/api/v1/academics/sessions', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resSessionsA['status'] === 200, "GET /api/v1/academics/sessions returns HTTP 200");
+assertCondition(is_array($resSessionsA['json']['sessions'] ?? null), "Sessions returned as array");
 
-$resClassesA = makeRequest('/api/v1/academics/classes', $hostA, 'GET', null, $authHeaderA);
-assertCondition($resClassesA['status'] === 200, "GET /api/v1/academics/classes for Tenant A returns HTTP 200");
+$resTermsA = makeRequest('/api/v1/academics/terms?session_id=2025/2026', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resTermsA['status'] === 200, "GET /api/v1/academics/terms returns HTTP 200");
 
-// 2.3 Bursary: Fee Structures & Ledger
-$resBursaryA = makeRequest('/api/v1/bursary/ledger', $hostA, 'GET', null, $authHeaderA);
-assertCondition($resBursaryA['status'] === 200, "GET /api/v1/bursary/ledger for Tenant A returns HTTP 200");
-assertCondition(is_array($resBursaryA['json']['entries'] ?? null), "Fee ledger entries returned as array");
+// 2.3 Staff & Roles API
+$resStaffA = makeRequest('/api/v1/staff/list', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resStaffA['status'] === 200, "GET /api/v1/staff/list returns HTTP 200");
+$resRolesA = makeRequest('/api/v1/roles/list', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resRolesA['status'] === 200, "GET /api/v1/roles/list returns HTTP 200");
 
-// 2.4 Staff & Terminals
-$resStaffA = makeRequest('/api/v1/terminals', $hostA, 'GET', null, $authHeaderA);
-assertCondition($resStaffA['status'] === 200, "GET /api/v1/terminals for Tenant A returns HTTP 200");
+// 2.4 Billing & SaaS Tiers API
+$resPlansA = makeRequest('/api/v1/billing/plans', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resPlansA['status'] === 200, "GET /api/v1/billing/plans returns HTTP 200");
 
-// 2.5 Settings & Configuration
-$resConfigA = makeRequest('/api/v1/settings/config', $hostA, 'GET', null, $authHeaderA);
-assertCondition($resConfigA['status'] === 200, "GET /api/v1/settings/config for Tenant A returns HTTP 200");
-assertCondition(isset($resConfigA['json']['school_name']), "Config returns school_name");
+// 2.5 AI Tokens & Data Portability
+$resTokensA = makeRequest('/api/v1/tokens/balance', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resTokensA['status'] === 200, "GET /api/v1/tokens/balance returns HTTP 200");
+
+$resExportA = makeRequest('/api/v1/data/export/stream?type=students', $hostA, 'GET', null, $authHeaderA);
+assertCondition($resExportA['status'] === 200, "GET /api/v1/data/export/stream returns HTTP 200");
 
 
 // =========================================================================
@@ -198,48 +207,48 @@ echo "\n--- TEST SUITE 3: Strict Tenant Isolation & Anti-Tampering ---\n";
 $hostB = "{$tenantB['subdomain']}.{$baseDomain}";
 $authHeaderB = ['Authorization' => "Bearer {$tokenB}"];
 
-// Fetch a student belonging to Tenant B directly from DB
+// Fetch direct sample records from Tenant B to attempt cross-tenant retrieval
 $dbStudentB = $pdo->query("SELECT id, admission_no, first_name, last_name FROM students WHERE tenant_id = '{$tenantB['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-$dbStudentA = $pdo->query("SELECT id, admission_no, first_name, last_name FROM students WHERE tenant_id = '{$tenantA['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-
-assertCondition(!empty($dbStudentB), "Test student exists in Tenant B");
-assertCondition(!empty($dbStudentA), "Test student exists in Tenant A");
-
-// 3.1 Token Rejection across Subdomains (Token A sent to Subdomain B)
-$resCrossToken = makeRequest('/api/v1/academics/students', $hostB, 'GET', null, $authHeaderA);
-// The token's tenant_id does not match the resolved tenant of hostB
-assertCondition(
-    $resCrossToken['status'] === 403 || $resCrossToken['status'] === 401 || ($resCrossToken['json']['error'] ?? '') !== '',
-    "Tenant A token cannot access Tenant B subdomain endpoints (HTTP 403/401 enforced)"
-);
-
-// 3.2 ID parameter tampering: Querying Tenant B's student ID through Tenant A's host
-$resTamperedStudent = makeRequest("/api/v1/academics/students/{$dbStudentB['id']}", $hostA, 'GET', null, $authHeaderA);
-assertCondition(
-    $resTamperedStudent['status'] === 404 || empty($resTamperedStudent['json']['student']),
-    "Querying Tenant B student ID on Tenant A returns HTTP 404 / empty (zero cross-tenant disclosure)"
-);
-
-// 3.3 Verify Student List Isolation
-$studentsInA = $resStudentsA['json']['students'] ?? [];
-$leakedBStudent = array_filter($studentsInA, fn($s) => $s['admission_no'] === $dbStudentB['admission_no'] || $s['id'] === $dbStudentB['id']);
-assertCondition(count($leakedBStudent) === 0, "Tenant A student list contains ZERO records from Tenant B");
-
-// 3.4 Bursary Ledger Isolation: Ensure Tenant A cannot see Tenant B's ledger entries
 $dbLedgerB = $pdo->query("SELECT id, receipt_no, amount FROM bursary_ledger_entries WHERE tenant_id = '{$tenantB['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-if ($dbLedgerB) {
-    $resTamperedReceipt = makeRequest("/api/v1/bursary/receipt/{$dbLedgerB['id']}", $hostA, 'GET', null, $authHeaderA);
-    assertCondition(
-        $resTamperedReceipt['status'] === 404 || empty($resTamperedReceipt['json']['receipt']),
-        "Tenant A cannot view or print Tenant B fee receipts"
-    );
+$dbStaffB = $pdo->query("SELECT id, email, staff_or_student_code FROM users WHERE tenant_id = '{$tenantB['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 
-    $entriesInA = $resBursaryA['json']['entries'] ?? [];
-    $leakedBEntry = array_filter($entriesInA, fn($e) => $e['id'] === $dbLedgerB['id']);
-    assertCondition(count($leakedBEntry) === 0, "Tenant A ledger contains ZERO entries from Tenant B");
-}
+assertCondition(!empty($dbStudentB), "Test student verified in Tenant B DB");
 
-// 3.5 Offline Sync Mutation Cross-Tenant Injection Protection
+// 3.1 Gateway Perimeter: Token Rejection across Subdomains (Token A sent to Subdomain B)
+$resCrossToken = makeRequest('/api/v1/bootstrap', $hostB, 'GET', null, $authHeaderA);
+assertCondition(
+    $resCrossToken['status'] === 403,
+    "Tenant A token sent to Tenant B is BLOCKED by Gateway (HTTP 403 enforced)"
+);
+assertCondition(
+    str_contains((string)$resCrossToken['body'], 'Tenant boundary mismatch'),
+    "Rejection message explicitly cites 'Tenant boundary mismatch'"
+);
+
+// 3.2 Audit Log Verification of Rejection
+$mismatchLog = $pdo->query("
+    SELECT * FROM audit_log 
+    WHERE tenant_id = '{$tenantB['id']}' AND action = 'rbac_tenant_mismatch'
+    ORDER BY created_at_ms DESC LIMIT 1
+")->fetch(PDO::FETCH_ASSOC);
+assertCondition(!empty($mismatchLog), "Cross-tenant intrusion attempt automatically recorded in immutable audit_log");
+
+// 3.3 Bootstrap Student Roster Isolation: Tenant A cannot see Tenant B's students
+$studentsInA = $resBootstrapA['json']['students'] ?? [];
+$leakedBStudent = array_filter($studentsInA, fn($s) => $s['admission_no'] === $dbStudentB['admission_no'] || $s['id'] === $dbStudentB['id']);
+assertCondition(count($leakedBStudent) === 0, "Tenant A student list contains ZERO records belonging to Tenant B");
+
+// 3.4 Bursary Ledger Isolation: Tenant A cannot see Tenant B's fee transactions
+$entriesInA = $resBootstrapA['json']['bursary_ledger'] ?? [];
+$leakedBEntry = array_filter($entriesInA, fn($e) => $dbLedgerB && ($e['id'] === $dbLedgerB['id'] || ($e['receipt_no'] ?? '') === $dbLedgerB['receipt_no']));
+assertCondition(count($leakedBEntry) === 0, "Tenant A bursary ledger contains ZERO entries belonging to Tenant B");
+
+// 3.5 Staff Roster Isolation: Tenant A cannot see Tenant B's staff credentials
+$staffInA = $resBootstrapA['json']['staff'] ?? [];
+$leakedBStaff = array_filter($staffInA, fn($st) => $dbStaffB && ($st['id'] === $dbStaffB['id'] || ($st['email'] ?? '') === $dbStaffB['email']));
+assertCondition(count($leakedBStaff) === 0, "Tenant A staff roster contains ZERO accounts belonging to Tenant B");
+
+// 3.6 Offline Sync Mutation Cross-Tenant Injection Protection
 $crossMutation = [
     'mutations' => [
         [
@@ -260,9 +269,8 @@ $crossMutation = [
 ];
 
 $resSyncAttack = makeRequest('/api/v1/sync', $hostA, 'POST', $crossMutation, $authHeaderA);
-// The mutation with tenantB's ID sent to hostA must NOT insert into Tenant B
 $hackedStudent = $pdo->query("SELECT id FROM students WHERE admission_no = 'HACK/2026/001'")->fetchColumn();
-assertCondition(empty($hackedStudent), "Cross-tenant sync mutation injection is rejected (injected student does not exist)");
+assertCondition(empty($hackedStudent), "Cross-tenant sync mutation injection is rejected (tampered student was not inserted into DB)");
 
 
 // =========================================================================

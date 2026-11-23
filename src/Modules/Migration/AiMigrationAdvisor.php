@@ -28,6 +28,7 @@ class AiMigrationAdvisor {
     private string $masterKey;
     private ?array $actor;
     private string $sessionTenantId;
+    private string $lastUsedModel = '';
 
     public const ALLOWLISTED_CONFIG_ACTIONS = [
         'update_school_branding',
@@ -591,7 +592,8 @@ PROMPT;
                 return [
                     'mode'             => 'ai',
                     'provider'         => $cfg['provider'],
-                    'model'            => $cfg['model'],
+                    'model'            => $this->lastUsedModel ?: $cfg['model'],
+                    'model_name'       => $this->lastUsedModel ?: $cfg['model'],
                     'summary'          => $aiSummary,
                     'response_text'    => $aiResponseText ?: $aiSummary,
                     'warnings'         => $warnings,
@@ -787,6 +789,7 @@ PROMPT;
                     $candidateText = (string)($resp['candidates'][0]['content']['parts'][0]['text'] ?? '');
                     if ($candidateText !== '') {
                         $text = $candidateText;
+                        $this->lastUsedModel = $activeModel;
                         break;
                     }
                 } catch (Throwable $e) {

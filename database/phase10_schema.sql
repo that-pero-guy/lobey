@@ -2,6 +2,8 @@
 -- LOBEY OS — Phase 10 Schema: Smart Session Awareness, Active Status & Heartbeat
 -- ============================================================================
 
+USE lobey_os;
+
 CREATE TABLE IF NOT EXISTS user_sessions_presence (
     session_id CHAR(36) PRIMARY KEY,
     tenant_id CHAR(36) NULL,

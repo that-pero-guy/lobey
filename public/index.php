@@ -153,6 +153,29 @@ if (str_starts_with($uri, '/api/v1/')) {
         } catch (Throwable) {}
     }
 
+    // Hard Tenant Boundary Isolation: Reject any token belonging to a different tenant
+    if (
+        $resolved['mode'] === 'tenant_verified' &&
+        $requestClaims !== null &&
+        !empty($requestClaims['tenant_id']) &&
+        empty($requestClaims['is_impersonating']) &&
+        ($requestClaims['role'] ?? '') !== 'platform_superadmin' &&
+        $requestClaims['tenant_id'] !== $resolved['tenant']['id']
+    ) {
+        PermissionGuard::logAudit(
+            $pdo,
+            $resolved['tenant']['id'],
+            (string)($requestClaims['email'] ?? $requestClaims['sub'] ?? 'token'),
+            'rbac_tenant_mismatch',
+            [
+                'token_tenant'  => $requestClaims['tenant_id'],
+                'target_tenant' => $resolved['tenant']['id'],
+                'target_uri'    => $uri,
+            ]
+        );
+        lobey_json(['error' => 'Tenant boundary mismatch. Token belongs to another institution.'], 403);
+    }
+
     // Backend Sync Guard (PermissionGuard.php): strictly reject POST, PUT, DELETE, and /api/v1/sync requests if is_impersonating flag is present
     PermissionGuard::assertNotImpersonatingWrite($requestClaims, $method, $uri);
 
