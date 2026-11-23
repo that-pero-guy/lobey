@@ -27,6 +27,7 @@ import {
     PRESENCE_META
 } from '../ui/presence.js';
 import { applyWorkspaceNavLayout } from '../ui/dock-status-tray.js';
+import { renderWorkflowStudio } from './workflow-studio.js';
 
 const OFFICE_TOKEN_KEY = 'lobey_office_jwt';
 const OFFICE_PREFS_KEY = 'lobey-office-prefs';
@@ -60,6 +61,7 @@ const DEFAULT_OFFICE_PREFS = {
 const OFFICE_APPS = [
     { id: 'overview',             name: 'Executive Analytics',         icon: 'analytics',   category: 'Platform' },
     { id: 'tenants',              name: 'Schools & Queue',              icon: 'students',    category: 'Platform' },
+    { id: 'workflows',            name: 'Workflow App Studio',         icon: 'zap',         category: 'Automation & Apps' },
     { id: 'registries:plans',     name: 'Plans & Pricing',             icon: 'sparkles',    category: 'Global Registries' },
     { id: 'registries:curricula', name: 'Curricula Blueprints',        icon: 'academics',   category: 'Global Registries' },
     { id: 'registries:modules',   name: 'App Store Catalog',           icon: 'appstore',    category: 'Global Registries' },
@@ -499,6 +501,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         const navActions = [
             { group: 'Platform', label: 'Executive Overview', subtitle: 'Telemetry, KPIs & sync health', icon: 'analytics', run: () => switchOfficeSection('overview') },
             { group: 'Platform', label: 'Schools & Verification Queue', subtitle: 'Approve, suspend, impersonate & override plans', icon: 'students', run: () => switchOfficeSection('tenants') },
+            { group: 'Automation', label: 'Workflow App Studio (N8N)', subtitle: 'Visual component builder, webhooks & AI automations', icon: 'zap', run: () => switchOfficeSection('workflows') },
             { group: 'Operations', label: 'Support Relay Desk', subtitle: 'Answer school support tickets & live relays', icon: 'help-circle', run: () => switchOfficeSection('support') },
             { group: 'Registries', label: 'Curriculum Blueprints', subtitle: 'Global WAEC, IGCSE, IB & US presets', icon: 'academics', run: () => switchOfficeSection('registries', { subtab: 'curricula' }) },
             { group: 'Registries', label: 'App Store Catalog', subtitle: 'Manage global installable modules', icon: 'appstore', run: () => switchOfficeSection('registries', { subtab: 'modules' }) },
@@ -587,6 +590,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
     function getActiveSectionMeta() {
         if (activeTab === 'overview') return { title: 'Executive Analytics', navKey: 'overview' };
         if (activeTab === 'tenants') return { title: 'Schools & Queue', navKey: 'tenants' };
+        if (activeTab === 'workflows') return { title: 'Workflow App Studio', navKey: 'workflows' };
         if (activeTab === 'registries') {
             if (registrySubtab === 'modules') return { title: 'App Store Catalog', navKey: 'registries:modules' };
             if (registrySubtab === 'plans') return { title: 'Plans & Pricing', navKey: 'registries:plans' };
@@ -1086,6 +1090,13 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 <span class="os-sb-text flex-grow-1">Plans &amp; Pricing</span>
                             </button>
 
+                            <div class="os-sb-group-label">Automation &amp; Apps</div>
+                            <button type="button" class="os-sb-link w-100 border-0 bg-transparent text-start" data-office-nav="workflows" data-tooltip="Workflow App Studio (N8N)" data-tooltip-pos="right">
+                                <span class="os-sb-icon">${renderIcon('zap', { size: 17, className: 'text-warning' })}</span>
+                                <span class="os-sb-text flex-grow-1">Workflow Studio</span>
+                                <span class="badge bg-primary bg-opacity-20 text-primary border border-primary border-opacity-25 px-1.5 py-0.5 font-mono-subtle" style="font-size:0.6rem;">N8N</span>
+                            </button>
+
                             <div class="os-sb-group-label">Platform CMS</div>
                             <button type="button" class="os-sb-link w-100 border-0 bg-transparent text-start" data-office-nav="content" data-tooltip="Legals &amp; FAQs CMS" data-tooltip-pos="right">
                                 <span class="os-sb-icon">${renderIcon('file-text', { size: 17 })}</span>
@@ -1361,6 +1372,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
         if (activeTab === 'overview') renderOverviewTab(bodyEl);
         else if (activeTab === 'tenants') renderTenantsTab(bodyEl);
+        else if (activeTab === 'workflows') renderWorkflowStudio(bodyEl, { officeFetch, navigateTo });
         else if (activeTab === 'registries') renderRegistriesTab(bodyEl);
         else if (activeTab === 'banners') renderBannersTab(bodyEl);
         else if (activeTab === 'support') renderSupportRelayTab(bodyEl);

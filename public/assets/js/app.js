@@ -1793,18 +1793,18 @@ async function renderTenantShell(tenant) {
             const renderDockAppLink = (app) => {
                 const baseHref = app.href.split('?')[0];
                 const active = curPath === baseHref;
-                return `<a href="${escapeHtml(app.href)}" data-spa-link data-nav-route="${escapeHtml(baseHref)}" class="os-dock-item ${active ? 'active' : ''}" data-tooltip="${escapeHtml(app.name)}" data-tooltip-pos="top" aria-label="${escapeHtml(app.name)}">${renderIcon(app.icon, { size: 18 })}</a>`;
+                return `<a href="${escapeHtml(app.href)}" data-spa-link data-nav-route="${escapeHtml(baseHref)}" class="os-dock-item ${active ? 'active' : ''}" data-tooltip="${escapeHtml(app.name)}" data-tooltip-pos="top" aria-label="${escapeHtml(app.name)}">${renderIcon(app.icon, { size: 20 })}</a>`;
             };
 
             dockEl.innerHTML = `
                 ${prefs.showLauncherBtn ? `
                     <button type="button" id="os-dock-apps-btn" class="os-dock-item ${homeNow ? 'active' : ''}" data-tooltip="All Apps Overlay" data-tooltip-pos="top" aria-label="All Apps Overlay">
-                        ${renderIcon('app-launcher', { size: 18 })}
+                        ${renderIcon('app-launcher', { size: 20 })}
                     </button>
                 ` : ''}
                 ${prefs.showSearchBtn ? `
                     <button type="button" id="os-dock-nav-btn" class="os-dock-item" data-tooltip="System Navigator" data-tooltip-kbd="Ctrl K" data-tooltip-pos="top" aria-label="System Navigator">
-                        ${renderIcon('compass', { size: 18 })}
+                        ${renderIcon('compass', { size: 20 })}
                     </button>
                 ` : ''}
                 ${hasLeftActions && orderedPinned.length > 0 ? '<span class="os-dock-divider" aria-hidden="true"></span>' : ''}

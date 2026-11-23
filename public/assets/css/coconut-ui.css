@@ -1122,11 +1122,10 @@
 
 /* Optical nav link centering (icon + text) */
 .os-sb-link,
-.nav-link,
-.os-dock-item a {
+.nav-link {
     display: flex !important;
     align-items: center;
-    gap: 0.5em;
+    gap: 0.68rem;
 }
 
 /* Modal centering */
@@ -1163,10 +1162,9 @@
     line-height: 1.1;
 }
 
-/* Dock item center-align text + icon */
+/* Dock item center-align icon */
 .os-dock-item {
-    display: flex !important;
-    flex-direction: column;
+    display: inline-flex !important;
     align-items: center;
     justify-content: center;
     text-align: center;
@@ -1617,7 +1615,6 @@ button > svg,
 
 .os-dock-item {
     display: inline-flex !important;
-    flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
     text-align: center !important;
