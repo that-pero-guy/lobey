@@ -165,13 +165,17 @@ $authHeaderA = ['Authorization' => "Bearer {$tokenA}"];
 $resBootstrapA = makeRequest('/api/v1/bootstrap', $hostA, 'GET', null, $authHeaderA);
 assertCondition($resBootstrapA['status'] === 200, "GET /api/v1/bootstrap for Tenant A returns HTTP 200");
 assertCondition(isset($resBootstrapA['json']['tenant']['school_name']), "Bootstrap returns verified tenant metadata");
-assertCondition(is_array($resBootstrapA['json']['students'] ?? null), "Bootstrap returns student directory snapshot");
-assertCondition(is_array($resBootstrapA['json']['class_arms'] ?? null), "Bootstrap returns class arms snapshot");
-assertCondition(is_array($resBootstrapA['json']['subjects'] ?? null), "Bootstrap returns subjects snapshot");
-assertCondition(is_array($resBootstrapA['json']['fee_structures'] ?? null), "Bootstrap returns fee structures snapshot");
-assertCondition(is_array($resBootstrapA['json']['bursary_ledger'] ?? null), "Bootstrap returns bursary ledger snapshot");
-assertCondition(is_array($resBootstrapA['json']['staff'] ?? null), "Bootstrap returns staff terminals snapshot");
-assertCondition(is_array($resBootstrapA['json']['roles'] ?? null), "Bootstrap returns RBAC roles snapshot");
+
+$acadA = $resBootstrapA['json']['tenant']['academic_snapshot'] ?? [];
+$bursaryA = $resBootstrapA['json']['tenant']['bursary_snapshot'] ?? [];
+
+assertCondition(is_array($acadA['students'] ?? null), "Bootstrap returns student directory snapshot");
+assertCondition(is_array($acadA['class_arms'] ?? null), "Bootstrap returns class arms snapshot");
+assertCondition(is_array($acadA['subjects'] ?? null), "Bootstrap returns subjects snapshot");
+assertCondition(is_array($bursaryA['fee_structures'] ?? null), "Bootstrap returns fee structures snapshot");
+assertCondition(is_array($bursaryA['bursary_ledger_entries'] ?? null), "Bootstrap returns bursary ledger snapshot");
+assertCondition(is_array($resBootstrapA['json']['tenant']['shared_terminal_staff'] ?? null), "Bootstrap returns staff terminals snapshot");
+assertCondition(is_array($resBootstrapA['json']['tenant']['tenant_roles'] ?? null), "Bootstrap returns RBAC roles snapshot");
 
 // 2.2 Academics: Sessions & Terms API
 $resSessionsA = makeRequest('/api/v1/academics/sessions', $hostA, 'GET', null, $authHeaderA);

@@ -200,11 +200,11 @@ $onboardingPayload = [
 
 $cfgService->updateInstitutionalSettings($onboardingPayload);
 
-$fetchUpdatedT = $pdo->prepare("SELECT custom_academic_config, document_branding FROM tenants WHERE id = :tid");
+$fetchUpdatedT = $pdo->prepare("SELECT custom_academic_config, document_branding_json FROM tenants WHERE id = :tid");
 $fetchUpdatedT->execute([':tid' => $testTenantId]);
 $updatedTRow = $fetchUpdatedT->fetch();
 $updatedCfg = json_decode((string)$updatedTRow['custom_academic_config'], true) ?: [];
-$updatedBrand = json_decode((string)$updatedTRow['document_branding'], true) ?: [];
+$updatedBrand = json_decode((string)$updatedTRow['document_branding_json'], true) ?: [];
 
 assertTest(!empty($updatedCfg['onboarding_status']['completed']), "Tenant onboarding_status.completed is now true");
 assertTest($updatedCfg['onboarding_status']['completed_by'] === $ownerEmail, "Onboarding completed_by records owner email");
