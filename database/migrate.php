@@ -87,6 +87,12 @@ try {
         }
     }
 
+    // Additional module-level schema guarantees
+    \Lobey\Core\PlanEntitlementGuard::ensureSchema($pdo);
+    echo "✓ PlanEntitlementGuard schema ensured.\n";
+    \Lobey\Modules\Settings\TenantConfigService::ensureSubjectEnrollmentsTable($pdo);
+    echo "✓ TenantConfigService subject enrollments table ensured.\n";
+
     // 6. Check if baseline fixtures need to be loaded
     $withFixtures = in_array('--with-fixtures', $argv ?? [], true);
     $tenantCount = (int)$pdo->query("SELECT COUNT(*) FROM tenants")->fetchColumn();
