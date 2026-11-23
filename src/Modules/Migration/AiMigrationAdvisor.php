@@ -719,10 +719,9 @@ PROMPT;
         if ($provider === 'gemini') {
             $candidateModels = array_values(array_unique(array_filter([
                 $model,
-                'gemini-3.5-flash',
                 'gemini-3.1-flash-lite',
                 'gemini-3-flash-preview',
-                'gemini-2.5-flash',
+                'gemini-3.5-flash',
             ])));
 
             $contents = [];
@@ -853,8 +852,8 @@ PROMPT;
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_HTTPHEADER     => $headers,
                 CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_SLASHES),
-                CURLOPT_CONNECTTIMEOUT => 8,
-                CURLOPT_TIMEOUT        => 25,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT        => 15,
             ]);
 
             $raw = curl_exec($ch);

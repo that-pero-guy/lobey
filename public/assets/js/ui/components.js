@@ -347,6 +347,7 @@ export function renderCollapsibleSection({
 } = {}) {
     const safeId = escapeHtml(id || `col-${Math.random().toString(36).slice(2, 8)}`);
     const panelId = `${safeId}-panel`;
+    const cleanText = (s) => (typeof s === 'string' ? s.replace(/&amp;/g, '&') : '');
     return `
         <section class="lobey-collapsible ${open ? 'is-open' : ''} ${extraClass}" data-collapsible-id="${safeId}">
             <button
@@ -357,8 +358,8 @@ export function renderCollapsibleSection({
             >
                 ${icon ? `<span class="lobey-collapsible-icon">${renderIcon(icon, { size: 16 })}</span>` : ''}
                 <span class="lobey-collapsible-meta">
-                    <span class="lobey-collapsible-title">${escapeHtml(title)}</span>
-                    ${subtitle ? `<span class="lobey-collapsible-sub">${escapeHtml(subtitle)}</span>` : ''}
+                    <span class="lobey-collapsible-title">${escapeHtml(cleanText(title))}</span>
+                    ${subtitle ? `<span class="lobey-collapsible-sub">${escapeHtml(cleanText(subtitle))}</span>` : ''}
                 </span>
                 ${badgeHtml ? `<span class="lobey-collapsible-badge">${badgeHtml}</span>` : ''}
                 <span class="lobey-collapsible-chevron" aria-hidden="true">${renderIcon('chevron-down', { size: 16 })}</span>

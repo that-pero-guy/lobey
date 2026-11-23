@@ -379,7 +379,7 @@ class TooltipManager {
                     offset: [0, 8],
                     popperConfig(defaultConfig) {
                         return {
-                            ...defaultConfig,
+                            ...(defaultConfig && typeof defaultConfig === 'object' ? defaultConfig : {}),
                             strategy: 'fixed'
                         };
                     }
@@ -472,12 +472,13 @@ class TooltipManager {
             try {
                 const candidates = container.querySelectorAll('[data-lobey-tooltip="true"], [data-tooltip], [data-bs-toggle="tooltip"], [data-tip]');
                 candidates.forEach((el) => {
-                    const inst = window.bootstrap?.Tooltip?.getInstance(el);
-                    if (inst) {
-                        try {
+                    try {
+                        if (!el || !document.contains(el)) return;
+                        const inst = window.bootstrap?.Tooltip?.getInstance(el);
+                        if (inst && typeof inst.dispose === 'function') {
                             inst.dispose();
-                        } catch (_) {}
-                    }
+                        }
+                    } catch (_) {}
                 });
             } catch (_) {}
         }

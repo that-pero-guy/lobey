@@ -87,35 +87,54 @@ function makeRequest(string $path, string $host, string $method = 'GET', ?array 
 // -------------------------------------------------------------------------
 // Fetch Test Tenants
 // -------------------------------------------------------------------------
-$stmt = $pdo->query("SELECT id, subdomain, school_name, verification_status FROM tenants WHERE verification_status = 'verified'");
+$stmt = $pdo->query("SELECT id, subdomain, school_name, verification_status FROM tenants WHERE verification_status = 'verified' ORDER BY subdomain ASC");
 $verifiedTenants = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 if (count($verifiedTenants) < 2) {
     die("Requires at least 2 verified tenants to test isolation.\n");
 }
 
-$tenantA = $verifiedTenants[0]; // e.g. bethany
-$tenantB = $verifiedTenants[1]; // e.g. westwood
+$tenantA = $verifiedTenants[0]; // e.g. bca or bethany
+$tenantB = $verifiedTenants[1]; // e.g. bethany or westwood
+
+// Fetch or create real active school_owner users for Tenant A and Tenant B
+$userA = $pdo->query("SELECT id, email FROM users WHERE tenant_id = '{$tenantA['id']}' AND role = 'school_owner' AND is_active = 1 AND is_deleted = 0 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+if (!$userA) {
+    $uIdA = PermissionGuard::uuidv4();
+    $uEmailA = 'owner@' . $tenantA['subdomain'] . '.lobey.local';
+    $pdo->prepare("INSERT INTO users (id, tenant_id, email, password_hash, role, full_name, is_active, is_deleted, updated_at) VALUES (?, ?, ?, 'dummy_hash', 'school_owner', 'School Owner A', 1, 0, NOW())")
+        ->execute([$uIdA, $tenantA['id'], $uEmailA]);
+    $userA = ['id' => $uIdA, 'email' => $uEmailA];
+}
+
+$userB = $pdo->query("SELECT id, email FROM users WHERE tenant_id = '{$tenantB['id']}' AND role = 'school_owner' AND is_active = 1 AND is_deleted = 0 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+if (!$userB) {
+    $uIdB = PermissionGuard::uuidv4();
+    $uEmailB = 'owner@' . $tenantB['subdomain'] . '.lobey.local';
+    $pdo->prepare("INSERT INTO users (id, tenant_id, email, password_hash, role, full_name, is_active, is_deleted, updated_at) VALUES (?, ?, ?, 'dummy_hash', 'school_owner', 'School Owner B', 1, 0, NOW())")
+        ->execute([$uIdB, $tenantB['id'], $uEmailB]);
+    $userB = ['id' => $uIdB, 'email' => $uEmailB];
+}
 
 echo "--- TENANT SETUP ---\n";
 echo "Tenant A: {$tenantA['school_name']} ({$tenantA['subdomain']}.{$baseDomain}) [ID: {$tenantA['id']}]\n";
 echo "Tenant B: {$tenantB['school_name']} ({$tenantB['subdomain']}.{$baseDomain}) [ID: {$tenantB['id']}]\n\n";
 
-// Generate Stateless JWTs for operators of Tenant A and Tenant B
+// Generate Stateless JWTs for verified operators of Tenant A and Tenant B
 $tokenA = JwtStateless::issue([
-    'sub'       => 'usr-owner-a',
+    'sub'       => $userA['id'],
     'tenant_id' => $tenantA['id'],
     'subdomain' => $tenantA['subdomain'],
     'role'      => 'school_owner',
-    'email'     => 'owner@' . $tenantA['subdomain'] . '.lobey.local'
+    'email'     => $userA['email']
 ], $masterKey, 3600);
 
 $tokenB = JwtStateless::issue([
-    'sub'       => 'usr-owner-b',
+    'sub'       => $userB['id'],
     'tenant_id' => $tenantB['id'],
     'subdomain' => $tenantB['subdomain'],
     'role'      => 'school_owner',
-    'email'     => 'owner@' . $tenantB['subdomain'] . '.lobey.local'
+    'email'     => $userB['email']
 ], $masterKey, 3600);
 
 
@@ -200,7 +219,7 @@ $resTokensA = makeRequest('/api/v1/tokens/balance', $hostA, 'GET', null, $authHe
 assertCondition($resTokensA['status'] === 200, "GET /api/v1/tokens/balance returns HTTP 200");
 
 $resExportA = makeRequest('/api/v1/data/export/stream?type=students', $hostA, 'GET', null, $authHeaderA);
-assertCondition($resExportA['status'] === 200, "GET /api/v1/data/export/stream returns HTTP 200");
+assertCondition($resExportA['status'] === 200, "GET /api/v1/data/export/stream returns HTTP 200", "Status was {$resExportA['status']}, body: " . substr((string)$resExportA['body'], 0, 200));
 
 
 // =========================================================================
@@ -233,22 +252,22 @@ assertCondition(
 $mismatchLog = $pdo->query("
     SELECT * FROM audit_log 
     WHERE tenant_id = '{$tenantB['id']}' AND action = 'rbac_tenant_mismatch'
-    ORDER BY created_at_ms DESC LIMIT 1
+    ORDER BY created_at DESC LIMIT 1
 ")->fetch(PDO::FETCH_ASSOC);
 assertCondition(!empty($mismatchLog), "Cross-tenant intrusion attempt automatically recorded in immutable audit_log");
 
 // 3.3 Bootstrap Student Roster Isolation: Tenant A cannot see Tenant B's students
-$studentsInA = $resBootstrapA['json']['students'] ?? [];
-$leakedBStudent = array_filter($studentsInA, fn($s) => $s['admission_no'] === $dbStudentB['admission_no'] || $s['id'] === $dbStudentB['id']);
+$studentsInA = $acadA['students'] ?? [];
+$leakedBStudent = array_filter($studentsInA, fn($s) => $s['id'] === $dbStudentB['id'] || ($s['tenant_id'] ?? '') === $tenantB['id']);
 assertCondition(count($leakedBStudent) === 0, "Tenant A student list contains ZERO records belonging to Tenant B");
 
 // 3.4 Bursary Ledger Isolation: Tenant A cannot see Tenant B's fee transactions
-$entriesInA = $resBootstrapA['json']['bursary_ledger'] ?? [];
+$entriesInA = $bursaryA['bursary_ledger_entries'] ?? [];
 $leakedBEntry = array_filter($entriesInA, fn($e) => $dbLedgerB && ($e['id'] === $dbLedgerB['id'] || ($e['receipt_no'] ?? '') === $dbLedgerB['receipt_no']));
 assertCondition(count($leakedBEntry) === 0, "Tenant A bursary ledger contains ZERO entries belonging to Tenant B");
 
 // 3.5 Staff Roster Isolation: Tenant A cannot see Tenant B's staff credentials
-$staffInA = $resBootstrapA['json']['staff'] ?? [];
+$staffInA = $resBootstrapA['json']['tenant']['shared_terminal_staff'] ?? [];
 $leakedBStaff = array_filter($staffInA, fn($st) => $dbStaffB && ($st['id'] === $dbStaffB['id'] || ($st['email'] ?? '') === $dbStaffB['email']));
 assertCondition(count($leakedBStaff) === 0, "Tenant A staff roster contains ZERO accounts belonging to Tenant B");
 
@@ -286,10 +305,10 @@ $superadminService = new SuperadminService($pdo, $masterKey);
 
 // 4.1 Global Telemetry
 $telemetry = $superadminService->getTelemetry();
-assertCondition(!empty($telemetry), "Superadmin getTelemetry() returns platform statistics");
-assertCondition(isset($telemetry['tenant_statistics']['total_schools']), "Telemetry contains total_schools metric");
-assertCondition($telemetry['tenant_statistics']['total_schools'] >= 2, "Telemetry accurately counts registered schools (>= 2)");
-assertCondition(isset($telemetry['tenant_statistics']['active_verified']), "Telemetry contains active_verified metric");
+assertCondition(!empty($telemetry['kpis']), "Superadmin getTelemetry() returns platform statistics");
+assertCondition(isset($telemetry['kpis']['total_schools']), "Telemetry contains total_schools metric");
+assertCondition($telemetry['kpis']['total_schools'] >= 2, "Telemetry accurately counts registered schools (>= 2)");
+assertCondition(isset($telemetry['kpis']['verified_schools']), "Telemetry contains verified_schools metric");
 
 // 4.2 Superadmin School List & Inspection
 $allSchools = $superadminService->listTenants();
@@ -406,10 +425,11 @@ assertCondition(!empty($singleUseToken['token']), "initSupportImpersonation gene
 
 $consumed = SuperadminService::consumeSupportLogin(
     $pdo,
-    $tenantA['id'],
     $singleUseToken['token'],
-    $masterKey,
-    '127.0.0.1'
+    $tenantA['id'],
+    '127.0.0.1',
+    'LobeyTestSuite/1.0',
+    $masterKey
 );
 
 assertCondition(!empty($consumed['token']), "consumeSupportLogin successfully exchanged token for JWT");
@@ -420,10 +440,11 @@ $replayed = false;
 try {
     SuperadminService::consumeSupportLogin(
         $pdo,
-        $tenantA['id'],
         $singleUseToken['token'],
-        $masterKey,
-        '127.0.0.1'
+        $tenantA['id'],
+        '127.0.0.1',
+        'LobeyTestSuite/1.0',
+        $masterKey
     );
 } catch (Throwable $e) {
     $replayed = true;

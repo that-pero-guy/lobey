@@ -53,7 +53,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'center'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Est. Academic Tradition Â· Excellence & Character',
+            hero_eyebrow: 'Est. Academic Tradition · Excellence & Character',
             hero_title: `Welcome to ${schoolName}`,
             hero_subtitle: 'A distinguished learning community cultivating scholarship, integrity, and principled leadership across every stage of education.',
             primary_cta_label: 'School Portal Sign In',
@@ -107,11 +107,11 @@ export const WEBSITE_PRESETS = [
             primary_cta_label: 'Open Portal',
             secondary_cta_label: 'Our Programs',
             about_heading: 'Active, student-centered learning.',
-            about_text: `At ${schoolName}, every classroom is designed around curiosity, collaboration, and measurable academic masteryâ€”supported by real-time parent communication and dedicated educators.`,
+            about_text: `At ${schoolName}, every classroom is designed around curiosity, collaboration, and measurable academic mastery—supported by real-time parent communication and dedicated educators.`,
             principal_quote: 'When students feel known, challenged, and supported every day, remarkable academic growth follows naturally.',
             principal_name: 'School Leadership Team',
             principal_title: 'Principal & Academic Dean',
-            admissions_title: 'Now Enrolling â€” New Academic Session',
+            admissions_title: 'Now Enrolling — New Academic Session',
             admissions_note: 'Discover our classrooms, meet our teachers, and begin your childâ€™s admission assessment with our Registrar.',
             admissions_cta: 'Contact Admissions',
             contact_heading: `Connect with ${schoolName}`,
@@ -197,7 +197,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'band'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Nurturing Minds Â· Growing Leaders',
+            hero_eyebrow: 'Nurturing Minds · Growing Leaders',
             hero_title: `Where every learner thrives at ${schoolName}`,
             hero_subtitle: 'A vibrant, supportive school environment blending strong foundational literacy, outdoor discovery, and purposeful academics.',
             primary_cta_label: 'Sign In to Portal',
@@ -207,7 +207,7 @@ export const WEBSITE_PRESETS = [
             principal_quote: 'Every child carries unique potential; our calling is to provide the soil, discipline, and encouragement for it to flourish.',
             principal_name: 'Head of School',
             principal_title: `${schoolName} Leadership`,
-            admissions_title: 'Applications Open â€” Join Our Community',
+            admissions_title: 'Applications Open — Join Our Community',
             admissions_note: 'Schedule a family visit to meet our educators and learn about enrollment openings across our school divisions.',
             admissions_cta: 'Plan a Visit',
             contact_heading: `Welcome to ${schoolName}`,
@@ -224,7 +224,7 @@ export const WEBSITE_PRESETS = [
             ],
             announcements: [
                 { tag: 'Community', title: 'Parent-Teacher Partnership Forum', summary: 'Join faculty and school leaders as we review learning goals and upcoming campus initiatives.' },
-                { tag: 'Admissions', title: 'Sibling & Early Entry Applications', summary: 'Priority placement slots are open for the upcoming sessionâ€”contact the office for details.' }
+                { tag: 'Admissions', title: 'Sibling & Early Entry Applications', summary: 'Priority placement slots are open for the upcoming session—contact the office for details.' }
             ]
         })
     },
@@ -252,7 +252,7 @@ export const WEBSITE_PRESETS = [
             secondary_cta_label: 'Academic Divisions',
             about_heading: 'High expectations paired with unwavering support.',
             about_text: `${schoolName} prepares scholars for competitive national and international examinations through structured mastery tracking, seminar coaching, and vibrant house leadership.`,
-            principal_quote: 'Excellence is a daily habitâ€”cultivated through clear expectations, attentive teaching, and pride in honest work.',
+            principal_quote: 'Excellence is a daily habit—cultivated through clear expectations, attentive teaching, and pride in honest work.',
             principal_name: 'Office of the Headmaster',
             principal_title: 'Academic Administration',
             admissions_title: 'Entrance Examination Dates Announced',
@@ -349,7 +349,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'center'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Nurturing Wonder Â· Sensory & Whole-Child Growth',
+            hero_eyebrow: 'Nurturing Wonder · Sensory & Whole-Child Growth',
             hero_title: `Joyful beginnings at ${schoolName}`,
             hero_subtitle: 'A warm, curiosity-driven sanctuary where young children explore foundational literacy, nature, art, and collaborative friendship at their natural pace.',
             primary_cta_label: 'Parent & Family Portal',
@@ -453,7 +453,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'split-dark'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Classical Lyceum Â· Conservatory of Arts & Letters',
+            hero_eyebrow: 'Classical Lyceum · Conservatory of Arts & Letters',
             hero_title: `Refined scholarship at ${schoolName}`,
             hero_subtitle: 'Cultivating eloquence, musical mastery, visual artistry, and philosophical inquiry in an inspiring collegiate atmosphere.',
             primary_cta_label: 'Conservatory Sign In',
@@ -505,7 +505,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'left'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Clarity Â· Essential Knowledge Â· Modern Pedagogy',
+            hero_eyebrow: 'Clarity · Essential Knowledge · Modern Pedagogy',
             hero_title: `Essential learning at ${schoolName}`,
             hero_subtitle: 'A clutter-free, purposeful educational environment designed for deep concentration, critical discernment, and independent inquiry.',
             primary_cta_label: 'Access School Portal',
@@ -830,7 +830,7 @@ export function normalizeWebsiteConfig(tenant) {
 
     const defaultTestimonials = [
         { quote: 'Lobey OS provided our daughter with an intellectually challenging yet deeply caring academic environment.', author: 'Dr. Sarah Al-Mansour', role: "Parent of Class of '25", rating: 5 },
-        { quote: 'The faculty here does not just teach the syllabus â€” they taught me how to think critically and lead with empathy.', author: 'David Okonjo', role: 'Head Prefect & Cambridge Scholar', rating: 5 }
+        { quote: 'The faculty here does not just teach the syllabus — they taught me how to think critically and lead with empathy.', author: 'David Okonjo', role: 'Head Prefect & Cambridge Scholar', rating: 5 }
     ];
 
     const testimonials = Array.isArray(raw.testimonials)
@@ -1435,7 +1435,7 @@ export function buildWebsiteMarkup(tenant, config, { isPreview = false, isEmbedd
                     <div class="ss-container ss-preview-bar-inner">
                         <div class="ss-preview-bar-info">
                             <span class="ss-preview-pill">Preview Mode</span>
-                            <span>Preset: <strong>${escapeHtml(preset.name)}</strong> Â· ${config.is_published ? 'Published Live' : 'Draft (not public yet)'}</span>
+                            <span>Preset: <strong>${escapeHtml(preset.name)}</strong> · ${config.is_published ? 'Published Live' : 'Draft (not public yet)'}</span>
                         </div>
                         <a href="/settings?tab=website" data-spa-link class="ss-preview-back">
                             <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Back to Website Builder
@@ -1980,7 +1980,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             `)}
 
             ${section('Headline', `
-                ${field('Eyebrow label', 'hero_eyebrow', draft.hero_eyebrow, 'e.g. Est. 1998 Â· Excellence and character')}
+                ${field('Eyebrow label', 'hero_eyebrow', draft.hero_eyebrow, 'e.g. Est. 1998 · Excellence and character')}
                 ${field('Headline', 'hero_title', draft.hero_title, 'e.g. Welcome to St Judeâ€™s Academy', 'Required')}
                 <div class="wb-field">
                     <span class="wb-field__label">Mission statement</span>
@@ -2455,7 +2455,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
         });
         mount('#wb-rte-footer-note', {
             value: draft.footer_note, preset: 'inline', minHeight: '42px',
-            placeholder: 'Accredited member Â· All rights reserved', ariaLabel: 'Footer note',
+            placeholder: 'Accredited member · All rights reserved', ariaLabel: 'Footer note',
             onChange: (html) => { draft.footer_note = html; schedulePreviewRefresh(); }
         });
 
@@ -2596,7 +2596,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             <div class="wb-fs__bar">
                 <div class="wb-fs__title">
                     <span class="wb-status" data-state="${draft.is_published ? 'live' : 'draft'}">${draft.is_published ? 'Live' : 'Draft'}</span>
-                    <span class="wb-fs__name">${escapeHtml(preset().name)} Â· ${escapeHtml(tenant.subdomain)}.lobey.local</span>
+                    <span class="wb-fs__name">${escapeHtml(preset().name)} · ${escapeHtml(tenant.subdomain)}.lobey.local</span>
                     ${isDirty() ? `<span class="wb-fs__dirty">Unsaved changes</span>` : ''}
                 </div>
                 <div class="wb-fs__actions">

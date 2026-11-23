@@ -1043,6 +1043,7 @@ export function renderBsCollapse({
     className = ''
 } = {}) {
     const safeId = escapeHtml(id || `lobey-col-${Math.random().toString(36).slice(2, 8)}`);
+    const cleanText = (s) => (typeof s === 'string' ? s.replace(/&amp;/g, '&') : '');
     return `
         <div class="lobey-bs-collapse-card ${className}">
             <button
@@ -1055,10 +1056,10 @@ export function renderBsCollapse({
             >
                 <span class="min-w-0 text-start flex-grow-1">
                     <span class="d-flex align-items-center gap-2">
-                        <span class="small fw-semibold text-white">${escapeHtml(title)}</span>
+                        <span class="small fw-semibold text-white">${escapeHtml(cleanText(title))}</span>
                         ${badge ? `<span class="lobey-pill">${escapeHtml(badge)}</span>` : ''}
                     </span>
-                    ${subtitle ? `<span class="d-block text-subtle-ink" style="font-size:0.75rem;">${escapeHtml(subtitle)}</span>` : ''}
+                    ${subtitle ? `<span class="d-block text-subtle-ink" style="font-size:0.75rem;">${escapeHtml(cleanText(subtitle))}</span>` : ''}
                 </span>
                 <i class="fa-solid fa-chevron-down lobey-chevron" aria-hidden="true"></i>
             </button>
@@ -1094,10 +1095,10 @@ export function renderFlushAccordion({ id = 'lobey-accordion', items = [] } = {}
                             >
                                 <span class="min-w-0 flex-grow-1 text-start">
                                     <span class="d-flex align-items-center gap-2">
-                                        <span class="small fw-semibold text-white">${escapeHtml(item.title)}</span>
-                                        ${item.badge ? `<span class="lobey-pill">${escapeHtml(item.badge)}</span>` : ''}
+                                        <span class="small fw-semibold text-white">${escapeHtml(cleanText(item.title))}</span>
+                                        ${item.badge ? `<span class="lobey-pill">${escapeHtml(cleanText(item.badge))}</span>` : ''}
                                     </span>
-                                    ${item.subtitle ? `<span class="d-block text-subtle-ink fw-normal" style="font-size:0.75rem;">${escapeHtml(item.subtitle)}</span>` : ''}
+                                    ${item.subtitle ? `<span class="d-block text-subtle-ink fw-normal" style="font-size:0.75rem;">${escapeHtml(cleanText(item.subtitle))}</span>` : ''}
                                 </span>
                                 <i class="fa-solid fa-chevron-down lobey-chevron ms-2" aria-hidden="true"></i>
                             </button>

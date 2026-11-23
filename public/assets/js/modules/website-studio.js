@@ -469,7 +469,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             `)}
 
             ${section('Headline', `
-                ${field('Eyebrow label', 'hero_eyebrow', draft.hero_eyebrow, 'e.g. Est. 1998 Â· Excellence and character')}
+                ${field('Eyebrow label', 'hero_eyebrow', draft.hero_eyebrow, 'e.g. Est. 1998 · Excellence and character')}
                 ${field('Headline', 'hero_title', draft.hero_title, 'e.g. Welcome to St Judeâ€™s Academy', 'Required')}
                 <div class="wb-field">
                     <span class="wb-field__label">Mission statement</span>
@@ -944,7 +944,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
         });
         mount('#wb-rte-footer-note', {
             value: draft.footer_note, preset: 'inline', minHeight: '42px',
-            placeholder: 'Accredited member Â· All rights reserved', ariaLabel: 'Footer note',
+            placeholder: 'Accredited member · All rights reserved', ariaLabel: 'Footer note',
             onChange: (html) => { draft.footer_note = html; schedulePreview(); }
         });
 
@@ -1085,7 +1085,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             <div class="wb-fs__bar">
                 <div class="wb-fs__title">
                     <span class="wb-status" data-state="${draft.is_published ? 'live' : 'draft'}">${draft.is_published ? 'Live' : 'Draft'}</span>
-                    <span class="wb-fs__name">${escapeHtml(preset().name)} Â· ${escapeHtml(tenant.subdomain)}.lobey.local</span>
+                    <span class="wb-fs__name">${escapeHtml(preset().name)} · ${escapeHtml(tenant.subdomain)}.lobey.local</span>
                     ${isDirty() ? `<span class="wb-fs__dirty">Unsaved changes</span>` : ''}
                 </div>
                 <div class="wb-fs__actions">

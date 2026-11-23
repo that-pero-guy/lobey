@@ -289,7 +289,7 @@ $pdo->prepare("DELETE FROM audit_log WHERE tenant_id = :tid")->execute([':tid' =
 $pdo->prepare("DELETE FROM tenants WHERE id = :tid")->execute([':tid' => $testTenantId]);
 
 echo "\n======================================================================\n";
-echo "  TEST RESULTS: {$passed} PASSED, {$failed} FAILED\n";
+echo "  SUMMARY: {$passed} Passed, {$failed} Failed\n";
 echo "======================================================================\n\n";
 
 if ($failed > 0) {

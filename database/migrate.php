@@ -42,6 +42,9 @@ try {
     $pdo = new PDO("mysql:host={$host};port={$port};dbname={$db};charset=utf8mb4", $user, $pass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     ]);
+    @$pdo->exec("SET GLOBAL sort_buffer_size = 16777216");
+    @$pdo->exec("SET GLOBAL max_allowed_packet = 67108864");
+    @$pdo->exec("SET SESSION sort_buffer_size = 16777216");
 
     // 3. Execute base schema
     $baseSchemaFile = __DIR__ . '/lobey_os_schema.sql';

@@ -590,6 +590,7 @@ foreach ($tenants as $tenant) {
 
         $ledgerRows = [];
         $invoiceSeq = 1001;
+        $receiptSeq = 10001;
         $tenantBilled = 0.0;
         $tenantCollected = 0.0;
         $channels = ['bank_transfer', 'paystack', 'cash'];
@@ -623,7 +624,7 @@ foreach ($tenants as $tenant) {
             // 2. Credit Entry: 70% random payment collection
             if (mt_rand(1, 100) <= 70) {
                 $channel = $channels[array_rand($channels)];
-                $rctNo = 'RCT-' . mt_rand(10000, 99999);
+                $rctNo = sprintf('RCT-%05d', $receiptSeq++);
                 $extRef = $channel === 'paystack'
                     ? 'pstk_' . bin2hex(random_bytes(6))
                     : ($channel === 'bank_transfer' ? 'NIP/' . mt_rand(10000000, 99999999) : null);

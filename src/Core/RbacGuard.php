@@ -191,7 +191,7 @@ class RbacGuard {
         string $masterKey,
         array $body,
         string $capability,
-        bool $requireAuthenticated = false
+        bool $requireAuthenticated = true
     ): ?array {
         $actor = self::resolveActor($pdo, $tenantId, $masterKey, $body);
         if ($actor === null) {

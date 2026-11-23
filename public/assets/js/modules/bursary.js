@@ -1461,7 +1461,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
     // ------------------------------------------------------------------------
     // SUB-TAB 2: TERMLY FEE CONFIGURATION ENGINE & BULK INVOICE GENERATOR
     // ------------------------------------------------------------------------
-    function renderStructuresTab(body, { classArms, students, feeStructures, entries, classMap, terms }) {
+    function renderStructuresTab(body, { classArms, students, feeStructures, entries, classMap, terms, sessions }) {
         const termStructs = feeStructures.filter((f) =>
             f.academic_year === state.academicYear && f.term_label === state.termLabel
         );
@@ -1829,7 +1829,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <select id="struct-session-select" class="form-select form-select-sm lobey-input font-mono-subtle tabular-nums" style="width: 140px;" aria-label="Academic session">
-                            ${sessions.map((s) => `
+                            ${(sessions || []).map((s) => `
                                 <option value="${esc(s.id)}" ${s.id === state.academicYear ? 'selected' : ''}>
                                     ${esc(s.name)}${s.is_current ? ' (Current)' : ''}
                                 </option>

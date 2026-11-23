@@ -516,8 +516,8 @@ section[id] {
 }
 
 .lobey-input {
-    background-color: var(--bg-canvas) !important;
-    border: 1px solid var(--border-subtle) !important;
+    background-color: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
     color: var(--ink-primary) !important;
     border-radius: 0.5rem !important;
     font-size: 0.9rem;
@@ -550,6 +550,31 @@ section[id] {
 .input-group .lobey-input {
     border-top-right-radius: 0 !important;
     border-bottom-right-radius: 0 !important;
+}
+
+.input-group > .btn[data-toggle-secret] {
+    background-color: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-left: none !important;
+    border-top-right-radius: 0.5rem !important;
+    border-bottom-right-radius: 0.5rem !important;
+    color: var(--ink-secondary) !important;
+}
+
+.input-group > .btn[data-toggle-secret]:hover {
+    color: var(--ink-primary) !important;
+    border-color: rgba(243, 242, 238, 0.45) !important;
+}
+
+.nav-pills .nav-link {
+    color: var(--ink-tertiary) !important;
+    transition: all 0.2s ease;
+}
+
+.nav-pills .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    color: var(--ink-primary) !important;
+    font-weight: 600;
 }
 
 .input-group .lobey-input-addon {

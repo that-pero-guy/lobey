@@ -82,7 +82,7 @@ export async function mountMandatorySchoolOnboarding({ root, tenant, operator, o
                     </div>
                     <div class="min-w-0">
                         <div class="fw-semibold text-white small text-truncate">${escapeHtml(tenant.school_name)}</div>
-                        <div class="text-subtle-ink text-truncate" style="font-size:0.68rem;">Verified Workspace Â· Mandatory Setup</div>
+                        <div class="text-subtle-ink text-truncate" style="font-size:0.68rem;">Verified Workspace · Mandatory Setup</div>
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-shrink-0">
@@ -111,7 +111,7 @@ export async function mountMandatorySchoolOnboarding({ root, tenant, operator, o
                 ` : `
                     <div class="mb-4">
                         <span class="lobey-pill text-success mb-2">
-                            <i class="fa-solid fa-shield-check me-1" aria-hidden="true"></i>School Verified Â· Ready for Core Setup
+                            <i class="fa-solid fa-shield-check me-1" aria-hidden="true"></i>School Verified · Ready for Core Setup
                         </span>
                         <h1 class="font-editorial display-6 text-white mb-1">Prepare &amp; Configure ${escapeHtml(tenant.school_name)}</h1>
                         <p class="small text-muted-ink mb-0">
@@ -145,11 +145,11 @@ export async function mountMandatorySchoolOnboarding({ root, tenant, operator, o
  * Persisted in IndexedDB so progress survives reloads & offline sessions,
  * and committed durably to both IndexedDB + MySQL (`/api/v1/settings/save` & `/api/v1/sync`).
  *
- *   Step 1 â€” School Preparation & Identity (Readiness Checklist, Motto, Address, Signatory, Calendar)
- *   Step 2 â€” Core Module: Student Directory & Class Arms (`core_directory`)
- *   Step 3 â€” Core Module: Academics, Subjects & Assessment Weights (`core_academics`)
- *   Step 4 â€” Core Module: Fee Schedule, CBT & Integrations (`bursary_ledger`, `cbt_exams`, `paystack_gateway`)
- *   Step 5 â€” Review & Launch Lobey OS
+ *   Step 1 — School Preparation & Identity (Readiness Checklist, Motto, Address, Signatory, Calendar)
+ *   Step 2 — Core Module: Student Directory & Class Arms (`core_directory`)
+ *   Step 3 — Core Module: Academics, Subjects & Assessment Weights (`core_academics`)
+ *   Step 4 — Core Module: Fee Schedule, CBT & Integrations (`bursary_ledger`, `cbt_exams`, `paystack_gateway`)
+ *   Step 5 — Review & Launch Lobey OS
  */
 export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mandatory = false, onDone, onDismiss }) {
     const curr = tenant.curriculum || {};
@@ -255,7 +255,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
         },
         steps: [
             // ================================================================
-            // STEP 1 â€” Prepare School Identity, Readiness & Academic Calendar
+            // STEP 1 — Prepare School Identity, Readiness & Academic Calendar
             // ================================================================
             {
                 id: 'preparation',
@@ -278,7 +278,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
 
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="lobey-label">Option A Â· Import Existing School File</label>
+                                    <label class="lobey-label">Option A · Import Existing School File</label>
                                     <div class="small text-muted-ink mb-2">Drop a student roster, fee sheet, or backup (.csv, .tsv, .json, .sql, .xlsx) to configure classes, subjects, fees &amp; students.</div>
                                     <input type="file" id="ob-mig-file" accept=".csv,.tsv,.txt,.json,.ndjson,.sql,.xlsx" class="form-control form-control-sm lobey-input mb-2" />
                                     <button type="button" id="ob-1click-launch-btn" class="btn btn-success-minimal btn-sm w-100 ${state.stagedFilePayload ? '' : 'd-none'}">
@@ -286,7 +286,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                                     </button>
                                 </div>
                                 <div class="col-md-6">
-                                    <label for="ob-ai-prompt" class="lobey-label">Option B Â· Describe Your School for AI Setup</label>
+                                    <label for="ob-ai-prompt" class="lobey-label">Option B · Describe Your School for AI Setup</label>
                                     <textarea id="ob-ai-prompt" rows="2" class="form-control form-control-sm lobey-input mb-2"
                                         placeholder="e.g. Nursery 1-3, Primary 1-6 Arms A & B, 30% CA + 70% Exam, NGN 85k tuition">${escapeHtml(state.quickStartPrompt || '')}</textarea>
                                     <button type="button" id="ob-ai-run-btn" class="btn btn-primary-minimal btn-sm w-100" ${!navigator.onLine ? 'disabled' : ''}>
@@ -553,7 +553,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
             },
 
             // ================================================================
-            // STEP 2 â€” Core Module: Student Directory & Class Arms
+            // STEP 2 — Core Module: Student Directory & Class Arms
             // ================================================================
             {
                 id: 'directory',
@@ -572,7 +572,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                                     <input type="checkbox" class="form-check-input mt-0" data-arm-idx="${idx}" ${c.selected ? 'checked' : ''} />
                                     <div class="min-w-0">
                                         <div class="small fw-medium text-white text-truncate">${escapeHtml(c.level_name)} ${escapeHtml(c.arm_label)}</div>
-                                        <div class="text-subtle-ink text-truncate" style="font-size:0.72rem;">${escapeHtml(c.stage_name)} Â· Cap ${c.capacity || 35}</div>
+                                        <div class="text-subtle-ink text-truncate" style="font-size:0.72rem;">${escapeHtml(c.stage_name)} · Cap ${c.capacity || 35}</div>
                                     </div>
                                 </label>
                             </div>
@@ -614,7 +614,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
             },
 
             // ================================================================
-            // STEP 3 â€” Core Module: Academics (Subjects + CA/Exam Weights)
+            // STEP 3 — Core Module: Academics (Subjects + CA/Exam Weights)
             // ================================================================
             {
                 id: 'academics',
@@ -726,7 +726,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
             },
 
             // ================================================================
-            // STEP 4 â€” Termly Fee Structure & Module Activation
+            // STEP 4 — Termly Fee Structure & Module Activation
             // ================================================================
             {
                 id: 'fees_modules',
@@ -786,7 +786,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                             </div>
 
                             <div class="surface-inset p-3">
-                                <div class="small fw-medium text-white mb-2">Paystack Online Checkout (Optional â€” can be added later in App Store)</div>
+                                <div class="small fw-medium text-white mb-2">Paystack Online Checkout (Optional — can be added later in App Store)</div>
                                 <div class="row g-2">
                                     <div class="col-md-6">
                                         <input id="setup-psk-pub" type="text" value="${escapeHtml(state.paystack_public_key)}" placeholder="pk_live_..." class="form-control form-control-sm lobey-input font-mono-subtle" ${!navigator.onLine ? 'disabled' : ''} />
@@ -854,7 +854,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
             },
 
             // ================================================================
-            // STEP 5 â€” Final Verification & Launch Lobey OS
+            // STEP 5 — Final Verification & Launch Lobey OS
             // ================================================================
             {
                 id: 'launch',
@@ -875,7 +875,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                             rows: [
                                 { label: 'Campus Address', value: state.address },
                                 { label: 'Authorized Signatory', value: `${state.signatory_name} (${state.signatory_title})` },
-                                { label: 'Active Session', value: `${state.academic_year} Â· ${state.term_label}` }
+                                { label: 'Active Session', value: `${state.academic_year} · ${state.term_label}` }
                             ]
                         },
                         {
@@ -891,7 +891,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                             title: 'Termly Fees & Modules',
                             editStepIndex: 3,
                             rows: [
-                                { label: 'Fee Structure', value: `${state.feeItems.length} items Â· ${formatCurrency(totalFees, state.currency)}` },
+                                { label: 'Fee Structure', value: `${state.feeItems.length} items · ${formatCurrency(totalFees, state.currency)}` },
                                 { label: 'Starter Apps', value: [state.enable_cbt ? 'CBT Exams' : null, state.enable_bursary ? 'Bursary Ledger' : null, state.paystack_public_key ? 'Paystack' : null].filter(Boolean).join(', ') || 'Core Modules Only' }
                             ]
                         }
@@ -1107,7 +1107,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
             }
 
             await api.clearPersisted();
-            toast.success('School onboarding complete', `${tenant.school_name} is ready â€” launching Lobey OS.`);
+            toast.success('School onboarding complete', `${tenant.school_name} is ready — launching Lobey OS.`);
             onDone?.();
         }
     });

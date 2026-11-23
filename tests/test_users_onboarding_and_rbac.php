@@ -236,10 +236,17 @@ assertTest(count($seededAgain) === 7, "ensureDefaultRolesForTenant is idempotent
 
 // 2.2 System Default Role Immutability: Deletion must be rejected
 $bursarRoleRow = null;
+$subjectTeacherRoleId = null;
+$formTeacherRoleId = null;
 foreach ($seededRoles as $r) {
     if ($r['slug'] === 'senior_bursar') {
         $bursarRoleRow = $r;
-        break;
+    }
+    if ($r['slug'] === 'subject_teacher') {
+        $subjectTeacherRoleId = $r['id'];
+    }
+    if ($r['slug'] === 'form_teacher') {
+        $formTeacherRoleId = $r['id'];
     }
 }
 assertTest($bursarRoleRow !== null && (int)$bursarRoleRow['is_system_default'] === 1, "Senior Bursar role is flagged is_system_default = 1");
@@ -370,7 +377,7 @@ $subjectIdMath = test_uuid();
 $subjectIdEng = test_uuid();
 
 $pdo->prepare("
-    INSERT INTO class_arms (id, tenant_id, stage_name, level_name, arm_name, updated_at, is_deleted)
+    INSERT INTO class_arms (id, tenant_id, stage_name, level_name, arm_label, updated_at, is_deleted)
     VALUES
         (:c1, :tid, 'Secondary', 'JSS 1', 'Gold', :now, 0),
         (:c2, :tid, 'Secondary', 'JSS 2', 'Silver', :now, 0)
@@ -423,13 +430,14 @@ $ftPerms = [
     'assigned_subjects'   => [],
 ];
 $pdo->prepare("
-    INSERT INTO users (id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, permissions_json, updated_at)
-    VALUES (:id, :tid, 'Form Teacher Peter', 'ft@test.local', 'TCH-001', :pass, :pin, 'teacher', :perms, :now)
+    INSERT INTO users (id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, role_id, permissions_json, updated_at)
+    VALUES (:id, :tid, 'Form Teacher Peter', 'ft@test.local', 'TCH-001', :pass, :pin, 'teacher', :rid, :perms, :now)
 ")->execute([
     ':id'    => $formTeacherId,
     ':tid'   => $testTenantId,
     ':pass'  => password_hash('TeacherPass123', PASSWORD_BCRYPT),
     ':pin'   => hash('sha256', $testTenantId . ':3333'),
+    ':rid'   => $formTeacherRoleId,
     ':perms' => json_encode($ftPerms, JSON_UNESCAPED_SLASHES),
     ':now'   => $nowMs,
 ]);
@@ -445,13 +453,14 @@ $stPerms = [
     'assigned_subjects'   => [$subjectIdMath],
 ];
 $pdo->prepare("
-    INSERT INTO users (id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, permissions_json, updated_at)
-    VALUES (:id, :tid, 'Math Teacher Mary', 'st@test.local', 'TCH-002', :pass, :pin, 'teacher', :perms, :now)
+    INSERT INTO users (id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, role_id, permissions_json, updated_at)
+    VALUES (:id, :tid, 'Math Teacher Mary', 'st@test.local', 'TCH-002', :pass, :pin, 'teacher', :rid, :perms, :now)
 ")->execute([
     ':id'    => $subjectTeacherId,
     ':tid'   => $testTenantId,
     ':pass'  => password_hash('TeacherPass123', PASSWORD_BCRYPT),
     ':pin'   => hash('sha256', $testTenantId . ':4444'),
+    ':rid'   => $subjectTeacherRoleId,
     ':perms' => json_encode($stPerms, JSON_UNESCAPED_SLASHES),
     ':now'   => $nowMs,
 ]);
@@ -640,7 +649,7 @@ $tokenPayload = [
     'tenant_id' => $testTenantId,
     'role'      => 'teacher',
 ];
-$validJwt = JwtStateless::sign($tokenPayload, $masterKey, 3600);
+$validJwt = JwtStateless::issue($tokenPayload, $masterKey, 3600);
 $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $validJwt;
 
 $resolvedBearerActor = RbacGuard::resolveActor($pdo, $testTenantId, $masterKey);
@@ -700,19 +709,14 @@ $syncResFee = PermissionGuard::validateSyncMutation($pdo, $testTenantId, $ftRow,
 assertTest($syncResFee['allowed'] === false, "Form Teacher blocked from fee_structures sync mutation (lacks bursary.ledger page)");
 assertTest(str_contains($syncResFee['reason'], 'lacks page access'), "Sync rejection reason specifies page access lack");
 
-// Case B: View-Only role attempting to delete records (Action flag violation)
-$viewOnlyActor = [
-    'id'        => test_uuid(),
-    'tenant_id' => $testTenantId,
-    'role'      => 'admissions_clerk',
-];
+// Case B: Role with page access but can_delete = false attempting to delete records (Action flag violation)
 $deleteMutation = [
     'id'         => test_uuid(),
     'is_deleted' => 1,
 ];
-$syncResDelete = PermissionGuard::validateSyncMutation($pdo, $testTenantId, $viewOnlyActor, 'students', $deleteMutation, 'mut-002');
-assertTest($syncResDelete['allowed'] === false, "View-only / restricted role blocked from delete mutation");
-assertTest(str_contains($syncResDelete['reason'], 'not permitted to delete'), "Rejection reason indicates deletion not permitted");
+$syncResDelete = PermissionGuard::validateSyncMutation($pdo, $testTenantId, $ftRow, 'students', $deleteMutation, 'mut-002');
+assertTest($syncResDelete['allowed'] === false, "Role with can_delete = false blocked from delete mutation");
+assertTest(str_contains($syncResDelete['reason'] ?? '', 'not permitted to delete'), "Rejection reason indicates deletion not permitted");
 
 // Case C: Form Teacher scoped to Class Arm 1 attempting to mutate assessment in Class Arm 2 (Class Scope violation)
 $foreignClassMutation = [

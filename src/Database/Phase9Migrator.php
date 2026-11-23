@@ -94,7 +94,7 @@ class Phase9Migrator {
                     'icon_class'      => 'fa-solid fa-chalkboard-user',
                     'developer_name'  => 'Lobey Portals',
                     'short_tagline'   => 'Dedicated teacher workspace for assigned classes, daily roll-call, and grade entry.',
-                    'long_description'=> 'Give form teachers and subject teachers a clean, focused daily dashboard scoped strictly to their assigned class arms and subjectsâ€”with instant shortcuts to attendance, continuous assessment grids, CBT banks, and report card remarks.',
+                    'long_description'=> 'Give form teachers and subject teachers a clean, focused daily dashboard scoped strictly to their assigned class arms and subjects—with instant shortcuts to attendance, continuous assessment grids, CBT banks, and report card remarks.',
                     'features_json'   => json_encode([
                         'Class-scoped and subject-scoped teacher dashboard',
                         'One-tap daily attendance and continuous assessment shortcuts',

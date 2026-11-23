@@ -92,7 +92,7 @@ class Phase13Migrator {
         $now = (int)(microtime(true) * 1000);
         $docs = [
             'terms_of_service' => [
-                'title' => 'Lobey OS â€” Platform Terms of Service',
+                'title' => 'Lobey OS — Platform Terms of Service',
                 'content' => [
                     [
                         'heading' => '1. Institutional License & Workspace Scope',
@@ -117,7 +117,7 @@ class Phase13Migrator {
                 ]
             ],
             'privacy_policy' => [
-                'title' => 'Lobey OS â€” Student & Staff Privacy Policy',
+                'title' => 'Lobey OS — Student & Staff Privacy Policy',
                 'content' => [
                     [
                         'heading' => '1. Scope & Privacy Commitment',
@@ -257,7 +257,7 @@ class Phase13Migrator {
             ':id'       => $id,
             ':ver'      => 'v2.4.0',
             ':rel'      => $now,
-            ':title'    => 'Lobey OS 2.4.0 â€” Global Content CMS & Support Impersonation Engine',
+            ':title'    => 'Lobey OS 2.4.0 — Global Content CMS & Support Impersonation Engine',
             ':features' => json_encode($features, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             ':now'      => $now
         ]);

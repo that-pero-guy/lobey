@@ -1097,8 +1097,8 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                         <div class="lobey-collapsible-stack mb-3">
                             ${renderCollapsibleSection({
                                 id: 'brand-sec-assets',
-                                title: 'Institutional Crest &amp; Signatory Seals',
-                                subtitle: 'Digital assets embedded onto official certificates, invoices &amp; reports',
+                                title: 'Institutional Crest & Signatory Seals',
+                                subtitle: 'Digital assets embedded onto official certificates, invoices & reports',
                                 icon: 'fa-solid fa-stamp',
                                 open: true,
                                 bodyHtml: `
@@ -1150,7 +1150,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
 
                             ${renderCollapsibleSection({
                                 id: 'brand-sec-style',
-                                title: 'Typography, Layout &amp; Watermark',
+                                title: 'Typography, Layout & Watermark',
                                 subtitle: 'Paper alignment, primary font, accent ink and diagonal authenticity watermark',
                                 icon: 'fa-solid fa-palette',
                                 open: true,
@@ -1200,8 +1200,8 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
 
                             ${renderCollapsibleSection({
                                 id: 'brand-sec-letterhead',
-                                title: 'Institutional Letterhead &amp; Contact Info',
-                                subtitle: 'School motto, campus address, official lines &amp; authorized signatory metadata',
+                                title: 'Institutional Letterhead & Contact Info',
+                                subtitle: 'School motto, campus address, official lines & authorized signatory metadata',
                                 icon: 'fa-solid fa-building-columns',
                                 open: false,
                                 bodyHtml: `
