@@ -111,6 +111,12 @@ jobs:
           done
           echo "Database schema migrated successfully."
 
+      - name: Seed Database Relational Datasets
+        run: |
+          echo "Seeding transactional school datasets for automated tests..."
+          php database/seed.php --force
+          echo "Database seeded successfully."
+
       - name: Execute Automated Test Suites
         run: |
           FAILED=0

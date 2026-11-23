@@ -44,32 +44,36 @@ function assertTest(bool $condition, string $name, string $details = ''): void {
 // -------------------------------------------------------------
 echo "\n--- TEST SUITE 1: Wildcard SSL Certificate & Apache Configuration ---\n";
 
-$crtPath = 'C:\\xampp\\apache\\conf\\ssl.crt\\lobey.crt';
-$keyPath = 'C:\\xampp\\apache\\conf\\ssl.key\\lobey.key';
-$vhostsPath = 'C:\\xampp\\apache\\conf\\extra\\httpd-vhosts.conf';
+$crtPath = \Lobey\Core\Env::get('SSL_CRT_PATH', 'C:\\xampp\\apache\\conf\\ssl.crt\\lobey.crt');
+$keyPath = \Lobey\Core\Env::get('SSL_KEY_PATH', 'C:\\xampp\\apache\\conf\\ssl.key\\lobey.key');
+$vhostsPath = \Lobey\Core\Env::get('VHOSTS_CONF_PATH', 'C:\\xampp\\apache\\conf\\extra\\httpd-vhosts.conf');
 
-assertTest(file_exists($crtPath), "SSL Certificate file exists at {$crtPath}");
-assertTest(file_exists($keyPath), "SSL Private Key file exists at {$keyPath}");
-assertTest(filesize($crtPath) > 500, "Certificate file has valid non-zero size");
-assertTest(filesize($keyPath) > 500, "Private key file has valid non-zero size");
+if (!file_exists($crtPath) && PHP_OS_FAMILY !== 'Windows') {
+    echo " [SKIP] Local XAMPP Windows certificate checks skipped in non-Windows/CI environment.\n";
+} else {
+    assertTest(file_exists($crtPath), "SSL Certificate file exists at {$crtPath}");
+    assertTest(file_exists($keyPath), "SSL Private Key file exists at {$keyPath}");
+    assertTest(filesize($crtPath) > 500, "Certificate file has valid non-zero size");
+    assertTest(filesize($keyPath) > 500, "Private key file has valid non-zero size");
 
-if (file_exists($crtPath)) {
-    $certContent = file_get_contents($crtPath);
-    $certParsed = openssl_x509_parse($certContent);
-    assertTest(is_array($certParsed), "OpenSSL can parse lobey.crt");
-    
-    $commonName = $certParsed['subject']['CN'] ?? '';
-    assertTest(in_array($commonName, ['lobey.local', '*.lobey.local'], true), "Certificate Common Name (CN) is valid wildcard/domain", "Got: {$commonName}");
-    
-    $san = $certParsed['extensions']['subjectAltName'] ?? '';
-    assertTest(str_contains($san, 'DNS:lobey.local'), "SAN contains 'DNS:lobey.local'");
-    assertTest(str_contains($san, 'DNS:*.lobey.local'), "SAN contains wildcard 'DNS:*.lobey.local'");
-    assertTest(str_contains($san, 'DNS:localhost'), "SAN contains 'DNS:localhost'");
-    assertTest(str_contains($san, 'IP Address:127.0.0.1'), "SAN contains 'IP Address:127.0.0.1'");
+    if (file_exists($crtPath)) {
+        $certContent = file_get_contents($crtPath);
+        $certParsed = openssl_x509_parse($certContent);
+        assertTest(is_array($certParsed), "OpenSSL can parse lobey.crt");
+        
+        $commonName = $certParsed['subject']['CN'] ?? '';
+        assertTest(in_array($commonName, ['lobey.local', '*.lobey.local'], true), "Certificate Common Name (CN) is valid wildcard/domain", "Got: {$commonName}");
+        
+        $san = $certParsed['extensions']['subjectAltName'] ?? '';
+        assertTest(str_contains($san, 'DNS:lobey.local'), "SAN contains 'DNS:lobey.local'");
+        assertTest(str_contains($san, 'DNS:*.lobey.local'), "SAN contains wildcard 'DNS:*.lobey.local'");
+        assertTest(str_contains($san, 'DNS:localhost'), "SAN contains 'DNS:localhost'");
+        assertTest(str_contains($san, 'IP Address:127.0.0.1'), "SAN contains 'IP Address:127.0.0.1'");
 
-    $validTo = $certParsed['validTo_time_t'] ?? 0;
-    $yearsRemaining = ($validTo - time()) / (365 * 86400);
-    assertTest($yearsRemaining > 5.0, "Certificate validity exceeds 5 years", sprintf('%.1f years remaining', $yearsRemaining));
+        $validTo = $certParsed['validTo_time_t'] ?? 0;
+        $yearsRemaining = ($validTo - time()) / (365 * 86400);
+        assertTest($yearsRemaining > 5.0, "Certificate validity exceeds 5 years", sprintf('%.1f years remaining', $yearsRemaining));
+    }
 }
 
 if (file_exists($vhostsPath)) {
