@@ -67,7 +67,9 @@ $expectedFunctions = [
     'renderTextWrap',
     'renderWindowBadge',
     'renderLongPressButton',
+    'renderHoldToDeleteButton',
     'bindLongPressButton',
+    'bindHoldToDelete',
     'renderNumberInput',
     'bindNumberInput',
     'renderReveal',
@@ -119,6 +121,7 @@ $expectedCssClasses = [
     '.asanshay-window-badge-dots',
     '.asanshay-long-press',
     '.asanshay-long-press-fill',
+    '.lobey-hold-to-delete',
     '.asanshay-number-scrubber',
     '.asanshay-reveal',
     '.asanshay-reasoning',
@@ -181,6 +184,26 @@ assertTest(
 assertTest(
     'website-builder triggers micro celebration confetti burst on save',
     str_contains($builderContent, 'triggerMicroBurst(saveBtn)')
+);
+
+// 8. Validate Hold-to-Delete for Critical Actions (Deleting & Uninstallation)
+$marketplaceFile = __DIR__ . '/../public/assets/js/modules/marketplace.js';
+$disclosureFile = __DIR__ . '/../public/assets/js/ui/disclosure.js';
+$marketplaceContent = file_get_contents($marketplaceFile);
+$disclosureContent = file_get_contents($disclosureFile);
+
+assertTest(
+    'marketplace uses hold-to-delete for app uninstallation modal',
+    str_contains($marketplaceContent, 'lobey-hold-to-delete') &&
+    str_contains($marketplaceContent, 'Hold to Uninstall App') &&
+    str_contains($marketplaceContent, 'bindLongPressButton(uninstallConfirmBtn')
+);
+
+assertTest(
+    'disclosure confirmAction uses hold-to-delete for critical and destructive actions',
+    str_contains($disclosureContent, 'lobey-hold-to-delete') &&
+    str_contains($disclosureContent, 'bindLongPressButton(okBtn') &&
+    str_contains($disclosureContent, 'asanshay-long-press--danger')
 );
 
 echo "\nSummary: {$testsPassed} / {$testsTotal} assertions passed.\n";

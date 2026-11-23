@@ -12541,12 +12541,14 @@ button:active:not(:disabled),
     overflow: hidden;
     position: relative;
     transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    margin-bottom: 5rem;
 }
 
 .lobey-ai-cockpit.is-collapsed {
-    height: 56px !important;
-    max-height: 56px !important;
+    height: 60px !important;
+    max-height: 60px !important;
     min-height: auto !important;
+    margin-bottom: 2rem;
 }
 
 .lobey-ai-cockpit.is-collapsed .lobey-ai-chat-thread,
@@ -12562,8 +12564,10 @@ button:active:not(:disabled),
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.95rem 1.35rem;
-    background: rgba(18, 20, 24, 0.82);
+    height: 60px;
+    min-height: 60px;
+    padding: 0 1.25rem;
+    background: rgba(18, 20, 24, 0.88);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -12691,14 +12695,24 @@ button:active:not(:disabled),
 }
 
 .lobey-ai-msg-avatar {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
     border-radius: 50%;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     margin-top: 2px;
+    background: rgba(14, 165, 233, 0.12);
+    border: 1px solid rgba(14, 165, 233, 0.25);
+}
+
+.lobey-ai-msg-avatar i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
 }
 
 .lobey-ai-bubble {
@@ -13056,7 +13070,20 @@ button:active:not(:disabled),
     margin-bottom: 0.3rem;
 }
 
+.lobey-ai-send-btn i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
 .lobey-ai-copy-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     opacity: 0.65;
     transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
     border-radius: 0.4rem;
@@ -13370,9 +13397,9 @@ button[data-move-down]:hover {
 
 /* Sleek Icon Buttons */
 .lobey-ai-btn-icon {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
     border-radius: 0.5rem;
     display: inline-flex;
     align-items: center;
@@ -13385,8 +13412,18 @@ button[data-move-down]:hover {
     padding: 0;
     cursor: pointer;
     transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-    font-size: 0.78rem;
+    font-size: 0.82rem;
+    line-height: 1;
     text-decoration: none;
+    flex-shrink: 0;
+}
+
+.lobey-ai-btn-icon i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    margin: 0;
 }
 
 .lobey-ai-btn-icon--sm {
