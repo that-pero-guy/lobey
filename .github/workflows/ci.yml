@@ -62,7 +62,7 @@ jobs:
           MYSQL_DATABASE: lobey_os
         ports:
           - 3306:3306
-        options: --sort-buffer-size=16M --max-allowed-packet=64M --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
 
     steps:
       - name: Checkout Code
