@@ -463,6 +463,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             } else if (activeTab === 'changelogs') {
                 const chRes = await officeFetch('/api/v1/superadmin/changelogs');
                 platformChangelogs = chRes.changelogs || [];
+            } else if (activeTab === 'workflows') {
+                // Workflow Studio handles internal state loading
             }
             lastLoadedAt = new Date();
         } catch (err) {
@@ -1159,6 +1161,10 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         ${renderIcon('sparkles', { size: 19 })}
                         <span>Plans</span>
                     </button>
+                    <button type="button" class="os-mobile-tab" data-office-nav="workflows">
+                        ${renderIcon('zap', { size: 19 })}
+                        <span>Apps</span>
+                    </button>
                     <button type="button" class="os-mobile-tab" data-office-nav="support">
                         ${renderIcon('help-circle', { size: 19 })}
                         <span>Support</span>
@@ -1230,6 +1236,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 items: [
                     { type: 'label', label: 'Platform Quick Actions' },
                     { label: 'Provision New School', subtitle: 'Launch onboarding wizard', icon: 'plus', onSelect: () => navigateTo('/register') },
+                    { label: 'New Workflow App', subtitle: 'Open N8N component canvas', icon: 'zap', onSelect: () => switchOfficeSection('workflows') },
                     { label: 'Review Pending Schools', subtitle: 'Open verification queue', icon: 'shield-check', onSelect: () => jumpToTenants({ status: 'pending_review' }) },
                     { type: 'divider' },
                     { label: 'New Subscription Tier', subtitle: 'Publish to landing & billing', icon: 'sparkles', onSelect: () => { editingPlanSlug = '__new__'; switchOfficeSection('registries', { subtab: 'plans' }); } },
