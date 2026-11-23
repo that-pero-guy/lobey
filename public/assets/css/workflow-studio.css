@@ -1,0 +1,487 @@
+/* ============================================================================
+   LOBEY OS — N8N WORKFLOW APP STUDIO STYLESHEET
+   Zero-build visual canvas, glassmorphic node graph, SVG bezier connections,
+   component palette, live step execution inspector & mini-app runner.
+   ============================================================================ */
+
+/* 1. Main Studio Shell & Viewport */
+.workflow-studio-root {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 58px);
+    overflow: hidden;
+    background: var(--bg-surface-0, #0a0d14);
+    position: relative;
+    user-select: none;
+}
+
+/* 2. App Catalog View */
+.wf-catalog-wrap {
+    height: 100%;
+    overflow-y: auto;
+    padding: 1.5rem 2rem 3rem;
+}
+
+.wf-kpi-card {
+    background: var(--bg-surface-1, #111622);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+    transition: transform var(--co-dur-normal) var(--co-spring), border-color var(--co-dur-fast);
+}
+
+.wf-kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.wf-app-card {
+    background: var(--bg-surface-1, #111622);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    position: relative;
+    transition: all var(--co-dur-normal) var(--co-spring);
+}
+
+.wf-app-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(99, 102, 241, 0.4);
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(99, 102, 241, 0.25);
+}
+
+.wf-app-icon-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* 3. Canvas Workspace (N8N Style) */
+.wf-canvas-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    cursor: grab;
+    background-color: #0c0f17;
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.wf-canvas-container.panning {
+    cursor: grabbing;
+}
+
+.wf-canvas-world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
+/* SVG Connection Wire Layer */
+.wf-svg-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.wf-wire-path {
+    fill: none;
+    stroke: rgba(148, 163, 184, 0.4);
+    stroke-width: 2.5px;
+    pointer-events: stroke;
+    cursor: pointer;
+    transition: stroke 0.15s ease, stroke-width 0.15s ease;
+}
+
+.wf-wire-path:hover {
+    stroke: #38bdf8;
+    stroke-width: 4px;
+}
+
+.wf-wire-path.wire-active {
+    stroke: #10b981;
+    stroke-dasharray: 6 4;
+    animation: wfWireFlow 0.8s linear infinite;
+}
+
+.wf-wire-path.wire-branch-true {
+    stroke: #10b981;
+}
+
+.wf-wire-path.wire-branch-false {
+    stroke: #f59e0b;
+}
+
+.wf-wire-path.wire-dragging {
+    stroke: #6366f1;
+    stroke-width: 3px;
+    stroke-dasharray: 4 4;
+    animation: wfWireFlow 0.5s linear infinite;
+}
+
+@keyframes wfWireFlow {
+    from { stroke-dashoffset: 20; }
+    to { stroke-dashoffset: 0; }
+}
+
+/* 4. Canvas Floating Chrome & Toolbars */
+.wf-canvas-topbar {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    right: 1rem;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.wf-canvas-topbar > * {
+    pointer-events: auto;
+}
+
+.wf-glass-pill {
+    background: rgba(17, 22, 34, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9999px;
+    padding: 0.35rem 0.75rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.wf-canvas-nav-controls {
+    position: absolute;
+    bottom: 1.25rem;
+    left: 1.25rem;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: rgba(17, 22, 34, 0.85);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 0.35rem;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.wf-canvas-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.15s ease;
+}
+
+.wf-canvas-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
+/* 5. N8N Node Cards */
+.wf-node-card {
+    position: absolute;
+    width: 250px;
+    background: rgba(18, 24, 38, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    z-index: 2;
+    cursor: default;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    user-select: none;
+}
+
+.wf-node-card:hover {
+    border-color: rgba(255, 255, 255, 0.22);
+    box-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.wf-node-card.selected {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 2px #6366f1, 0 16px 40px -4px rgba(99, 102, 241, 0.3);
+}
+
+.wf-node-card.node-running {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 2px #f59e0b, 0 0 24px rgba(245, 158, 11, 0.4);
+    animation: wfNodePulse 1s infinite alternate;
+}
+
+.wf-node-card.node-success {
+    border-color: #10b981;
+    box-shadow: 0 0 0 1.5px #10b981;
+}
+
+.wf-node-card.node-error {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 1.5px #ef4444, 0 0 20px rgba(239, 68, 68, 0.35);
+}
+
+@keyframes wfNodePulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.02); }
+}
+
+.wf-node-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    cursor: move;
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+}
+
+.wf-node-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.wf-node-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #f1f5f9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-left: 0.5rem;
+    flex: 1;
+}
+
+.wf-node-body {
+    padding: 0.65rem 0.85rem;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.wf-node-status-badge {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    border-radius: 9999px;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    z-index: 3;
+}
+
+.wf-status-badge-success {
+    background: #10b981;
+    color: #fff;
+}
+
+.wf-status-badge-error {
+    background: #ef4444;
+    color: #fff;
+}
+
+.wf-status-badge-running {
+    background: #f59e0b;
+    color: #000;
+}
+
+/* 6. Ports (Inputs & Outputs) */
+.wf-port {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #1e293b;
+    border: 2px solid #94a3b8;
+    cursor: crosshair;
+    z-index: 4;
+    transition: all 0.15s ease;
+}
+
+.wf-port:hover {
+    background: #6366f1;
+    border-color: #fff;
+    transform: scale(1.35);
+    box-shadow: 0 0 10px rgba(99, 102, 241, 0.8);
+}
+
+.wf-port.input-port {
+    left: -7px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.wf-port.input-port:hover {
+    transform: translateY(-50%) scale(1.35);
+}
+
+.wf-port.output-port {
+    right: -7px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.wf-port.output-port:hover {
+    transform: translateY(-50%) scale(1.35);
+}
+
+.wf-port.port-true {
+    top: 35%;
+    border-color: #10b981;
+}
+
+.wf-port.port-false {
+    top: 65%;
+    border-color: #f59e0b;
+}
+
+.wf-port-label {
+    position: absolute;
+    right: 14px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+}
+
+.wf-label-true {
+    top: calc(35% - 7px);
+    color: #10b981;
+}
+
+.wf-label-false {
+    top: calc(65% - 7px);
+    color: #f59e0b;
+}
+
+/* 7. Component Palette Drawer */
+.wf-palette-category {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    margin-top: 1rem;
+    margin-bottom: 0.4rem;
+}
+
+.wf-palette-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    margin-bottom: 0.4rem;
+}
+
+.wf-palette-item:hover {
+    background: rgba(99, 102, 241, 0.12);
+    border-color: rgba(99, 102, 241, 0.35);
+    transform: translateX(3px);
+}
+
+/* 8. Code & JSON Inspection Trees */
+.wf-json-viewer {
+    background: #090c13;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 0.85rem;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.75rem;
+    color: #a5f3fc;
+    overflow-x: auto;
+    max-height: 280px;
+    line-height: 1.5;
+}
+
+.wf-var-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    background: rgba(99, 102, 241, 0.15);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    border-radius: 6px;
+    color: #c7d2fe;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.68rem;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.wf-var-chip:hover {
+    background: #6366f1;
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+/* 9. Execution Trace Overlay */
+.wf-execution-timeline {
+    border-left: 2px solid rgba(255, 255, 255, 0.1);
+    margin-left: 0.75rem;
+    padding-left: 1rem;
+}
+
+.wf-exec-step {
+    position: relative;
+    margin-bottom: 1rem;
+}
+
+.wf-exec-step-dot {
+    position: absolute;
+    left: calc(-1rem - 5px);
+    top: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #64748b;
+}
+
+.wf-exec-step-dot.success { background: #10b981; box-shadow: 0 0 8px #10b981; }
+.wf-exec-step-dot.error { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+.wf-exec-step-dot.running { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }

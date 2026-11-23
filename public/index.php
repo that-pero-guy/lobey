@@ -51,7 +51,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v87';
+const LOBEY_OS_KERNEL_VERSION = 'v88';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -1269,6 +1269,67 @@ if (str_starts_with($uri, '/api/v1/')) {
                     if ($ticketId === '') lobey_json(['error' => 'ticket_id is required.'], 422);
                     lobey_json(['status' => 'ok'] + $supportRelay->updateOfficeTicket($officeAdmin, $ticketId, $body));
                 }
+            }
+
+            // ================================================================
+            // 7. WORKFLOW APP STUDIO (N8N Visual Canvas & Mini-App Runner)
+            // ================================================================
+            if ($uri === '/api/v1/superadmin/workflows' && $method === 'GET') {
+                lobey_json(['status' => 'ok'] + $svc->listWorkflowApps());
+            }
+
+            if ($uri === '/api/v1/superadmin/workflows/get' && $method === 'GET') {
+                $id = trim((string)($_GET['id'] ?? ''));
+                if ($id === '') lobey_json(['error' => 'App ID is required.'], 422);
+                $app = $svc->getWorkflowApp($id);
+                if (!$app) lobey_json(['error' => 'Workflow app not found.'], 404);
+                lobey_json(['status' => 'ok', 'app' => $app]);
+            }
+
+            if ($uri === '/api/v1/superadmin/workflows/save' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $saved = $svc->saveWorkflowApp($officeAdmin, $body);
+                lobey_json(['status' => 'saved', 'app' => $saved]);
+            }
+
+            if ($uri === '/api/v1/superadmin/workflows/delete' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $id = trim((string)($body['id'] ?? ''));
+                if ($id === '') lobey_json(['error' => 'App ID is required.'], 422);
+                $svc->deleteWorkflowApp($officeAdmin, $id);
+                lobey_json(['status' => 'deleted', 'id' => $id]);
+            }
+
+            if ($uri === '/api/v1/superadmin/workflows/duplicate' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $id = trim((string)($body['id'] ?? ''));
+                if ($id === '') lobey_json(['error' => 'App ID is required.'], 422);
+                $cloned = $svc->duplicateWorkflowApp($officeAdmin, $id);
+                lobey_json(['status' => 'duplicated', 'app' => $cloned]);
+            }
+
+            if ($uri === '/api/v1/superadmin/workflows/execute' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $id = trim((string)($body['id'] ?? ''));
+                if ($id === '') lobey_json(['error' => 'App ID is required.'], 422);
+                $payload = $body['payload'] ?? [];
+                $triggerType = (string)($body['trigger_type'] ?? 'test_run');
+                $execRes = $svc->executeWorkflowApp($officeAdmin, $id, $payload, $triggerType);
+                lobey_json(['status' => 'executed'] + $execRes);
+            }
+
+            if ($uri === '/api/v1/superadmin/workflows/runs' && $method === 'GET') {
+                $appId = trim((string)($_GET['app_id'] ?? ''));
+                if ($appId === '') lobey_json(['error' => 'app_id is required.'], 422);
+                lobey_json(['status' => 'ok', 'runs' => $svc->listWorkflowRuns($appId)]);
+            }
+
+            if ($uri === '/api/v1/superadmin/workflows/run-detail' && $method === 'GET') {
+                $runId = trim((string)($_GET['run_id'] ?? ''));
+                if ($runId === '') lobey_json(['error' => 'run_id is required.'], 422);
+                $run = $svc->getWorkflowRunDetail($runId);
+                if (!$run) lobey_json(['error' => 'Run not found.'], 404);
+                lobey_json(['status' => 'ok', 'run' => $run]);
             }
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
@@ -2977,6 +3038,27 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
+    // 16c. Inbound Workflow App Webhook (/api/v1/webhook/app/*)
+    if (str_starts_with($uri, '/api/v1/webhook/app/')) {
+        $slug = substr($uri, strlen('/api/v1/webhook/app/'));
+        $slug = trim($slug, '/');
+        if ($slug !== '') {
+            Phase14Migrator::ensure($pdo);
+            $stmt = $pdo->prepare("SELECT * FROM platform_workflow_apps WHERE slug = :s AND status = 'active' LIMIT 1");
+            $stmt->execute([':s' => $slug]);
+            $app = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($app) {
+                $rawIn = file_get_contents('php://input');
+                $payload = json_decode($rawIn ?: '{}', true) ?: ['raw_body' => $rawIn, 'query' => $_GET];
+                $engine = new \Lobey\Modules\Superadmin\WorkflowExecutionEngine($pdo, $masterKey);
+                $res = $engine->execute($app, $payload, 'webhook', 'inbound_webhook');
+                lobey_json(['status' => 'received', 'execution' => $res]);
+            } else {
+                lobey_json(['error' => 'Webhook app not found or inactive.'], 404);
+            }
+        }
+    }
+
     // 17a. Self-Service Profile Setup & Account Config — Fetch Current User Profile
     if ($uri === '/api/v1/profile/me' && $method === 'GET') {
         if ($resolved['mode'] !== 'tenant_verified') {
@@ -3992,6 +4074,7 @@ if ($resolved['mode'] === 'not_found') {
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link href="/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <link href="/assets/css/coconut-ui.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
+    <link href="/assets/css/workflow-studio.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <script>
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
@@ -4061,6 +4144,7 @@ if ($resolved['mode'] === 'unverified') {
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link href="/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <link href="/assets/css/coconut-ui.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
+    <link href="/assets/css/workflow-studio.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <script>
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
@@ -4208,6 +4292,7 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link href="/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <link href="/assets/css/coconut-ui.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
+    <link href="/assets/css/workflow-studio.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <script>
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';

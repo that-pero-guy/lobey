@@ -50,6 +50,23 @@ class TooltipManager {
         if (this.initialized) return;
         this.initialized = true;
 
+        // Defensive guard against Bootstrap 5.3 bug where _queueCallback executes _isWithActiveTrigger after disposal
+        try {
+            if (typeof window !== 'undefined' && window.bootstrap?.Tooltip?.prototype) {
+                const proto = window.bootstrap.Tooltip.prototype;
+                if (typeof proto._isWithActiveTrigger === 'function' && !proto._patchedActiveTrigger) {
+                    const orig = proto._isWithActiveTrigger;
+                    proto._isWithActiveTrigger = function () {
+                        if (!this._activeTrigger || typeof this._activeTrigger !== 'object') {
+                            return false;
+                        }
+                        return orig.call(this);
+                    };
+                    proto._patchedActiveTrigger = true;
+                }
+            }
+        } catch (_) {}
+
         // Delegated pointerover / mouseover (mouse-first desktop)
         document.addEventListener('pointerover', (e) => {
             if (e.pointerType === 'touch') return;
