@@ -350,12 +350,28 @@ PROMPT;
             if (empty($mappings)) {
                 throw new RuntimeException('AI returned empty mapping list.');
             }
+            $cleanMappings = $this->sanitizeAiMappings($mappings);
+
+            // Supplement any source tables omitted by the AI model
+            $mappedTables = array_map(fn($m) => strtolower(trim((string)($m['source_table'] ?? ''))), $cleanMappings);
+            $missingTables = [];
+            foreach ($masked as $t) {
+                $tName = strtolower(trim((string)($t['table_name'] ?? '')));
+                if (!in_array($tName, $mappedTables, true)) {
+                    $missingTables[] = $t;
+                }
+            }
+            if (!empty($missingTables)) {
+                $fallbackMappings = $this->deterministicSchemaFallback($missingTables, $historical);
+                $cleanMappings = array_merge($cleanMappings, $fallbackMappings);
+            }
+
             $tokensUsed = $this->trackUsageAndAudit('schema_migration', $cfg['model'], strlen($systemPrompt) + strlen($userPrompt), strlen(json_encode($parsed, JSON_UNESCAPED_SLASHES)));
             return [
                 'mode'               => 'ai',
                 'provider'           => $cfg['provider'],
                 'model'              => $cfg['model'],
-                'mappings'           => $this->sanitizeAiMappings($mappings),
+                'mappings'           => $cleanMappings,
                 'historical_context' => $historical,
                 'tokens_consumed'    => $tokensUsed,
                 'tokens_remaining'   => $tracker->getRemaining($tid),
@@ -958,10 +974,58 @@ PROMPT;
 
     private function sanitizeAiMappings(array $mappings): array {
         $validEntities = ['students', 'class_arms', 'subjects', 'fee_structures', 'assessments', 'bursary_ledger_entries', 'staff'];
+        $synonymMap = [
+            'class'       => 'class_arms',
+            'classes'     => 'class_arms',
+            'classroom'   => 'class_arms',
+            'classrooms'  => 'class_arms',
+            'class_arm'   => 'class_arms',
+            'arms'        => 'class_arms',
+            'grades'      => 'assessments',
+            'grade'       => 'assessments',
+            'results'     => 'assessments',
+            'result'      => 'assessments',
+            'scores'      => 'assessments',
+            'score'       => 'assessments',
+            'fees'        => 'fee_structures',
+            'fee'         => 'fee_structures',
+            'tuition'     => 'fee_structures',
+            'payment'     => 'bursary_ledger_entries',
+            'payments'    => 'bursary_ledger_entries',
+            'ledger'      => 'bursary_ledger_entries',
+            'student'     => 'students',
+            'teacher'     => 'staff',
+            'teachers'    => 'staff',
+            'employees'   => 'staff',
+            'subject'     => 'subjects',
+        ];
+
         $clean = [];
         foreach ($mappings as $m) {
             if (!is_array($m)) continue;
-            $entity = in_array((string)($m['target_entity'] ?? ''), $validEntities, true) ? (string)$m['target_entity'] : 'students';
+            $rawEntity = strtolower(trim((string)($m['target_entity'] ?? '')));
+            $srcTable = strtolower(trim((string)($m['source_table'] ?? '')));
+
+            if (in_array($rawEntity, $validEntities, true)) {
+                $entity = $rawEntity;
+            } elseif (isset($synonymMap[$rawEntity])) {
+                $entity = $synonymMap[$rawEntity];
+            } elseif (str_contains($srcTable, 'classroom') || str_contains($srcTable, 'class_arm')) {
+                $entity = 'class_arms';
+            } elseif (str_contains($srcTable, 'grade') || str_contains($srcTable, 'score') || str_contains($srcTable, 'result')) {
+                $entity = 'assessments';
+            } elseif (str_contains($srcTable, 'payment') || str_contains($srcTable, 'ledger')) {
+                $entity = 'bursary_ledger_entries';
+            } elseif (str_contains($srcTable, 'fee') || str_contains($srcTable, 'tuition')) {
+                $entity = 'fee_structures';
+            } elseif (str_contains($srcTable, 'subject')) {
+                $entity = 'subjects';
+            } elseif (str_contains($srcTable, 'staff') || str_contains($srcTable, 'teacher')) {
+                $entity = 'staff';
+            } else {
+                $entity = 'students';
+            }
+
             $clean[] = [
                 'source_table'   => substr((string)($m['source_table'] ?? 'sheet'), 0, 80),
                 'target_entity'  => $entity,
