@@ -1009,26 +1009,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                     <span>${escapeHtml(providerTitle)}</span>
                                 </span>
                             </div>
-                            <div class="text-subtle-ink font-mono-subtle text-truncate" style="font-size:0.7rem; max-width: 240px;">
-                                ${escapeHtml(schoolName)} · ${escapeHtml(activeSession)} ${escapeHtml(activeTerm)}
+                            <div class="text-subtle-ink font-mono-subtle text-truncate" style="font-size:0.7rem;">
+                                ${escapeHtml(schoolName)} · ${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Segmented Switcher Tabs (Copilot, Past Chats, Audit History Log) -->
-                    <div class="lobey-ai-tabs-nav ${isCollapsed ? 'd-none' : ''}">
-                        <button type="button" class="lobey-ai-tab-btn ${activeView === 'chat' ? 'is-active' : ''}" data-view="chat" data-tooltip="Interactive Copilot&#10;Natural language chat and configurations" data-tooltip-pos="bottom" aria-label="Current Chat Conversation">
-                            <i class="fa-solid fa-comments"></i>
-                            <span>Copilot</span>
-                        </button>
-                        <button type="button" class="lobey-ai-tab-btn ${activeView === 'chats' ? 'is-active' : ''}" data-view="chats" data-tooltip="Saved Chat Threads&#10;${chatSessions.length} available conversations" data-tooltip-pos="bottom" aria-label="View and Enter Past Chats">
-                            <i class="fa-solid fa-clock-rotate-left"></i>
-                            <span>Past Chats (${chatSessions.length})</span>
-                        </button>
-                        <button type="button" class="lobey-ai-tab-btn ${activeView === 'history' ? 'is-active' : ''}" data-view="history" data-tooltip="Audit Log &amp; History&#10;${recentRuns.length} cryptographic records" data-tooltip-pos="bottom" aria-label="Audit Log of Configuration Runs">
-                            <i class="fa-solid fa-list-check"></i>
-                            <span>Audit Log (${recentRuns.length})</span>
-                        </button>
                     </div>
 
                     <div class="text-subtle-ink font-mono-subtle small cursor-pointer ai-header-brand-click ai-header-brand-click-hint ${isCollapsed ? 'd-none d-md-inline' : 'd-none'}">
@@ -1036,19 +1020,23 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     </div>
 
                     <!-- Header Tools -->
-                    <div class="d-flex align-items-center gap-1.5">
+                    <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
                         <!-- Start New Chat Button -->
                         <button type="button" id="ai-new-chat-btn" class="lobey-ai-btn-icon lobey-ai-btn-icon--primary ${isCollapsed ? 'd-none' : ''}" data-tooltip="Start New Chat" data-tooltip-pos="bottom" aria-label="Start New Chat">
                             <i class="fa-solid fa-plus"></i>
                         </button>
 
-                        <!-- Token Balance Pill -->
-                        <button type="button" id="ai-token-balance-btn" class="lobey-ai-token-chip d-none d-lg-inline-flex" data-tooltip="AI Tokens Balance — Click to recharge" data-tooltip-pos="bottom" aria-label="AI Tokens Balance — Click to recharge">
-                            <i class="fa-solid fa-bolt-lightning text-warning"></i>
-                            <span>${isUnlimited ? 'Unlimited' : `${remainingTokens.toLocaleString()} tokens`}</span>
+                        <!-- Saved Conversations Drawer Trigger -->
+                        <button type="button" id="ai-past-chats-btn" class="lobey-ai-btn-icon ${isCollapsed ? 'd-none' : ''}" data-tooltip="Saved Conversations (${chatSessions.length})" data-tooltip-pos="bottom" aria-label="Saved Conversations">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
                         </button>
 
-                        <!-- Header More Options Menu (Collapses secondary actions: Detach, Reset, Balance, Logs) -->
+                        <!-- Audit History Log Drawer Trigger -->
+                        <button type="button" id="ai-history-toggle-btn" class="lobey-ai-btn-icon ${isCollapsed ? 'd-none' : ''}" data-tooltip="Audit Log &amp; Undo (${recentRuns.length})" data-tooltip-pos="bottom" aria-label="Audit Log &amp; Undo">
+                            <i class="fa-solid fa-list-check"></i>
+                        </button>
+
+                        <!-- Header More Options Menu (Collapses secondary actions: Detach, Reset, Balance) -->
                         <button type="button" id="ai-header-more-btn" class="lobey-ai-btn-icon ${isCollapsed ? 'd-none' : ''}" data-tooltip="More Options" data-tooltip-pos="bottom" aria-label="More Options" aria-haspopup="menu" aria-expanded="false">
                             <i class="fa-solid fa-ellipsis-vertical"></i>
                         </button>
@@ -1060,27 +1048,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     </div>
                 </div>
 
-                ${(activeView === 'chat' ? `
-                    <!-- Chat Thread -->
-                    <div class="lobey-ai-chat-thread" id="ai-chat-thread">
-                        <!-- Active Session Banner -->
-                        <div class="lobey-ai-session-banner d-flex justify-content-between align-items-center">
-                            <div class="d-flex align-items-center gap-2 text-truncate font-mono-subtle">
-                                <span class="lobey-ai-pulse-dot" style="background: var(--brand-cyan, #06b6d4);"></span>
-                                <span class="text-white fw-medium text-truncate" style="max-width: 320px;">${escapeHtml(activeSessionObj?.title || 'Current Conversation')}</span>
-                                <span class="text-subtle-ink d-none d-sm-inline" style="font-size:0.68rem;">(${messages.length} msg${messages.length === 1 ? '' : 's'})</span>
-                            </div>
-                            <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
-                                <button type="button" class="lobey-ai-btn-icon ai-switch-to-chats-btn" data-tooltip="View past chats (${chatSessions.length})" data-tooltip-pos="bottom" aria-label="View past chats (${chatSessions.length})">
-                                    <i class="fa-solid fa-clock-rotate-left text-info"></i>
-                                </button>
-                                <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--primary ai-new-chat-inline-btn" data-tooltip="Start new chat" data-tooltip-pos="bottom" aria-label="Start new chat">
-                                    <i class="fa-solid fa-plus"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        ${messages.map((msg) => {
+                <!-- Chat Thread -->
+                <div class="lobey-ai-chat-thread" id="ai-chat-thread">
+                    ${messages.map((msg) => {
                             const isUser = msg.sender === 'user';
                             return `
                                 <div class="lobey-ai-msg ${isUser ? 'lobey-ai-msg--user' : 'lobey-ai-msg--assistant'}">
