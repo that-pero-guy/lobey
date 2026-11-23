@@ -608,7 +608,7 @@ PROMPT;
             $raw = curl_exec($ch);
             $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $curlErr = curl_error($ch);
-            curl_close($ch);
+            // cURL handles auto-close upon destructor/scope exit in PHP 8.0+
 
             if ($raw === false) {
                 $lastError = 'HTTP request failed: ' . $curlErr;

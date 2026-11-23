@@ -17,7 +17,9 @@ import {
     clearFieldError,
     bindPasswordToggles,
     renderPinKeypad,
-    bindPinKeypad
+    bindPinKeypad,
+    renderLongPressButton,
+    bindLongPressButton
 } from './components.js';
 import { renderIcon } from './icons.js';
 
@@ -635,6 +637,8 @@ class DrawerManagerClass {
                 cancelLabel = 'Cancel',
                 confirmLabel = 'Confirm',
                 destructive = true,
+                holdToConfirm = null,
+                durationMs = 1400,
                 onConfirm = null,
                 onCancel = null
             } = {}) {
@@ -656,13 +660,34 @@ class DrawerManagerClass {
                         self._state?.onFooterRestore?.(footerEl);
                     };
 
+                    const isCritical = holdToConfirm === true || (holdToConfirm !== false && (destructive || /delete|uninstall|remove|discard/i.test(`${confirmLabel} ${prompt}`)));
+
+                    let confirmBtnHtml = '';
+                    if (isCritical) {
+                        const rawLabel = confirmLabel.startsWith('Hold to')
+                            ? confirmLabel
+                            : `Hold to ${confirmLabel}`;
+                        confirmBtnHtml = `
+                            <button type="button" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-1" data-inline-confirm data-asanshay-longpress data-duration="${Number(durationMs)}">
+                                <span class="asanshay-long-press-fill" aria-hidden="true"></span>
+                                <span class="asanshay-long-press-content d-inline-flex align-items-center gap-1.5">
+                                    <span class="asanshay-long-press-icon">${renderIcon('trash', { size: 13 })}</span>
+                                    <span class="asanshay-long-press-label" style="font-size:0.75rem;">${escapeHtml(rawLabel)}</span>
+                                    <span class="asanshay-long-press-timer small text-muted-ink" aria-hidden="true" style="font-size:0.68rem;">Hold</span>
+                                </span>
+                            </button>
+                        `;
+                    } else {
+                        confirmBtnHtml = `<button type="button" class="btn btn-primary-minimal btn-sm px-3" data-inline-confirm>${escapeHtml(confirmLabel)}</button>`;
+                    }
+
                     footerEl.classList.remove('d-none');
                     footerEl.innerHTML = `
                         <div class="lobey-inline-confirm w-100" role="alert">
                             <span class="small fw-medium text-white">${escapeHtml(prompt)}</span>
                             <div class="d-flex align-items-center gap-2 flex-shrink-0">
                                 <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-inline-cancel>${escapeHtml(cancelLabel)}</button>
-                                <button type="button" class="btn ${destructive ? 'btn-danger-minimal' : 'btn-primary-minimal'} btn-sm px-3" data-inline-confirm>${escapeHtml(confirmLabel)}</button>
+                                ${confirmBtnHtml}
                             </div>
                         </div>
                     `;
@@ -676,12 +701,21 @@ class DrawerManagerClass {
                         resolve(false);
                     });
 
-                    confirmBtn?.addEventListener('click', async () => {
-                        if (onConfirm) {
-                            await onConfirm(confirmBtn, restoreFooter);
-                        }
-                        resolve(true);
-                    });
+                    if (isCritical && confirmBtn) {
+                        bindLongPressButton(confirmBtn, async () => {
+                            if (onConfirm) {
+                                await onConfirm(confirmBtn, restoreFooter);
+                            }
+                            resolve(true);
+                        });
+                    } else {
+                        confirmBtn?.addEventListener('click', async () => {
+                            if (onConfirm) {
+                                await onConfirm(confirmBtn, restoreFooter);
+                            }
+                            resolve(true);
+                        });
+                    }
 
                     confirmBtn?.focus?.({ preventScroll: true });
                 });
@@ -892,6 +926,8 @@ export function confirmAction({
     confirmLabel = 'Confirm',
     cancelLabel = 'Cancel',
     destructive = false,
+    holdToConfirm = null,
+    durationMs = 1400,
     trigger = null
 } = {}) {
     return new Promise((resolve) => {
@@ -902,6 +938,30 @@ export function confirmAction({
             resolve(val);
         };
 
+        const isCritical = holdToConfirm === true || (holdToConfirm !== false && (destructive || /delete|uninstall|remove|purge|drop|destroy|reset|archive/i.test(`${confirmLabel} ${title}`)));
+
+        let confirmBtnHtml = '';
+        if (isCritical) {
+            const rawLabel = confirmLabel.startsWith('Hold to')
+                ? confirmLabel
+                : (/delete|uninstall|remove|purge|drop|destroy/i.test(`${confirmLabel} ${title}`)
+                    ? `Hold to ${confirmLabel.replace(/^(Confirm|Yes,?\s*)/i, '').trim() || 'Delete'}`
+                    : `Hold to ${confirmLabel}`);
+
+            confirmBtnHtml = `
+                <button type="button" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-1.5" id="modal-confirm-destructive" data-confirm-ok data-asanshay-longpress data-duration="${Number(durationMs)}" autofocus>
+                    <span class="asanshay-long-press-fill" aria-hidden="true"></span>
+                    <span class="asanshay-long-press-content d-inline-flex align-items-center gap-2">
+                        <span class="asanshay-long-press-icon">${renderIcon('trash', { size: 14 })}</span>
+                        <span class="asanshay-long-press-label">${escapeHtml(rawLabel)}</span>
+                        <span class="asanshay-long-press-timer small text-muted-ink" aria-hidden="true">Hold</span>
+                    </span>
+                </button>
+            `;
+        } else {
+            confirmBtnHtml = `<button type="button" class="btn ${destructive ? 'btn-danger-minimal' : 'btn-primary-minimal'} btn-sm px-3" data-confirm-ok autofocus>${escapeHtml(confirmLabel)}</button>`;
+        }
+
         ModalManager.open({
             title,
             size: 'sm',
@@ -909,20 +969,29 @@ export function confirmAction({
             bodyHtml: `
                 <p class="small text-muted-ink mb-0" style="line-height: 1.65;">${escapeHtml(message)}</p>
                 ${detail ? `<div class="surface-inset p-2 px-3 mt-3 font-mono-subtle text-white small">${escapeHtml(detail)}</div>` : ''}
+                ${isCritical ? `<div class="d-flex align-items-center gap-1.5 mt-3 small text-subtle-ink" style="font-size:0.75rem;"><span class="text-danger">${renderIcon('alert-triangle', { size: 13 })}</span><span>Press and hold button for ${(Number(durationMs) / 1000).toFixed(1)}s to permanently execute</span></div>` : ''}
             `,
             footerHtml: `
                 <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-confirm-cancel>${escapeHtml(cancelLabel)}</button>
-                <button type="button" class="btn ${destructive ? 'btn-danger-minimal' : 'btn-primary-minimal'} btn-sm px-3" data-confirm-ok autofocus>${escapeHtml(confirmLabel)}</button>
+                ${confirmBtnHtml}
             `,
             onMount: ({ footerEl, close }) => {
                 footerEl.querySelector('[data-confirm-cancel]')?.addEventListener('click', () => {
                     finish(false);
                     close();
                 });
-                footerEl.querySelector('[data-confirm-ok]')?.addEventListener('click', () => {
-                    finish(true);
-                    close();
-                });
+                const okBtn = footerEl.querySelector('[data-confirm-ok]');
+                if (isCritical && okBtn) {
+                    bindLongPressButton(okBtn, () => {
+                        finish(true);
+                        close();
+                    });
+                } else {
+                    okBtn?.addEventListener('click', () => {
+                        finish(true);
+                        close();
+                    });
+                }
             },
             onClose: () => finish(false)
         });

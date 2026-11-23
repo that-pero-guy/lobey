@@ -147,7 +147,7 @@ export function renderWindowBadge({ label = '', dots = true, pip = false, status
     </span>`;
 }
 
-// 6. LONG PRESS BUTTON
+// 6. LONG PRESS BUTTON & HOLD-TO-DELETE
 export function renderLongPressButton({ id = '', label = 'Confirm', icon = '', durationMs = 1200, variant = 'primary', className = '' } = {}) {
     const variantCls = `asanshay-long-press--${escapeHtml(variant)}`;
     return `<button type="button" class="asanshay-long-press ${variantCls} ${escapeHtml(className)}" id="${escapeHtml(id)}" data-asanshay-longpress data-duration="${Number(durationMs)}">
@@ -160,45 +160,167 @@ export function renderLongPressButton({ id = '', label = 'Confirm', icon = '', d
     </button>`;
 }
 
+export function renderHoldToDeleteButton({ id = '', label = 'Hold to Delete', icon = 'trash', durationMs = 1500, variant = 'danger', className = '' } = {}) {
+    return renderLongPressButton({
+        id,
+        label,
+        icon,
+        durationMs,
+        variant,
+        className: `lobey-hold-to-delete ${className}`.trim()
+    });
+}
+
 export function bindLongPressButton(btnEl, onComplete) {
     if (!btnEl) return () => {};
     let pressTimer = null;
+    let tickerInterval = null;
+    let isCompleted = false;
+    let isHolding = false;
     const duration = Number(btnEl.dataset.duration) || 1200;
     const fillEl = btnEl.querySelector('.asanshay-long-press-fill');
+    const timerEl = btnEl.querySelector('.asanshay-long-press-timer');
+    const originalTimerText = timerEl ? timerEl.textContent : 'Hold';
 
-    const start = () => {
-        btnEl.classList.add('is-pressing');
-        if (fillEl) fillEl.style.transition = `transform ${duration}ms cubic-bezier(0.16, 1, 0.3, 1)`;
-        pressTimer = setTimeout(() => {
-            btnEl.classList.remove('is-pressing');
-            btnEl.classList.add('is-triggered');
-            if (typeof onComplete === 'function') onComplete();
-        }, duration);
-    };
-
-    const cancel = () => {
-        btnEl.classList.remove('is-pressing');
-        if (fillEl) fillEl.style.transition = 'transform 0.18s ease-out';
+    const clearTimers = () => {
         if (pressTimer) {
             clearTimeout(pressTimer);
             pressTimer = null;
         }
+        if (tickerInterval) {
+            clearInterval(tickerInterval);
+            tickerInterval = null;
+        }
     };
 
-    btnEl.addEventListener('mousedown', start);
-    btnEl.addEventListener('touchstart', start, { passive: true });
-    btnEl.addEventListener('mouseup', cancel);
-    btnEl.addEventListener('mouseleave', cancel);
-    btnEl.addEventListener('touchend', cancel);
+    const start = (e) => {
+        if (btnEl.disabled || btnEl.classList.contains('disabled') || isCompleted || isHolding) return;
+        if (e && e.type === 'pointerdown' && e.button !== 0) return;
+        if (e && e.type === 'mousedown' && e.button !== 0) return;
+
+        isHolding = true;
+        btnEl.classList.add('is-pressing');
+        btnEl.setAttribute('aria-pressed', 'true');
+
+        // Tactile micro-haptic for touch/mobile
+        if (navigator?.vibrate) {
+            try { navigator.vibrate(12); } catch { /* noop */ }
+        }
+
+        // Animate fill smoothly across duration
+        if (fillEl) {
+            fillEl.style.transformOrigin = 'left center';
+            fillEl.style.transition = `transform ${duration}ms cubic-bezier(0.1, 0.7, 0.2, 1), width ${duration}ms cubic-bezier(0.1, 0.7, 0.2, 1)`;
+            fillEl.style.width = '100%';
+            fillEl.style.transform = 'scaleX(1)';
+        }
+
+        const startTime = Date.now();
+        tickerInterval = setInterval(() => {
+            if (!isHolding || isCompleted) return;
+            const elapsed = Date.now() - startTime;
+            const remaining = Math.max(0, (duration - elapsed) / 1000);
+            if (timerEl) {
+                timerEl.textContent = `${remaining.toFixed(1)}s`;
+            }
+        }, 50);
+
+        pressTimer = setTimeout(() => {
+            clearTimers();
+            isHolding = false;
+            isCompleted = true;
+            btnEl.classList.remove('is-pressing');
+            btnEl.classList.add('is-completed', 'is-triggered');
+            if (timerEl) timerEl.textContent = 'Done!';
+
+            if (navigator?.vibrate) {
+                try { navigator.vibrate([15, 40, 20]); } catch { /* noop */ }
+            }
+
+            if (typeof onComplete === 'function') {
+                onComplete(btnEl);
+            }
+        }, duration);
+    };
+
+    const cancel = () => {
+        if (!isHolding || isCompleted) return;
+        isHolding = false;
+        clearTimers();
+        btnEl.classList.remove('is-pressing');
+        btnEl.removeAttribute('aria-pressed');
+
+        if (fillEl) {
+            fillEl.style.transition = 'transform 0.18s ease-out, width 0.18s ease-out';
+            fillEl.style.width = '0%';
+            fillEl.style.transform = 'scaleX(0)';
+        }
+        if (timerEl) {
+            timerEl.textContent = originalTimerText;
+        }
+    };
+
+    const onKeyDown = (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+            if (!e.repeat && !isHolding) {
+                e.preventDefault();
+                start(e);
+            }
+        } else if (e.key === 'Escape') {
+            cancel();
+        }
+    };
+
+    const onKeyUp = (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            cancel();
+        }
+    };
+
+    // Pointer events (modern unified mouse/touch)
+    if (typeof window !== 'undefined' && window.PointerEvent) {
+        btnEl.addEventListener('pointerdown', start);
+        btnEl.addEventListener('pointerup', cancel);
+        btnEl.addEventListener('pointercancel', cancel);
+        btnEl.addEventListener('pointerleave', cancel);
+    } else {
+        btnEl.addEventListener('mousedown', start);
+        btnEl.addEventListener('touchstart', start, { passive: true });
+        btnEl.addEventListener('mouseup', cancel);
+        btnEl.addEventListener('mouseleave', cancel);
+        btnEl.addEventListener('touchend', cancel);
+        btnEl.addEventListener('touchcancel', cancel);
+    }
+
+    btnEl.addEventListener('keydown', onKeyDown);
+    btnEl.addEventListener('keyup', onKeyUp);
+    btnEl.addEventListener('contextmenu', (e) => {
+        if (btnEl.classList.contains('is-pressing')) e.preventDefault();
+    });
 
     return () => {
         cancel();
-        btnEl.removeEventListener('mousedown', start);
-        btnEl.removeEventListener('touchstart', start);
-        btnEl.removeEventListener('mouseup', cancel);
-        btnEl.removeEventListener('mouseleave', cancel);
-        btnEl.removeEventListener('touchend', cancel);
+        if (typeof window !== 'undefined' && window.PointerEvent) {
+            btnEl.removeEventListener('pointerdown', start);
+            btnEl.removeEventListener('pointerup', cancel);
+            btnEl.removeEventListener('pointercancel', cancel);
+            btnEl.removeEventListener('pointerleave', cancel);
+        } else {
+            btnEl.removeEventListener('mousedown', start);
+            btnEl.removeEventListener('touchstart', start);
+            btnEl.removeEventListener('mouseup', cancel);
+            btnEl.removeEventListener('mouseleave', cancel);
+            btnEl.removeEventListener('touchend', cancel);
+            btnEl.removeEventListener('touchcancel', cancel);
+        }
+        btnEl.removeEventListener('keydown', onKeyDown);
+        btnEl.removeEventListener('keyup', onKeyUp);
     };
+}
+
+export function bindHoldToDelete(btnEl, onComplete) {
+    return bindLongPressButton(btnEl, onComplete);
 }
 
 // 7. NUMBER INPUT & DRAG SCRUBBER

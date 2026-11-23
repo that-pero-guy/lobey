@@ -8,7 +8,7 @@ import { renderBsCollapse } from '../ui/disclosure.js';
 import { renderIcon } from '../ui/icons.js';
 import { openSlideOver } from '../ui/overlays.js';
 import { renderCredentialsVaultSkeleton } from '../ui/skeletons.js';
-import { toast } from '../ui/notifications.js';
+import { toast, confirmDialog } from '../ui/notifications.js';
 
 const WEIGHT_PRESETS = [
     {
@@ -738,7 +738,14 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
             draw();
             toast.info('Weights balanced', 'Columns proportionally scaled to total 100%.');
         });
-        mountEl.querySelector('#reset-weights-btn')?.addEventListener('click', (e) => {
+        mountEl.querySelector('#reset-weights-btn')?.addEventListener('click', async (e) => {
+            const ok = await confirmDialog({
+                title: 'Reset Assessment Weights?',
+                message: 'Are you sure you want to revert all assessment columns and weights back to the curriculum defaults?',
+                confirmLabel: 'Reset Weights',
+                variant: 'danger'
+            });
+            if (!ok) return;
             saveAcademicPayload(
                 { academic_weights: { reset: true } },
                 e.currentTarget,
@@ -870,7 +877,14 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
             draw();
             toast.info('Bounds snapped', 'Sorted descending and repaired gaps across 0–100%.');
         });
-        mountEl.querySelector('#reset-grading-btn')?.addEventListener('click', (e) => {
+        mountEl.querySelector('#reset-grading-btn')?.addEventListener('click', async (e) => {
+            const ok = await confirmDialog({
+                title: 'Reset Grading Scale?',
+                message: 'Are you sure you want to revert the grading matrix and grade bands back to curriculum defaults?',
+                confirmLabel: 'Reset Grading',
+                variant: 'danger'
+            });
+            if (!ok) return;
             saveAcademicPayload(
                 { grading_matrix: { reset: true } },
                 e.currentTarget,

@@ -74,7 +74,7 @@ function httpRequest(string $method, string $url, array $headers = [], ?array $b
     $raw = curl_exec($ch);
     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $error = curl_error($ch);
-    curl_close($ch);
+    // cURL handles auto-close upon destructor/scope exit in PHP 8.0+
 
     $json = is_string($raw) ? json_decode($raw, true) : null;
     return [

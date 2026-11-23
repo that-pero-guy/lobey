@@ -4,7 +4,8 @@ import {
     escapeHtml,
     setButtonLoading,
     bindPasswordToggles,
-    renderEmptyState
+    renderEmptyState,
+    bindLongPressButton
 } from '../ui/components.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
@@ -816,12 +817,22 @@ export async function renderMarketplaceModule(container, {
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-end gap-2">
-                        <button type="button" id="uninstall-modal-cancel" class="btn btn-ghost-minimal px-3 py-2">Cancel</button>
-                        <button type="button" id="uninstall-modal-confirm" class="btn btn-danger-minimal px-4 py-2 d-inline-flex align-items-center gap-2" data-slug="${escapeHtml(mod.slug)}">
-                            ${renderIcon('trash', { size: 14 })}
-                            <span>Uninstall App</span>
-                        </button>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top border-secondary border-opacity-10">
+                        <div class="small text-subtle-ink d-flex align-items-center gap-1.5" style="font-size:0.75rem;">
+                            <span class="text-danger">${renderIcon('alert-triangle', { size: 13 })}</span>
+                            <span>Hold button to confirm uninstallation</span>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 ms-auto">
+                            <button type="button" id="uninstall-modal-cancel" class="btn btn-ghost-minimal px-3 py-2">Cancel</button>
+                            <button type="button" id="uninstall-modal-confirm" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-2" data-slug="${escapeHtml(mod.slug)}" data-asanshay-longpress data-duration="1500">
+                                <span class="asanshay-long-press-fill" aria-hidden="true"></span>
+                                <span class="asanshay-long-press-content d-inline-flex align-items-center gap-2">
+                                    <span class="asanshay-long-press-icon">${renderIcon('trash', { size: 14 })}</span>
+                                    <span class="asanshay-long-press-label">Hold to Uninstall App</span>
+                                    <span class="asanshay-long-press-timer small text-muted-ink" aria-hidden="true">Hold</span>
+                                </span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1424,52 +1435,54 @@ export async function renderMarketplaceModule(container, {
         qOverlay('#uninstall-modal-backdrop')?.addEventListener('click', (e) => {
             if (e.target.id === 'uninstall-modal-backdrop') closeUninstall();
         });
-        qOverlay('#uninstall-modal-confirm')?.addEventListener('click', async (e) => {
-            const btn = e.currentTarget;
-            const slug = btn.dataset.slug;
-            const mod = catalog.find((m) => m.slug === slug);
-            if (!mod) return;
+        const uninstallConfirmBtn = qOverlay('#uninstall-modal-confirm');
+        if (uninstallConfirmBtn) {
+            bindLongPressButton(uninstallConfirmBtn, async (btn) => {
+                const slug = btn.dataset.slug;
+                const mod = catalog.find((m) => m.slug === slug);
+                if (!mod) return;
 
-            const purgeConfig = Boolean(qOverlay('#uninstall-purge-vault-chk')?.checked);
-            const cascadeChk = qOverlay('#uninstall-cascade-chk');
-            const cascadeDependents = cascadeChk ? Boolean(cascadeChk.checked) : false;
+                const purgeConfig = Boolean(qOverlay('#uninstall-purge-vault-chk')?.checked);
+                const cascadeChk = qOverlay('#uninstall-cascade-chk');
+                const cascadeDependents = cascadeChk ? Boolean(cascadeChk.checked) : false;
 
-            setButtonLoading(btn, true, 'Uninstalling...');
-            try {
-                const res = await fetch('/api/v1/modules/uninstall', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        module_slug: slug,
-                        purge_config: purgeConfig,
-                        cascade_dependents: cascadeDependents
-                    })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Could not uninstall app.');
+                setButtonLoading(btn, true, 'Uninstalling...');
+                try {
+                    const res = await fetch('/api/v1/modules/uninstall', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            module_slug: slug,
+                            purge_config: purgeConfig,
+                            cascade_dependents: cascadeDependents
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Could not uninstall app.');
 
-                catalog = data.modules || data.catalog || catalog;
-                const removedSlugs = data.uninstalled?.uninstalled_slugs || [slug];
-                removedSlugs.forEach((s) => localStorage.removeItem(setupKey(s)));
+                    catalog = data.modules || data.catalog || catalog;
+                    const removedSlugs = data.uninstalled?.uninstalled_slugs || [slug];
+                    removedSlugs.forEach((s) => localStorage.removeItem(setupKey(s)));
 
-                await refreshTenantBootstrap(tenant);
-                if (onModulesChanged) await onModulesChanged(tenant);
+                    await refreshTenantBootstrap(tenant);
+                    if (onModulesChanged) await onModulesChanged(tenant);
 
-                const extraCount = removedSlugs.length - 1;
-                toast.warning(
-                    `${mod.name} uninstalled`,
-                    extraCount > 0
-                        ? `Removed along with ${extraCount} dependent app${extraCount === 1 ? '' : 's'} from all terminals.`
-                        : (purgeConfig ? 'Removed from workspace and vaulted keys cleared.' : 'Removed from workspace; vaulted keys preserved.')
-                );
-                uninstallTargetMod = null;
-                selectedSlug = null;
-                render();
-            } catch (err) {
-                toast.error('Uninstall failed', err.message);
-                setButtonLoading(btn, false);
-            }
-        });
+                    const extraCount = removedSlugs.length - 1;
+                    toast.warning(
+                        `${mod.name} uninstalled`,
+                        extraCount > 0
+                            ? `Removed along with ${extraCount} dependent app${extraCount === 1 ? '' : 's'} from all terminals.`
+                            : (purgeConfig ? 'Removed from workspace and vaulted keys cleared.' : 'Removed from workspace; vaulted keys preserved.')
+                    );
+                    uninstallTargetMod = null;
+                    selectedSlug = null;
+                    render();
+                } catch (err) {
+                    toast.error('Uninstall failed', err.message);
+                    setButtonLoading(btn, false);
+                }
+            });
+        }
 
         // Setup Wizard Modal Event Bindings
         const closeSetupWizard = () => { setupWizardSlug = null; render(); };

@@ -18,7 +18,7 @@ feature/* ──> [PR] ──> develop (Development Environment)
 | :--- | :--- | :--- | :--- |
 | `develop` | **Development / Staging** | Push / Merge to `develop` | `https://dev.lobey.app` or dev staging cluster |
 | `main` | **Production** | Push / Release Tag (`v*`) | `https://lobey.app` (Zero-Downtime Atomic Symlink) |
-| `feature/*` / PRs | **Continuous Integration** | Open PR to `develop`/`main` | Ephemeral CI test runner (PHP 8.2 & 8.3 + MySQL) |
+| `feature/*` / PRs | **Continuous Integration** | Open PR to `develop`/`main` | Ephemeral CI test runner (PHP 8.2 - 8.5 + MySQL) |
 
 ---
 
@@ -28,9 +28,9 @@ All workflows are located in [`.github/workflows/`](.github/workflows/):
 
 ### 1. `ci.yml` — Continuous Integration (Lint, Validate & Test)
 - **Triggers**: Pushes and Pull Requests targeting `main` or `develop`.
-- **PHP Matrix**: Tests under both PHP `8.2` and PHP `8.3`.
-- **Lint Job**: Scans the entire codebase for syntax errors using `php -l` and ensures no `.env` or sensitive assets are committed.
-- **Test Job**: Spins up a clean **MySQL 8.0** service container, applies base schema and sequential phase migrations (`Phase 1` through `Phase 12`), and runs the complete automated test suite (`tests/`).
+- **PHP Matrix**: Tests under PHP versions `8.2`, `8.3`, `8.4`, and `8.5` (snapshot).
+- **Lint Job**: Scans the entire codebase for syntax errors using `php -l` and ensures no `.env` or sensitive assets are committed across PHP 8.2 to 8.5.
+- **Test Job**: Spins up a clean **MySQL 8.0** service container, applies base schema and sequential phase migrations (`Phase 1` through `Phase 12`), and runs the complete automated test suite (`tests/`) across both baseline PHP 8.2 and PHP 8.5.
 
 ### 2. `cd-development.yml` — Continuous Deployment (Development)
 - **Triggers**: Automatically on push/merge to `develop`, or manual dispatch.

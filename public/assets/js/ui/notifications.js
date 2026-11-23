@@ -292,7 +292,9 @@ export function confirmDialog({
     detail = '',
     confirmLabel = 'Confirm',
     cancelLabel = 'Cancel',
-    variant = 'danger' // 'danger' | 'primary'
+    variant = 'danger', // 'danger' | 'primary'
+    holdToConfirm = null,
+    durationMs = 1400
 } = {}) {
     return confirmAction({
         title,
@@ -300,6 +302,8 @@ export function confirmDialog({
         detail,
         confirmLabel,
         cancelLabel,
-        destructive: variant === 'danger'
+        destructive: variant === 'danger',
+        holdToConfirm,
+        durationMs
     });
 }

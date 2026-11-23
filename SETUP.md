@@ -1,6 +1,6 @@
 # Lobey OS — Deployment, Wildcard Subdomains & End-to-End Verification Guide
 
-Zero-build multi-tenant, local-first School Operating System PWA built with **Vanilla PHP 8.2+**, **MySQL 8 / MariaDB**, **Bootstrap 5.3**, **Font Awesome 6**, and **Vanilla ES Modules + Dexie.js**.
+Zero-build multi-tenant, local-first School Operating System PWA built with **Vanilla PHP 8.2 - 8.5+**, **MySQL 8 / MariaDB**, **Bootstrap 5.3**, **Font Awesome 6**, and **Vanilla ES Modules + Dexie.js**.
 
 > **CI/CD & Environments**: Full GitHub Actions pipelines and separate Development/Production setups are documented in [CI_CD_ENVIRONMENTS.md](CI_CD_ENVIRONMENTS.md).
 

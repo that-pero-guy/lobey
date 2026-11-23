@@ -74,7 +74,7 @@ function makeRequest(string $path, string $host, string $method = 'GET', ?array 
 
     $response = curl_exec($ch);
     $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    // cURL handles auto-close upon destructor/scope exit in PHP 8.0+
 
     $json = is_string($response) ? json_decode($response, true) : null;
     return [

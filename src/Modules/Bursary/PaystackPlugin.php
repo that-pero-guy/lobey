@@ -65,7 +65,7 @@ class PaystackPlugin {
         $raw = curl_exec($ch);
         $curlErr = curl_error($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        // cURL handles auto-close upon destructor/scope exit in PHP 8.0+
 
         if ($raw === false) {
             throw new RuntimeException('Unable to reach Paystack API: ' . $curlErr);
@@ -99,7 +99,7 @@ class PaystackPlugin {
         ]);
         $raw = curl_exec($ch);
         $curlErr = curl_error($ch);
-        curl_close($ch);
+        // cURL handles auto-close upon destructor/scope exit in PHP 8.0+
 
         if ($raw === false) {
             throw new RuntimeException('Unable to verify with Paystack API: ' . $curlErr);

@@ -186,7 +186,7 @@ class CompanyPaystackService {
         $raw = curl_exec($ch);
         $curlErr = curl_error($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        // cURL handles auto-close upon destructor/scope exit in PHP 8.0+
 
         $decoded = is_string($raw) ? json_decode($raw, true) : null;
 
@@ -278,7 +278,7 @@ class CompanyPaystackService {
         $raw = curl_exec($ch);
         $curlErr = curl_error($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        // cURL handles auto-close upon destructor/scope exit in PHP 8.0+
 
         $decoded = is_string($raw) ? json_decode($raw, true) : null;
         $tx = $decoded['data'] ?? [];

@@ -1,6 +1,6 @@
 import { db, cacheTenantBootstrap } from '../db.js';
 import { escapeHtml, renderEmptyState, setButtonLoading, renderCollapsibleSection, bindCollapsibleSections } from '../ui/components.js';
-import { toast } from '../ui/notifications.js';
+import { toast, confirmDialog } from '../ui/notifications.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { renderPresenceDot, renderPresenceBadge, formatHeartbeatAgo } from '../ui/presence.js';
@@ -477,6 +477,14 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
 
         container.querySelector('#delete-role-btn')?.addEventListener('click', async (e) => {
             if (!role?.id) return;
+            const ok = await confirmDialog({
+                title: `Delete Role "${role.name}"?`,
+                message: 'Are you sure you want to delete this custom role? Assigned staff members will revert to their base role defaults.',
+                confirmLabel: 'Delete Role',
+                variant: 'danger'
+            });
+            if (!ok) return;
+
             const btn = e.currentTarget;
             setButtonLoading(btn, true, '...');
             try {

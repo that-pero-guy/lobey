@@ -15,7 +15,7 @@ import { cacheTenantBootstrap } from '../db.js';
 import { flushSyncQueue } from '../sync.js';
 import { escapeHtml, setButtonLoading } from '../ui/components.js';
 import { renderIcon } from '../ui/icons.js';
-import { toast } from '../ui/notifications.js';
+import { toast, confirmDialog } from '../ui/notifications.js';
 import { parseUploadedFile, buildFileConfigurationPayload } from './migration-engine.js';
 import { getActiveTerminalOperator } from '../terminal-switcher.js';
 import { renderThinkingOrb } from '../ui/thinking-orb.js';
@@ -641,6 +641,113 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                             setButtonLoading(btn, false);
                         }
                     });
+                });
+            }
+        });
+    }
+
+    function openPastChatsSlideOver() {
+        playTactileCue('click');
+        openSlideOver({
+            title: 'Saved Conversations',
+            subtitle: `${schoolName} · ${chatSessions.length} conversation(s)`,
+            kicker: 'AI ARCHIVE',
+            icon: 'clock-rotate-left',
+            size: 'md',
+            expandable: true,
+            bodyHtml: `
+                <div class="small text-muted-ink mb-3">
+                    All your AI configuration sessions and discussions are preserved. You can resume any conversation or start a new thread.
+                </div>
+                ${chatSessions.length === 0 ? `
+                    <div class="text-center py-5 text-subtle-ink">
+                        <div class="mb-2"><i class="fa-solid fa-comments fa-2x text-muted-ink"></i></div>
+                        <div class="small">No past conversations saved yet.</div>
+                    </div>
+                ` : `
+                    <div class="d-flex flex-column gap-2" id="ai-slide-sessions-list">
+                        ${chatSessions.map((s) => {
+                            const isActive = s.id === activeSessionId;
+                            const msgCount = (s.messages || []).length;
+                            const dateStr = formatSessionDate(s.updated_at);
+                            const lastMsg = (s.messages || []).slice(-1)[0]?.text || 'Empty conversation';
+                            const snippet = lastMsg.replace(/[#*`_]/g, '').trim().slice(0, 110) + (lastMsg.length > 110 ? '...' : '');
+
+                            return `
+                                <div class="surface-inset p-3 rounded-3" style="border: 1px solid ${isActive ? 'rgba(56, 189, 248, 0.45)' : 'rgba(255, 255, 255, 0.08)'}; background: ${isActive ? 'rgba(14, 28, 44, 0.7)' : 'rgba(18, 20, 24, 0.85)'};">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1.5">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <span class="small fw-semibold text-white">${escapeHtml(s.title || 'Conversation')}</span>
+                                            ${isActive ? `
+                                                <span class="lobey-pill text-success" style="font-size:0.65rem;">
+                                                    <span class="lobey-ai-pulse-dot"></span> Active Now
+                                                </span>
+                                            ` : ''}
+                                            ${s.runId ? `
+                                                <span class="lobey-pill text-muted-ink font-mono-subtle" style="font-size:0.65rem;">
+                                                    Run #${escapeHtml(s.runId.slice(0, 8))}
+                                                </span>
+                                            ` : ''}
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1.5 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
+                                            <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
+                                            <span>·</span>
+                                            <span>${escapeHtml(dateStr)}</span>
+                                        </div>
+                                    </div>
+                                    <div class="text-subtle-ink small text-truncate mb-2.5 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
+                                        ${escapeHtml(snippet)}
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary border-opacity-10">
+                                        <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
+                                            ${isActive ? '<span class="text-success fw-medium"><span class="lobey-ai-pulse-dot me-1"></span>Active Thread</span>' : 'Saved Thread'}
+                                        </span>
+                                        <div class="d-flex align-items-center gap-1.5">
+                                            <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-2.5 ai-drawer-load-session-btn d-inline-flex align-items-center gap-1.5" data-session-id="${s.id}" style="font-size:0.75rem;">
+                                                <i class="fa-solid ${isActive ? 'fa-comments' : 'fa-arrow-right-to-bracket'}"></i>
+                                                <span>${isActive ? 'Active' : 'Resume'}</span>
+                                            </button>
+                                            <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--danger ai-drawer-delete-session-btn" data-session-id="${s.id}" data-tooltip="Delete conversation" aria-label="Delete conversation">
+                                                <i class="fa-regular fa-trash-can"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `}
+            `,
+            footerHtml: `
+                <div class="d-flex justify-content-between align-items-center w-100">
+                    <button type="button" class="btn btn-primary-minimal btn-sm py-1.5 px-3 d-inline-flex align-items-center gap-1.5" id="ai-drawer-new-chat-btn">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Start New Chat</span>
+                    </button>
+                    <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>
+                </div>
+            `,
+            onMount: ({ el, close }) => {
+                el.querySelectorAll('.ai-drawer-load-session-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const sessionId = btn.dataset.sessionId;
+                        enterSession(sessionId);
+                        close();
+                    });
+                });
+                el.querySelectorAll('.ai-drawer-delete-session-btn').forEach((btn) => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const sessionId = btn.dataset.sessionId;
+                        deleteSession(sessionId);
+                        close();
+                        openPastChatsSlideOver();
+                    });
+                });
+                el.querySelector('#ai-drawer-new-chat-btn')?.addEventListener('click', () => {
+                    const session = createNewSession();
+                    enterSession(session.id);
+                    close();
                 });
             }
         });
@@ -1406,10 +1513,16 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         // Delete past chat session
         container.querySelectorAll('.ai-delete-session-btn').forEach((btn) => {
-            btn.addEventListener('click', (e) => {
+            btn.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 const sessionId = btn.dataset.sessionId;
-                deleteSession(sessionId);
+                const ok = await confirmDialog({
+                    title: 'Delete Chat Session?',
+                    message: 'Are you sure you want to permanently delete this AI conversation and its staged drafts?',
+                    confirmLabel: 'Delete Chat',
+                    variant: 'danger'
+                });
+                if (ok) deleteSession(sessionId);
             });
         });
 

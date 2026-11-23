@@ -14167,15 +14167,31 @@ body.lobey-table-compact .table.lobey-table td {
     transform: scale(0.985);
 }
 
+.asanshay-long-press.is-pressing {
+    box-shadow: 0 0 14px rgba(255, 255, 255, 0.08);
+}
+
+.asanshay-long-press--danger.is-pressing {
+    box-shadow: 0 0 16px rgba(223, 108, 108, 0.28);
+    border-color: rgba(223, 108, 108, 0.85);
+}
+
+.asanshay-long-press--warning.is-pressing {
+    box-shadow: 0 0 16px rgba(216, 162, 74, 0.28);
+    border-color: rgba(216, 162, 74, 0.85);
+}
+
 .asanshay-long-press-fill {
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
     width: 0%;
+    transform-origin: left center;
+    transform: scaleX(0);
     pointer-events: none;
     transition: width 0.04s linear;
-    opacity: 0.28;
+    opacity: 0.35;
     z-index: 0;
 }
 
@@ -14190,6 +14206,29 @@ body.lobey-table-compact .table.lobey-table td {
 
 .asanshay-long-press--danger:hover {
     border-color: rgba(223, 108, 108, 0.6);
+}
+
+.asanshay-long-press--danger.is-completed {
+    border-color: #DF6C6C !important;
+    background: rgba(223, 108, 108, 0.2) !important;
+    color: #FFFFFF !important;
+}
+
+.lobey-hold-to-delete {
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.lobey-hold-to-delete .asanshay-long-press-timer {
+    background: rgba(223, 108, 108, 0.15);
+    padding: 0.12rem 0.4rem;
+    border-radius: 4px;
+    color: #FCA5A5;
+    font-weight: 600;
+}
+
+.asanshay-long-press.is-pressing .asanshay-long-press-timer {
+    color: #FFFFFF;
 }
 
 .asanshay-long-press--warning .asanshay-long-press-fill {
@@ -15296,10 +15335,7 @@ pre.break-all {
 [class*="col-"],
 .flex-fill,
 .flex-grow-1,
-.row > *,
-.d-flex > *,
-.d-inline-flex > *,
-.d-grid > *,
+.row > [class*="col-"],
 .os-app-shell,
 .os-body-frame,
 .os-viewport,
@@ -15314,13 +15350,25 @@ pre.break-all {
 .lobey-tab-content,
 .appstore-card,
 .lobey-hero-preview,
+.lobey-ai-cockpit,
+.lobey-ai-chat-thread,
 .os-sheet-backdrop > * {
     min-width: 0;
 }
 
+/* Ensure all FontAwesome and SVG icons keep intrinsic dimensions and center alignment */
+i.fa-solid, i.fa-regular, i.fa-light, i.fa-thin, i.fa-duotone, i.fa-brands,
+.fa, .fas, .far, .fal, .fab,
+svg.feather, svg.lucide, .lobey-icon, .icon-wrap {
+    flex-shrink: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    vertical-align: middle;
+}
+
 /* Flex Column Overflow Containment */
 .flex-column > .flex-grow-1,
-.d-flex.flex-column > *,
 .min-h-0 {
     min-height: 0;
 }

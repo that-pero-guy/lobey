@@ -9,7 +9,7 @@ import {
     getLastSyncTime
 } from '../sync.js';
 import { escapeHtml, formatCurrency, renderEmptyState, setButtonLoading, renderCollapsibleSection, bindCollapsibleSections } from '../ui/components.js';
-import { toast } from '../ui/notifications.js';
+import { toast, confirmDialog } from '../ui/notifications.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { bindFileDropzone } from '../ui/drag-drop.js';
@@ -1373,6 +1373,13 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
 
         body.querySelectorAll('.dt-del-outbox').forEach((b) => {
             b.addEventListener('click', async () => {
+                const ok = await confirmDialog({
+                    title: 'Drop Pending Mutation?',
+                    message: 'Are you sure you want to discard this pending offline mutation? This action cannot be undone.',
+                    confirmLabel: 'Drop Mutation',
+                    variant: 'danger'
+                });
+                if (!ok) return;
                 await db.sync_outbox.delete(b.dataset.mid);
                 window.dispatchEvent(new CustomEvent('lobey:outbox-changed'));
                 toast.info('Removed from outbox', 'Pending mutation dropped.');
