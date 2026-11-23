@@ -99,19 +99,9 @@ jobs:
           mkdir -p storage/temp storage/logs backups
           chmod -R 777 storage backups
 
-      - name: Run Sequential MySQL Migrations
+      - name: Run Database Migrations
         run: |
-          echo "Applying base schema and sequential phase migrations..."
-          mysql -h 127.0.0.1 -u root -pci_test_password lobey_os < database/lobey_os_schema.sql
-          for phase in 6 7 8 9 10 11 12; do
-            if [ -f "database/phase${phase}_schema.sql" ]; then
-              echo "Applying Phase ${phase} schema migration..."
-              mysql -h 127.0.0.1 -u root -pci_test_password lobey_os < "database/phase${phase}_schema.sql"
-            fi
-          done
-          echo "Applying baseline school fixtures..."
-          mysql -h 127.0.0.1 -u root -pci_test_password lobey_os < database/ci_baseline_tenants.sql
-          echo "Database schema migrated and baseline tenants provisioned successfully."
+          php database/migrate.php --with-fixtures
 
       - name: Seed Database Relational Datasets
         run: |
