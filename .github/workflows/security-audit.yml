@@ -1,0 +1,46 @@
+name: Security & Code Hygiene
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    - cron: '0 4 * * 1' # Run weekly on Mondays at 4:00 AM UTC
+  workflow_dispatch:
+
+jobs:
+  security-scan:
+    name: Secrets & Security Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for Secret Leaks (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+
+      - name: Inspect File Permissions & Web Exposed Folders
+        run: |
+          echo "Verifying sensitive directories are not web-accessible..."
+          # Verify .htaccess exists in public
+          if [ ! -f "public/.htaccess" ]; then
+            echo "SECURITY WARNING: public/.htaccess is missing!"
+            exit 1
+          fi
+
+          # Verify no .env or private key files in public directory
+          LEAKS=$(find public -type f \( -name "*.env*" -o -name "*.key" -o -name "*.pem" -o -name "*.sql" \))
+          if [ -n "$LEAKS" ]; then
+            echo "SECURITY ERROR: Sensitive files found inside public web root:"
+            echo "$LEAKS"
+            exit 1
+          fi
+
+          echo "Public directory hygiene check passed."

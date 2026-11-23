@@ -1,0 +1,17 @@
+.git
+.github
+.env
+.env.*.local
+/backups/*
+!/backups/.gitkeep
+/storage/temp/*
+!/storage/temp/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/scratch
+scratch_*
+*.sql.gz
+*.json.gz
+.idea
+.vscode
+tests

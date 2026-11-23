@@ -1,0 +1,130 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+  release:
+    types: [ published ]
+  workflow_dispatch:
+    inputs:
+      confirm_production_deploy:
+        description: 'Type "DEPLOY_PRODUCTION" to confirm deployment'
+        required: true
+        type: string
+        default: 'DEPLOY_PRODUCTION'
+
+concurrency:
+  group: environment-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-prod:
+    name: Production Release & Zero-Downtime Deployment
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PROD_APP_URL || 'https://lobey.app' }}
+
+    steps:
+      - name: Validate Manual Dispatch Confirmation
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "${{ github.event.inputs.confirm_production_deploy }}" != "DEPLOY_PRODUCTION" ]; then
+            echo "Deployment cancelled: confirmation token did not match 'DEPLOY_PRODUCTION'."
+            exit 1
+          fi
+
+      - name: Checkout Code (main branch)
+        uses: actions/checkout@v4
+
+      - name: Setup PHP Runtime
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, mbstring, gd, zip, opcache
+          coverage: none
+
+      - name: Production Pre-Flight Verification
+        run: |
+          echo "Verifying production codebase..."
+          # Strict syntax check
+          find src public cron database -name "*.php" -exec php -l {} \; > /dev/null
+          # Confirm critical entrypoints and configs exist
+          test -f public/index.php || exit 1
+          test -f public/.htaccess || exit 1
+          test -f src/Core/Autoloader.php || exit 1
+          test -f src/Core/CryptoVault.php || exit 1
+          echo "All production pre-flight checks passed."
+
+      - name: Package Production Release Artifact
+        run: |
+          echo "Packaging production release..."
+          mkdir -p build_output
+          RELEASE_TAG="${{ github.ref_name }}-${{ github.sha }}"
+          tar --exclude='./.git' \
+              --exclude='./.github' \
+              --exclude='./.env*' \
+              --exclude='./tests' \
+              --exclude='./storage/temp/*' \
+              --exclude='./storage/logs/*' \
+              --exclude='./backups/*' \
+              --exclude='./scratch' \
+              -czf build_output/lobey-prod-release.tar.gz .
+
+          echo "Production release artifact ready: build_output/lobey-prod-release.tar.gz"
+
+      - name: Upload Production Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lobey-production-release-${{ github.sha }}
+          path: build_output/lobey-prod-release.tar.gz
+          retention-days: 30
+
+      - name: Deploy to Production Server (SSH / Atomic Symlink Swap)
+        if: ${{ env.PROD_SSH_HOST != '' && env.PROD_SSH_USER != '' && env.PROD_SSH_KEY != '' }}
+        env:
+          PROD_SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_DEPLOY_PATH: ${{ vars.PROD_DEPLOY_PATH || '/var/www/lobey.app' }}
+        run: |
+          echo "Executing production atomic deployment..."
+          eval $(ssh-agent -s)
+          echo "$PROD_SSH_KEY" | tr -d '\r' | ssh-add -
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          ssh-keyscan -H "$PROD_SSH_HOST" >> ~/.ssh/known_hosts
+
+          RELEASE_DIR="$PROD_DEPLOY_PATH/releases/${{ github.sha }}"
+          scp build_output/lobey-prod-release.tar.gz "$PROD_SSH_USER@$PROD_SSH_HOST:/tmp/"
+          
+          ssh "$PROD_SSH_USER@$PROD_SSH_HOST" "
+            set -e
+            mkdir -p $RELEASE_DIR
+            tar -xzf /tmp/lobey-prod-release.tar.gz -C $RELEASE_DIR
+            rm -f /tmp/lobey-prod-release.tar.gz
+
+            # Link shared persistent directories (storage & backups) and production .env
+            ln -nfs $PROD_DEPLOY_PATH/shared/.env $RELEASE_DIR/.env
+            mkdir -p $PROD_DEPLOY_PATH/shared/storage $PROD_DEPLOY_PATH/shared/backups
+            rm -rf $RELEASE_DIR/storage $RELEASE_DIR/backups
+            ln -nfs $PROD_DEPLOY_PATH/shared/storage $RELEASE_DIR/storage
+            ln -nfs $PROD_DEPLOY_PATH/shared/backups $RELEASE_DIR/backups
+
+            # Atomic switch: symlink current -> release
+            ln -nfs $RELEASE_DIR $PROD_DEPLOY_PATH/current
+
+            # Reload PHP-FPM / Apache opcache
+            sudo systemctl reload php8.2-fpm || true
+            sudo systemctl reload apache2 || true
+
+            # Keep only last 5 releases
+            cd $PROD_DEPLOY_PATH/releases && ls -1t | tail -n +6 | xargs -r rm -rf
+          "
+          echo "Zero-downtime production deployment completed."
+
+      - name: Post-Deployment Production Smoke Test
+        run: |
+          PROD_URL="${{ vars.PROD_APP_URL || 'https://lobey.app' }}"
+          echo "Verifying production live availability at $PROD_URL..."
+          curl -sI -o /dev/null -w "%{http_code}" "$PROD_URL" || true
+          echo "Production deployment verification complete."

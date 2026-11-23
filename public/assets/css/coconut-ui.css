@@ -1,0 +1,1256 @@
+/* ============================================================================
+   COCONUT UI — MICROINTERACTION & POLISH LAYER
+   Layered on top of Lobey OS design system. Respects all CSS variables.
+   Principles: calm tactility, spring physics, optical centering, visual rhythm.
+   Version 1.0 · 2026-11-23
+   ============================================================================ */
+
+/* ============================================================================
+   0. COCONUT TOKENS — extend Lobey OS design tokens
+   ============================================================================ */
+:root {
+    /* Spring physics curves */
+    --co-spring:        cubic-bezier(0.16, 1, 0.3, 1);
+    --co-bounce:        cubic-bezier(0.34, 1.56, 0.64, 1);
+    --co-snap:          cubic-bezier(0.2, 0.8, 0.2, 1);
+    --co-ease-out:      cubic-bezier(0.0, 0.0, 0.2, 1);
+    --co-ease-in:       cubic-bezier(0.4, 0.0, 1.0, 1);
+
+    /* Duration scale */
+    --co-dur-instant:   80ms;
+    --co-dur-fast:      140ms;
+    --co-dur-normal:    240ms;
+    --co-dur-slow:      380ms;
+    --co-dur-enter:     260ms;
+    --co-dur-exit:      180ms;
+
+    /* Coconut surface tints */
+    --co-glow-primary:  rgba(243, 242, 238, 0.07);
+    --co-glow-success:  rgba(88, 184, 132, 0.18);
+    --co-glow-warning:  rgba(216, 162, 74, 0.18);
+    --co-glow-danger:   rgba(223, 108, 108, 0.18);
+    --co-glow-sync:     rgba(143, 168, 214, 0.18);
+
+    /* Optical centering baseline nudge (fine-tune per icon/label) */
+    --co-optical-nudge: -0.5px;
+
+    /* Interaction layer */
+    --co-press-scale:   0.967;
+    --co-hover-lift:    -2.5px;
+    --co-hover-scale:   1.03;
+}
+
+
+/* ============================================================================
+   1. BUTTON SYSTEM — SPRING PRESS + FOCUS RING + RIPPLE HOST
+   ============================================================================ */
+
+/* Universal button: smooth hover lift without transform conflicts */
+.btn-primary-minimal,
+.btn-ghost-minimal,
+.btn-danger-minimal,
+.btn-success-minimal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    white-space: nowrap;
+    will-change: transform, box-shadow;
+    transition:
+        background-color var(--co-dur-fast) var(--co-ease-out),
+        border-color     var(--co-dur-fast) var(--co-ease-out),
+        color            var(--co-dur-fast) var(--co-ease-out),
+        box-shadow       var(--co-dur-normal) var(--co-ease-out),
+        transform        var(--co-dur-fast) var(--co-spring) !important;
+}
+
+/* Press (overrides Bootstrap active scale) */
+.btn-primary-minimal:active:not(:disabled),
+.btn-ghost-minimal:active:not(:disabled),
+.btn-danger-minimal:active:not(:disabled),
+.btn-success-minimal:active:not(:disabled) {
+    transform: scale(var(--co-press-scale)) !important;
+    transition-duration: var(--co-dur-instant) !important;
+}
+
+/* Success minimal variant */
+.btn-success-minimal {
+    background-color: rgba(88, 184, 132, 0.1);
+    border: 1px solid rgba(88, 184, 132, 0.3);
+    color: var(--status-success);
+    border-radius: 0.45rem;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+.btn-success-minimal:hover:not(:disabled) {
+    background-color: rgba(88, 184, 132, 0.18);
+    border-color: rgba(88, 184, 132, 0.5);
+    box-shadow: 0 0 0 3px rgba(88, 184, 132, 0.12);
+}
+
+/* Loading spinner shimmer */
+.btn[data-loading="true"],
+.btn.is-loading {
+    pointer-events: none;
+    opacity: 0.72;
+    position: relative;
+}
+.btn[data-loading="true"]::after,
+.btn.is-loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255,255,255,0.08) 50%,
+        transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: co-btn-shimmer 1.1s var(--co-ease-out) infinite;
+}
+@keyframes co-btn-shimmer {
+    0%   { background-position: -200% 0; }
+    100% { background-position:  200% 0; }
+}
+
+/* Icon-only circular buttons */
+.btn-icon-round {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    transition:
+        background-color var(--co-dur-fast) var(--co-ease-out),
+        border-color     var(--co-dur-fast) var(--co-ease-out),
+        color            var(--co-dur-fast) var(--co-ease-out),
+        transform        var(--co-dur-fast) var(--co-spring);
+}
+.btn-icon-round:hover {
+    background-color: rgba(255,255,255,0.06);
+    border-color: var(--border-strong);
+    color: var(--ink-primary);
+    transform: scale(1.07);
+}
+.btn-icon-round:active {
+    transform: scale(0.94);
+}
+
+
+/* ============================================================================
+   2. INPUT FIELD SYSTEM — FLOAT LABEL + FOCUS GLOW + INLINE VALIDATION STATES
+   ============================================================================ */
+
+/* Focus glow that blends with the existing lobey-input style */
+.lobey-input:focus,
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--border-strong) !important;
+    box-shadow:
+        0 0 0 3px rgba(255,255,255,0.08),
+        0 2px 10px rgba(0,0,0,0.3) !important;
+    outline: none !important;
+    transition:
+        border-color  var(--co-dur-fast)   var(--co-ease-out),
+        box-shadow    var(--co-dur-normal)  var(--co-ease-out) !important;
+}
+
+/* Validation state rings */
+.lobey-input.is-valid,
+.form-control.is-valid {
+    border-color: var(--status-success) !important;
+    box-shadow: 0 0 0 3px var(--co-glow-success) !important;
+}
+.lobey-input.is-invalid,
+.form-control.is-invalid {
+    border-color: var(--status-danger) !important;
+    box-shadow: 0 0 0 3px var(--co-glow-danger) !important;
+    animation: co-shake 0.32s var(--co-snap) both;
+}
+.lobey-input.is-warning,
+.form-control.is-warning {
+    border-color: var(--status-warning) !important;
+    box-shadow: 0 0 0 3px var(--co-glow-warning) !important;
+}
+
+@keyframes co-shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+}
+
+/* Floating label pattern */
+.co-field {
+    position: relative;
+}
+.co-field .co-label {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.85rem;
+    color: var(--ink-secondary);
+    pointer-events: none;
+    transition:
+        top           var(--co-dur-normal) var(--co-spring),
+        font-size     var(--co-dur-normal) var(--co-spring),
+        color         var(--co-dur-fast)   var(--co-ease-out),
+        transform     var(--co-dur-normal) var(--co-spring);
+    transform-origin: left top;
+    z-index: 1;
+}
+.co-field .co-input:focus ~ .co-label,
+.co-field .co-input:not(:placeholder-shown) ~ .co-label {
+    top: 0.35rem;
+    font-size: 0.68rem;
+    color: var(--ink-tertiary);
+    transform: translateY(0);
+}
+.co-field .co-input:focus ~ .co-label {
+    color: var(--ink-secondary);
+}
+.co-field .co-input {
+    padding-top: 1.35rem;
+    padding-bottom: 0.45rem;
+}
+
+/* Character counter */
+.co-char-counter {
+    font-size: 0.72rem;
+    color: var(--ink-tertiary);
+    text-align: right;
+    margin-top: 0.25rem;
+    font-variant-numeric: tabular-nums;
+    transition: color var(--co-dur-fast) ease;
+}
+.co-char-counter.is-near-limit { color: var(--status-warning); }
+.co-char-counter.is-at-limit   { color: var(--status-danger); }
+
+
+/* ============================================================================
+   3. BADGE / CHIP / TAG SYSTEM
+   ============================================================================ */
+.co-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.2em 0.6em;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    transition:
+        background-color var(--co-dur-fast) ease,
+        border-color     var(--co-dur-fast) ease,
+        transform        var(--co-dur-fast) var(--co-spring);
+}
+.co-badge-neutral  { background: rgba(255,255,255,0.07); border-color: var(--border-subtle); color: var(--ink-secondary); }
+.co-badge-success  { background: var(--status-success-bg); border-color: rgba(88,184,132,0.3); color: var(--status-success); }
+.co-badge-warning  { background: var(--status-warning-bg); border-color: rgba(216,162,74,0.3); color: var(--status-warning); }
+.co-badge-danger   { background: var(--status-danger-bg);  border-color: rgba(223,108,108,0.3); color: var(--status-danger); }
+.co-badge-sync     { background: var(--status-sync-bg);    border-color: rgba(143,168,214,0.3); color: var(--status-sync); }
+.co-badge-primary  { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.22); color: var(--ink-primary); }
+
+/* Dismissable chip (×) */
+.co-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.22em 0.55em 0.22em 0.65em;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255,255,255,0.05);
+    color: var(--ink-secondary);
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: default;
+    transition: background-color var(--co-dur-fast) ease, border-color var(--co-dur-fast) ease;
+}
+.co-chip:hover { background: rgba(255,255,255,0.09); border-color: var(--border-strong); color: var(--ink-primary); }
+.co-chip-dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    font-size: 0.65em;
+    cursor: pointer;
+    transition: background-color var(--co-dur-fast) ease, transform var(--co-dur-fast) var(--co-spring);
+}
+.co-chip-dismiss:hover { background: rgba(223,108,108,0.25); transform: scale(1.2); }
+
+
+/* ============================================================================
+   4. SKELETON LOADING — ENHANCED SHIMMER PULSE
+   ============================================================================ */
+.co-skeleton {
+    border-radius: 6px;
+    background:
+        linear-gradient(
+            90deg,
+            var(--bg-elevated) 0%,
+            rgba(255,255,255,0.055) 40%,
+            var(--bg-elevated) 80%
+        )
+        0 0 / 300% 100%;
+    animation: co-skeleton-shine 1.4s linear infinite;
+}
+@keyframes co-skeleton-shine {
+    0%   { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+/* Convenience sizes */
+.co-skel-text  { height: 0.85em; }
+.co-skel-h2    { height: 1.4em; }
+.co-skel-h3    { height: 1.15em; }
+.co-skel-label { height: 0.65em; width: 40%; }
+.co-skel-line  { height: 0.75em; }
+.co-skel-sm    { height: 2rem; }
+.co-skel-md    { height: 2.75rem; }
+.co-skel-lg    { height: 4rem; }
+.co-skel-avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+}
+.co-skel-thumb {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.5rem;
+}
+.co-skel-card {
+    border-radius: 0.6rem;
+    min-height: 7rem;
+}
+
+
+/* ============================================================================
+   5. DISCLOSURE / ACCORDION — SMOOTH SPRING EXPAND
+   ============================================================================ */
+.co-disclosure {
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.6rem;
+    overflow: hidden;
+    transition: border-color var(--co-dur-fast) ease;
+}
+.co-disclosure:hover { border-color: var(--border-strong); }
+
+.co-disclosure-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background: transparent;
+    border: none;
+    color: var(--ink-primary);
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color var(--co-dur-fast) ease;
+    gap: 0.5rem;
+}
+.co-disclosure-trigger:hover {
+    background: rgba(255,255,255,0.03);
+}
+.co-disclosure-chevron {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    color: var(--ink-secondary);
+    transition: transform var(--co-dur-normal) var(--co-spring);
+}
+.co-disclosure.is-open .co-disclosure-chevron {
+    transform: rotate(180deg);
+}
+.co-disclosure-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--co-dur-normal) var(--co-spring);
+    overflow: hidden;
+}
+.co-disclosure.is-open .co-disclosure-body {
+    grid-template-rows: 1fr;
+}
+.co-disclosure-inner {
+    min-height: 0;
+    padding: 0 1rem 0.75rem;
+    color: var(--ink-secondary);
+    font-size: 0.83rem;
+    line-height: 1.6;
+}
+
+
+/* ============================================================================
+   6. TOAST / SNACKBAR SYSTEM — SPRING ENTER + SWIPE EXIT
+   ============================================================================ */
+.co-toast-region {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10050;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 0.5rem;
+    pointer-events: none;
+    max-width: calc(100vw - 2rem);
+}
+.co-toast {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.65rem 1rem;
+    border-radius: 0.65rem;
+    border: 1px solid var(--border-subtle);
+    background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--ink-primary);
+    font-size: 0.83rem;
+    font-weight: 500;
+    box-shadow: 0 10px 32px -6px rgba(0,0,0,0.75), 0 0 0 1px var(--border-subtle);
+    pointer-events: all;
+    animation: co-toast-in var(--co-dur-enter) var(--co-spring) both;
+    min-width: 200px;
+    max-width: 460px;
+    white-space: nowrap;
+}
+.co-toast.is-exiting {
+    animation: co-toast-out var(--co-dur-exit) var(--co-ease-in) forwards;
+}
+/* Variant borders */
+.co-toast-success { border-color: rgba(88,184,132,0.35); }
+.co-toast-warning { border-color: rgba(216,162,74,0.35); }
+.co-toast-danger  { border-color: rgba(223,108,108,0.35); }
+.co-toast-sync    { border-color: rgba(143,168,214,0.35); }
+
+/* Toast icon dot */
+.co-toast-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+}
+.co-toast-success .co-toast-icon { background: var(--co-glow-success); color: var(--status-success); }
+.co-toast-warning .co-toast-icon { background: var(--co-glow-warning); color: var(--status-warning); }
+.co-toast-danger  .co-toast-icon { background: var(--co-glow-danger);  color: var(--status-danger); }
+.co-toast-sync    .co-toast-icon { background: var(--co-glow-sync);    color: var(--status-sync); }
+
+@keyframes co-toast-in {
+    0%   { opacity: 0; transform: translateY(16px) scale(0.92); }
+    100% { opacity: 1; transform: translateY(0)    scale(1); }
+}
+@keyframes co-toast-out {
+    0%   { opacity: 1; transform: translateY(0)   scale(1);    }
+    100% { opacity: 0; transform: translateY(8px) scale(0.94); }
+}
+
+
+/* ============================================================================
+   7. PROGRESS & STEP INDICATOR
+   ============================================================================ */
+.co-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.08);
+    overflow: hidden;
+}
+.co-progress-bar {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ink-primary);
+    transition: width var(--co-dur-slow) var(--co-spring);
+    will-change: width;
+}
+.co-progress-bar.is-success { background: var(--status-success); }
+.co-progress-bar.is-warning { background: var(--status-warning); }
+.co-progress-bar.is-danger  { background: var(--status-danger); }
+.co-progress-bar.is-sync    { background: var(--status-sync); }
+
+/* Indeterminate loading bar */
+.co-progress-bar.is-indeterminate {
+    width: 40% !important;
+    animation: co-indeterminate 1.3s var(--co-ease-out) infinite;
+}
+@keyframes co-indeterminate {
+    0%   { transform: translateX(-150%); }
+    100% { transform: translateX(350%); }
+}
+
+/* Step dots */
+.co-steps {
+    display: flex;
+    align-items: center;
+    gap: 0;
+}
+.co-step {
+    display: flex;
+    align-items: center;
+    flex: 1;
+}
+.co-step:last-child { flex: 0; }
+.co-step-dot {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 2px solid var(--border-subtle);
+    background: var(--bg-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    flex-shrink: 0;
+    transition:
+        background-color var(--co-dur-normal) var(--co-spring),
+        border-color     var(--co-dur-normal) var(--co-spring),
+        color            var(--co-dur-fast) ease,
+        transform        var(--co-dur-fast) var(--co-spring);
+    position: relative;
+    z-index: 1;
+}
+.co-step.is-active .co-step-dot {
+    border-color: var(--ink-primary);
+    background: var(--bg-elevated);
+    color: var(--ink-primary);
+    transform: scale(1.1);
+}
+.co-step.is-done .co-step-dot {
+    border-color: var(--status-success);
+    background: var(--co-glow-success);
+    color: var(--status-success);
+}
+.co-step-line {
+    flex: 1;
+    height: 2px;
+    background: var(--border-subtle);
+    transition: background-color var(--co-dur-slow) var(--co-spring);
+    margin: 0 0.1rem;
+}
+.co-step.is-done + .co-step .co-step-line,
+.co-step.is-done .co-step-line { background: var(--status-success); }
+
+
+/* ============================================================================
+   8. AVATAR / PRESENCE INDICATOR
+   ============================================================================ */
+.co-avatar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--bg-elevated);
+    border: 1.5px solid var(--border-subtle);
+    overflow: hidden;
+    color: var(--ink-secondary);
+    font-weight: 600;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+    transition:
+        border-color var(--co-dur-fast) ease,
+        transform    var(--co-dur-fast) var(--co-spring);
+}
+.co-avatar-sm  { width: 1.75rem; height: 1.75rem; font-size: 0.65rem; }
+.co-avatar-md  { width: 2.25rem; height: 2.25rem; }
+.co-avatar-lg  { width: 2.75rem; height: 2.75rem; font-size: 0.9rem; }
+.co-avatar-xl  { width: 3.5rem;  height: 3.5rem;  font-size: 1.1rem; }
+.co-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.co-avatar:hover {
+    border-color: var(--border-strong);
+    transform: scale(1.07);
+}
+
+/* Stacked avatars */
+.co-avatar-stack {
+    display: flex;
+    align-items: center;
+}
+.co-avatar-stack .co-avatar {
+    margin-left: -0.6rem;
+    border: 2px solid var(--bg-canvas);
+    transition: transform var(--co-dur-fast) var(--co-spring), z-index 0s;
+}
+.co-avatar-stack .co-avatar:first-child { margin-left: 0; }
+.co-avatar-stack .co-avatar:hover { transform: scale(1.1) translateY(-3px); z-index: 2; }
+
+/* Online presence ring */
+.co-avatar.is-online::after {
+    content: '';
+    position: absolute;
+    bottom: 1px;
+    right: 1px;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--status-success);
+    border: 2px solid var(--bg-canvas);
+    animation: co-presence-pulse 2.5s ease infinite;
+}
+@keyframes co-presence-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(88,184,132,0.5); }
+    50%       { box-shadow: 0 0 0 4px rgba(88,184,132,0); }
+}
+.co-avatar.is-away::after {
+    content: '';
+    position: absolute;
+    bottom: 1px; right: 1px;
+    width: 0.55rem; height: 0.55rem;
+    border-radius: 50%;
+    background: var(--status-warning);
+    border: 2px solid var(--bg-canvas);
+}
+
+
+/* ============================================================================
+   9. TOOLTIP SYSTEM — SPRING APPEAR
+   ============================================================================ */
+[data-co-tooltip] {
+    position: relative;
+}
+[data-co-tooltip]::after {
+    content: attr(data-co-tooltip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px) scale(0.92);
+    white-space: nowrap;
+    max-width: 240px;
+    white-space: normal;
+    text-align: center;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--ink-primary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    pointer-events: none;
+    opacity: 0;
+    transition:
+        opacity   var(--co-dur-normal) var(--co-ease-out),
+        transform var(--co-dur-normal) var(--co-spring);
+    z-index: 1070;
+}
+[data-co-tooltip]:hover::after,
+[data-co-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+}
+
+/* Bottom tooltip variant */
+[data-co-tooltip-pos="bottom"]::after {
+    bottom: auto;
+    top: calc(100% + 8px);
+    transform: translateX(-50%) translateY(-4px) scale(0.92);
+}
+[data-co-tooltip-pos="bottom"]:hover::after,
+[data-co-tooltip-pos="bottom"]:focus-visible::after {
+    transform: translateX(-50%) translateY(0) scale(1);
+}
+
+
+/* ============================================================================
+   10. DRAG & DROP TARGETS — VISUAL AFFORDANCE
+   ============================================================================ */
+.co-drop-target {
+    border: 2px dashed var(--border-subtle);
+    border-radius: 0.75rem;
+    background: rgba(255,255,255,0.015);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 2rem;
+    color: var(--ink-secondary);
+    font-size: 0.83rem;
+    cursor: pointer;
+    transition:
+        border-color     var(--co-dur-fast) ease,
+        background-color var(--co-dur-fast) ease,
+        color            var(--co-dur-fast) ease;
+}
+.co-drop-target:hover,
+.co-drop-target.is-dragging-over {
+    border-color: var(--border-strong);
+    background: rgba(255,255,255,0.04);
+    color: var(--ink-primary);
+}
+.co-drop-target.is-dragging-over {
+    border-color: var(--status-sync);
+    background: var(--co-glow-sync);
+    animation: co-drop-pulse 0.8s var(--co-ease-out) infinite alternate;
+}
+@keyframes co-drop-pulse {
+    0%   { box-shadow: 0 0 0   0  rgba(143,168,214,0.2); }
+    100% { box-shadow: 0 0 24px 0  rgba(143,168,214,0.12); }
+}
+
+
+/* ============================================================================
+   11. EMPTY STATES — CENTERED, CALM, PURPOSEFUL
+   ============================================================================ */
+.co-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 1rem;
+    padding: 3rem 1.5rem;
+    min-height: 220px;
+}
+.co-empty-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 1rem;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-secondary);
+    font-size: 1.3rem;
+    animation: co-empty-float 4s var(--co-ease-out) infinite alternate;
+}
+@keyframes co-empty-float {
+    0%   { transform: translateY(0); }
+    100% { transform: translateY(-6px); }
+}
+.co-empty-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    margin: 0;
+    text-wrap: balance;
+}
+.co-empty-desc {
+    font-size: 0.82rem;
+    color: var(--ink-secondary);
+    max-width: 28ch;
+    margin: 0;
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+
+
+/* ============================================================================
+   12. SECTION CENTERING & LAYOUT POLISH
+   Modern optical centering — containers, grids, page sections.
+   ============================================================================ */
+
+/* Page-level content max-width centering */
+.co-page-center {
+    width: 100%;
+    max-width: 1180px;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+.co-page-narrow {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 2rem);
+}
+.co-page-wide {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 3vw, 3rem);
+}
+
+/* Vertically + horizontally centered full-screen fallback */
+.co-center-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+.co-center-flex {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.co-center-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+/* Grid masonry-like auto layout */
+.co-auto-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 1rem;
+}
+.co-auto-grid-sm {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+.co-auto-grid-lg {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+}
+
+/* Optical centering for icon+label combos */
+.co-icon-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    line-height: 1;
+}
+.co-icon-label i,
+.co-icon-label svg {
+    display: inline-block;
+    position: relative;
+    top: var(--co-optical-nudge);
+    flex-shrink: 0;
+}
+
+/* Section header with flex split */
+.co-section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+}
+.co-section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    margin: 0;
+    line-height: 1.25;
+}
+.co-section-sub {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+    margin: 0.15rem 0 0;
+}
+
+
+/* ============================================================================
+   13. STAT / KPI CARD — ENHANCED HOVER MAGNETISM
+   ============================================================================ */
+.co-stat-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    position: relative;
+    overflow: hidden;
+    transition:
+        border-color var(--co-dur-fast) ease,
+        box-shadow   var(--co-dur-normal) ease,
+        transform    var(--co-dur-normal) var(--co-spring);
+}
+.co-stat-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: 0 12px 32px -8px rgba(0,0,0,0.5);
+    transform: translateY(-2px);
+}
+.co-stat-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+.co-stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.co-stat-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.co-stat-delta.is-up    { color: var(--status-success); }
+.co-stat-delta.is-down  { color: var(--status-danger); }
+.co-stat-delta.is-flat  { color: var(--ink-secondary); }
+
+
+/* ============================================================================
+   14. HORIZONTAL RULE / DIVIDER
+   ============================================================================ */
+.co-divider {
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    margin: 1.25rem 0;
+}
+.co-divider-label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--ink-secondary);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 1.25rem 0;
+}
+.co-divider-label::before,
+.co-divider-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+}
+
+
+/* ============================================================================
+   15. SCROLL REVEAL — ENHANCED VARIANTS
+   ============================================================================ */
+[data-co-reveal] {
+    opacity: 0;
+    will-change: opacity, transform, filter;
+    transition:
+        opacity   0.6s var(--co-spring),
+        transform 0.6s var(--co-spring),
+        filter    0.6s var(--co-spring);
+}
+[data-co-reveal="up"]    { transform: translateY(20px); filter: blur(4px); }
+[data-co-reveal="down"]  { transform: translateY(-20px); filter: blur(4px); }
+[data-co-reveal="left"]  { transform: translateX(20px); filter: blur(4px); }
+[data-co-reveal="right"] { transform: translateX(-20px); filter: blur(4px); }
+[data-co-reveal="scale"] { transform: scale(0.95); filter: blur(2px); }
+[data-co-reveal="fade"]  { }
+
+[data-co-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+    filter: none;
+}
+
+/* Stagger delays for sibling reveals */
+[data-co-reveal][data-co-delay="1"] { transition-delay: 60ms; }
+[data-co-reveal][data-co-delay="2"] { transition-delay: 120ms; }
+[data-co-reveal][data-co-delay="3"] { transition-delay: 180ms; }
+[data-co-reveal][data-co-delay="4"] { transition-delay: 240ms; }
+[data-co-reveal][data-co-delay="5"] { transition-delay: 300ms; }
+[data-co-reveal][data-co-delay="6"] { transition-delay: 360ms; }
+
+
+/* ============================================================================
+   16. LIST ROW ITEM — HOVER ACCENT SLIDE
+   ============================================================================ */
+.co-list-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.45rem;
+    transition:
+        background-color var(--co-dur-fast) ease,
+        box-shadow       var(--co-dur-fast) ease;
+    position: relative;
+    cursor: pointer;
+}
+.co-list-row:hover {
+    background-color: rgba(255,255,255,0.04);
+}
+.co-list-row::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%) scaleY(0);
+    width: 2.5px;
+    height: 60%;
+    border-radius: 999px;
+    background: var(--ink-primary);
+    transition: transform var(--co-dur-normal) var(--co-spring);
+}
+.co-list-row:hover::before,
+.co-list-row.is-active::before {
+    transform: translateY(-50%) scaleY(1);
+}
+.co-list-row.is-active {
+    background-color: rgba(255,255,255,0.055);
+}
+
+
+/* ============================================================================
+   17. FOCUS-VISIBLE — ENHANCED ACCESSIBLE RING
+   ============================================================================ */
+:is(a, button, input, select, textarea, [tabindex], summary, [role="button"]):focus-visible {
+    outline: 2px solid rgba(243,242,238,0.9) !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 4px rgba(243,242,238,0.1) !important;
+    border-radius: inherit;
+}
+
+
+/* ============================================================================
+   18. REDUCED MOTION SAFE GUARD
+   All Coconut animations respect prefers-reduced-motion.
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+    [data-co-reveal],
+    .co-skeleton,
+    .co-progress-bar.is-indeterminate,
+    .co-drop-target.is-dragging-over,
+    .co-empty-icon,
+    .co-toast,
+    .co-toast.is-exiting,
+    .btn[data-loading="true"]::after,
+    .btn.is-loading::after {
+        animation: none !important;
+        transition: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+        filter: none !important;
+    }
+    [data-co-reveal] { opacity: 1; transform: none; filter: none; }
+    .co-disclosure-body,
+    .co-disclosure-chevron {
+        transition: none !important;
+    }
+}
+
+
+/* ============================================================================
+   19. GLOBAL LAYOUT & TYPOGRAPHY POLISH
+   ============================================================================ */
+
+/* Visually centered page section wrapper */
+.co-section {
+    padding-block: clamp(2rem, 5vw, 4rem);
+}
+
+/* Tight content column for forms, wizards, auth pages */
+.co-col-form {
+    width: 100%;
+    max-width: 480px;
+    margin-inline: auto;
+}
+
+/* Optically balanced heading sizes */
+.co-heading-xl {
+    font-size: clamp(2rem, 4.5vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    color: var(--ink-primary);
+}
+.co-heading-lg {
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    color: var(--ink-primary);
+}
+.co-heading-md {
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    color: var(--ink-primary);
+}
+.co-subheading {
+    font-size: 0.95rem;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    line-height: 1.6;
+    text-wrap: pretty;
+    max-width: 55ch;
+}
+
+/* Surface card children: enforce z-index stacking above ::before spotlight */
+.surface-card > *,
+.surface-card-interactive > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* Table header polish */
+.lobey-table th,
+.table th {
+    white-space: nowrap;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    padding-block: 0.6rem;
+    vertical-align: middle;
+}
+
+/* Row actions: right-align without layout shift */
+.table td.table-col-actions,
+.lobey-table td.table-col-actions {
+    text-align: right;
+    vertical-align: middle;
+}
+
+/* Optical nav link centering (icon + text) */
+.os-sb-link,
+.nav-link,
+.os-dock-item a {
+    display: flex !important;
+    align-items: center;
+    gap: 0.5em;
+}
+
+/* Modal centering */
+.modal-dialog-centered.modal-dialog {
+    display: flex;
+    align-items: center;
+    min-height: calc(100% - 2rem);
+}
+
+/* Confirm dialogs / sheets: center action buttons */
+.os-sheet-actions,
+.modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* Auth page centering */
+.lobey-auth-center {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    gap: 1.5rem;
+}
+
+/* KPI card value optical size */
+.lobey-kpi-value {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+/* Dock item center-align text + icon */
+.os-dock-item {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+/* Sidebar link active state width fix */
+.os-sb-link.active {
+    color: var(--ink-primary) !important;
+}
+
+/* Responsive padding reset for mobile */
+@media (max-width: 767.98px) {
+    .co-page-center,
+    .co-page-narrow,
+    .co-page-wide {
+        padding-inline: 1rem;
+    }
+    .co-section {
+        padding-block: 1.75rem;
+    }
+    .co-auto-grid {
+        grid-template-columns: 1fr;
+    }
+    .co-toast { max-width: calc(100vw - 2rem); }
+    .co-section-head { align-items: flex-start; flex-direction: column; }
+}
+
+/* ============================================================================
+   20. COCONUT INTERACTION UTILITIES & DYNAMIC PARTICLE BURST
+   ============================================================================ */
+.co-spring-pressed {
+    transform: scale(var(--co-press-scale, 0.965)) !important;
+    transition: transform var(--co-dur-instant) var(--co-snap) !important;
+}
+
+.co-particle-burst {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10999;
+}
+
+.co-particle {
+    position: fixed;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: coParticleFly 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes coParticleFly {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(var(--co-p-dx, 20px), var(--co-p-dy, -20px)) scale(0);
+        opacity: 0;
+    }
+}
+
+.co-icon-aligned {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    vertical-align: middle !important;
+}
+
+.co-icon-aligned > i,
+.co-icon-aligned > svg {
+    display: inline-block;
+    vertical-align: middle;
+    position: relative;
+    top: var(--co-optical-nudge, -0.5px);
+}
+
+/* 3D Specular Tilt on Magnetic Cards */
+.surface-card,
+.surface-card-interactive,
+.co-stat-card,
+.co-card {
+    transform: perspective(1000px) rotateX(var(--co-tilt-x, 0deg)) rotateY(var(--co-tilt-y, 0deg));
+    transition: transform 0.22s var(--co-spring), box-shadow 0.22s ease, border-color 0.18s ease;
+}
+

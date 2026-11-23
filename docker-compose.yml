@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lobey_app_dev
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/var/www/html
+      - /var/www/html/storage
+      - /var/www/html/backups
+    environment:
+      APP_ENV: development
+      APP_DEBUG: "true"
+      APP_BASE_DOMAIN: lobey.local
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: lobey_os_dev
+      DB_USER: root
+      DB_PASS: rootpassword
+      APP_MASTER_KEY: 8f9a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - lobey_dev_network
+
+  db:
+    image: mysql:8.0
+    container_name: lobey_db_dev
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: lobey_os_dev
+    ports:
+      - "3307:3306"
+    volumes:
+      - dev_db_data:/var/lib/mysql
+      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - lobey_dev_network
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: lobey_pma_dev
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      MYSQL_ROOT_PASSWORD: rootpassword
+    depends_on:
+      - db
+    networks:
+      - lobey_dev_network
+
+networks:
+  lobey_dev_network:
+    driver: bridge
+
+volumes:
+  dev_db_data:

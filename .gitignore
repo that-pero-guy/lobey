@@ -1,0 +1,50 @@
+# Environment & Secrets (NEVER COMMIT)
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+*.crt
+*.p12
+
+# Database Dumps & Disaster Recovery Backups (Local/Cron snapshots)
+/backups/
+backups/*
+*.sql.gz
+*.json.gz
+
+# Storage & Temporary Files
+/storage/temp/*
+!/storage/temp/.gitkeep
+/storage/test_temp_*
+/storage/logs/*
+!/storage/logs/.gitkeep
+*.log
+
+# Scratch Benchmarks & Workspace Scripts
+/scratch/
+scratch_*.json
+scratch_*.log
+scratch_*
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE & Editor Configurations
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo
+
+# Dependency Managers & Coverage (if added)
+/vendor/
+/node_modules/
+.phpunit.cache/
+.phpunit.result.cache
+coverage/

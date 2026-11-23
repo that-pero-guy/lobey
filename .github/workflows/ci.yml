@@ -1,0 +1,142 @@
+name: Lobey OS CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    name: Syntax & Code Linting (PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.2', '8.3']
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: pdo, pdo_mysql, mbstring, gd, zip, opcache, json
+          coverage: none
+
+      - name: Validate PHP Syntax (php -l)
+        run: |
+          echo "Scanning all PHP files for syntax errors..."
+          ERRORS=0
+          while IFS= read -r -d '' file; do
+            php -l "$file" || ERRORS=$((ERRORS + 1))
+          done < <(find . -type f -name "*.php" -not -path "./vendor/*" -not -path "./storage/*" -print0)
+
+          if [ $ERRORS -gt 0 ]; then
+            echo "Linting failed with $ERRORS syntax error(s)."
+            exit 1
+          fi
+          echo "All PHP files passed syntax validation cleanly."
+
+      - name: Verify Sensitive Files are Not Tracked
+        run: |
+          if [ -f .env ]; then
+            echo "ERROR: .env file found in tracked repository workspace!"
+            exit 1
+          fi
+          echo ".env is safely excluded."
+
+  test:
+    name: Database Migrations & Automated Test Suite
+    needs: lint
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_test_password
+          MYSQL_DATABASE: lobey_os_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, mbstring, gd, zip, opcache, curl
+          coverage: none
+
+      - name: Setup CI Environment (.env)
+        run: |
+          cat << 'EOF' > .env
+          APP_ENV=testing
+          APP_DEBUG=true
+          APP_BASE_DOMAIN=lobey.local
+          DB_HOST=127.0.0.1
+          DB_PORT=3306
+          DB_NAME=lobey_os_test
+          DB_USER=root
+          DB_PASS=ci_test_password
+          APP_MASTER_KEY=8f9a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a
+          COMPANY_PAYSTACK_PUBLIC_KEY=pk_test_dbc58bae405fafea6fba7bab58020659bfa87557
+          COMPANY_PAYSTACK_SECRET_KEY=sk_test_e56cf4c0603d8bd4f7cefe1b226cfa03b44a3d56
+          AI_PROVIDER=gemini
+          AI_MODEL=gemini-2.5-flash
+          AI_API_KEY=test_dummy_key_for_ci
+          EOF
+
+      - name: Ensure Storage & Backup Directories Exist
+        run: |
+          mkdir -p storage/temp storage/logs backups
+          chmod -R 777 storage backups
+
+      - name: Run Sequential MySQL Migrations
+        run: |
+          echo "Applying base schema and sequential phase migrations..."
+          mysql -h 127.0.0.1 -u root -pci_test_password lobey_os_test < database/lobey_os_schema.sql
+          for phase in 6 7 8 9 10 11 12; do
+            if [ -f "database/phase${phase}_schema.sql" ]; then
+              echo "Applying Phase ${phase} schema migration..."
+              mysql -h 127.0.0.1 -u root -pci_test_password lobey_os_test < "database/phase${phase}_schema.sql"
+            fi
+          done
+          echo "Database schema migrated successfully."
+
+      - name: Execute Automated Test Suites
+        run: |
+          FAILED=0
+          TEST_FILES=(
+            "tests/test_database_seeder.php"
+            "tests/test_single_tenant_compatibility.php"
+            "tests/test_audit_and_tokens.php"
+            "tests/test_academic_sessions_and_terms.php"
+            "tests/test_token_purchase_flow.php"
+            "tests/test_backup_cron_and_exports.php"
+            "tests/test_cms_and_impersonation.php"
+            "tests/test_website_builder_themes.php"
+            "tests/test_engineering_and_hardening_guidelines.php"
+            "tests/test_ai_and_ssl.php"
+          )
+
+          for testfile in "${TEST_FILES[@]}"; do
+            if [ -f "$testfile" ]; then
+              echo "---------------------------------------------------------"
+              echo "Running $testfile..."
+              php "$testfile" || FAILED=$((FAILED + 1))
+            fi
+          done
+
+          if [ $FAILED -gt 0 ]; then
+            echo "CI test suite completed with $FAILED failed test runner(s)."
+            exit 1
+          fi
+          echo "All automated test suites executed successfully."

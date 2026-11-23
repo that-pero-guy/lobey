@@ -1,0 +1,263 @@
+<?php
+declare(strict_types=1);
+
+namespace Lobey\Core;
+
+use Lobey\Database\Phase7Migrator;
+use Lobey\Database\Phase12Migrator;
+use PDO;
+use PDOException;
+use RuntimeException;
+
+/**
+ * Dual-Mode Database-Backed Rate Limiter:
+ * 1. Sliding-Window DB Token Bucket for AI & Migration endpoints (table: rate_limits).
+ * 2. Brute-Force Multi-Attempt Lockout Guard for Authentication & PIN endpoints (table: auth_rate_limits).
+ */
+class RateLimiter {
+    private PDO $pdo;
+
+    public function __construct(PDO $pdo) {
+        $this->pdo = $pdo;
+    }
+
+    public static function clientIp(): string {
+        $candidates = [
+            $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '',
+            $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '',
+            $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+        ];
+        foreach ($candidates as $raw) {
+            if ($raw !== '') {
+                $first = trim(explode(',', $raw)[0]);
+                if (filter_var($first, FILTER_VALIDATE_IP)) {
+                    return $first;
+                }
+            }
+        }
+        return '127.0.0.1';
+    }
+
+    /**
+     * Polymorphic rate limiter check:
+     * - When called as check(string $key, int $max, int $seconds): throws RuntimeException on rate limit exceeded.
+     * - When called as check(string $scope, string $identifier, int $maxAttempts = 5, int $windowSec = 900):
+     *   returns ['blocked' => bool, 'retry_after_sec' => int, 'remaining' => int].
+     */
+    public function check(
+        string $scopeOrKey,
+        string|int $identifierOrMax = 5,
+        int $maxAttemptsOrSeconds = 900,
+        int $windowSec = 900
+    ): mixed {
+        if (is_int($identifierOrMax)) {
+            // Sliding-window limiter on `rate_limits` table
+            $this->enforce($scopeOrKey, $identifierOrMax, $maxAttemptsOrSeconds);
+            return null;
+        }
+
+        // Auth lockout limiter on `auth_rate_limits` table
+        return $this->checkAuthLockout($scopeOrKey, (string)$identifierOrMax, $maxAttemptsOrSeconds, $windowSec);
+    }
+
+    /**
+     * Enforce sliding-window rate limit using `rate_limits` table.
+     * Throws RuntimeException when limit is exceeded; records timestamp on success.
+     */
+    public function enforce(string $key, int $max, int $seconds): void {
+        $key = substr($key, 0, 128);
+        $now = time();
+        $windowStart = $now - $seconds;
+
+        try {
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM rate_limits WHERE `key` = :k AND ts >= :ws");
+            $stmt->execute([':k' => $key, ':ws' => $windowStart]);
+            $count = (int)$stmt->fetchColumn();
+        } catch (PDOException $e) {
+            if ((string)$e->getCode() === '42S02') {
+                Phase12Migrator::ensure($this->pdo);
+                $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM rate_limits WHERE `key` = :k AND ts >= :ws");
+                $stmt->execute([':k' => $key, ':ws' => $windowStart]);
+                $count = (int)$stmt->fetchColumn();
+            } else {
+                throw $e;
+            }
+        }
+
+        if ($count >= $max) {
+            throw new RuntimeException('Rate limit exceeded', 429);
+        }
+
+        try {
+            $ins = $this->pdo->prepare("INSERT INTO rate_limits (`key`, ts) VALUES (:k, :t)");
+            $ins->execute([':k' => $key, ':t' => $now]);
+        } catch (PDOException $e) {
+            if ((string)$e->getCode() === '42S02') {
+                Phase12Migrator::ensure($this->pdo);
+                $ins = $this->pdo->prepare("INSERT INTO rate_limits (`key`, ts) VALUES (:k, :t)");
+                $ins->execute([':k' => $key, ':t' => $now]);
+            }
+        }
+
+        // Periodic probabilistic garbage collection to keep rate_limits table bounded
+        if (random_int(1, 50) === 1) {
+            $this->prune(86400);
+        }
+    }
+
+    /**
+     * Non-throwing sliding-window inspection.
+     * Returns ['allowed' => bool, 'count' => int, 'remaining' => int].
+     */
+    public function checkSlidingWindow(string $key, int $max, int $seconds): array {
+        $key = substr($key, 0, 128);
+        $now = time();
+        $windowStart = $now - $seconds;
+
+        try {
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM rate_limits WHERE `key` = :k AND ts >= :ws");
+            $stmt->execute([':k' => $key, ':ws' => $windowStart]);
+            $count = (int)$stmt->fetchColumn();
+        } catch (PDOException $e) {
+            if ((string)$e->getCode() === '42S02' && Phase12Migrator::ensure($this->pdo)) {
+                $count = 0;
+            } else {
+                $count = 0;
+            }
+        }
+
+        return [
+            'allowed'   => $count < $max,
+            'count'     => $count,
+            'remaining' => max(0, $max - $count),
+        ];
+    }
+
+    /**
+     * Check if an authentication key is currently locked out in `auth_rate_limits`.
+     * Returns ['blocked' => bool, 'retry_after_sec' => int, 'remaining' => int].
+     */
+    public function checkAuthLockout(string $scope, string $identifier, int $maxAttempts = 5, int $windowSec = 900): array {
+        $keyHash = hash('sha256', strtolower($scope . '|' . $identifier));
+        $nowMs = (int)round(microtime(true) * 1000);
+
+        $row = $this->fetchAuthRow($keyHash);
+        if (!$row) {
+            return ['blocked' => false, 'retry_after_sec' => 0, 'remaining' => $maxAttempts];
+        }
+
+        $lockedUntil = (int)$row['locked_until_ms'];
+        if ($lockedUntil > $nowMs) {
+            return [
+                'blocked'         => true,
+                'retry_after_sec' => (int)ceil(($lockedUntil - $nowMs) / 1000),
+                'remaining'       => 0,
+            ];
+        }
+
+        $windowStart = (int)$row['window_start_ms'];
+        if (($nowMs - $windowStart) > ($windowSec * 1000)) {
+            return ['blocked' => false, 'retry_after_sec' => 0, 'remaining' => $maxAttempts];
+        }
+
+        $attempts = (int)$row['attempts'];
+        return [
+            'blocked'         => false,
+            'retry_after_sec' => 0,
+            'remaining'       => max(0, $maxAttempts - $attempts),
+        ];
+    }
+
+    /**
+     * Record a failed auth attempt; applies lockout when attempts reach $maxAttempts.
+     */
+    public function hit(string $scope, string $identifier, int $maxAttempts = 5, int $windowSec = 900, int $lockoutSec = 900): array {
+        $keyHash = hash('sha256', strtolower($scope . '|' . $identifier));
+        $nowMs = (int)round(microtime(true) * 1000);
+        $row = $this->fetchAuthRow($keyHash);
+
+        $attempts = 1;
+        $windowStart = $nowMs;
+        if ($row && ($nowMs - (int)$row['window_start_ms']) <= ($windowSec * 1000)) {
+            $attempts = (int)$row['attempts'] + 1;
+            $windowStart = (int)$row['window_start_ms'];
+        }
+
+        $lockedUntil = $attempts >= $maxAttempts ? ($nowMs + ($lockoutSec * 1000)) : 0;
+
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO auth_rate_limits (key_hash, scope, attempts, window_start_ms, locked_until_ms, updated_at_ms)
+                VALUES (:kh, :sc, :att, :ws, :lu, :now)
+                ON DUPLICATE KEY UPDATE
+                    attempts        = VALUES(attempts),
+                    window_start_ms = VALUES(window_start_ms),
+                    locked_until_ms = VALUES(locked_until_ms),
+                    updated_at_ms   = VALUES(updated_at_ms)
+            ");
+            $stmt->execute([
+                ':kh'  => $keyHash,
+                ':sc'  => $scope,
+                ':att' => $attempts,
+                ':ws'  => $windowStart,
+                ':lu'  => $lockedUntil,
+                ':now' => $nowMs,
+            ]);
+        } catch (PDOException $e) {
+            if ((string)$e->getCode() === '42S02') {
+                Phase7Migrator::ensure($this->pdo);
+            }
+        }
+
+        return [
+            'blocked'         => $lockedUntil > $nowMs,
+            'attempts'        => $attempts,
+            'remaining'       => max(0, $maxAttempts - $attempts),
+            'retry_after_sec' => $lockedUntil > $nowMs ? $lockoutSec : 0,
+        ];
+    }
+
+    public function clear(string $scope, string $identifier): void {
+        $keyHash = hash('sha256', strtolower($scope . '|' . $identifier));
+        try {
+            $stmt = $this->pdo->prepare("DELETE FROM auth_rate_limits WHERE key_hash = :kh");
+            $stmt->execute([':kh' => $keyHash]);
+        } catch (PDOException) {
+            // Safe no-op
+        }
+    }
+
+    public function clearKey(string $key): void {
+        $key = substr($key, 0, 128);
+        try {
+            $stmt = $this->pdo->prepare("DELETE FROM rate_limits WHERE `key` = :k");
+            $stmt->execute([':k' => $key]);
+        } catch (PDOException) {
+            // Safe no-op
+        }
+    }
+
+    public function prune(int $olderThanSeconds = 86400): void {
+        $cutoff = time() - $olderThanSeconds;
+        try {
+            $stmt = $this->pdo->prepare("DELETE FROM rate_limits WHERE ts < :cutoff");
+            $stmt->execute([':cutoff' => $cutoff]);
+        } catch (PDOException) {
+            // Safe no-op
+        }
+    }
+
+    private function fetchAuthRow(string $keyHash): ?array {
+        try {
+            $stmt = $this->pdo->prepare("SELECT * FROM auth_rate_limits WHERE key_hash = :kh LIMIT 1");
+            $stmt->execute([':kh' => $keyHash]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            return $row ?: null;
+        } catch (PDOException $e) {
+            if ((string)$e->getCode() === '42S02' && Phase7Migrator::ensure($this->pdo)) {
+                return null;
+            }
+            return null;
+        }
+    }
+}
