@@ -21,6 +21,9 @@ import {
     renderTextWrap,
     renderWindowBadge,
     renderLongPressButton,
+    renderHoldToDeleteButton,
+    bindLongPressButton,
+    bindHoldToDelete,
     renderNumberInput,
     renderReveal,
     renderReasoningBlock,
@@ -131,7 +134,7 @@ it('renderWindowBadge renders macOS traffic lights and live status pip', () => {
     assert.match(badge, /<span class="asanshay-window-badge-label">ds\.asanshay\.com<\/span>/);
 });
 
-// 6. LONG PRESS BUTTON
+// 6. LONG PRESS BUTTON & HOLD-TO-DELETE
 it('renderLongPressButton outputs hold-to-confirm markup with fill container and timer', () => {
     const btn = renderLongPressButton({
         id: 'confirm-reset',
@@ -147,6 +150,40 @@ it('renderLongPressButton outputs hold-to-confirm markup with fill container and
     assert.match(btn, /<span class="asanshay-long-press-fill" aria-hidden="true"><\/span>/);
     assert.match(btn, /<span class="asanshay-long-press-label">Hold to Reset Defaults<\/span>/);
     assert.match(btn, /<span class="asanshay-long-press-timer small text-muted-ink" aria-hidden="true">Hold<\/span>/);
+});
+
+it('renderHoldToDeleteButton outputs hold-to-delete markup with danger variant and fill container', () => {
+    const btn = renderHoldToDeleteButton({
+        id: 'confirm-delete-action',
+        label: 'Hold to Delete Record',
+        durationMs: 1500
+    });
+    assert.match(btn, /id="confirm-delete-action"/);
+    assert.match(btn, /data-asanshay-longpress/);
+    assert.match(btn, /data-duration="1500"/);
+    assert.match(btn, /asanshay-long-press--danger/);
+    assert.match(btn, /lobey-hold-to-delete/);
+    assert.match(btn, /<span class="asanshay-long-press-fill" aria-hidden="true"><\/span>/);
+    assert.match(btn, /<span class="asanshay-long-press-label">Hold to Delete Record<\/span>/);
+    assert.match(btn, /<span class="asanshay-long-press-timer small text-muted-ink" aria-hidden="true">Hold<\/span>/);
+});
+
+it('marketplace and disclosure enforce hold-to-delete for uninstallation and critical actions', () => {
+    const marketplaceCode = fs.readFileSync(path.join(__dirname, '../public/assets/js/modules/marketplace.js'), 'utf8');
+    const disclosureCode = fs.readFileSync(path.join(__dirname, '../public/assets/js/ui/disclosure.js'), 'utf8');
+    const cssCode = fs.readFileSync(path.join(__dirname, '../public/assets/css/app.css'), 'utf8');
+
+    assert.match(marketplaceCode, /lobey-hold-to-delete/);
+    assert.match(marketplaceCode, /Hold to Uninstall App/);
+    assert.match(marketplaceCode, /bindLongPressButton\(uninstallConfirmBtn/);
+
+    assert.match(disclosureCode, /lobey-hold-to-delete/);
+    assert.match(disclosureCode, /Hold to/);
+    assert.match(disclosureCode, /bindLongPressButton\(okBtn/);
+
+    assert.match(cssCode, /\.lobey-hold-to-delete/);
+    assert.match(cssCode, /\.asanshay-long-press--danger\.is-completed/);
+    assert.match(cssCode, /\.asanshay-long-press--danger\.is-pressing/);
 });
 
 // 7. NUMBER INPUT & DRAG SCRUBBER

@@ -1242,202 +1242,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                             </button>
                         </form>
                     </div>
-                ` : (activeView === 'chats' ? `
-                    <!-- Past Chats Session List View -->
-                    <div class="lobey-ai-history-panel" id="ai-past-chats-panel">
-                        <!-- Header Bar -->
-                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 border-bottom border-secondary border-opacity-10">
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="fw-semibold text-white small"><i class="fa-solid fa-clock-rotate-left text-info me-1.5"></i>Saved Chat Threads</span>
-                                <span class="lobey-pill text-info font-mono-subtle" style="font-size:0.68rem;">${chatSessions.length} Available</span>
-                            </div>
-                            <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--primary ai-new-chat-inline-btn" data-tooltip="Start New Chat" aria-label="Start New Chat">
-                                <i class="fa-solid fa-plus"></i>
-                            </button>
-                        </div>
-
-                        <!-- Sessions List -->
-                        ${chatSessions.length === 0 ? `
-                            <div class="text-center py-5 text-subtle-ink my-auto">
-                                <div class="mb-2"><i class="fa-solid fa-comments fa-2x opacity-40"></i></div>
-                                <div class="small fw-medium text-white mb-1">No past chat threads found</div>
-                                <div class="font-mono-subtle" style="font-size:0.75rem;">All your conversations and configuration runs are automatically preserved here.</div>
-                            </div>
-                        ` : `
-                            <div class="d-flex flex-column gap-2.5">
-                                ${chatSessions.map((s) => {
-                                    const isActive = s.id === activeSessionId;
-                                    const msgCount = (s.messages || []).length;
-                                    const dateStr = formatSessionDate(s.updated_at);
-                                    const lastMsg = (s.messages || []).slice(-1)[0]?.text || 'Empty conversation';
-                                    const snippet = lastMsg.replace(/[#*`_]/g, '').trim().slice(0, 95) + (lastMsg.length > 95 ? '...' : '');
-
-                                    return `
-                                        <div class="lobey-ai-session-card ${isActive ? 'is-active' : ''}">
-                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1.5">
-                                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                    <span class="fw-semibold text-white small">${escapeHtml(s.title || 'Conversation')}</span>
-                                                    ${isActive ? `
-                                                        <span class="lobey-pill text-success" style="font-size:0.65rem;">
-                                                            <span class="lobey-ai-pulse-dot"></span> Active Now
-                                                        </span>
-                                                    ` : ''}
-                                                    ${s.runId ? `
-                                                        <span class="lobey-pill text-muted-ink font-mono-subtle" style="font-size:0.65rem;">
-                                                            Run #${escapeHtml(s.runId.slice(0, 8))}
-                                                        </span>
-                                                    ` : ''}
-                                                </div>
-                                                <div class="d-flex align-items-center gap-1.5 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                                    <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
-                                                    <span>·</span>
-                                                    <span>${escapeHtml(dateStr)}</span>
-                                                </div>
-                                            </div>
-
-                                            <div class="text-subtle-ink small text-truncate mb-2.5 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
-                                                ${escapeHtml(snippet)}
-                                            </div>
-
-                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-1 border-top border-secondary border-opacity-10">
-                                                <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                                    ${isActive ? '<span class="text-success fw-medium"><span class="lobey-ai-pulse-dot me-1"></span>Active Thread</span>' : 'Saved Thread'}
-                                                </span>
-                                                <div class="d-flex align-items-center gap-1.5">
-                                                    <button type="button" class="lobey-ai-btn-icon ${isActive ? 'lobey-ai-btn-icon--primary is-active' : ''} ai-load-session-btn" data-session-id="${s.id}" data-tooltip="${isActive ? 'Continue in Copilot' : 'Enter past chat'}" aria-label="${isActive ? 'Continue in Copilot' : 'Enter past chat'}">
-                                                        <i class="fa-solid ${isActive ? 'fa-comments' : 'fa-arrow-right-to-bracket'} text-info"></i>
-                                                    </button>
-
-                                                    <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--danger ai-delete-session-btn" data-session-id="${s.id}" data-tooltip="Delete conversation" aria-label="Delete conversation">
-                                                        <i class="fa-regular fa-trash-can"></i>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        `}
-                    </div>
-                ` : `
-                    <!-- Detailed History Log View -->
-                    <div class="lobey-ai-history-panel" id="ai-history-panel">
-                        <!-- Filter Bar -->
-                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 border-bottom border-secondary border-opacity-10">
-                            <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                                <span class="text-subtle-ink font-mono-subtle small me-1">Filter:</span>
-                                <button type="button" class="lobey-ai-tab-btn ${historyFilter === 'all' ? 'is-active' : ''} ai-hist-filter-btn" data-filter="all">
-                                    All (${recentRuns.length})
-                                </button>
-                                <button type="button" class="lobey-ai-tab-btn ${historyFilter === 'applied' ? 'is-active' : ''} ai-hist-filter-btn" data-filter="applied">
-                                    Applied (${appliedCount})
-                                </button>
-                                <button type="button" class="lobey-ai-tab-btn ${historyFilter === 'rolled_back' ? 'is-active' : ''} ai-hist-filter-btn" data-filter="rolled_back">
-                                    Rolled Back (${rolledBackCount})
-                                </button>
-                            </div>
-                            <div class="text-subtle-ink font-mono-subtle small d-none d-md-inline" style="font-size:0.7rem;">
-                                Cryptographically logged audit trail
-                            </div>
-                        </div>
-
-                        <!-- Runs List -->
-                        ${filteredRuns.length === 0 ? `
-                            <div class="text-center py-5 text-subtle-ink my-auto">
-                                <div class="mb-2"><i class="fa-solid fa-clock-rotate-left fa-2x opacity-40"></i></div>
-                                <div class="small fw-medium text-white mb-1">No execution logs found</div>
-                                <div class="font-mono-subtle" style="font-size:0.75rem;">Run configuration prompts or apply plans to populate this history log.</div>
-                            </div>
-                        ` : `
-                            <div class="d-flex flex-column gap-2.5">
-                                ${filteredRuns.map((run) => {
-                                    const isRolledBack = run.status === 'rolled_back' || Boolean(run.rolled_back_at);
-                                    const isApplied = run.status === 'applied';
-                                    const actions = Array.isArray(run.applied_actions) && run.applied_actions.length > 0
-                                        ? run.applied_actions
-                                        : (Array.isArray(run.planned_actions) ? run.planned_actions : []);
-                                    const promptText = run.prompt_text || run.prompt || 'Configuration adjustment';
-                                    const isExpanded = expandedRunIds.has(run.id);
-                                    const runDate = run.created_at ? new Date(run.created_at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) : 'Unknown date';
-
-                                    return `
-                                        <div class="lobey-ai-history-card ${isRolledBack ? 'is-rolled-back' : ''}">
-                                            <!-- Top Row: Badge, Status, Model, Operator, Timestamp -->
-                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <span class="font-mono-subtle fw-semibold text-white small">#${escapeHtml(run.id.slice(0, 8))}</span>
-                                                    <span class="lobey-pill ${isRolledBack ? 'text-subtle-ink' : (isApplied ? 'text-success' : 'text-warning')}" style="font-size:0.68rem;">
-                                                        ${isRolledBack ? '<i class="fa-solid fa-rotate-left me-1"></i>Rolled Back' : (isApplied ? '<i class="fa-solid fa-check me-1"></i>Applied' : '<i class="fa-solid fa-clock me-1"></i>Planned')}
-                                                    </span>
-                                                    <span class="lobey-pill text-muted-ink d-none d-md-inline" style="font-size:0.65rem;">
-                                                        ${escapeHtml(run.provider || 'gemini')} · ${escapeHtml(run.model_name || run.model || '2.5 Flash')}
-                                                    </span>
-                                                </div>
-                                                <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                                    <span><i class="fa-regular fa-user me-1 opacity-70"></i>${escapeHtml(run.requested_by_name || 'Admin')}</span>
-                                                    <span>·</span>
-                                                    <span>${escapeHtml(runDate)}</span>
-                                                </div>
-                                            </div>
-
-                                            <!-- Prompt Block -->
-                                            <div class="p-2 rounded bg-black bg-opacity-35 border border-secondary border-opacity-10 mb-2 small text-white font-mono-subtle text-break" style="line-height: 1.45;">
-                                                "${escapeHtml(promptText)}"
-                                            </div>
-
-                                            <!-- Summary of Actions & Accordion -->
-                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                                <button type="button" class="btn btn-ghost-minimal btn-sm p-0 text-muted-ink d-inline-flex align-items-center gap-1.5 ai-toggle-hist-details" data-run-id="${run.id}" data-tooltip="${isExpanded ? 'Collapse changes breakdown' : 'View before / after changes breakdown'}" data-tooltip-pos="top" style="font-size:0.75rem;">
-                                                    <i class="fa-solid ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-info" style="font-size:0.68rem;"></i>
-                                                    <span>${actions.length} action(s) ${isApplied ? 'applied' : 'planned'}</span>
-                                                </button>
-
-                                                <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                                                    ${isApplied && !isRolledBack ? `
-                                                        <button type="button" class="lobey-ai-btn-icon ai-hist-more-menu-btn" data-run-id="${run.id}" data-tooltip="More Actions" data-tooltip-pos="left" aria-label="More Actions" aria-haspopup="menu" aria-expanded="false">
-                                                            <i class="fa-solid fa-ellipsis"></i>
-                                                        </button>
-                                                    ` : `
-                                                        <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--primary ai-enter-past-chat-btn" data-run-id="${run.id}" data-tooltip="Enter and resume this chat" data-tooltip-variant="info" data-tooltip-pos="top" aria-label="Enter past chat">
-                                                            <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                                                        </button>
-                                                        <button type="button" class="lobey-ai-btn-icon ai-reuse-prompt-btn" data-prompt="${escapeHtml(promptText)}" data-tooltip="Load prompt into composer" data-tooltip-variant="primary" data-tooltip-pos="top" aria-label="Reuse prompt in chat">
-                                                            <i class="fa-solid fa-reply"></i>
-                                                        </button>
-                                                    `}
-                                                </div>
-                                            </div>
-
-                                            <!-- Expandable Actions Diff Details -->
-                                            ${actions.length > 0 ? `
-                                                <div class="lobey-ai-hist-details ${isExpanded ? 'is-open' : ''}" id="ai-hist-details-${run.id}">
-                                                    <div class="mt-2.5 pt-2 border-top border-secondary border-opacity-10 d-flex flex-column gap-1.5">
-                                                        ${actions.map((act) => `
-                                                            <div class="lobey-ai-history-action-row">
-                                                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                                                    <strong class="text-white small">${escapeHtml(act.title || act.type || 'Action')}</strong>
-                                                                    <span class="font-mono-subtle text-subtle-ink" style="font-size:0.65rem;">${escapeHtml(act.target_table || act.entity || '')}</span>
-                                                                </div>
-                                                                <div class="lobey-ai-split-diff">
-                                                                    <div class="lobey-ai-diff-col lobey-ai-diff-col--before">
-                                                                        <span class="opacity-75">BEFORE:</span> ${escapeHtml(typeof act.before === 'object' ? JSON.stringify(act.before) : (act.before || 'None'))}
-                                                                    </div>
-                                                                    <div class="lobey-ai-diff-col lobey-ai-diff-col--after">
-                                                                        <span class="opacity-75">AFTER:</span> ${escapeHtml(typeof act.after === 'object' ? JSON.stringify(act.after) : (act.after || 'None'))}
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        `).join('')}
-                                                    </div>
-                                                </div>
-                                            ` : ''}
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        `}
-                    </div>
-                `))}
+                </div>
             </div>
         `;
 
@@ -1446,61 +1251,18 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             ? `<div class="lobey-ai-portal-backdrop" id="ai-portal-backdrop">${cockpitHtml}</div>`
             : cockpitHtml;
 
-        // Tab switcher buttons
-        container.querySelectorAll('.lobey-ai-tab-btn[data-view]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                playTactileCue('click');
-                activeView = btn.dataset.view;
-                draw();
-            });
-        });
+        // Past chats drawer trigger
+        container.querySelector('#ai-past-chats-btn')?.addEventListener('click', openPastChatsSlideOver);
 
-        // Switch to Past Chats shortcut button in session banner
-        container.querySelectorAll('.ai-switch-to-chats-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                playTactileCue('click');
-                activeView = 'chats';
-                draw();
-            });
-        });
+        // History slide-over trigger
+        container.querySelector('#ai-history-toggle-btn')?.addEventListener('click', openHistorySlideOver);
 
-        // Start New Chat button (header + inline)
-        container.querySelectorAll('#ai-new-chat-btn, .ai-new-chat-inline-btn').forEach((btn) => {
+        // Start New Chat button
+        container.querySelectorAll('#ai-new-chat-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 playTactileCue('click');
                 const session = createNewSession();
                 enterSession(session.id);
-            });
-        });
-
-        // Load & Enter past chat session
-        container.querySelectorAll('.ai-load-session-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const sessionId = btn.dataset.sessionId;
-                enterSession(sessionId);
-            });
-        });
-
-        // Delete past chat session
-        container.querySelectorAll('.ai-delete-session-btn').forEach((btn) => {
-            btn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                const sessionId = btn.dataset.sessionId;
-                const ok = await confirmDialog({
-                    title: 'Delete Chat Session?',
-                    message: 'Are you sure you want to permanently delete this AI conversation and its staged drafts?',
-                    confirmLabel: 'Delete Chat',
-                    variant: 'danger'
-                });
-                if (ok) deleteSession(sessionId);
-            });
-        });
-
-        // Enter past run as chat from History Log
-        container.querySelectorAll('.ai-enter-past-chat-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const runId = btn.dataset.runId;
-                enterPastRunAsChat(runId);
             });
         });
 
@@ -1510,9 +1272,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             isCollapsed = !isCollapsed;
             const cockpit = container.querySelector('.lobey-ai-cockpit');
             const collapseBtn = container.querySelector('#ai-toggle-collapse-btn');
-            const navTabs = container.querySelector('.lobey-ai-tabs-nav');
             const dockedHint = container.querySelector('.ai-header-brand-click-hint');
             const newChatBtn = container.querySelector('#ai-new-chat-btn');
+            const pastChatsBtn = container.querySelector('#ai-past-chats-btn');
+            const historyBtn = container.querySelector('#ai-history-toggle-btn');
             const moreBtn = container.querySelector('#ai-header-more-btn');
 
             if (cockpit) {
@@ -1523,9 +1286,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 collapseBtn.setAttribute('aria-label', isCollapsed ? 'Expand Copilot' : 'Collapse Copilot');
                 collapseBtn.innerHTML = `<i class="fa-solid ${isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'}"></i>`;
             }
-            if (navTabs) navTabs.classList.toggle('d-none', isCollapsed);
             if (dockedHint) dockedHint.classList.toggle('d-none', !isCollapsed);
             if (newChatBtn) newChatBtn.classList.toggle('d-none', isCollapsed);
+            if (pastChatsBtn) pastChatsBtn.classList.toggle('d-none', isCollapsed);
+            if (historyBtn) historyBtn.classList.toggle('d-none', isCollapsed);
             if (moreBtn) moreBtn.classList.toggle('d-none', isCollapsed);
         };
         container.querySelector('#ai-toggle-collapse-btn')?.addEventListener('click', toggleCollapse);
@@ -1580,16 +1344,14 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                         label: `Saved Chat Threads (${chatSessions.length})`,
                         icon: 'clock-rotate-left',
                         onSelect: () => {
-                            activeView = 'chats';
-                            draw();
+                            openPastChatsSlideOver();
                         }
                     },
                     {
                         label: `Audit History Log (${recentRuns.length})`,
                         icon: 'list-check',
                         onSelect: () => {
-                            activeView = 'history';
-                            draw();
+                            openHistorySlideOver();
                         }
                     }
                 ]
