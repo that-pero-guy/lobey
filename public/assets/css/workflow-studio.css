@@ -1,18 +1,33 @@
 /* ============================================================================
    LOBEY OS — N8N WORKFLOW APP STUDIO STYLESHEET
-   Zero-build visual canvas, glassmorphic node graph, SVG bezier connections,
-   component palette, live step execution inspector & mini-app runner.
+   Accurate N8N-grade visual canvas, authentic node cards, SVG bezier connections,
+   execution badges, live data inspector & responsive theme adaptation.
+   Respects Lobey OS theme variables (--bg, --surface, --surface-2, --ink,
+   --ink-muted, --ink-faint, --border) as well as --bg-canvas / --ink-primary.
    ============================================================================ */
 
-/* 1. Main Studio Shell & Viewport */
 .workflow-studio-root {
+    --co-dur-fast: 140ms;
+    --co-dur-normal: 240ms;
+    --co-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    --wf-canvas: var(--bg-canvas, var(--bg, #0B0C0E));
+    --wf-surface: var(--bg-surface, var(--surface, #121418));
+    --wf-elevated: var(--bg-elevated, var(--surface-2, #181b22));
+    --wf-ink: var(--ink-primary, var(--ink, #F3F2EE));
+    --wf-ink-muted: var(--ink-secondary, var(--ink-muted, #9296A0));
+    --wf-ink-faint: var(--ink-tertiary, var(--ink-faint, #64748b));
+    --wf-border: var(--border-subtle, var(--border, rgba(255, 255, 255, 0.08)));
+    --wf-border-strong: var(--border-strong, rgba(255, 255, 255, 0.2));
+
     display: flex;
     flex-direction: column;
     height: calc(100vh - 58px);
     overflow: hidden;
-    background: var(--bg-surface-0, #0a0d14);
+    background: var(--wf-canvas);
+    color: var(--wf-ink);
     position: relative;
     user-select: none;
+    font-family: inherit;
 }
 
 /* 2. App Catalog View */
@@ -20,26 +35,29 @@
     height: 100%;
     overflow-y: auto;
     padding: 1.5rem 2rem 3rem;
+    background: var(--wf-canvas);
+    user-select: text;
 }
 
 .wf-kpi-card {
-    background: var(--bg-surface-1, #111622);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--wf-surface);
+    border: 1px solid var(--wf-border);
     border-radius: 12px;
     padding: 1.1rem 1.25rem;
     position: relative;
     overflow: hidden;
-    transition: transform var(--co-dur-normal) var(--co-spring), border-color var(--co-dur-fast);
+    transition: transform var(--co-dur-normal) var(--co-spring),
+                border-color var(--co-dur-fast) ease;
 }
 
 .wf-kpi-card:hover {
     transform: translateY(-2px);
-    border-color: rgba(255, 255, 255, 0.16);
+    border-color: var(--wf-border-strong);
 }
 
 .wf-app-card {
-    background: var(--bg-surface-1, #111622);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--wf-surface);
+    border: 1px solid var(--wf-border);
     border-radius: 14px;
     padding: 1.25rem;
     display: flex;
@@ -47,13 +65,15 @@
     justify-content: space-between;
     height: 100%;
     position: relative;
-    transition: all var(--co-dur-normal) var(--co-spring);
+    transition: transform var(--co-dur-normal) var(--co-spring),
+                border-color var(--co-dur-fast) ease,
+                box-shadow var(--co-dur-normal) var(--co-spring);
 }
 
 .wf-app-card:hover {
     transform: translateY(-3px);
-    border-color: rgba(99, 102, 241, 0.4);
-    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(99, 102, 241, 0.25);
+    border-color: rgba(99, 102, 241, 0.5);
+    box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(99, 102, 241, 0.3);
 }
 
 .wf-app-icon-badge {
@@ -65,18 +85,18 @@
     justify-content: center;
     font-size: 1.25rem;
     flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
-/* 3. Canvas Workspace (N8N Style) */
+/* 3. Real N8N Canvas Workspace */
 .wf-canvas-container {
     flex: 1;
     position: relative;
     overflow: hidden;
     cursor: grab;
-    background-color: #0c0f17;
-    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
-    background-size: 24px 24px;
+    background-color: var(--wf-canvas);
+    background-image: radial-gradient(circle, var(--wf-border) 1.25px, transparent 1.25px);
+    background-size: 22px 22px;
 }
 
 .wf-canvas-container.panning {
@@ -105,8 +125,8 @@
 
 .wf-wire-path {
     fill: none;
-    stroke: rgba(148, 163, 184, 0.4);
-    stroke-width: 2.5px;
+    stroke: var(--wf-ink-faint);
+    stroke-width: 2.75px;
     pointer-events: stroke;
     cursor: pointer;
     transition: stroke 0.15s ease, stroke-width 0.15s ease;
@@ -114,7 +134,7 @@
 
 .wf-wire-path:hover {
     stroke: #38bdf8;
-    stroke-width: 4px;
+    stroke-width: 4.5px;
 }
 
 .wf-wire-path.wire-active {
@@ -132,9 +152,9 @@
 }
 
 .wf-wire-path.wire-dragging {
-    stroke: #6366f1;
+    stroke: #ff6d5a;
     stroke-width: 3px;
-    stroke-dasharray: 4 4;
+    stroke-dasharray: 5 4;
     animation: wfWireFlow 0.5s linear infinite;
 }
 
@@ -143,10 +163,10 @@
     to { stroke-dashoffset: 0; }
 }
 
-/* 4. Canvas Floating Chrome & Toolbars */
+/* 4. Canvas Floating Chrome (Authentic N8N Topbar) */
 .wf-canvas-topbar {
     position: absolute;
-    top: 1rem;
+    top: 0.85rem;
     left: 1rem;
     right: 1rem;
     z-index: 10;
@@ -161,13 +181,13 @@
 }
 
 .wf-glass-pill {
-    background: rgba(17, 22, 34, 0.82);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--wf-surface) 88%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--wf-border);
     border-radius: 9999px;
-    padding: 0.35rem 0.75rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    padding: 0.35rem 0.85rem;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
 .wf-canvas-nav-controls {
@@ -178,12 +198,12 @@
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    background: rgba(17, 22, 34, 0.85);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--wf-surface) 90%, transparent);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--wf-border);
     border-radius: 10px;
     padding: 0.35rem;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .wf-canvas-btn {
@@ -192,49 +212,47 @@
     border-radius: 6px;
     border: none;
     background: transparent;
-    color: #e2e8f0;
+    color: var(--wf-ink-muted);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     font-size: 0.85rem;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .wf-canvas-btn:hover {
     background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    color: var(--wf-ink);
 }
 
-/* 5. N8N Node Cards */
+/* 5. Real N8N Node Cards */
 .wf-node-card {
     position: absolute;
-    width: 250px;
-    background: rgba(18, 24, 38, 0.92);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    width: 270px;
+    background: var(--wf-surface);
+    border: 1.5px solid var(--wf-border);
     border-radius: 12px;
-    box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
     z-index: 2;
     cursor: default;
-    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
     user-select: none;
 }
 
 .wf-node-card:hover {
-    border-color: rgba(255, 255, 255, 0.22);
-    box-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    border-color: var(--wf-border-strong);
+    box-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.75), 0 0 0 1.5px rgba(255, 255, 255, 0.12);
 }
 
 .wf-node-card.selected {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 2px #6366f1, 0 16px 40px -4px rgba(99, 102, 241, 0.3);
+    border-color: #ff6d5a;
+    box-shadow: 0 0 0 2px #ff6d5a, 0 18px 44px -4px rgba(255, 109, 90, 0.35);
 }
 
 .wf-node-card.node-running {
     border-color: #f59e0b;
-    box-shadow: 0 0 0 2px #f59e0b, 0 0 24px rgba(245, 158, 11, 0.4);
+    box-shadow: 0 0 0 2.5px #f59e0b, 0 0 28px rgba(245, 158, 11, 0.45);
     animation: wfNodePulse 1s infinite alternate;
 }
 
@@ -245,7 +263,7 @@
 
 .wf-node-card.node-error {
     border-color: #ef4444;
-    box-shadow: 0 0 0 1.5px #ef4444, 0 0 20px rgba(239, 68, 68, 0.35);
+    box-shadow: 0 0 0 2px #ef4444, 0 0 24px rgba(239, 68, 68, 0.4);
 }
 
 @keyframes wfNodePulse {
@@ -257,72 +275,88 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.65rem 0.85rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--wf-border);
     cursor: move;
     border-top-left-radius: 11px;
     border-top-right-radius: 11px;
+    background: color-mix(in srgb, var(--wf-surface) 96%, var(--wf-canvas));
 }
 
 .wf-node-icon {
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
     color: #fff;
     flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .wf-node-title {
-    font-size: 0.82rem;
+    font-size: 0.85rem;
     font-weight: 600;
-    color: #f1f5f9;
+    color: var(--wf-ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-left: 0.5rem;
+    margin-left: 0.65rem;
     flex: 1;
 }
 
 .wf-node-body {
-    padding: 0.65rem 0.85rem;
-    font-size: 0.72rem;
-    color: #94a3b8;
-    line-height: 1.4;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.74rem;
+    color: var(--wf-ink-muted);
+    line-height: 1.45;
     word-break: break-word;
+    background: var(--wf-surface);
+    border-bottom-left-radius: 11px;
+    border-bottom-right-radius: 11px;
 }
 
-.wf-node-status-badge {
+/* Iconic N8N Execution Badge */
+.wf-node-exec-badge {
     position: absolute;
-    top: -9px;
-    right: -9px;
+    top: -12px;
+    right: 12px;
     border-radius: 9999px;
-    padding: 0.15rem 0.45rem;
-    font-size: 0.65rem;
-    font-weight: 700;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.68rem;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    font-weight: 600;
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    z-index: 3;
+    gap: 0.35rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    z-index: 5;
+    animation: wfBadgePop 0.25s var(--co-spring);
 }
 
-.wf-status-badge-success {
-    background: #10b981;
-    color: #fff;
+@keyframes wfBadgePop {
+    0% { transform: scale(0.6); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
 }
 
-.wf-status-badge-error {
-    background: #ef4444;
-    color: #fff;
+.wf-node-exec-badge.is-success {
+    background: #064e3b;
+    border: 1px solid #10b981;
+    color: #34d399;
 }
 
-.wf-status-badge-running {
-    background: #f59e0b;
-    color: #000;
+.wf-node-exec-badge.is-error {
+    background: #7f1d1d;
+    border: 1px solid #ef4444;
+    color: #f87171;
+}
+
+.wf-node-exec-badge.is-running {
+    background: #78350f;
+    border: 1px solid #f59e0b;
+    color: #fcd34d;
 }
 
 /* 6. Ports (Inputs & Outputs) */
@@ -331,18 +365,18 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #1e293b;
-    border: 2px solid #94a3b8;
+    background: var(--wf-surface);
+    border: 2px solid var(--wf-border-strong);
     cursor: crosshair;
     z-index: 4;
-    transition: all 0.15s ease;
+    transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .wf-port:hover {
-    background: #6366f1;
+    background: #ff6d5a;
     border-color: #fff;
-    transform: scale(1.35);
-    box-shadow: 0 0 10px rgba(99, 102, 241, 0.8);
+    transform: scale(1.4);
+    box-shadow: 0 0 12px rgba(255, 109, 90, 0.8);
 }
 
 .wf-port.input-port {
@@ -352,7 +386,7 @@
 }
 
 .wf-port.input-port:hover {
-    transform: translateY(-50%) scale(1.35);
+    transform: translateY(-50%) scale(1.4);
 }
 
 .wf-port.output-port {
@@ -362,109 +396,138 @@
 }
 
 .wf-port.output-port:hover {
-    transform: translateY(-50%) scale(1.35);
+    transform: translateY(-50%) scale(1.4);
 }
 
 .wf-port.port-true {
-    top: 35%;
+    top: 36%;
     border-color: #10b981;
 }
 
 .wf-port.port-false {
-    top: 65%;
+    top: 66%;
     border-color: #f59e0b;
 }
 
 .wf-port-label {
     position: absolute;
-    right: 14px;
-    font-size: 0.62rem;
+    right: 15px;
+    font-size: 0.65rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     pointer-events: none;
 }
 
 .wf-label-true {
-    top: calc(35% - 7px);
+    top: calc(36% - 8px);
     color: #10b981;
 }
 
 .wf-label-false {
-    top: calc(65% - 7px);
+    top: calc(66% - 8px);
     color: #f59e0b;
+}
+
+/* N8N Quick Connector '+' button on hover */
+.wf-quick-add-btn {
+    position: absolute;
+    right: -28px;
+    top: 50%;
+    transform: translateY(-50%) scale(0);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ff6d5a;
+    color: #fff;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(255, 109, 90, 0.5);
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 5;
+}
+
+.wf-node-card:hover .wf-quick-add-btn {
+    transform: translateY(-50%) scale(1);
 }
 
 /* 7. Component Palette Drawer */
 .wf-palette-category {
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #64748b;
-    margin-top: 1rem;
-    margin-bottom: 0.4rem;
+    color: var(--wf-ink-muted);
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
 }
 
 .wf-palette-item {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.65rem 0.85rem;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    gap: 0.85rem;
+    padding: 0.75rem 0.95rem;
+    background: var(--wf-surface);
+    border: 1px solid var(--wf-border);
     border-radius: 10px;
     cursor: pointer;
-    transition: all 0.15s ease;
-    margin-bottom: 0.4rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    margin-bottom: 0.45rem;
 }
 
 .wf-palette-item:hover {
-    background: rgba(99, 102, 241, 0.12);
-    border-color: rgba(99, 102, 241, 0.35);
-    transform: translateX(3px);
+    background: color-mix(in srgb, var(--wf-elevated) 90%, #ff6d5a 10%);
+    border-color: rgba(255, 109, 90, 0.4);
+    transform: translateX(4px);
 }
 
 /* 8. Code & JSON Inspection Trees */
 .wf-json-viewer {
-    background: #090c13;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--wf-canvas);
+    border: 1px solid var(--wf-border);
     border-radius: 8px;
-    padding: 0.85rem;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
-    color: #a5f3fc;
+    padding: 0.95rem;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    font-size: 0.76rem;
+    color: #67e8f9;
     overflow-x: auto;
-    max-height: 280px;
+    max-height: 290px;
     line-height: 1.5;
+    user-select: text;
 }
 
 .wf-var-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.2rem 0.5rem;
-    background: rgba(99, 102, 241, 0.15);
-    border: 1px solid rgba(99, 102, 241, 0.3);
+    padding: 0.22rem 0.55rem;
+    background: rgba(255, 109, 90, 0.14);
+    border: 1px solid rgba(255, 109, 90, 0.35);
     border-radius: 6px;
-    color: #c7d2fe;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.68rem;
+    color: #fca5a5;
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    font-size: 0.7rem;
     cursor: pointer;
-    transition: all 0.12s ease;
+    transition: background-color 0.12s ease, color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 .wf-var-chip:hover {
-    background: #6366f1;
+    background: #ff6d5a;
     color: #fff;
     transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(255, 109, 90, 0.4);
 }
 
 /* 9. Execution Trace Overlay */
 .wf-execution-timeline {
-    border-left: 2px solid rgba(255, 255, 255, 0.1);
+    border-left: 2px solid var(--wf-border);
     margin-left: 0.75rem;
     padding-left: 1rem;
+    user-select: text;
 }
 
 .wf-exec-step {
@@ -479,9 +542,18 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #64748b;
+    background: var(--wf-ink-faint);
 }
 
 .wf-exec-step-dot.success { background: #10b981; box-shadow: 0 0 8px #10b981; }
 .wf-exec-step-dot.error { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
 .wf-exec-step-dot.running { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+
+@media (prefers-reduced-motion: reduce) {
+    .workflow-studio-root *,
+    .workflow-studio-root *::before,
+    .workflow-studio-root *::after {
+        transition-duration: 0ms !important;
+        animation-duration: 0ms !important;
+    }
+}

@@ -1022,16 +1022,17 @@ class SuperadminService {
             $id = PermissionGuard::uuidv4();
             $stmt = $this->pdo->prepare("
                 INSERT INTO platform_changelogs (id, version_tag, release_date_ms, title, features_json, is_published, created_at, updated_at)
-                VALUES (:id, :ver, :rel, :title, :feat, :pub, :now, :now)
+                VALUES (:id, :ver, :rel, :title, :feat, :pub, :created_at, :updated_at)
             ");
             $stmt->execute([
-                ':id'    => $id,
-                ':ver'   => $versionTag,
-                ':rel'   => $releaseDateMs,
-                ':title' => $title,
-                ':feat'  => $featJson,
-                ':pub'   => $isPublished,
-                ':now'   => $now,
+                ':id'         => $id,
+                ':ver'        => $versionTag,
+                ':rel'        => $releaseDateMs,
+                ':title'      => $title,
+                ':feat'       => $featJson,
+                ':pub'        => $isPublished,
+                ':created_at' => $now,
+                ':updated_at' => $now,
             ]);
         }
 
@@ -1587,7 +1588,7 @@ class SuperadminService {
                     nodes_json, edges_json, settings_json, created_by, created_at, updated_at
                 ) VALUES (
                     :id, :name, :slug, :description, :category, :icon, :color, :status,
-                    :nodes, :edges, :settings, :creator, :now, :now
+                    :nodes, :edges, :settings, :creator, :created_at, :updated_at
                 )
             ");
             $stmt->execute([
@@ -1603,7 +1604,8 @@ class SuperadminService {
                 ':edges' => $edgesJson,
                 ':settings' => $settingsJson,
                 ':creator' => $admin['email'] ?? 'superadmin',
-                ':now' => $now
+                ':created_at' => $now,
+                ':updated_at' => $now
             ]);
 
             $this->logAudit($admin, 'workflow_app_created', 'workflow_app', $id, "Created app: {$name} ({$slug})");

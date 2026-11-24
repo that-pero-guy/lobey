@@ -473,6 +473,10 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                         <button type="button" id="wf-canvas-settings-btn" class="wf-canvas-btn" data-tooltip="App Settings" data-tooltip-pos="bottom">
                             ${renderIcon('sliders', { size: 14 })}
                         </button>
+                        <div class="form-check form-switch m-0 d-flex align-items-center gap-1.5 ms-1">
+                            <input class="form-check-input" type="checkbox" id="wf-canvas-active-switch" ${isActive ? 'checked' : ''} style="cursor:pointer;">
+                            <label class="form-check-label small font-mono-subtle" for="wf-canvas-active-switch" style="cursor:pointer; color: ${isActive ? '#10b981' : 'var(--ink-secondary)'}; font-size: 0.72rem;">${isActive ? 'Active' : 'Draft'}</label>
+                        </div>
                         ${isDirty ? `<span class="badge bg-warning text-dark font-mono-subtle" style="font-size:0.65rem;">Unsaved</span>` : ''}
                     </div>
 
@@ -504,10 +508,10 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                             ${renderIcon('clock', { size: 15 })}
                         </button>
 
-                        <button type="button" id="wf-execute-btn" class="btn btn-primary-minimal btn-sm px-3.5 d-flex align-items-center gap-1.5 shadow-sm" style="background:#10b981;border-color:#10b981;color:#fff;">
-                            ${renderIcon('play', { size: 14 })}
-                            <span class="fw-semibold">Execute Workflow</span>
-                            <span class="sys-nav-kbd d-none d-xl-inline ms-1" style="font-size:0.65rem;background:rgba(0,0,0,0.3);">Ctrl ↵</span>
+                        <button type="button" id="wf-execute-btn" class="btn btn-sm px-3.5 d-flex align-items-center gap-1.5 shadow-sm text-white border-0" style="background:#ff6d5a;font-weight:600;border-radius:8px;">
+                            ${renderIcon('play', { size: 13 })}
+                            <span>Test workflow</span>
+                            <span class="sys-nav-kbd d-none d-xl-inline ms-1" style="font-size:0.65rem;background:rgba(0,0,0,0.25);color:#fff;border-color:rgba(255,255,255,0.2);">Ctrl ↵</span>
                         </button>
                     </div>
                 </header>
@@ -661,6 +665,19 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
         container.querySelector('#wf-execute-btn')?.addEventListener('click', runWorkflowExecution);
         container.querySelector('#wf-canvas-settings-btn')?.addEventListener('click', openAppSettingsModal);
 
+        container.querySelector('#wf-canvas-active-switch')?.addEventListener('change', async (e) => {
+            const nextStatus = e.target.checked ? 'active' : 'draft';
+            currentApp.status = nextStatus;
+            isDirty = true;
+            await saveCurrentApp({ silent: true });
+            toast.success('Status Changed', `Workflow is now ${nextStatus}.`);
+            const lbl = container.querySelector('label[for="wf-canvas-active-switch"]');
+            if (lbl) {
+                lbl.textContent = nextStatus === 'active' ? 'Active' : 'Inactive';
+                lbl.style.color = nextStatus === 'active' ? '#10b981' : 'var(--ink-secondary)';
+            }
+        });
+
         const copyWhBtn = container.querySelector('#wf-copy-webhook-btn');
         if (copyWhBtn) {
             copyWhBtn.addEventListener('click', () => {
@@ -745,18 +762,20 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
             if (nodeResult) {
                 if (nodeResult.status === 'success') {
                     statusClass = 'node-success';
+                    const itemsText = Array.isArray(nodeResult.output) ? `${nodeResult.output.length} items` : '1 item';
                     statusBadge = `
-                        <div class="wf-node-status-badge wf-status-badge-success">
-                            ${renderIcon('check', { size: 10 })}
-                            <span>${nodeResult.duration_ms}ms</span>
+                        <div class="wf-node-exec-badge is-success">
+                            <span>✓</span>
+                            <span>${itemsText}</span>
+                            <span>(${nodeResult.duration_ms}ms)</span>
                         </div>
                     `;
                 } else if (nodeResult.status === 'error') {
                     statusClass = 'node-error';
                     statusBadge = `
-                        <div class="wf-node-status-badge wf-status-badge-error">
-                            ${renderIcon('alert-triangle', { size: 10 })}
-                            <span>Error</span>
+                        <div class="wf-node-exec-badge is-error">
+                            <span>✕</span>
+                            <span>Error (${nodeResult.duration_ms}ms)</span>
                         </div>
                     `;
                 }
@@ -806,6 +825,11 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                     ` : outPorts.map((p) => `
                         <div class="wf-port output-port" data-nid="${node.id}" data-port="${p.id}" data-tooltip="${escapeHtml(p.label)}" data-tooltip-pos="right"></div>
                     `).join('')}
+
+                    <!-- Quick Add '+' Button (N8N Style) -->
+                    <button type="button" class="wf-quick-add-btn" data-from-nid="${node.id}" data-tooltip="Add Next Step" data-tooltip-pos="right">
+                        ${renderIcon('plus', { size: 11 })}
+                    </button>
                 </div>
             `;
         }).join('');
@@ -895,6 +919,15 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                         { label: 'Delete Node', icon: 'trash', danger: true, onSelect: () => deleteNode(nid) }
                     ]
                 });
+            });
+        });
+
+        // Quick Add '+' Button Click
+        container.querySelectorAll('.wf-quick-add-btn').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectNode(btn.dataset.fromNid);
+                openComponentPalette();
             });
         });
 
@@ -1165,12 +1198,13 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
     // ========================================================================
     // 9. NODE CONFIGURATION INSPECTOR (SLIDE-OVER DRAWER)
     // ========================================================================
-    function openNodeInspector(nid) {
+    function openNodeInspector(nid, { activeTab = 'params' } = {}) {
         const node = currentApp.nodes.find((n) => n.id === nid);
         if (!node) return;
 
         const spec = COMPONENT_BY_TYPE.get(node.type) || { label: 'Node', subtitle: '', color: '#6366f1', icon: 'zap' };
         const config = node.config || {};
+        const nodeResult = lastExecutionResult?.node_results?.[nid];
 
         // Find available variables from preceding nodes
         const variables = getAvailableVariables(nid);
@@ -1182,7 +1216,19 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
             icon: spec.icon,
             size: 'md',
             bodyHtml: `
-                <div class="mb-4">
+                <!-- N8N Dual Inspector Tab Bar -->
+                <div class="d-flex align-items-center gap-1.5 p-1 bg-surface-1 rounded-3 border border-secondary border-opacity-15 mb-3" id="wf-inspector-tabs">
+                    <button type="button" class="btn btn-sm ${activeTab === 'params' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} px-3 py-1 flex-grow-1 wf-insp-tab" data-tab="params">
+                        ${renderIcon('sliders', { size: 13 })} <span class="ms-1">Parameters</span>
+                    </button>
+                    <button type="button" class="btn btn-sm ${activeTab === 'data' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} px-3 py-1 flex-grow-1 wf-insp-tab" data-tab="data">
+                        ${renderIcon('file-text', { size: 13 })} <span class="ms-1">Input &amp; Output</span>
+                        ${nodeResult ? `<span class="badge bg-success bg-opacity-20 text-success ms-1" style="font-size:0.6rem;">${nodeResult.duration_ms}ms</span>` : ''}
+                    </button>
+                </div>
+
+                <!-- Pane 1: Parameters -->
+                <div id="wf-pane-params" class="${activeTab === 'params' ? '' : 'd-none'}">
                     <div class="mb-3">
                         <label class="lobey-label mb-1">Node Title</label>
                         <input type="text" id="wf-node-label-input" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" value="${escapeHtml(node.label || spec.label)}" />
@@ -1209,14 +1255,38 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                             </div>
                         </div>
                     ` : ''}
+                </div>
 
-                    <!-- Last Execution Output (if available) -->
-                    ${lastExecutionResult?.node_results?.[nid] ? `
+                <!-- Pane 2: Input / Output Data (N8N Style) -->
+                <div id="wf-pane-data" class="${activeTab === 'data' ? '' : 'd-none'}">
+                    ${nodeResult ? `
                         <div class="mb-3">
-                            <div class="lobey-label mb-1">Execution Output (${lastExecutionResult.node_results[nid].duration_ms}ms)</div>
-                            <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(lastExecutionResult.node_results[nid].output, null, 2))}</pre>
+                            <div class="d-flex align-items-center justify-content-between mb-1.5">
+                                <span class="lobey-label mb-0">Step Output Data</span>
+                                <span class="badge ${nodeResult.status === 'success' ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} font-mono-subtle" style="font-size:0.65rem;">
+                                    ${nodeResult.status === 'success' ? `✓ Executed in ${nodeResult.duration_ms}ms` : `✕ Error`}
+                                </span>
+                            </div>
+                            <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(nodeResult.output, null, 2))}</pre>
                         </div>
-                    ` : ''}
+
+                        <div class="mb-3">
+                            <div class="d-flex align-items-center justify-content-between mb-1.5">
+                                <span class="lobey-label mb-0">Step Input Data</span>
+                                <span class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">Received from predecessor</span>
+                            </div>
+                            <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(nodeResult.input, null, 2))}</pre>
+                        </div>
+                    ` : `
+                        <div class="p-4 text-center bg-surface-1 rounded-3 border border-secondary border-opacity-15 mb-3">
+                            <div class="text-subtle-ink mb-2">${renderIcon('play', { size: 28 })}</div>
+                            <div class="small fw-semibold text-white mb-1">Step Not Executed Yet</div>
+                            <div class="text-subtle-ink small mb-3">Run "Test This Step" below to view live input and output payloads.</div>
+                            <button type="button" class="btn btn-primary-minimal btn-sm px-3" id="wf-tab-run-step-btn">
+                                Test This Step Solo
+                            </button>
+                        </div>
+                    `}
                 </div>
             `,
             footerHtml: `
@@ -1227,6 +1297,21 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                 <button type="button" class="btn btn-primary-minimal btn-sm px-4" data-drawer-close>Done</button>
             `,
             onMount: ({ bodyEl, footerEl }) => {
+                // Tab Switching
+                bodyEl.querySelectorAll('.wf-insp-tab').forEach((tabBtn) => {
+                    tabBtn.addEventListener('click', () => {
+                        const targetTab = tabBtn.dataset.tab;
+                        bodyEl.querySelectorAll('.wf-insp-tab').forEach((b) => {
+                            b.classList.toggle('btn-primary-minimal', b.dataset.tab === targetTab);
+                            b.classList.toggle('btn-ghost-minimal', b.dataset.tab !== targetTab);
+                        });
+                        bodyEl.querySelector('#wf-pane-params')?.classList.toggle('d-none', targetTab !== 'params');
+                        bodyEl.querySelector('#wf-pane-data')?.classList.toggle('d-none', targetTab !== 'data');
+                    });
+                });
+
+                bodyEl.querySelector('#wf-tab-run-step-btn')?.addEventListener('click', () => testNodeSolo(nid));
+
                 // Update Node Label
                 bodyEl.querySelector('#wf-node-label-input')?.addEventListener('input', (e) => {
                     node.label = e.target.value.trim();
@@ -1683,8 +1768,26 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
     }
 
     async function testNodeSolo(nid) {
-        toast.info('Step Tested', `Testing node [${nid}] with mock context.`);
-        openNodeInspector(nid);
+        if (!currentApp) return;
+        toast.info('Testing Step', `Executing step [${nid}]...`);
+        try {
+            if (isDirty) await saveCurrentApp({ silent: true });
+            const res = await officeFetch('/api/v1/superadmin/workflows/execute', {
+                method: 'POST',
+                body: JSON.stringify({
+                    id: currentApp.id,
+                    payload: {},
+                    trigger_type: 'solo_step'
+                })
+            });
+            lastExecutionResult = res;
+            renderCanvasElements();
+            selectNode(nid);
+            openNodeInspector(nid, { activeTab: 'data' });
+            toast.success('Step Completed', `Node executed successfully (${res.node_results?.[nid]?.duration_ms || 1}ms).`);
+        } catch (err) {
+            toast.error('Test Failed', err.message);
+        }
     }
 
     // ========================================================================
