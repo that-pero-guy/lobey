@@ -65,13 +65,16 @@ jobs:
           retention-days: 7
 
       - name: Deploy to Development Server (SSH / Rsync)
-        if: ${{ env.DEV_SSH_HOST != '' && env.DEV_SSH_USER != '' && env.DEV_SSH_KEY != '' }}
         env:
           DEV_SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
           DEV_SSH_USER: ${{ secrets.DEV_SSH_USER }}
           DEV_SSH_KEY: ${{ secrets.DEV_SSH_KEY }}
           DEV_DEPLOY_PATH: ${{ vars.DEV_DEPLOY_PATH || '/var/www/dev.lobey.app' }}
         run: |
+          if [ -z "$DEV_SSH_HOST" ] || [ -z "$DEV_SSH_USER" ] || [ -z "$DEV_SSH_KEY" ]; then
+            echo "DEV_SSH_* secrets not configured; skipping SSH deployment."
+            exit 0
+          fi
           echo "Deploying release to development server..."
           eval $(ssh-agent -s)
           echo "$DEV_SSH_KEY" | tr -d '\r' | ssh-add -
