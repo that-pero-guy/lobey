@@ -205,7 +205,8 @@ export async function ensureTokens(minTokens = 1, tenant = null, operator = null
  * Includes bespoke calm dark theme styling, animated SVG checkmark & counter on success,
  * and animated shake & SVG cross on decline with inline retry.
  */
-export function showPurchaseModal({ tenant = null, operator = null, onPurchased = null } = {}) {
+export function showPurchaseModal({ tenant = null, operator = null, onPurchased = null, onSuccess = null } = {}) {
+    const handlePurchased = onPurchased || onSuccess;
     const packages = [
         {
             id: 'pack_500',
@@ -319,8 +320,8 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
 
                 bodyEl.querySelector('#lobey-success-done-btn')?.addEventListener('click', () => {
                     ModalManager.close();
-                    if (typeof onPurchased === 'function') {
-                        onPurchased(result);
+                    if (typeof handlePurchased === 'function') {
+                        handlePurchased(result);
                     }
                 });
             };

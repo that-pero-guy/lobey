@@ -568,6 +568,14 @@ const ICONS = {
     'zap': {
         body: `<path d="M13 2.5L4.5 13h6.5l-1 8.5L19.5 11H13l0-8.5z" fill="currentColor" fill-opacity="0.16"/>`
     },
+    'workflow': {
+        body: `
+            <rect x="3" y="3" width="6" height="6" rx="1.5" fill="currentColor" fill-opacity="0.2"/>
+            <rect x="15" y="3" width="6" height="6" rx="1.5" fill="currentColor" fill-opacity="0.2"/>
+            <rect x="9" y="15" width="6" height="6" rx="1.5" fill="currentColor" fill-opacity="0.2"/>
+            <path d="M6 9v3a3 3 0 0 0 3 3h3m6-6v3a3 3 0 0 1-3 3"/>
+        `
+    },
     'cube': {
         body: `
             <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="0.13"/>

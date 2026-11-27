@@ -17,25 +17,91 @@ import { openSlideOver, openMenu, closeAllSlideOvers } from '../ui/overlays.js';
 export const COMPONENT_TYPES = [
     // TRIGGERS
     {
+        type: 'student_admitted',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Student Admitted',
+        subtitle: 'Fires when new student is registered or enrolled',
+        icon: 'user-plus',
+        color: '#10b981',
+        defaultConfig: { target_status: 'active' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'fee_receipt_minted',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Fee Receipt Minted',
+        subtitle: 'Fires when official tuition fee receipt is minted',
+        icon: 'receipt',
+        color: '#10b981',
+        defaultConfig: { min_amount: 0 },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'paystack_webhook_verified',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Paystack Webhook Verified',
+        subtitle: 'Fires on verified Paystack charge.success webhook',
+        icon: 'zap',
+        color: '#10b981',
+        defaultConfig: { event_type: 'charge.success' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'student_marked_absent',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Student Marked Absent',
+        subtitle: 'Fires on roll-call absence recorded in morning register',
+        icon: 'alert-triangle',
+        color: '#10b981',
+        defaultConfig: { consecutive_days: 1 },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'term_results_locked',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Term Results Locked',
+        subtitle: 'Fires when term grades and result sheets are approved',
+        icon: 'lock',
+        color: '#10b981',
+        defaultConfig: { term: 'current' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'scheduled_cron',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Scheduled Cron',
+        subtitle: 'Cron schedule (daily morning, weekly roll call, term end)',
+        icon: 'clock',
+        color: '#10b981',
+        defaultConfig: { cron_expression: '0 8 * * 1-5', preset: 'daily_morning' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'manual_trigger',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Manual Trigger',
+        subtitle: 'Run manually via button or API test payload',
+        icon: 'play',
+        color: '#10b981',
+        defaultConfig: { mock_payload: '{\n  "student": {\n    "full_name": "Tunde Adebayo",\n    "admission_number": "BCA/2026/042",\n    "guardian_email": "parent@example.com"\n  }\n}' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
         type: 'webhook_trigger',
         category: 'trigger',
         categoryLabel: 'Trigger',
-        label: 'Webhook Trigger',
+        label: 'Inbound Webhook',
         subtitle: 'Listen for external inbound HTTP requests',
         icon: 'zap',
         color: '#10b981',
         defaultConfig: { path: '', method: 'POST', auth_required: true },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'schedule_trigger',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Schedule Trigger',
-        subtitle: 'Cron interval (hourly, daily, custom)',
-        icon: 'clock',
-        color: '#10b981',
-        defaultConfig: { cron_expression: '0 8 * * *', preset: 'daily_morning' },
         ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
     },
     {
@@ -53,24 +119,147 @@ export const COMPONENT_TYPES = [
         },
         ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
     },
+
+    // LOGIC & FLOW CONTROL
     {
-        type: 'manual_trigger',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Manual Trigger',
-        subtitle: 'Run manually via button or API test',
-        icon: 'play',
-        color: '#10b981',
-        defaultConfig: { mock_payload: '{}' },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+        type: 'if_else_condition',
+        category: 'logic',
+        categoryLabel: 'Logic & Flow',
+        label: 'If / Else Condition',
+        subtitle: 'Branch flow based on field comparisons',
+        icon: 'filter',
+        color: '#f59e0b',
+        defaultConfig: { field: '{{ $trigger.receipt.amount }}', operator: '>=', value: '50000' },
+        ports: { in: true, out: [{ id: 'true', label: 'True' }, { id: 'false', label: 'False' }] }
+    },
+    {
+        type: 'condition',
+        category: 'logic',
+        categoryLabel: 'Logic & Flow',
+        label: 'IF Condition (Legacy)',
+        subtitle: 'Branch flow based on field comparisons',
+        icon: 'filter',
+        color: '#f59e0b',
+        defaultConfig: { field: '{{$json.count}}', operator: 'greater_than', value: 0 },
+        ports: { in: true, out: [{ id: 'true', label: 'True' }, { id: 'false', label: 'False' }] }
+    },
+    {
+        type: 'delay_wait',
+        category: 'logic',
+        categoryLabel: 'Logic & Flow',
+        label: 'Delay / Wait',
+        subtitle: 'Pause execution before next action step',
+        icon: 'clock',
+        color: '#f59e0b',
+        defaultConfig: { delay_seconds: 2 },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'delay',
+        category: 'logic',
+        categoryLabel: 'Logic & Flow',
+        label: 'Wait / Delay (Legacy)',
+        subtitle: 'Pause execution for specified duration',
+        icon: 'clock',
+        color: '#f59e0b',
+        defaultConfig: { seconds: 1 },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'filter_records',
+        category: 'logic',
+        categoryLabel: 'Logic & Flow',
+        label: 'Filter Records',
+        subtitle: 'Filter student or ledger arrays against criteria',
+        icon: 'sliders',
+        color: '#f59e0b',
+        defaultConfig: { filter_field: 'status', match_value: 'active' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'transform_code',
+        category: 'logic',
+        categoryLabel: 'Logic & Flow',
+        label: 'Code / Transform',
+        subtitle: 'JavaScript data mapping and calculations',
+        icon: 'code',
+        color: '#f59e0b',
+        defaultConfig: { code: "// Transform data\nreturn {\n  ...$input,\n  processed_at: Date.now()\n};" },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
 
     // ACTIONS & INTEGRATIONS
     {
+        type: 'send_school_email',
+        category: 'action',
+        categoryLabel: 'Actions & Integrations',
+        label: 'Send School SMTP Email',
+        subtitle: 'Dispatch custom branded email via school SMTP',
+        icon: 'mail',
+        color: '#3b82f6',
+        defaultConfig: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Notification from School', body: 'Dear Parent,\n\nPlease note: {{ $trigger.student.full_name }} was admitted.' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'mint_official_receipt_pdf',
+        category: 'action',
+        categoryLabel: 'Actions & Integrations',
+        label: 'Mint Official Receipt PDF',
+        subtitle: 'Generate authenticated fee receipt document',
+        icon: 'file-text',
+        color: '#3b82f6',
+        defaultConfig: { receipt_format: 'A4_duplex' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'assign_student_class_arm',
+        category: 'action',
+        categoryLabel: 'Actions & Integrations',
+        label: 'Assign Student to Class Arm',
+        subtitle: 'Update student classroom or arm placement',
+        icon: 'users',
+        color: '#3b82f6',
+        defaultConfig: { student_id: '{{ $trigger.student.id }}', class_arm_id: '' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'post_ledger_adjustment',
+        category: 'action',
+        categoryLabel: 'Actions & Integrations',
+        label: 'Post Ledger Adjustment',
+        subtitle: 'Post debit or credit to student billing ledger',
+        icon: 'bursary',
+        color: '#3b82f6',
+        defaultConfig: { student_id: '{{ $trigger.student.id }}', entry_type: 'credit', amount: 0, description: 'Tuition adjustment' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'call_external_webhook',
+        category: 'action',
+        categoryLabel: 'Actions & Integrations',
+        label: 'Call External Webhook',
+        subtitle: 'POST/GET JSON payload to external webhook or REST API',
+        icon: 'globe',
+        color: '#06b6d4',
+        defaultConfig: { url: 'https://httpbin.org/post', method: 'POST', body: '{\n  "payload": {{ $json }}\n}' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'run_gemini_ai',
+        category: 'ai',
+        categoryLabel: 'AI Copilot',
+        label: 'Run Gemini AI Summary',
+        subtitle: 'Generate AI summary, recommendation or report draft',
+        icon: 'sparkles',
+        color: '#8b5cf6',
+        defaultConfig: { prompt: 'Summarize {{ $trigger.student.full_name }}\'s attendance and academic standing.', output_key: 'ai_summary' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
         type: 'http_request',
         category: 'action',
-        categoryLabel: 'Action',
-        label: 'HTTP Request',
+        categoryLabel: 'Actions & Integrations',
+        label: 'HTTP Request (Legacy)',
         subtitle: 'Call external REST API or webhook',
         icon: 'globe',
         color: '#3b82f6',
@@ -89,20 +278,9 @@ export const COMPONENT_TYPES = [
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
     {
-        type: 'db_action',
-        category: 'database',
-        categoryLabel: 'Database',
-        label: 'Lobey DB Action',
-        subtitle: 'Log audit event or update status',
-        icon: 'database',
-        color: '#06b6d4',
-        defaultConfig: { action: 'create_audit_log', event: 'workflow_action', notes: 'Automated update' },
-        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
         type: 'notification',
         category: 'action',
-        categoryLabel: 'Action',
+        categoryLabel: 'Actions & Integrations',
         label: 'Send Alert / Banner',
         subtitle: 'Push broadcast banner or operator alert',
         icon: 'megaphone',
@@ -110,56 +288,6 @@ export const COMPONENT_TYPES = [
         defaultConfig: { channel: 'banner', severity: 'info', message: 'Automated notification' },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
-
-    // AI & INTELLIGENCE
-    {
-        type: 'ai_prompt',
-        category: 'ai',
-        categoryLabel: 'AI Copilot',
-        label: 'Gemini AI Engine',
-        subtitle: 'Prompt analysis, extraction, synthesis',
-        icon: 'sparkles',
-        color: '#8b5cf6',
-        defaultConfig: { prompt: 'Analyze {{$json.data}} and generate executive summary.', temperature: 0.4, output_format: 'text' },
-        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
-    },
-
-    // LOGIC & FLOW CONTROL
-    {
-        type: 'condition',
-        category: 'logic',
-        categoryLabel: 'Logic',
-        label: 'IF Condition',
-        subtitle: 'Branch flow based on field comparisons',
-        icon: 'filter',
-        color: '#f59e0b',
-        defaultConfig: { field: '{{$json.count}}', operator: 'greater_than', value: 0 },
-        ports: { in: true, out: [{ id: 'true', label: 'True' }, { id: 'false', label: 'False' }] }
-    },
-    {
-        type: 'transform_code',
-        category: 'logic',
-        categoryLabel: 'Logic',
-        label: 'Code / Transform',
-        subtitle: 'JavaScript data mapping and calculations',
-        icon: 'code',
-        color: '#f59e0b',
-        defaultConfig: { code: "// Transform data\nreturn {\n  ...$input,\n  processed_at: Date.now()\n};" },
-        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'delay',
-        category: 'logic',
-        categoryLabel: 'Logic',
-        label: 'Wait / Delay',
-        subtitle: 'Pause execution for specified duration',
-        icon: 'clock',
-        color: '#f59e0b',
-        defaultConfig: { seconds: 1 },
-        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
-    },
-
-    // UI & APP INTERFACE
     {
         type: 'response_view',
         category: 'ui',
@@ -178,13 +306,35 @@ const COMPONENT_BY_TYPE = new Map(COMPONENT_TYPES.map((c) => [c.type, c]));
 // ============================================================================
 // 2. MAIN WORKFLOW STUDIO CONTROLLER
 // ============================================================================
-export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
+export function renderWorkflowStudio(container, { tenant, operator, navigateTo, officeFetch } = {}) {
     let activeView = 'catalog'; // 'catalog' | 'canvas'
     let apps = [];
     let kpis = { total_apps: 0, active_apps: 0, draft_apps: 0, total_runs: 0, success_rate: 100 };
     let currentApp = null;
     let selectedCategory = 'all';
     let searchQuery = '';
+
+    const isTenantWorkspace = Boolean(tenant?.id || !officeFetch);
+
+    async function apiCall(endpoint, opts = {}) {
+        if (typeof officeFetch === 'function' && endpoint.includes('/superadmin/')) {
+            return officeFetch(endpoint, opts);
+        }
+        const tid = tenant?.id || '';
+        const token = localStorage.getItem(`lobey_jwt_${tid}`) || '';
+        const res = await fetch(endpoint, {
+            method: opts.method || 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                ...(opts.headers || {})
+            },
+            body: opts.body ? (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)) : undefined
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Workflow request failed.');
+        return data;
+    }
 
     // Canvas Engine State
     let canvasPan = { x: 0, y: 0 };
@@ -203,9 +353,24 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
     async function init() {
         container.innerHTML = `<div class="p-5 text-center text-muted"><div class="spinner-border spinner-border-sm text-primary mb-2"></div><div>Loading Workflow Studio...</div></div>`;
         try {
-            const res = await officeFetch('/api/v1/superadmin/workflows');
-            apps = res.apps || [];
-            kpis = res.kpis || kpis;
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/list' : '/api/v1/superadmin/workflows';
+            const res = await apiCall(endpoint);
+            apps = (res.workflows || res.apps || []).map((w) => {
+                if (typeof w.definition_json === 'string') {
+                    try {
+                        const parsed = JSON.parse(w.definition_json);
+                        return { ...w, ...parsed };
+                    } catch {}
+                }
+                return w;
+            });
+            kpis = {
+                total_apps: apps.length,
+                active_apps: apps.filter((a) => a.status === 'active').length,
+                draft_apps: apps.filter((a) => a.status === 'draft').length,
+                total_runs: apps.reduce((acc, a) => acc + (a.run_count || 0), 0),
+                success_rate: 100
+            };
             renderView();
         } catch (err) {
             container.innerHTML = `<div class="p-5 text-center text-danger">Failed to load apps: ${escapeHtml(err.message)}</div>`;
@@ -477,7 +642,7 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                             <input class="form-check-input" type="checkbox" id="wf-canvas-active-switch" ${isActive ? 'checked' : ''} style="cursor:pointer;">
                             <label class="form-check-label small font-mono-subtle" for="wf-canvas-active-switch" style="cursor:pointer; color: ${isActive ? '#10b981' : 'var(--ink-secondary)'}; font-size: 0.72rem;">${isActive ? 'Active' : 'Draft'}</label>
                         </div>
-                        ${isDirty ? `<span class="badge bg-warning text-dark font-mono-subtle" style="font-size:0.65rem;">Unsaved</span>` : ''}
+                        ${isDirty ? `<span class="badge badge-warning font-mono-subtle" style="font-size:0.65rem;">Unsaved</span>` : ''}
                     </div>
 
                     <!-- Center: Inbound Webhook Link (if active) -->
@@ -784,7 +949,7 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
             // Port configuration
             const hasInput = spec.ports.in;
             const outPorts = spec.ports.out || [];
-            const isCondition = node.type === 'condition';
+            const isCondition = node.type === 'condition' || node.type === 'if_else_condition';
 
             return `
                 <div class="wf-node-card ${isSelected ? 'selected' : ''} ${statusClass}"
@@ -974,26 +1139,32 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
         const canvasRect = canvasEl.getBoundingClientRect();
 
         const pathsHtml = (currentApp.edges || []).map((edge) => {
-            const fromCard = container.querySelector(`#node-${edge.from_node}`);
-            const toCard = container.querySelector(`#node-${edge.to_node}`);
+            const fromId = edge.from_node || edge.from;
+            const toId = edge.to_node || edge.to;
+            const fromCard = container.querySelector(`#node-${fromId}`);
+            const toCard = container.querySelector(`#node-${toId}`);
             if (!fromCard || !toCard) return '';
 
-            const outPortEl = fromCard.querySelector(`.wf-port.output-port[data-port="${edge.from_port}"]`) || fromCard.querySelector('.wf-port.output-port');
-            const inPortEl = toCard.querySelector('.wf-port.input-port');
+            const fromPort = edge.from_port || edge.fromPort || 'out';
+            const toPort = edge.to_port || edge.toPort || 'in';
+            const outPortEl = fromCard.querySelector(`.wf-port.output-port[data-port="${fromPort}"]`) || fromCard.querySelector('.wf-port.output-port');
+            const inPortEl = toCard.querySelector(`.wf-port.input-port[data-port="${toPort}"]`) || toCard.querySelector('.wf-port.input-port');
             if (!outPortEl || !inPortEl) return '';
 
             const p1 = getPortCenter(outPortEl, canvasRect);
             const p2 = getPortCenter(inPortEl, canvasRect);
 
+            if (isNaN(p1.x) || isNaN(p1.y) || isNaN(p2.x) || isNaN(p2.y)) return '';
+
             const d = computeBezierPath(p1.x, p1.y, p2.x, p2.y);
-            const isBranchTrue = edge.from_port === 'true';
-            const isBranchFalse = edge.from_port === 'false';
+            const isBranchTrue = fromPort === 'true';
+            const isBranchFalse = fromPort === 'false';
             const branchClass = isBranchTrue ? 'wire-branch-true' : (isBranchFalse ? 'wire-branch-false' : '');
 
             return `
                 <path d="${d}"
                       class="wf-wire-path ${branchClass}"
-                      data-edge-id="${edge.id}"
+                      data-edge-id="${edge.id || `${fromId}_${toId}`}"
                       data-tooltip="Click to remove connection" />
             `;
         }).join('');
@@ -1354,6 +1525,220 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
 
     function renderNodeConfigFields(node, config) {
         switch (node.type) {
+            case 'student_admitted':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Target Student Status</label>
+                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="target_status">
+                            <option value="active" ${config.target_status === 'active' ? 'selected' : ''}>Active (Enrolled)</option>
+                            <option value="admitted" ${config.target_status === 'admitted' ? 'selected' : ''}>Admitted (Provisional)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Class Arm Filter (Optional)</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="class_arm_id" placeholder="Leave blank for all classes" value="${escapeHtml(config.class_arm_id || '')}" />
+                    </div>
+                `;
+
+            case 'fee_receipt_minted':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Minimum Receipt Amount (₦)</label>
+                        <input type="number" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white tabular-nums font-mono-subtle" data-config-key="min_amount" placeholder="0" value="${config.min_amount ?? 0}" />
+                    </div>
+                `;
+
+            case 'paystack_webhook_verified':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Paystack Event Type</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="event_type" value="${escapeHtml(config.event_type || 'charge.success')}" />
+                    </div>
+                `;
+
+            case 'student_marked_absent':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Consecutive Absent Days Threshold</label>
+                        <input type="number" min="1" max="30" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white tabular-nums font-mono-subtle" data-config-key="consecutive_days" value="${config.consecutive_days ?? 1}" />
+                    </div>
+                `;
+
+            case 'term_results_locked':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Target Term</label>
+                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="term">
+                            <option value="current" ${config.term === 'current' ? 'selected' : ''}>Active Current Term</option>
+                            <option value="all" ${config.term === 'all' ? 'selected' : ''}>Any Term Finalization</option>
+                        </select>
+                    </div>
+                `;
+
+            case 'scheduled_cron':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Interval Preset</label>
+                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" id="wf-cfg-cron-preset">
+                            <option value="0 8 * * 1-5" ${config.cron_expression === '0 8 * * 1-5' ? 'selected' : ''}>Monday to Friday at 08:00 AM</option>
+                            <option value="0 8 * * *" ${config.cron_expression === '0 8 * * *' ? 'selected' : ''}>Every morning at 08:00 AM</option>
+                            <option value="0 14 * * 5" ${config.cron_expression === '0 14 * * 5' ? 'selected' : ''}>Every Friday at 02:00 PM</option>
+                            <option value="custom" ${!['0 8 * * 1-5', '0 8 * * *', '0 14 * * 5'].includes(config.cron_expression) ? 'selected' : ''}>Custom Cron</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Cron Expression</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="cron_expression" value="${escapeHtml(config.cron_expression || '0 8 * * 1-5')}" />
+                    </div>
+                `;
+
+            case 'if_else_condition':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Field Expression</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="field" placeholder="{{ $trigger.receipt.amount }}" value="${escapeHtml(config.field || '{{ $trigger.receipt.amount }}')}" />
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="lobey-label mb-1">Operator</label>
+                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="operator">
+                                <option value=">=" ${config.operator === '>=' ? 'selected' : ''}>&gt;= Greater or Equal</option>
+                                <option value=">" ${config.operator === '>' ? 'selected' : ''}>&gt; Greater Than</option>
+                                <option value="==" ${config.operator === '==' ? 'selected' : ''}>== Equal</option>
+                                <option value="!=" ${config.operator === '!=' ? 'selected' : ''}>!= Not Equal</option>
+                                <option value="<=" ${config.operator === '<=' ? 'selected' : ''}>&lt;= Less or Equal</option>
+                                <option value="<" ${config.operator === '<' ? 'selected' : ''}>&lt; Less Than</option>
+                                <option value="contains" ${config.operator === 'contains' ? 'selected' : ''}>Contains</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="lobey-label mb-1">Comparison Value</label>
+                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="value" value="${escapeHtml(String(config.value ?? '50000'))}" />
+                        </div>
+                    </div>
+                `;
+
+            case 'delay_wait':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Delay Duration (Seconds)</label>
+                        <input type="number" min="0" max="600" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white tabular-nums font-mono-subtle" data-config-key="delay_seconds" value="${config.delay_seconds ?? 2}" />
+                    </div>
+                `;
+
+            case 'filter_records':
+                return `
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="lobey-label mb-1">Match Field</label>
+                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="filter_field" value="${escapeHtml(config.filter_field || 'status')}" />
+                        </div>
+                        <div class="col-6">
+                            <label class="lobey-label mb-1">Expected Value</label>
+                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="match_value" value="${escapeHtml(config.match_value || 'active')}" />
+                        </div>
+                    </div>
+                `;
+
+            case 'send_school_email':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Recipient Email Expression</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="to_email" placeholder="{{ $trigger.student.guardian_email }}" value="${escapeHtml(config.to_email || '{{ $trigger.student.guardian_email }}')}" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Email Subject</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="subject" placeholder="Important School Notice" value="${escapeHtml(config.subject || 'Notice from Bethany Christian Academy')}" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Email Body Template</label>
+                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="body" rows="4">${escapeHtml(config.body || 'Dear Parent,\n\nPlease be informed that {{ $trigger.student.full_name }} has a school notification.')}</textarea>
+                    </div>
+                `;
+
+            case 'mint_official_receipt_pdf':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Receipt Paper Format</label>
+                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="receipt_format">
+                            <option value="A4_duplex" ${config.receipt_format === 'A4_duplex' ? 'selected' : ''}>A4 Official Duplex (Digital Seal)</option>
+                            <option value="pos_thermal" ${config.receipt_format === 'pos_thermal' ? 'selected' : ''}>80mm POS Thermal Slip</option>
+                        </select>
+                    </div>
+                `;
+
+            case 'assign_student_class_arm':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Student ID Expression</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="student_id" placeholder="{{ $trigger.student.id }}" value="${escapeHtml(config.student_id || '{{ $trigger.student.id }}')}" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Target Class Arm ID</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="class_arm_id" placeholder="arm_id or {{ $trigger.class_arm_id }}" value="${escapeHtml(config.class_arm_id || '')}" />
+                    </div>
+                `;
+
+            case 'post_ledger_adjustment':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Student ID Expression</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="student_id" placeholder="{{ $trigger.student.id }}" value="${escapeHtml(config.student_id || '{{ $trigger.student.id }}')}" />
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="lobey-label mb-1">Adjustment Type</label>
+                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="entry_type">
+                                <option value="credit" ${config.entry_type === 'credit' ? 'selected' : ''}>Credit (Reduce Debt)</option>
+                                <option value="debit" ${config.entry_type === 'debit' ? 'selected' : ''}>Debit (Bill Fee)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="lobey-label mb-1">Amount (₦)</label>
+                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle tabular-nums" data-config-key="amount" placeholder="5000" value="${escapeHtml(String(config.amount ?? 0))}" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Adjustment Description</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="description" placeholder="Scholarship / Waiver" value="${escapeHtml(config.description || '')}" />
+                    </div>
+                `;
+
+            case 'call_external_webhook':
+                return `
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="lobey-label mb-1">Method</label>
+                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="method">
+                                <option value="POST" ${config.method === 'POST' ? 'selected' : ''}>POST</option>
+                                <option value="GET" ${config.method === 'GET' ? 'selected' : ''}>GET</option>
+                                <option value="PUT" ${config.method === 'PUT' ? 'selected' : ''}>PUT</option>
+                            </select>
+                        </div>
+                        <div class="col-8">
+                            <label class="lobey-label mb-1">Webhook URL</label>
+                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="url" placeholder="https://webhook.site/endpoint" value="${escapeHtml(config.url || '')}" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Payload JSON</label>
+                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="body" rows="4">${escapeHtml(typeof config.body === 'object' ? JSON.stringify(config.body, null, 2) : (config.body || '{\n  "event": "lobey_workflow",\n  "data": {{ $json }}\n}'))}</textarea>
+                    </div>
+                `;
+
+            case 'run_gemini_ai':
+                return `
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Gemini AI Prompt Template</label>
+                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="prompt" rows="4">${escapeHtml(config.prompt || 'Draft a warm commendation message for {{ $trigger.student.full_name }} who achieved high honors.')}</textarea>
+                        <div class="text-subtle-ink mt-1" style="font-size:0.68rem;">Insert dynamic data pills like {{ $trigger.student.full_name }} or {{ $json.data }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="lobey-label mb-1">Output Key</label>
+                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="output_key" value="${escapeHtml(config.output_key || 'ai_summary')}" />
+                    </div>
+                `;
+
             case 'webhook_trigger':
                 return `
                     <div class="mb-3">
@@ -1617,7 +2002,15 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
     function getAvailableVariables(targetNid) {
         if (!currentApp) return [];
         const vars = [
-            { token: '{{$json.data}}', desc: 'Preceding step output payload' }
+            { token: '{{ $trigger.student.full_name }}', desc: 'Full Name of student' },
+            { token: '{{ $trigger.student.admission_number }}', desc: 'Student admission number' },
+            { token: '{{ $trigger.student.guardian_email }}', desc: 'Guardian contact email' },
+            { token: '{{ $trigger.student.guardian_phone }}', desc: 'Guardian mobile number' },
+            { token: '{{ $trigger.receipt.amount }}', desc: 'Fee receipt payment amount (₦)' },
+            { token: '{{ $trigger.receipt.receipt_number }}', desc: 'Official receipt voucher code' },
+            { token: '{{ $trigger.attendance.date }}', desc: 'Roll-call date' },
+            { token: '{{ $json.data }}', desc: 'Preceding step output data' },
+            { token: '{{ $json.result }}', desc: 'Output of preceding action' }
         ];
 
         // Check if there is a form trigger in the workflow
@@ -1718,22 +2111,26 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                 await saveCurrentApp({ silent: true });
             }
 
-            const res = await officeFetch('/api/v1/superadmin/workflows/execute', {
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/dry-run' : '/api/v1/superadmin/workflows/execute';
+            const res = await apiCall(endpoint, {
                 method: 'POST',
-                body: JSON.stringify({
+                body: isTenantWorkspace ? {
+                    workflow: currentApp,
+                    mock_payload: payload
+                } : {
                     id: currentApp.id,
                     payload,
                     trigger_type: 'test_run'
-                })
+                }
             });
 
-            lastExecutionResult = res;
+            lastExecutionResult = res.result || res;
 
             // Apply results to nodes
             container.querySelectorAll('.wf-node-card').forEach((card) => {
                 card.classList.remove('node-running');
                 const nid = card.dataset.nid;
-                const nodeRes = res.node_results?.[nid];
+                const nodeRes = (res.result?.node_results || res.node_results)?.[nid];
                 if (nodeRes) {
                     if (nodeRes.status === 'success') {
                         card.classList.add('node-success');
@@ -1749,10 +2146,14 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
 
             renderCanvasElements();
 
-            if (res.status === 'success') {
-                toast.success('Execution Finished', `Workflow executed ${res.steps_executed} steps in ${res.duration_ms}ms.`);
+            const execStatus = res.result?.status || res.status;
+            const stepsCount = res.result?.steps_executed || res.steps_executed || 0;
+            const durMs = res.result?.duration_ms || res.duration_ms || 1;
+
+            if (execStatus === 'success' || execStatus === 'ok') {
+                toast.success('Execution Finished', `Workflow executed ${stepsCount} steps in ${durMs}ms.`);
             } else {
-                toast.error('Execution Failed', res.error || 'One or more nodes returned an error.');
+                toast.error('Execution Failed', res.error || res.result?.error || 'One or more nodes returned an error.');
             }
         } catch (err) {
             container.querySelectorAll('.wf-node-card').forEach((card) => {
@@ -1772,19 +2173,23 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
         toast.info('Testing Step', `Executing step [${nid}]...`);
         try {
             if (isDirty) await saveCurrentApp({ silent: true });
-            const res = await officeFetch('/api/v1/superadmin/workflows/execute', {
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/dry-run' : '/api/v1/superadmin/workflows/execute';
+            const res = await apiCall(endpoint, {
                 method: 'POST',
-                body: JSON.stringify({
+                body: isTenantWorkspace ? {
+                    workflow: currentApp,
+                    mock_payload: { solo_node_id: nid }
+                } : {
                     id: currentApp.id,
                     payload: {},
                     trigger_type: 'solo_step'
-                })
+                }
             });
-            lastExecutionResult = res;
+            lastExecutionResult = res.result || res;
             renderCanvasElements();
             selectNode(nid);
             openNodeInspector(nid, { activeTab: 'data' });
-            toast.success('Step Completed', `Node executed successfully (${res.node_results?.[nid]?.duration_ms || 1}ms).`);
+            toast.success('Step Completed', `Node executed successfully (${(res.result || res).duration_ms || 1}ms).`);
         } catch (err) {
             toast.error('Test Failed', err.message);
         }
@@ -1797,8 +2202,9 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
         let app = apps.find((a) => a.id === aid);
         if (!app) {
             try {
-                const res = await officeFetch(`/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`);
-                app = res.app;
+                const endpoint = isTenantWorkspace ? `/api/v1/workflows/get?id=${encodeURIComponent(aid)}` : `/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`;
+                const res = await apiCall(endpoint);
+                app = res.workflow || res.app;
             } catch (err) {
                 toast.error('App Load Error', err.message);
                 return;
@@ -1865,28 +2271,33 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                     });
 
                     try {
-                        const res = await officeFetch('/api/v1/superadmin/workflows/execute', {
+                        const endpoint = isTenantWorkspace ? '/api/v1/workflows/dry-run' : '/api/v1/superadmin/workflows/execute';
+                        const res = await apiCall(endpoint, {
                             method: 'POST',
-                            body: JSON.stringify({
+                            body: isTenantWorkspace ? {
+                                workflow: app,
+                                mock_payload: payload
+                            } : {
                                 id: app.id,
                                 payload,
                                 trigger_type: 'app_runner'
-                            })
+                            }
                         });
 
+                        const runRes = res.result || res;
                         outMount.classList.remove('d-none');
                         outMount.innerHTML = `
                             <div class="mt-4 pt-3 border-top border-secondary border-opacity-25">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
-                                    <span class="lobey-label mb-0">Result (${res.duration_ms}ms)</span>
-                                    <span class="badge ${res.status === 'success' ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} px-2 py-0.5 font-mono-subtle" style="font-size:0.65rem;">
-                                        ${res.status}
+                                    <span class="lobey-label mb-0">Result (${runRes.duration_ms || 1}ms)</span>
+                                    <span class="badge ${runRes.status === 'success' || runRes.status === 'ok' ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} px-2 py-0.5 font-mono-subtle" style="font-size:0.65rem;">
+                                        ${runRes.status}
                                     </span>
                                 </div>
-                                <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(res.final_output || res.node_results, null, 2))}</pre>
+                                <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(runRes.final_payload || runRes.final_output || runRes.node_results || runRes, null, 2))}</pre>
                             </div>
                         `;
-                        toast.success('App Finished', `Execution completed in ${res.duration_ms}ms.`);
+                        toast.success('App Finished', `Execution completed in ${runRes.duration_ms || 1}ms.`);
                     } catch (err) {
                         toast.error('Execution Failed', err.message);
                     } finally {
@@ -1917,8 +2328,9 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
             `,
             onMount: async ({ bodyEl }) => {
                 try {
-                    const res = await officeFetch(`/api/v1/superadmin/workflows/runs?app_id=${encodeURIComponent(currentApp.id)}`);
-                    const runs = res.runs || [];
+                    const endpoint = isTenantWorkspace ? `/api/v1/workflows/logs?workflow_id=${encodeURIComponent(currentApp.id)}` : `/api/v1/superadmin/workflows/runs?app_id=${encodeURIComponent(currentApp.id)}`;
+                    const res = await apiCall(endpoint);
+                    const runs = res.logs || res.runs || [];
 
                     if (runs.length === 0) {
                         bodyEl.innerHTML = `<div class="p-4 text-center text-subtle-ink small">No past executions recorded for this app yet.</div>`;
@@ -1928,15 +2340,15 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                     bodyEl.innerHTML = `
                         <div class="d-flex flex-column gap-2">
                             ${runs.map((r) => {
-                                const isSuccess = r.status === 'success';
-                                const d = new Date(Number(r.started_at));
+                                const isSuccess = r.status === 'success' || r.status === 'ok';
+                                const d = r.created_at ? new Date(r.created_at) : new Date(Number(r.started_at || Date.now()));
                                 return `
                                     <div class="p-2.5 bg-surface-1 rounded-3 border border-secondary border-opacity-15 d-flex align-items-center justify-content-between gap-2 wf-run-row" data-rid="${r.id}" style="cursor:pointer;">
                                         <div class="d-flex align-items-center gap-2.5 min-w-0">
                                             <span class="status-dot ${isSuccess ? 'online' : 'offline'}"></span>
                                             <div class="min-w-0">
-                                                <div class="small fw-semibold text-white">${escapeHtml(r.trigger_type.toUpperCase())} Execution</div>
-                                                <div class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">${d.toLocaleDateString()} ${d.toLocaleTimeString()} · ${r.duration_ms}ms</div>
+                                                <div class="small fw-semibold text-white">${escapeHtml((r.trigger_event || r.trigger_type || 'automated').toUpperCase())} Execution</div>
+                                                <div class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">${d.toLocaleDateString()} ${d.toLocaleTimeString()} · ${r.duration_ms || 1}ms</div>
                                             </div>
                                         </div>
                                         <span class="badge ${isSuccess ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} px-2 py-0.5 font-mono-subtle" style="font-size:0.65rem;">
@@ -1949,7 +2361,7 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                     `;
 
                     bodyEl.querySelectorAll('.wf-run-row').forEach((row) => {
-                        row.addEventListener('click', () => openRunDetailModal(row.dataset.rid));
+                        row.addEventListener('click', () => openRunDetailModal(row.dataset.rid, runs));
                     });
                 } catch (err) {
                     bodyEl.innerHTML = `<div class="p-4 text-center text-danger small">Failed to load runs: ${escapeHtml(err.message)}</div>`;
@@ -1958,28 +2370,38 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
         });
     }
 
-    async function openRunDetailModal(runId) {
+    async function openRunDetailModal(runId, cachedRuns = []) {
         try {
-            const res = await officeFetch(`/api/v1/superadmin/workflows/run-detail?run_id=${encodeURIComponent(runId)}`);
-            const run = res.run;
+            let run = cachedRuns.find((r) => r.id === runId);
+            if (!run) {
+                if (isTenantWorkspace) {
+                    const res = await apiCall(`/api/v1/workflows/logs?workflow_id=${encodeURIComponent(currentApp.id)}`);
+                    run = (res.logs || []).find((l) => l.id === runId);
+                } else {
+                    const res = await apiCall(`/api/v1/superadmin/workflows/run-detail?run_id=${encodeURIComponent(runId)}`);
+                    run = res.run;
+                }
+            }
             if (!run) return;
 
+            let parsedTrace = run.node_trace || run.node_results;
+            if (!parsedTrace && typeof run.node_trace_json === 'string') {
+                try { parsedTrace = JSON.parse(run.node_trace_json); } catch {}
+            }
+
             openSlideOver({
-                title: `Run ${run.id.substring(0, 8)}...`,
-                subtitle: `Executed via ${run.trigger_type} (${run.duration_ms}ms)`,
+                title: `Run ${(run.id || '').substring(0, 8)}...`,
+                subtitle: `Executed via ${run.trigger_event || run.trigger_type || 'run'} (${run.duration_ms || 1}ms)`,
                 kicker: 'RUN DETAILS',
                 icon: 'file-text',
                 size: 'lg',
                 bodyHtml: `
                     <div class="mb-3">
                         <div class="lobey-label mb-1">Status</div>
-                        <span class="badge ${run.status === 'success' ? 'bg-success' : 'bg-danger'} mb-3">${run.status}</span>
+                        <span class="badge ${run.status === 'success' || run.status === 'ok' ? 'bg-success' : 'bg-danger'} mb-3">${run.status}</span>
 
                         <div class="lobey-label mb-1">Step-by-Step Node Traces</div>
-                        <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(run.node_results, null, 2))}</pre>
-
-                        <div class="lobey-label mb-1 mt-3">Initial Input Payload</div>
-                        <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(run.initial_payload, null, 2))}</pre>
+                        <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(parsedTrace || {}, null, 2))}</pre>
                     </div>
                 `
             });
@@ -1992,40 +2414,152 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
     // 13. TEMPLATES & BLUEPRINTS DRAWER
     // ========================================================================
     function openTemplatesDrawer() {
+        const blueprints = [
+            {
+                name: 'Student Admission & Guardian Welcome Dispatch',
+                category: 'automation',
+                description: 'Automatically triggers on student enrollment, dispatches customized welcome email via school SMTP, and mints an official provisional invoice.',
+                icon: 'user-plus',
+                color: '#10b981',
+                trigger_event: 'student_admitted',
+                nodes: [
+                    { id: 'node_trigger', type: 'student_admitted', label: 'Student Admitted', category: 'trigger', icon: 'user-plus', color: '#10b981', x: 80, y: 180, config: { target_status: 'active' } },
+                    { id: 'node_email', type: 'send_school_email', label: 'Send Welcome Email', category: 'action', icon: 'mail', color: '#3b82f6', x: 380, y: 180, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Welcome to Bethany Christian Academy', body: 'Dear Parent,\n\nWe are delighted to welcome {{ $trigger.student.full_name }} to Bethany Christian Academy.\n\nYour child has been enrolled with Admission No: {{ $trigger.student.admission_number }}.' } },
+                    { id: 'node_pdf', type: 'mint_official_receipt_pdf', label: 'Mint Official Slip', category: 'action', icon: 'file-text', color: '#3b82f6', x: 680, y: 180, config: { receipt_format: 'A4_duplex' } }
+                ],
+                edges: [
+                    { from: 'node_trigger', fromPort: 'out', to: 'node_email', toPort: 'in' },
+                    { from: 'node_email', fromPort: 'out', to: 'node_pdf', toPort: 'in' }
+                ]
+            },
+            {
+                name: 'High-Value Tuition Fee Receipt & Alerts',
+                category: 'automation',
+                description: 'Triggers on fee payment, checks if amount exceeds ₦50,000, generates official digital seal PDF, and emails the guardian.',
+                icon: 'receipt',
+                color: '#f59e0b',
+                trigger_event: 'fee_receipt_minted',
+                nodes: [
+                    { id: 'node_trigger', type: 'fee_receipt_minted', label: 'Fee Receipt Minted', category: 'trigger', icon: 'receipt', color: '#10b981', x: 80, y: 180, config: { min_amount: 1000 } },
+                    { id: 'node_cond', type: 'if_else_condition', label: 'Is Amount >= ₦50k?', category: 'logic', icon: 'filter', color: '#f59e0b', x: 360, y: 180, config: { field: '{{ $trigger.receipt.amount }}', operator: '>=', value: 50000 } },
+                    { id: 'node_receipt', type: 'mint_official_receipt_pdf', label: 'Mint Official PDF', category: 'action', icon: 'file-text', color: '#3b82f6', x: 660, y: 120, config: { receipt_format: 'A4_duplex' } },
+                    { id: 'node_email', type: 'send_school_email', label: 'Email Payment Notice', category: 'action', icon: 'mail', color: '#3b82f6', x: 660, y: 260, config: { to_email: '{{ $trigger.receipt.guardian_email }}', subject: 'Official Payment Receipt', body: 'Tuition payment of ₦{{ $trigger.receipt.amount }} confirmed.' } }
+                ],
+                edges: [
+                    { from: 'node_trigger', fromPort: 'out', to: 'node_cond', toPort: 'in' },
+                    { from: 'node_cond', fromPort: 'true', to: 'node_receipt', toPort: 'in' },
+                    { from: 'node_cond', fromPort: 'false', to: 'node_email', toPort: 'in' }
+                ]
+            },
+            {
+                name: 'Morning Attendance Roll-Call Guardian Alert',
+                category: 'automation',
+                description: 'Fires when form teacher marks a student absent during roll-call register, waits 5s buffer, and alerts parent.',
+                icon: 'alert-triangle',
+                color: '#ec4899',
+                trigger_event: 'student_marked_absent',
+                nodes: [
+                    { id: 'node_trigger', type: 'student_marked_absent', label: 'Student Marked Absent', category: 'trigger', icon: 'alert-triangle', color: '#10b981', x: 80, y: 180, config: { consecutive_days: 1 } },
+                    { id: 'node_wait', type: 'delay_wait', label: 'Wait 5s Buffer', category: 'logic', icon: 'clock', color: '#f59e0b', x: 380, y: 180, config: { delay_seconds: 5 } },
+                    { id: 'node_email', type: 'send_school_email', label: 'Notify Guardian', category: 'action', icon: 'mail', color: '#3b82f6', x: 680, y: 180, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Morning Roll-Call Absence Alert', body: 'Dear Parent,\n\nPlease note {{ $trigger.student.full_name }} was recorded absent from morning assembly.' } }
+                ],
+                edges: [
+                    { from: 'node_trigger', fromPort: 'out', to: 'node_wait', toPort: 'in' },
+                    { from: 'node_wait', fromPort: 'out', to: 'node_email', toPort: 'in' }
+                ]
+            }
+        ];
+
         openSlideOver({
             title: 'Starter Workflow Blueprints',
-            subtitle: '1-click clone production automations into your workspace',
-            kicker: 'N8N TEMPLATES',
+            subtitle: '1-click clone production school automations into your workspace',
+            kicker: 'LOBEY BLUEPRINTS',
             icon: 'sparkles',
             size: 'md',
             bodyHtml: `
                 <div class="d-flex flex-column gap-3">
-                    ${apps.map((app) => `
+                    ${blueprints.map((bp, idx) => `
                         <div class="p-3 bg-surface-1 rounded-3 border border-secondary border-opacity-15 d-flex flex-column justify-content-between gap-2">
                             <div class="d-flex align-items-center gap-2.5">
-                                <span class="wf-app-icon-badge" style="width:36px;height:36px;background:${app.color || '#6366f1'};font-size:1rem;">
-                                    ${renderIcon(app.icon || 'zap', { size: 16 })}
+                                <span class="wf-app-icon-badge" style="width:36px;height:36px;background:${bp.color || '#6366f1'};font-size:1rem;">
+                                    ${renderIcon(bp.icon || 'zap', { size: 16 })}
                                 </span>
                                 <div>
-                                    <div class="small fw-bold text-white">${escapeHtml(app.name)}</div>
-                                    <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(app.category)}</div>
+                                    <div class="small fw-bold text-white">${escapeHtml(bp.name)}</div>
+                                    <div class="text-subtle-ink text-capitalize" style="font-size:0.72rem;">${escapeHtml(bp.category)}</div>
                                 </div>
                             </div>
                             <p class="text-subtle-ink small mb-2 text-clamp-2" style="font-size:0.75rem;">
-                                ${escapeHtml(app.description || '')}
+                                ${escapeHtml(bp.description || '')}
                             </p>
-                            <button type="button" class="btn btn-primary-minimal btn-sm w-100 wf-clone-template-btn" data-aid="${app.id}">
-                                Clone &amp; Open Canvas
+                            <button type="button" class="btn btn-primary-minimal btn-sm w-100 wf-clone-blueprint-btn" data-bpidx="${idx}">
+                                Clone Blueprint &amp; Open Canvas
                             </button>
                         </div>
                     `).join('')}
                 </div>
             `,
             onMount: ({ bodyEl }) => {
-                bodyEl.querySelectorAll('.wf-clone-template-btn').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        duplicateApp(btn.dataset.aid);
+                bodyEl.querySelectorAll('.wf-clone-blueprint-btn').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const bp = blueprints[Number(btn.dataset.bpidx)];
+                        if (!bp) return;
                         closeAllSlideOvers();
+                        const normalizedNodes = (bp.nodes || []).map((n, nidx) => ({
+                            ...n,
+                            x: typeof n.x === 'number' ? n.x : (nidx * 300 + 80),
+                            y: typeof n.y === 'number' ? n.y : 180
+                        }));
+                        const normalizedEdges = (bp.edges || []).map((e, eidx) => ({
+                            id: e.id || `edge_${Date.now()}_${eidx}`,
+                            from_node: e.from_node || e.from,
+                            to_node: e.to_node || e.to,
+                            from_port: e.from_port || e.fromPort || 'out',
+                            to_port: e.to_port || e.toPort || 'in'
+                        }));
+                        const newAppObj = {
+                            id: crypto.randomUUID(),
+                            name: bp.name,
+                            category: bp.category,
+                            description: bp.description,
+                            status: 'draft',
+                            icon: bp.icon,
+                            color: bp.color,
+                            trigger_event: bp.trigger_event,
+                            nodes: normalizedNodes,
+                            edges: normalizedEdges,
+                            nodes_json: normalizedNodes,
+                            edges_json: normalizedEdges
+                        };
+                        try {
+                            const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
+                            const res = await apiCall(endpoint, {
+                                method: 'POST',
+                                body: isTenantWorkspace ? {
+                                    id: newAppObj.id,
+                                    name: newAppObj.name,
+                                    category: newAppObj.category,
+                                    description: newAppObj.description,
+                                    status: newAppObj.status,
+                                    trigger_event: newAppObj.trigger_event,
+                                    nodes: normalizedNodes,
+                                    edges: normalizedEdges,
+                                    nodes_json: normalizedNodes,
+                                    edges_json: normalizedEdges,
+                                    definition_json: JSON.stringify(newAppObj)
+                                } : {
+                                    ...newAppObj,
+                                    nodes_json: newAppObj.nodes,
+                                    edges_json: newAppObj.edges
+                                }
+                            });
+                            const created = res.workflow || res.app || newAppObj;
+                            apps.unshift(created);
+                            openAppCanvas(created.id);
+                            toast.success('Blueprint Cloned', `${bp.name} opened on canvas.`);
+                        } catch (err) {
+                            toast.error('Clone Failed', err.message);
+                        }
                     });
                 });
             }
@@ -2037,11 +2571,19 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
     // ========================================================================
     async function openAppCanvas(aid) {
         try {
-            const res = await officeFetch(`/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`);
-            currentApp = res.app;
-            currentApp.nodes = Array.isArray(currentApp.nodes_json) ? currentApp.nodes_json : (JSON.parse(currentApp.nodes_json || '[]'));
-            currentApp.edges = Array.isArray(currentApp.edges_json) ? currentApp.edges_json : (JSON.parse(currentApp.edges_json || '[]'));
-            currentApp.settings = Array.isArray(currentApp.settings_json) ? currentApp.settings_json : (JSON.parse(currentApp.settings_json || '{}'));
+            const endpoint = isTenantWorkspace ? `/api/v1/workflows/get?id=${encodeURIComponent(aid)}` : `/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`;
+            const res = await apiCall(endpoint);
+            let app = res.workflow || res.app;
+            if (typeof app.definition_json === 'string') {
+                try {
+                    const parsed = JSON.parse(app.definition_json);
+                    app = { ...app, ...parsed };
+                } catch {}
+            }
+            currentApp = app;
+            currentApp.nodes = Array.isArray(currentApp.nodes) ? currentApp.nodes : (Array.isArray(currentApp.nodes_json) ? currentApp.nodes_json : (JSON.parse(currentApp.nodes_json || '[]')));
+            currentApp.edges = Array.isArray(currentApp.edges) ? currentApp.edges : (Array.isArray(currentApp.edges_json) ? currentApp.edges_json : (JSON.parse(currentApp.edges_json || '[]')));
+            currentApp.settings = currentApp.settings || (Array.isArray(currentApp.settings_json) ? currentApp.settings_json : (JSON.parse(currentApp.settings_json || '{}')));
 
             isDirty = false;
             activeView = 'canvas';
@@ -2076,17 +2618,29 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                 settings_json: currentApp.settings
             };
 
-            const res = await officeFetch('/api/v1/superadmin/workflows/save', {
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
+            const res = await apiCall(endpoint, {
                 method: 'POST',
-                body: JSON.stringify(payload)
+                body: isTenantWorkspace ? {
+                    id: currentApp.id,
+                    name: currentApp.name,
+                    slug: currentApp.slug,
+                    description: currentApp.description || '',
+                    category: currentApp.category || 'automation',
+                    status: currentApp.status || 'draft',
+                    trigger_event: currentApp.trigger_event || currentApp.nodes?.find(n => n.type?.includes('trigger') || n.type?.includes('admitted') || n.type?.includes('receipt'))?.type || 'manual_trigger',
+                    definition_json: JSON.stringify(currentApp)
+                } : payload
             });
 
-            currentApp.updated_at = res.app.updated_at;
+            const saved = res.workflow || res.app || currentApp;
+            currentApp.updated_at = saved.updated_at;
             isDirty = false;
 
             // Update app in catalog list
             const idx = apps.findIndex((a) => a.id === currentApp.id);
-            if (idx >= 0) apps[idx] = res.app;
+            if (idx >= 0) apps[idx] = saved;
+            else apps.unshift(saved);
 
             if (!silent) {
                 toast.success('Workflow Saved', `${currentApp.name} updated successfully.`);
@@ -2141,35 +2695,52 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                     const description = bodyEl.querySelector('#wf-create-desc')?.value.trim() || '';
 
                     try {
-                        const res = await officeFetch('/api/v1/superadmin/workflows/save', {
+                        const newAppObj = {
+                            id: crypto.randomUUID(),
+                            name,
+                            category,
+                            description,
+                            status: 'draft',
+                            icon: 'workflow',
+                            color: '#6366f1',
+                            nodes: [
+                                {
+                                    id: 'node_trigger',
+                                    type: 'student_admitted',
+                                    label: 'Student Admitted',
+                                    category: 'trigger',
+                                    icon: 'user-plus',
+                                    color: '#10b981',
+                                    x: 100,
+                                    y: 200,
+                                    config: { target_status: 'active' }
+                                }
+                            ],
+                            edges: []
+                        };
+
+                        const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
+                        const res = await apiCall(endpoint, {
                             method: 'POST',
-                            body: JSON.stringify({
-                                name,
-                                category,
-                                description,
-                                status: 'draft',
-                                icon: 'zap',
-                                color: '#6366f1',
-                                nodes: [
-                                    {
-                                        id: 'node_trigger',
-                                        type: 'manual_trigger',
-                                        label: 'Manual Trigger',
-                                        category: 'trigger',
-                                        icon: 'play',
-                                        color: '#10b981',
-                                        x: 100,
-                                        y: 200,
-                                        config: {}
-                                    }
-                                ],
-                                edges: []
-                            })
+                            body: isTenantWorkspace ? {
+                                id: newAppObj.id,
+                                name: newAppObj.name,
+                                category: newAppObj.category,
+                                description: newAppObj.description,
+                                status: newAppObj.status,
+                                trigger_event: 'student_admitted',
+                                definition_json: JSON.stringify(newAppObj)
+                            } : {
+                                ...newAppObj,
+                                nodes_json: newAppObj.nodes,
+                                edges_json: newAppObj.edges
+                            }
                         });
 
-                        apps.unshift(res.app);
+                        const created = res.workflow || res.app || newAppObj;
+                        apps.unshift(created);
                         closeAllSlideOvers();
-                        openAppCanvas(res.app.id);
+                        openAppCanvas(created.id);
                         toast.success('App Created', 'Workflow canvas initialized.');
                     } catch (err) {
                         toast.error('Create Failed', err.message);
@@ -2195,7 +2766,7 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
                 </div>
                 <div class="mb-3">
                     <label class="lobey-label mb-1">URL Webhook Slug</label>
-                    <input type="text" id="wf-set-slug" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" value="${escapeHtml(currentApp.slug)}" />
+                    <input type="text" id="wf-set-slug" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" value="${escapeHtml(currentApp.slug || '')}" />
                 </div>
                 <div class="mb-3">
                     <label class="lobey-label mb-1">Status</label>
@@ -2232,13 +2803,31 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
 
     async function duplicateApp(aid) {
         try {
-            const res = await officeFetch('/api/v1/superadmin/workflows/duplicate', {
+            const original = apps.find((a) => a.id === aid);
+            if (!original) throw new Error('Original workflow not found.');
+            const dupId = crypto.randomUUID();
+            const copy = JSON.parse(JSON.stringify(original));
+            copy.id = dupId;
+            copy.name = `${original.name} (Copy)`;
+            copy.status = 'draft';
+
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/duplicate';
+            const res = await apiCall(endpoint, {
                 method: 'POST',
-                body: JSON.stringify({ id: aid })
+                body: isTenantWorkspace ? {
+                    id: copy.id,
+                    name: copy.name,
+                    category: copy.category || 'automation',
+                    description: copy.description || '',
+                    status: 'draft',
+                    trigger_event: copy.trigger_event || 'manual_trigger',
+                    definition_json: JSON.stringify(copy)
+                } : { id: aid }
             });
-            apps.unshift(res.app);
-            toast.success('App Duplicated', `Created copy: ${res.app.name}`);
-            openAppCanvas(res.app.id);
+            const dupApp = res.workflow || res.app || copy;
+            apps.unshift(dupApp);
+            toast.success('App Duplicated', `Created copy: ${dupApp.name}`);
+            openAppCanvas(dupApp.id);
         } catch (err) {
             toast.error('Duplicate Failed', err.message);
         }
@@ -2256,13 +2845,19 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
     async function toggleAppStatus(app) {
         const nextStatus = app.status === 'active' ? 'draft' : 'active';
         try {
-            const res = await officeFetch('/api/v1/superadmin/workflows/save', {
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
+            await apiCall(endpoint, {
                 method: 'POST',
-                body: JSON.stringify({
+                body: isTenantWorkspace ? {
+                    id: app.id,
+                    name: app.name,
+                    status: nextStatus,
+                    definition_json: app.definition_json || JSON.stringify(app)
+                } : {
                     id: app.id,
                     name: app.name,
                     status: nextStatus
-                })
+                }
             });
             app.status = nextStatus;
             toast.success('Status Updated', `Workflow set to ${nextStatus}.`);
@@ -2280,9 +2875,10 @@ export function renderWorkflowStudio(container, { officeFetch, navigateTo }) {
             danger: true,
             onConfirm: async () => {
                 try {
-                    await officeFetch('/api/v1/superadmin/workflows/delete', {
+                    const endpoint = isTenantWorkspace ? '/api/v1/workflows/delete' : '/api/v1/superadmin/workflows/delete';
+                    await apiCall(endpoint, {
                         method: 'POST',
-                        body: JSON.stringify({ id: aid })
+                        body: { id: aid }
                     });
                     apps = apps.filter((a) => a.id !== aid);
                     toast.success('App Deleted', 'Workflow app removed.');

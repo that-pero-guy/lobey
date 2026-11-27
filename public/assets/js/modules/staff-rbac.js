@@ -1246,30 +1246,30 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                             `}
                         </form>
 
-                        <!-- Offline Terminal PIN & Online Password Reset -->
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <form id="staff-pin-reset-form" class="surface-card p-3 h-100">
-                                    <div class="small fw-semibold text-white">Offline Shared Terminal PIN</div>
-                                    <div class="text-subtle-ink mb-2" style="font-size:0.72rem;">
-                                        Status: ${selected.has_pin ? '<span class="text-white">PIN Configured</span>' : 'Not set'} · Salted SHA-256 sync.
-                                    </div>
-                                    <div class="d-flex gap-2">
-                                        <input name="offline_pin" type="password" inputmode="numeric" maxlength="6" placeholder="4–6 digit PIN" class="form-control form-control-sm lobey-input font-mono-subtle" />
-                                        <button type="submit" id="reset-pin-btn" class="btn btn-ghost-minimal btn-sm px-3 text-nowrap">Set PIN</button>
-                                    </div>
-                                </form>
+                        <!-- Offline Terminal PIN & Online Password Reset via /api/v1/staff/admin-reset -->
+                        <div class="surface-card p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <div class="small fw-semibold text-white">Reset Staff Credentials &amp; Terminal PIN</div>
+                                    <div class="text-subtle-ink" style="font-size:0.72rem;">Sets temporary credentials and enforces First-Login Security on next sign in.</div>
+                                </div>
+                                ${selected.must_change_password ? `<span class="badge bg-warning bg-opacity-20 text-warning font-mono-subtle" style="font-size:0.68rem;">First-Login Setup Pending</span>` : ''}
                             </div>
-                            <div class="col-md-6">
-                                <form id="staff-pw-reset-form" class="surface-card p-3 h-100">
-                                    <div class="small fw-semibold text-white">Online Sign-In Password</div>
-                                    <div class="text-subtle-ink mb-2" style="font-size:0.72rem;">Reset online dashboard password (min 6 chars).</div>
-                                    <div class="d-flex gap-2">
-                                        <input name="new_password" type="password" minlength="6" required placeholder="New password" class="form-control form-control-sm lobey-input" />
-                                        <button type="submit" id="staff-pw-reset-btn" class="btn btn-ghost-minimal btn-sm px-3 text-nowrap">Reset</button>
-                                    </div>
-                                </form>
-                            </div>
+                            <form id="staff-admin-reset-form" class="row g-2 align-items-end">
+                                <div class="col-md-5">
+                                    <label class="lobey-label" style="font-size:0.72rem;">Temporary Password</label>
+                                    <input name="temporary_password" type="password" minlength="6" placeholder="Leave blank to keep current" class="form-control form-control-sm lobey-input" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="lobey-label" style="font-size:0.72rem;">Offline PIN (4–6 digits)</label>
+                                    <input name="offline_pin" type="password" inputmode="numeric" maxlength="6" placeholder="${selected.has_pin ? '•••• (Configured)' : 'Set 4–6 digit PIN'}" class="form-control form-control-sm lobey-input font-mono-subtle" />
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" id="staff-admin-reset-btn" class="btn btn-primary-minimal btn-sm w-100 py-1.5">
+                                        <i class="fa-solid fa-key me-1"></i>Save &amp; Force Setup
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     ` : renderEmptyState({ icon: 'fa-solid fa-users', title: 'Select a staff account', description: 'Pick a staff member on the left to assign a custom role and academic scopes.' })}
                 </div>
@@ -1334,48 +1334,39 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
             }
         });
 
-        container.querySelector('#staff-pin-reset-form')?.addEventListener('submit', async (e) => {
+        container.querySelector('#staff-admin-reset-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!selected) return;
-            const btn = container.querySelector('#reset-pin-btn');
-            const pin = new FormData(e.target).get('offline_pin');
-            setButtonLoading(btn, true, '...');
+            const btn = container.querySelector('#staff-admin-reset-btn');
+            const fd = new FormData(e.target);
+            const tempPass = String(fd.get('temporary_password') || '').trim();
+            const pin = String(fd.get('offline_pin') || '').trim();
+
+            if (!tempPass && !pin) {
+                toast.warning('Input required', 'Provide a temporary password or offline PIN to reset.');
+                return;
+            }
+
+            setButtonLoading(btn, true, 'Resetting...');
             try {
-                const res = await fetch('/api/v1/staff/reset-pin', {
+                const res = await fetch('/api/v1/staff/admin-reset', {
                     method: 'POST',
                     headers: authHeaders(tenant.id, operator),
-                    body: JSON.stringify({ user_id: selected.id, offline_pin: String(pin || '').trim() })
+                    body: JSON.stringify({
+                        user_id: selected.id,
+                        temporary_password: tempPass || undefined,
+                        offline_pin: pin || undefined,
+                        must_change_password: 1
+                    })
                 });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Could not reset PIN.');
+                if (!res.ok) throw new Error(data.error || 'Could not reset credentials.');
                 await Promise.all([loadData(), refreshBootstrapCache()]);
-                toast.success('Offline PIN updated', `${selected.full_name} can now unlock shared terminals offline.`);
+                e.target.reset();
+                toast.success('Credentials reset', `${selected.full_name} will be prompted to set a permanent password & PIN on first login.`);
                 draw();
             } catch (err) {
-                toast.error('PIN update failed', err.message);
-                setButtonLoading(btn, false);
-            }
-        });
-
-        container.querySelector('#staff-pw-reset-form')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!selected) return;
-            const btn = container.querySelector('#staff-pw-reset-btn');
-            const pw = String(new FormData(e.target).get('new_password') || '');
-            setButtonLoading(btn, true, '...');
-            try {
-                const res = await fetch('/api/v1/users/reset-password', {
-                    method: 'POST',
-                    headers: authHeaders(tenant.id, operator),
-                    body: JSON.stringify({ user_id: selected.id, new_password: pw })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Could not reset password.');
-                e.target.reset();
-                toast.success('Password updated', `${selected.full_name} can now sign in with the new password.`);
-            } catch (err) {
-                toast.error('Password reset failed', err.message);
-            } finally {
+                toast.error('Reset failed', err.message);
                 setButtonLoading(btn, false);
             }
         });

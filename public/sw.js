@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lobey-os-shell-v88';
-const API_CACHE_NAME = 'lobey-os-api-v88';
+const CACHE_NAME = 'lobey-os-shell-v99';
+const API_CACHE_NAME = 'lobey-os-api-v99';
 const APP_SHELL_ASSETS = [
     '/',
     '/login',

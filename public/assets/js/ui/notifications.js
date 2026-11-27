@@ -13,7 +13,7 @@ import { confirmAction } from './disclosure.js';
  * - Deduplication via dedupeKey (updates existing toast in-place instead of stacking)
  */
 export class ToastManager {
-    constructor(rootId = 'lobey-toast-root', maxVisible = 4) {
+    constructor(rootId = 'lobey-toast-root', maxVisible = 5) {
         this.rootId = rootId;
         this.maxVisible = maxVisible;
         this.active = new Map(); // id -> { el, timer, dedupeKey, remaining, startedAt, duration }
@@ -147,7 +147,8 @@ export class ToastManager {
         if (!item) return;
         if (item.timer) clearTimeout(item.timer);
         item.el.classList.remove('visible');
-        setTimeout(() => item.el.remove(), 220);
+        item.el.classList.add('is-exiting');
+        setTimeout(() => item.el.remove(), 240);
         this.active.delete(id);
     }
 

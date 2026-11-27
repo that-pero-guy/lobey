@@ -569,7 +569,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap small">
                             <span class="text-subtle-ink">Grade:</span>
-                            <span id="sim-grade-out" class="badge bg-light text-dark font-mono-subtle px-2 py-1">—</span>
+                            <span id="sim-grade-out" class="badge badge-neutral font-mono-subtle px-2 py-1">—</span>
                             <span class="text-subtle-ink ms-1">GPA:</span>
                             <span id="sim-gpa-out" class="font-mono-subtle text-white">—</span>
                             <span class="text-subtle-ink ms-1">Remark:</span>

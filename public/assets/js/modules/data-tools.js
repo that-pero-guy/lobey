@@ -382,7 +382,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                     <div class="d-none d-lg-flex gap-1">
                         ${dtTools.map((t) => `
                             <button type="button" class="btn ${activeTab === t.id ? 'btn-primary-minimal' : 'btn-ghost-minimal'} btn-sm dt-quick-tab" data-tab="${t.id}">
-                                ${escapeHtml(t.label)}${t.badge ? ` <span class="badge bg-warning text-dark ms-1">${escapeHtml(t.badge)}</span>` : ''}
+                                ${escapeHtml(t.label)}${t.badge ? ` <span class="badge badge-warning ms-1">${escapeHtml(t.badge)}</span>` : ''}
                             </button>
                         `).join('')}
                     </div>

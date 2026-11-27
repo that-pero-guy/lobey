@@ -1797,7 +1797,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                         <button type="button" class="surface-card surface-card-interactive lp-liquid-glass p-3 w-100 text-start term-matrix-card ${active ? 'border-light border-opacity-50' : ''}" data-pick-term="${esc(tc.term)}">
                                             <div class="d-flex justify-content-between align-items-center mb-2">
                                                 <span class="fw-semibold text-white">${esc(tc.term)}</span>
-                                                <span class="lobey-pill font-mono-subtle ${active ? 'bg-light text-dark fw-semibold' : 'text-subtle-ink'}">${tc.count} item${tc.count === 1 ? '' : 's'}</span>
+                                                <span class="lobey-pill font-mono-subtle ${active ? 'lobey-pill--active fw-semibold' : 'text-subtle-ink'}">${tc.count} item${tc.count === 1 ? '' : 's'}</span>
                                             </div>
                                             <div class="d-flex justify-content-between align-items-baseline small">
                                                 <span class="text-subtle-ink">Base Mandatory</span>

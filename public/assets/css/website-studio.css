@@ -4,31 +4,31 @@
    Complete text wrapping: white-space: normal, text-wrap: wrap, overflow-wrap: anywhere.
    ============================================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Nunito:wght@500;600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Nunito:wght@500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
 
 /* ---------- Tokens ---------- */
 .wb, .wb-fs, .wb-studio {
-  --wb-surface: #F4F2EE;
-  --wb-surface-subtle: #ECEAE4;
-  --wb-surface-raised: #FFFFFF;
-  --wb-ink: #1B2233;
-  --wb-ink-muted: #566074;
-  --wb-ink-faint: #8D95A5;
-  --wb-border: #DDD9D0;
-  --wb-border-subtle: #E7E4DC;
-  --wb-action: #3E6A8A;
-  --wb-action-hover: #325772;
-  --wb-action-tint: rgba(62, 106, 138, 0.12);
-  --wb-action-ink: #FFFFFF;
-  --wb-live-bg: #E3F2E6;
-  --wb-live-ink: #1D6B35;
-  --wb-live-border: #B7DFBF;
-  --wb-amber: #B26A00;
-  --wb-amber-tint: rgba(178, 106, 0, 0.08);
-  --wb-shadow-frame: 0 4px 16px rgba(27, 34, 51, 0.06);
-  --wb-shadow-frame-mobile: 0 8px 24px rgba(27, 34, 51, 0.12);
-  --wb-shadow-menu: 0 8px 28px rgba(27, 34, 51, 0.16);
-  --wb-shadow-overlay: 0 8px 32px rgba(27, 34, 51, 0.14);
+  --wb-surface: var(--lobey-bg-canvas, #0B0C0E);
+  --wb-surface-subtle: var(--lobey-bg-surface, #121418);
+  --wb-surface-raised: var(--lobey-bg-elevated, #181B21);
+  --wb-ink: var(--lobey-text-primary, #F3F2EE);
+  --wb-ink-muted: var(--lobey-text-secondary, #9296A0);
+  --wb-ink-faint: var(--lobey-text-muted, #666B76);
+  --wb-border: var(--lobey-border-strong, rgba(255, 255, 255, 0.16));
+  --wb-border-subtle: var(--lobey-border-subtle, rgba(255, 255, 255, 0.08));
+  --wb-action: var(--lobey-text-primary, #F3F2EE);
+  --wb-action-hover: var(--lobey-bg-elevated, #181B21);
+  --wb-action-tint: rgba(255, 255, 255, 0.08);
+  --wb-action-ink: var(--lobey-bg-canvas, #0B0C0E);
+  --wb-live-bg: rgba(88, 184, 132, 0.12);
+  --wb-live-ink: var(--lobey-status-success, #58B884);
+  --wb-live-border: rgba(88, 184, 132, 0.22);
+  --wb-amber: var(--lobey-status-warning, #D8A24A);
+  --wb-amber-tint: rgba(216, 162, 74, 0.08);
+  --wb-shadow-frame: 0 4px 16px rgba(0, 0, 0, 0.55);
+  --wb-shadow-frame-mobile: 0 8px 24px rgba(0, 0, 0, 0.65);
+  --wb-shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.7);
+  --wb-shadow-overlay: 0 8px 32px rgba(0, 0, 0, 0.75);
   --wb-r-control: 6px;
   --wb-r-frame: 10px;
   --wb-s-2xs: 2px;
@@ -38,12 +38,12 @@
   --wb-s-base: 16px;
   --wb-s-lg: 20px;
   --wb-s-xl: 24px;
-  --wb-font-display: 'Newsreader', Georgia, serif;
-  --wb-font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --wb-font-display: var(--lobey-font-display, 'Instrument Serif', Georgia, serif);
+  --wb-font-body: var(--lobey-font-sans, 'Plus Jakarta Sans', sans-serif);
   --wb-ease: 160ms ease;
 
   color: var(--wb-ink);
-  color-scheme: light;
+  color-scheme: dark;
   font-family: var(--wb-font-body);
   font-size: 0.875rem;
   line-height: 1.45;
@@ -89,20 +89,58 @@
 .wb-studio *, .wb-studio *::before, .wb-studio *::after {
   box-sizing: border-box;
   min-width: 0;
+}
+
+/* Scoped, readable text wrapping for content containers & descriptions */
+.wb-panel, .wb-editor-scroll, .wb-card, .wb-field, .wb-callout, .wb-desc,
+.wb-h2, .wb-section__title, .wb-section__note, .wb-field__label, .wb-field__hint,
+.wb-item__label, .wb-empty, .wb-drop__text, .wb p, .wb-fs p, .wb-studio p {
   white-space: normal;
   text-wrap: wrap;
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-  word-wrap: break-word;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
+
+/* Explicit no-break guard for controls, buttons, badges, pills, icons & numeric readouts */
+.wb-btn,
+.wb-status,
+.wb-status-pill,
+.wb-dirty,
+.wb-count,
+.wb-chip,
+.wb-tab,
+.wb-subtab,
+.wb-seg__item,
+.wb-stat,
+.wb-stat__num,
+.wb-stat__value,
+.wb-stat__label,
+.wb-icon-btn,
+.wb-grip,
+.wb-swatch,
+.wb-mini-swatch,
+.wb-preset-chip,
+.wb-mode-chip,
+.wb-badge,
+.wb button,
+.wb-fs button,
+.wb-studio button,
+.tabular-nums,
+i.fa, i.fas, i.far, i.fa-solid, i.fa-regular,
+svg {
+  white-space: nowrap !important;
+  text-wrap: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  word-wrap: normal !important;
+}
+
 .wb [hidden], .wb-fs [hidden], .wb-studio [hidden] { display: none; }
 .wb :focus-visible, .wb-fs :focus-visible, .wb-studio :focus-visible { outline: 2px solid var(--wb-action); outline-offset: 2px; }
 .wb-input:focus-visible { outline: none; border-color: var(--wb-action); box-shadow: 0 0 0 3px var(--wb-action-tint); }
 .wb button, .wb input, .wb select, .wb textarea,
 .wb-fs button, .wb-studio button {
-  font: inherit; color: inherit; white-space: normal;
-  text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word;
+  font: inherit; color: inherit;
 }
 
 /* ---------- Shell ---------- */
@@ -125,12 +163,12 @@
   display: inline-flex; align-items: center; padding: var(--wb-s-2xs) var(--wb-s-sm);
   border: 1px solid var(--wb-border); border-radius: 999px; background: var(--wb-surface-subtle);
   color: var(--wb-ink-muted); font-size: 0.75rem; font-weight: 500;
-  white-space: normal; text-align: center; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word;
+  white-space: nowrap; text-align: center;
 }
 .wb-status[data-state="live"], .wb-status-pill.wb-status-live { background: var(--wb-live-bg); color: var(--wb-live-ink); border-color: var(--wb-live-border); }
 .wb-dirty, .wb-status-pill.wb-status-dirty {
   display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--wb-ink-muted);
-  white-space: normal; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word;
+  white-space: nowrap;
 }
 .wb-dirty::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--wb-amber); flex-shrink: 0; }
 
@@ -178,9 +216,8 @@
   flex: 1 1 auto; min-width: 48px; display: inline-flex; align-items: center; justify-content: center;
   gap: var(--wb-s-xs); padding: var(--wb-s-xs) var(--wb-s-sm); border: none;
   border-radius: calc(var(--wb-r-control) - 2px); background: none; color: var(--wb-ink-muted);
-  font-size: 0.78rem; font-weight: 500; white-space: normal; text-align: center;
-  text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word; cursor: pointer;
-  transition: color var(--wb-ease), background-color var(--wb-ease);
+  font-size: 0.78rem; font-weight: 500; white-space: nowrap; text-align: center;
+  cursor: pointer; transition: color var(--wb-ease), background-color var(--wb-ease);
 }
 .wb-seg__item:hover:not(.is-on) { color: var(--wb-ink); }
 .wb-seg__item.is-on { background: var(--wb-surface-raised); color: var(--wb-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(27, 34, 51, 0.08); }
@@ -190,12 +227,12 @@
   min-width: 170px; max-width: 100%; padding: 6px 10px; border: 1px solid var(--wb-border);
   border-radius: var(--wb-r-control); background: var(--wb-surface-raised); color: var(--wb-ink);
   font-size: 0.8rem; font-weight: 500; text-align: left; cursor: pointer;
-  white-space: normal; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word;
+  white-space: nowrap;
   transition: border-color var(--wb-ease), box-shadow var(--wb-ease);
 }
 .wb-select:hover { border-color: var(--wb-ink-muted); }
 .wb-select[aria-expanded="true"] { border-color: var(--wb-action); box-shadow: 0 0 0 3px var(--wb-action-tint); }
-.wb-select__value { flex: 1; min-width: 0; white-space: normal; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word; }
+.wb-select__value { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-select__chevron { color: var(--wb-ink-faint); font-size: 0.7rem; transition: transform var(--wb-ease); flex-shrink: 0; }
 .wb-select[aria-expanded="true"] .wb-select__chevron { transform: rotate(180deg); }
 
@@ -221,7 +258,7 @@
 .wb-chip {
   padding: var(--wb-s-xs) var(--wb-s-md); border: 1px solid var(--wb-border); border-radius: 999px;
   background: var(--wb-surface); color: var(--wb-ink-muted); font-size: 0.78rem; font-weight: 500;
-  white-space: normal; text-align: center; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word;
+  white-space: nowrap; text-align: center;
   cursor: pointer; transition: border-color var(--wb-ease), color var(--wb-ease);
 }
 .wb-chip:hover:not(.is-on) { border-color: var(--wb-ink-muted); color: var(--wb-ink); }
@@ -375,7 +412,7 @@
 .wb-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--wb-s-xs); padding: 7px 14px;
   border: 1px solid transparent; border-radius: var(--wb-r-control); font-size: 0.825rem; font-weight: 500;
-  white-space: normal; text-align: center; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word;
+  white-space: nowrap; text-align: center;
   cursor: pointer; transition: background-color var(--wb-ease), border-color var(--wb-ease);
 }
 .wb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -386,7 +423,7 @@
 .wb-btn.is-armed { border-color: var(--wb-amber); background: var(--wb-amber-tint); color: var(--wb-amber); }
 .wb-link {
   padding: 0; border: none; background: none; color: var(--wb-action); font-size: 0.75rem;
-  text-decoration: underline; text-underline-offset: 2px; white-space: normal; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer;
 }
 .wb-link:hover { color: var(--wb-action-hover); }
 .wb-reset {
@@ -449,7 +486,7 @@
 }
 .wb-fs__dirty {
   display: inline-flex; align-items: center; gap: 5px; color: var(--wb-amber); font-size: 0.75rem;
-  white-space: normal; text-wrap: wrap; overflow-wrap: anywhere; word-break: break-word;
+  white-space: nowrap;
 }
 .wb-fs__dirty::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--wb-amber); flex-shrink: 0; }
 .wb-fs__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--wb-s-md); flex-shrink: 0; }

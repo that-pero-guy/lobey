@@ -55,7 +55,7 @@ assertCondition("CSS aligns table action buttons", str_contains($cssContent, '.t
 assertCondition("CSS balances text line wrapping on headings", str_contains($cssContent, 'text-wrap: balance'));
 assertCondition("CSS balances paragraph text-wrap pretty", str_contains($cssContent, 'text-wrap: pretty'));
 assertCondition("CSS centers pagination controls", str_contains($cssContent, '.pagination') && str_contains($cssContent, 'justify-content: center'));
-assertCondition("CSS centers toast notifications at viewport bottom", str_contains($cssContent, '.co-toast-region') && str_contains($cssContent, 'left: 50%'));
+assertCondition("CSS positions toast notifications at viewport bottom-right", str_contains($cssContent, '.co-toast-region') && str_contains($cssContent, 'right: 1.5rem'));
 
 // --- SUITE 3: JavaScript Engine & Microinteraction APIs ---
 echo "\n--- TEST SUITE 3: JavaScript Engine & Microinteraction APIs ---\n";

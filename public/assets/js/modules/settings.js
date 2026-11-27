@@ -892,7 +892,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                                     <div>
                                         <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
                                             <h3 class="h5 fw-semibold text-white mb-0">${escapeHtml(p.name)}</h3>
-                                            ${badge ? `<span class="lobey-pill ${isCurrentPlan ? 'bg-light text-dark fw-semibold' : (p.is_featured ? 'lp-featured-pill' : 'text-white')}">${escapeHtml(badge)}</span>` : ''}
+                                            ${badge ? `<span class="lobey-pill ${isCurrentPlan ? 'lobey-pill--active fw-semibold' : (p.is_featured ? 'lp-featured-pill' : 'text-white')}">${escapeHtml(badge)}</span>` : ''}
                                         </div>
                                         <p class="small text-muted-ink mb-3" style="line-height:1.55; min-height: 38px;">${escapeHtml(p.tagline || '')}</p>
 
@@ -1736,7 +1736,15 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                 e.preventDefault();
                 const btn = bodyEl.querySelector('#save-branding-btn');
 
-                setButtonLoading(btn, true, 'Saving branding...');
+                // ── Optimistic UI: immediately show success state ──
+                const origText = btn?.textContent;
+                if (btn) {
+                    btn.textContent = '✓ Saved';
+                    btn.classList.add('btn-success');
+                    btn.disabled = true;
+                }
+                toast.info('Saving Branding', 'Your customizations are being saved across all terminals…');
+
                 try {
                     const res = await fetch('/api/v1/settings/save', {
                         method: 'POST',
@@ -1747,10 +1755,22 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                     await refreshTenantCache(tenant);
                     onTenantUpdated?.(tenant);
                     toast.success('Branding & templates saved', 'Receipts, report cards, and letterheads will now use your customized layouts online and offline.');
-                    setButtonLoading(btn, false);
+                    // Keep success state briefly, then restore
+                    setTimeout(() => {
+                        if (btn) {
+                            btn.textContent = origText || 'Save';
+                            btn.classList.remove('btn-success');
+                            btn.disabled = false;
+                        }
+                    }, 1500);
                 } catch (err) {
                     toast.error('Save failed', err.message);
-                    setButtonLoading(btn, false);
+                    // ── Optimistic rollback: restore button ──
+                    if (btn) {
+                        btn.textContent = origText || 'Save';
+                        btn.classList.remove('btn-success');
+                        btn.disabled = false;
+                    }
                 }
             });
         }

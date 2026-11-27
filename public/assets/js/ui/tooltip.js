@@ -37,6 +37,78 @@ import { escapeHtml } from './components.js';
  *    - Closes on Escape, Enter, or Space.
  */
 
+export function patchBootstrapTooltip() {
+    try {
+        if (typeof window !== 'undefined' && window.bootstrap?.Tooltip?.prototype) {
+            const proto = window.bootstrap.Tooltip.prototype;
+            if (typeof proto._queueCallback === 'function' && !proto._patchedQueue) {
+                const origQueue = proto._queueCallback;
+                proto._queueCallback = function (callback, element, isAnimated) {
+                    const safeCallback = () => {
+                        if (!this || !this._element) return;
+                        try {
+                            callback.call(this);
+                        } catch (_) {}
+                    };
+                    return origQueue.call(this, safeCallback, element, isAnimated);
+                };
+                proto._patchedQueue = true;
+            }
+
+            if (typeof proto._isWithActiveTrigger === 'function' && !proto._patchedActiveTrigger) {
+                const orig = proto._isWithActiveTrigger;
+                proto._isWithActiveTrigger = function () {
+                    if (!this._activeTrigger || typeof this._activeTrigger !== 'object') {
+                        return false;
+                    }
+                    try {
+                        return orig.call(this);
+                    } catch (_) {
+                        return false;
+                    }
+                };
+                proto._patchedActiveTrigger = true;
+            }
+
+            if (typeof proto._cleanUp === 'function' && !proto._patchedCleanUp) {
+                const origCleanUp = proto._cleanUp;
+                proto._cleanUp = function () {
+                    if (!this._element) return;
+                    try {
+                        return origCleanUp.call(this);
+                    } catch (_) {}
+                };
+                proto._patchedCleanUp = true;
+            }
+
+            if (typeof proto.hide === 'function' && !proto._patchedHide) {
+                const origHide = proto.hide;
+                proto.hide = function () {
+                    if (!this._element) return;
+                    try {
+                        origHide.call(this);
+                    } catch (_) {}
+                };
+                proto._patchedHide = true;
+            }
+
+            if (typeof proto.dispose === 'function' && !proto._patchedDispose) {
+                const origDispose = proto.dispose;
+                proto.dispose = function () {
+                    if (!this._element) return;
+                    try {
+                        origDispose.call(this);
+                    } catch (_) {}
+                };
+                proto._patchedDispose = true;
+            }
+        }
+    } catch (_) {}
+}
+
+// Execute patch immediately at module import time
+patchBootstrapTooltip();
+
 class TooltipManager {
     constructor() {
         this.initialized = false;
@@ -50,22 +122,7 @@ class TooltipManager {
         if (this.initialized) return;
         this.initialized = true;
 
-        // Defensive guard against Bootstrap 5.3 bug where _queueCallback executes _isWithActiveTrigger after disposal
-        try {
-            if (typeof window !== 'undefined' && window.bootstrap?.Tooltip?.prototype) {
-                const proto = window.bootstrap.Tooltip.prototype;
-                if (typeof proto._isWithActiveTrigger === 'function' && !proto._patchedActiveTrigger) {
-                    const orig = proto._isWithActiveTrigger;
-                    proto._isWithActiveTrigger = function () {
-                        if (!this._activeTrigger || typeof this._activeTrigger !== 'object') {
-                            return false;
-                        }
-                        return orig.call(this);
-                    };
-                    proto._patchedActiveTrigger = true;
-                }
-            }
-        } catch (_) {}
+        patchBootstrapTooltip();
 
         // Delegated pointerover / mouseover (mouse-first desktop)
         document.addEventListener('pointerover', (e) => {
@@ -454,14 +511,20 @@ class TooltipManager {
             const instance = window.bootstrap?.Tooltip?.getInstance(target) || this.activeInstances.get(target);
             if (instance) {
                 try {
-                    instance.hide();
-                    // Dispose immediately in case hidden event is delayed or element was detached
-                    setTimeout(() => {
+                    if (!document.contains(target)) {
                         try {
                             instance.dispose();
                         } catch (_) {}
                         this.activeInstances.delete(target);
-                    }, 60);
+                    } else {
+                        instance.hide();
+                        setTimeout(() => {
+                            try {
+                                instance.dispose();
+                            } catch (_) {}
+                            this.activeInstances.delete(target);
+                        }, 250);
+                    }
                 } catch (_) {}
             }
         }

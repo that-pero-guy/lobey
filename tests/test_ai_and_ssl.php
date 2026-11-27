@@ -103,6 +103,8 @@ $testTenantId = 'test-ai-edu-001';
 $masterKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 // Clean old test tenant
+$pdo->prepare("DELETE FROM students WHERE tenant_id = :tid")->execute([':tid' => $testTenantId]);
+$pdo->prepare("DELETE FROM class_arms WHERE tenant_id = :tid")->execute([':tid' => $testTenantId]);
 $pdo->prepare("DELETE FROM ai_usage WHERE tenant_id = :tid")->execute([':tid' => $testTenantId]);
 $pdo->prepare("DELETE FROM audit_log WHERE tenant_id = :tid")->execute([':tid' => $testTenantId]);
 $pdo->prepare("DELETE FROM tenants WHERE id = :tid")->execute([':tid' => $testTenantId]);

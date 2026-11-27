@@ -25,9 +25,11 @@ function getTimeGreeting() {
  */
 export function buildInstalledAppRoster(tenant, operator, metrics = {}) {
     const role = String(operator?.role || 'teacher');
-    const isAdmin = ['school_owner', 'principal'].includes(role);
-    const isBursar = role === 'bursar';
-    const isTeacher = role === 'teacher';
+    const roleSlug = String(operator?.role_slug || role);
+    const isAdmin = ['school_owner', 'principal'].includes(role) || ['school_owner', 'principal'].includes(roleSlug);
+    const isBursar = ['bursar', 'senior_bursar', 'accountant'].includes(role) || ['bursar', 'senior_bursar', 'accountant'].includes(roleSlug);
+    const isTeacher = ['teacher', 'form_teacher', 'subject_teacher'].includes(role) || ['teacher', 'form_teacher', 'subject_teacher'].includes(roleSlug);
+    const isAdmissions = ['clerk', 'admissions_clerk'].includes(role) || ['clerk', 'admissions_clerk'].includes(roleSlug);
 
     const installedSlugs = new Set((tenant.modules || []).map((m) => m.module_slug));
     // Core modules are always available
@@ -60,7 +62,8 @@ export function buildInstalledAppRoster(tenant, operator, metrics = {}) {
         });
     }
 
-    if (installedSlugs.has('core_academics') && canAccessAnyPage(operator, ['academics.gradebook', 'academics.attendance', 'academics.classes', 'academics.students'])) {
+    // Bursar / Accounts role completely hides academic grade editing tools & continuous assessment grid
+    if (!isBursar && installedSlugs.has('core_academics') && canAccessAnyPage(operator, ['academics.gradebook', 'academics.attendance', 'academics.classes', 'academics.students'])) {
         schoolApps.push({
             id: 'academics',
             href: '/academics',
@@ -297,6 +300,18 @@ export function buildInstalledAppRoster(tenant, operator, metrics = {}) {
         });
     }
 
+    if (isAdmin || canAccessPage(operator, 'settings.roles')) {
+        systemApps.push({
+            id: 'workflows',
+            href: '/workflows',
+            name: 'Workflow Studio',
+            caption: 'Visual n8n automations',
+            icon: 'workflow',
+            dock: true,
+            badge: null
+        });
+    }
+
     // Direct Support Relay to Lobey Office Superadmins (available to all school staff)
     systemApps.push({
         id: 'support',
@@ -363,44 +378,66 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
     };
 
     const { schoolApps, systemApps } = buildInstalledAppRoster(tenant, operator, metrics);
-    const isAdmin = ['school_owner', 'principal'].includes(operator.role);
+    const opRole = String(operator?.role || 'teacher');
+    const opRoleSlug = String(operator?.role_slug || opRole);
+    const isAdmin = ['school_owner', 'principal'].includes(opRole) || ['school_owner', 'principal'].includes(opRoleSlug);
+    const isBursar = ['bursar', 'senior_bursar', 'accountant'].includes(opRole) || ['bursar', 'senior_bursar', 'accountant'].includes(opRoleSlug);
+    const isTeacher = ['teacher', 'form_teacher', 'subject_teacher'].includes(opRole) || ['teacher', 'form_teacher', 'subject_teacher'].includes(opRoleSlug);
+    const isAdmissions = ['clerk', 'admissions_clerk'].includes(opRole) || ['clerk', 'admissions_clerk'].includes(opRoleSlug);
+
     const needsSetup = isAdmin && !setupStatus.completed;
     const currency = (tenant.modules || []).find((m) => m.module_slug === 'bursary_ledger')?.public_settings?.currency || 'NGN';
     const curr = tenant.curriculum || {};
+
+    // Resolve academic scope labels for assigned teachers
+    const assignedArmIds = new Set(operator.assigned_class_arms || []);
+    const assignedSubIds = new Set(operator.assigned_subjects || []);
+    const currClasses = curr.classes || [];
+    const allArms = currClasses.flatMap((c) => (c.arms || []).map((a) => ({
+        id: a.id || `${c.id}_${a.arm_name || a.name}`,
+        label: `${c.level_name || c.name} ${a.arm_label || a.arm_name || a.name || ''}`.trim()
+    })));
+    const assignedArmsLabels = allArms.filter((a) => assignedArmIds.has(a.id)).map((a) => a.label);
+    const currSubjects = curr.subjects || [];
+    const assignedSubjectsLabels = currSubjects.filter((s) => assignedSubIds.has(s.id) || assignedSubIds.has(s.code) || assignedSubIds.has(s.name)).map((s) => s.name);
 
     let activeCategory = localStorage.getItem('lobey-launcher-cat') || 'all';
     if (activeCategory === 'system' && systemApps.length === 0) activeCategory = 'all';
     let showTelemetry = localStorage.getItem('lobey-launcher-telemetry') !== '0';
     let systemExpanded = window.innerWidth >= 768;
 
-    // Plain-English everyday tasks tailored to the user's role so beginners know what to tap first
+    // Plain-English everyday tasks tailored to the user's role
     const appRoutes = new Set([...schoolApps, ...systemApps].map((a) => String(a.href || '').split('?')[0]));
-    const quickTasks = [
-        ...(appRoutes.has('/directory') ? [{
-            href: '/directory',
-            label: 'Add Student',
-            hint: 'Enroll or find',
-            icon: 'user-plus'
-        }] : []),
-        ...(appRoutes.has('/academics') ? [{
-            href: '/academics',
-            label: 'Enter Grades',
-            hint: 'Scores & roll call',
-            icon: 'academics'
-        }] : []),
-        ...(appRoutes.has('/bursary') ? [{
-            href: '/bursary',
-            label: 'Collect Fees',
-            hint: 'Receipts & balances',
-            icon: 'receipt'
-        }] : []),
-        ...(appRoutes.has('/report-cards') ? [{
-            href: '/report-cards',
-            label: 'Report Cards',
-            hint: 'Print A4 results',
-            icon: 'report-cards'
-        }] : [])
-    ].slice(0, 4);
+    let quickTasks = [];
+    if (isBursar) {
+        quickTasks = [
+            { href: '/checkout', label: 'Record Payment', hint: 'Issue official receipt', icon: 'receipt' },
+            { href: '/bursary', label: 'Fee Ledgers', hint: 'Student debt balances', icon: 'bursary' },
+            { href: '/bursary?tab=receipts', label: 'Receipts Vault', hint: 'Payment audit log', icon: 'vault' },
+            { href: '/overview', label: 'Financial KPI', hint: 'Collections analytics', icon: 'analytics' }
+        ];
+    } else if (isTeacher) {
+        quickTasks = [
+            { href: '/academics?view=attendance', label: 'Attendance Roll-Call', hint: "Today's class register", icon: 'clipboard-check' },
+            { href: '/academics?view=grades', label: 'Assessment Scores', hint: 'Continuous assessments', icon: 'academics' },
+            { href: '/teacher-portal', label: 'Teacher Desk', hint: 'Assigned classes & subjects', icon: 'students' },
+            { href: '/report-cards', label: 'Report Cards', hint: 'Term score sheets', icon: 'report-cards' }
+        ];
+    } else if (isAdmissions) {
+        quickTasks = [
+            { href: '/directory?action=admit', label: 'Admit Student', hint: 'Register new enrollment', icon: 'user-plus' },
+            { href: '/directory', label: 'Student Directory', hint: 'Search & edit students', icon: 'directory' },
+            { href: '/sections', label: 'Class Rosters', hint: 'Class arms & capacity', icon: 'sections' }
+        ];
+    } else {
+        // Admin / Principal / Owner
+        quickTasks = [
+            ...(appRoutes.has('/directory') ? [{ href: '/directory', label: 'Add Student', hint: 'Enroll or find', icon: 'user-plus' }] : []),
+            ...(appRoutes.has('/academics') ? [{ href: '/academics', label: 'Enter Grades', hint: 'Scores & roll call', icon: 'academics' }] : []),
+            ...(appRoutes.has('/bursary') ? [{ href: '/bursary', label: 'Collect Fees', hint: 'Receipts & balances', icon: 'receipt' }] : []),
+            { href: '/workflows', label: 'Workflow Studio', hint: 'Automations & alerts', icon: 'workflow' }
+        ];
+    }
 
     const openSetupOverlay = async () => {
         if (setupStatus.dismissed) await resumeFirstRunSetup(tenant.id);
@@ -517,6 +554,28 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                     </div>
                 </div>
 
+                <!-- Academic Scopes Banner for Form & Subject Teachers -->
+                ${isTeacher && (assignedArmsLabels.length > 0 || assignedSubjectsLabels.length > 0) ? `
+                    <div class="p-3 mb-4 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-3 border border-secondary border-opacity-25" style="background: rgba(255, 255, 255, 0.02);">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:36px;height:36px;background:rgba(255,255,255,0.06);color:#F3F2EE;">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                            </span>
+                            <div>
+                                <div class="small fw-semibold text-white">Assigned Academic Desk</div>
+                                <div class="text-subtle-ink" style="font-size:0.75rem;">
+                                    ${assignedArmsLabels.length > 0 ? `Classes: <span class="text-white">${escapeHtml(assignedArmsLabels.join(', '))}</span>` : 'All Class Arms'}
+                                    ${assignedSubjectsLabels.length > 0 ? ` · Subjects: <span class="text-white">${escapeHtml(assignedSubjectsLabels.join(', '))}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <a href="/teacher-portal" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 py-1.5 small d-inline-flex align-items-center gap-2">
+                            <span>Open Desk</span>
+                            ${renderIcon('arrow-right', { size: 14 })}
+                        </a>
+                    </div>
+                ` : ''}
+
                 <!-- Plain-English Quick Tasks Strip (Effortless First-Tap Actions) -->
                 ${quickTasks.length > 0 ? `
                     <section class="mb-4" aria-label="Common tasks">
@@ -534,36 +593,94 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                     </section>
                 ` : ''}
 
-                <!-- Optional Compact Live Telemetry Strip (Horizontally scrollable on mobile) -->
+                <!-- Role-Scoped Live Telemetry Strip -->
                 ${showTelemetry ? `
                     <div class="row g-2 mb-4 lp-hscroll-row lp-hscroll-row--compact">
-                        <div class="col-6 col-md-3">
-                            <a href="/directory" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
-                                <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
-                                    <span>Students</span>
-                                    ${renderIcon('students', { size: 15 })}
-                                </div>
-                                <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${students.length}</div>
-                            </a>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <a href="/academics" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
-                                <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
-                                    <span>Attendance Today</span>
-                                    ${renderIcon('clipboard-check', { size: 15 })}
-                                </div>
-                                <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${attPct !== null ? `${attPct}%` : '—'}</div>
-                            </a>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <a href="${installedSlugs.has('bursary_ledger') ? '/bursary' : '/marketplace'}" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
-                                <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
-                                    <span>Fees Collected</span>
-                                    ${renderIcon('bursary', { size: 15 })}
-                                </div>
-                                <div class="h6 fw-semibold text-white mb-0 mt-1 text-truncate tabular-nums">${escapeHtml(formatCurrency(totalCollected, currency))}</div>
-                            </a>
-                        </div>
+                        ${isBursar ? `
+                            <div class="col-6 col-md-3">
+                                <a href="/bursary" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Total Collections</span>
+                                        ${renderIcon('bursary', { size: 15 })}
+                                    </div>
+                                    <div class="h6 fw-semibold text-white mb-0 mt-1 text-truncate tabular-nums">${escapeHtml(formatCurrency(totalCollected, currency))}</div>
+                                </a>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <a href="/bursary" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Outstanding Debt</span>
+                                        ${renderIcon('alert-triangle', { size: 15 })}
+                                    </div>
+                                    <div class="h5 fw-semibold ${unpaidStudents > 0 ? 'text-warning' : 'text-white'} mb-0 mt-1 tabular-nums">${unpaidStudents} students</div>
+                                </a>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <a href="/checkout" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Ledger Entries</span>
+                                        ${renderIcon('receipt', { size: 15 })}
+                                    </div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${ledger.length}</div>
+                                </a>
+                            </div>
+                        ` : (shouldMaskFinance(operator) ? `
+                            <div class="col-6 col-md-3">
+                                <a href="/directory" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Enrolled Students</span>
+                                        ${renderIcon('students', { size: 15 })}
+                                    </div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${students.length}</div>
+                                </a>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <a href="/academics" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Attendance Today</span>
+                                        ${renderIcon('clipboard-check', { size: 15 })}
+                                    </div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${attPct !== null ? `${attPct}%` : '—'}</div>
+                                </a>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <a href="/teacher-portal" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Assigned Arms</span>
+                                        ${renderIcon('academics', { size: 15 })}
+                                    </div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${assignedArmsLabels.length > 0 ? assignedArmsLabels.length : 'All'}</div>
+                                </a>
+                            </div>
+                        ` : `
+                            <div class="col-6 col-md-3">
+                                <a href="/directory" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Students</span>
+                                        ${renderIcon('students', { size: 15 })}
+                                    </div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${students.length}</div>
+                                </a>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <a href="/academics" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Attendance Today</span>
+                                        ${renderIcon('clipboard-check', { size: 15 })}
+                                    </div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${attPct !== null ? `${attPct}%` : '—'}</div>
+                                </a>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <a href="${installedSlugs.has('bursary_ledger') ? '/bursary' : '/marketplace'}" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
+                                    <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">
+                                        <span>Fees Collected</span>
+                                        ${renderIcon('bursary', { size: 15 })}
+                                    </div>
+                                    <div class="h6 fw-semibold text-white mb-0 mt-1 text-truncate tabular-nums">${escapeHtml(formatCurrency(totalCollected, currency))}</div>
+                                </a>
+                            </div>
+                        `)}
                         <div class="col-6 col-md-3">
                             <a href="/data-tools?tab=sync" data-spa-link class="surface-card-interactive p-3 d-block text-decoration-none">
                                 <div class="d-flex justify-content-between align-items-center text-subtle-ink" style="font-size:0.72rem;">

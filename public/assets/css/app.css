@@ -1,142 +1,1133 @@
 /* ============================================================================
-   LOBEY OS — VISUAL DESIGN SYSTEM & UI/UX FOUNDATIONS
-   Calm, minimalist dark monochrome system with optional quiet dark themes.
+   LOBEY OS — SINGLE-SOURCE-OF-TRUTH MONOCHROME UI DESIGN SYSTEM & THEME LOCK
+   Monochrome Foundations, Dark Surface Depth, and Universal Bootstrap 5.3 Lock
    ============================================================================ */
 
 :root,
-[data-theme="default"] {
-    --bg-canvas: #0B0C0E;
-    --bg-surface: #121418;
-    --bg-elevated: #181B20;
-    --ink-primary: #F3F2EE;
-    --ink-secondary: #9296A0;
-    --ink-tertiary: #636772;
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.18);
-    --focus-ring: #F3F2EE;
-    --accent: #F3F2EE;
-    --status-success: #58B884;
-    --status-success-bg: rgba(88, 184, 132, 0.10);
-    --status-warning: #D8A24A;
-    --status-warning-bg: rgba(216, 162, 74, 0.10);
-    --status-danger: #DF6C6C;
-    --status-danger-bg: rgba(223, 108, 108, 0.10);
-    --status-sync: #8FA8D6;
-    --status-sync-bg: rgba(143, 168, 214, 0.10);
-    --font-serif: 'Instrument Serif', Georgia, serif;
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+[data-theme="default"],
+[data-bs-theme="dark"] {
+    /* ========================================================================
+       1. SINGLE-SOURCE MONOCHROME DESIGN TOKENS
+       ======================================================================== */
+    /* Surfaces & Depth */
+    --lobey-bg-canvas: #0B0C0E;    /* primary viewport & OS background */
+    --lobey-bg-surface: #121418;   /* cards, drawers, modals, dropdown menus, table containers */
+    --lobey-bg-elevated: #181B21;  /* nested panels, active rows, hover states, input fills, callouts */
+    --lobey-bg-inset: #0E1013;     /* code/expression pills, table headers, recessed wells */
+
+    /* Ink & Contrast Hierarchy */
+    --lobey-text-primary: #F3F2EE;   /* high-contrast warm ivory ink */
+    --lobey-text-secondary: #9296A0; /* muted labels, helper text, metadata */
+    --lobey-text-muted: #666B76;     /* placeholders, timestamps, secondary hints */
+
+    /* Hairline Borders & Dividers */
+    --lobey-border-subtle: rgba(255, 255, 255, 0.08);
+    --lobey-border-strong: rgba(255, 255, 255, 0.16);
+    --lobey-focus-ring: #F3F2EE;
+
+    /* Typography Roles */
+    --lobey-font-display: 'Instrument Serif', Georgia, serif;
+    --lobey-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --lobey-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Semantic Status - Restrained Monochrome-First (Crisp Hairline Borders) */
+    --lobey-status-success: #58B884;
+    --lobey-status-success-bg: rgba(88, 184, 132, 0.08);
+    --lobey-status-success-border: rgba(88, 184, 132, 0.22);
+    --lobey-status-warning: #D8A24A;
+    --lobey-status-warning-bg: rgba(216, 162, 74, 0.08);
+    --lobey-status-warning-border: rgba(216, 162, 74, 0.22);
+    --lobey-status-danger: #DF6C6C;
+    --lobey-status-danger-bg: rgba(223, 108, 108, 0.08);
+    --lobey-status-danger-border: rgba(223, 108, 108, 0.22);
+    --lobey-status-sync: #8FA8D6;
+    --lobey-status-sync-bg: rgba(143, 168, 214, 0.08);
+    --lobey-status-sync-border: rgba(143, 168, 214, 0.22);
+
+    /* Legacy Token Aliases Mapped Directly to Single-Source Tokens */
+    --bg-canvas: var(--lobey-bg-canvas);
+    --bg-surface: var(--lobey-bg-surface);
+    --bg-elevated: var(--lobey-bg-elevated);
+    --bg-inset: var(--lobey-bg-inset);
+    --ink-primary: var(--lobey-text-primary);
+    --ink-secondary: var(--lobey-text-secondary);
+    --ink-tertiary: var(--lobey-text-muted);
+    --text-primary: var(--lobey-text-primary);
+    --text-secondary: var(--lobey-text-secondary);
+    --text-muted: var(--lobey-text-muted);
+    --border-subtle: var(--lobey-border-subtle);
+    --border-strong: var(--lobey-border-strong);
+    --border-medium: var(--lobey-border-strong);
+    --focus-ring: var(--lobey-focus-ring);
+    --accent: var(--lobey-text-primary);
+    --color-primary: var(--lobey-text-primary);
+    --status-success: var(--lobey-status-success);
+    --status-success-bg: var(--lobey-status-success-bg);
+    --status-warning: var(--lobey-status-warning);
+    --status-warning-bg: var(--lobey-status-warning-bg);
+    --status-danger: var(--lobey-status-danger);
+    --status-danger-bg: var(--lobey-status-danger-bg);
+    --status-sync: var(--lobey-status-sync);
+    --status-sync-bg: var(--lobey-status-sync-bg);
+    --font-serif: var(--lobey-font-display);
+    --font-sans: var(--lobey-font-sans);
+    --font-mono: var(--lobey-font-mono);
+
+    /* Dynamic Chrome & Well Helpers */
+    --bg-chrome: color-mix(in srgb, var(--lobey-bg-canvas) 92%, transparent);
+    --bg-sidebar: var(--lobey-bg-surface);
+    --bg-dock: color-mix(in srgb, var(--lobey-bg-surface) 94%, transparent);
+    --bg-footer: var(--lobey-bg-canvas);
+    --bg-inset-glass: var(--lobey-bg-inset);
     --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
-    --bg-chrome: color-mix(in srgb, var(--bg-canvas) 90%, transparent);
-    --bg-sidebar: color-mix(in srgb, var(--bg-surface) 82%, var(--bg-canvas));
-    --bg-dock: color-mix(in srgb, var(--bg-surface) 92%, transparent);
-    --bg-footer: color-mix(in srgb, var(--bg-canvas) 88%, #000000);
-    --bg-inset-glass: color-mix(in srgb, var(--bg-canvas) 62%, transparent);
+
+    /* Shared Motion & Animation Tokens (Studio Bridge) */
+    --co-dur-fast: 140ms;
+    --co-dur-normal: 240ms;
+    --co-spring: cubic-bezier(0.16, 1, 0.3, 1);
 
     /* Shadcn/UI Design Tokens Compatibility Layer */
-    --background: var(--bg-canvas);
-    --foreground: var(--ink-primary);
-    --card: var(--bg-surface);
-    --card-foreground: var(--ink-primary);
-    --popover: var(--bg-elevated);
-    --popover-foreground: var(--ink-primary);
-    --primary: var(--ink-primary);
-    --primary-foreground: var(--bg-canvas);
-    --secondary: var(--bg-elevated);
-    --secondary-foreground: var(--ink-primary);
-    --muted: rgba(255, 255, 255, 0.05);
-    --muted-foreground: var(--ink-secondary);
-    --destructive: var(--status-danger);
+    --background: var(--lobey-bg-canvas);
+    --foreground: var(--lobey-text-primary);
+    --card: var(--lobey-bg-surface);
+    --card-foreground: var(--lobey-text-primary);
+    --popover: var(--lobey-bg-surface);
+    --popover-foreground: var(--lobey-text-primary);
+    --primary: var(--lobey-text-primary);
+    --primary-foreground: var(--lobey-bg-canvas);
+    --secondary: var(--lobey-bg-elevated);
+    --secondary-foreground: var(--lobey-text-primary);
+    --muted: var(--lobey-bg-inset);
+    --muted-foreground: var(--lobey-text-secondary);
+    --destructive: var(--lobey-status-danger);
     --destructive-foreground: #FFFFFF;
-    --border: var(--border-subtle);
-    --input: var(--border-subtle);
-    --ring: var(--focus-ring);
+    --border: var(--lobey-border-subtle);
+    --input: var(--lobey-border-strong);
+    --ring: var(--lobey-focus-ring);
     --radius: 0.5rem;
+
+    /* Bootstrap 5.3 Theme Lock Overrides */
+    --bs-body-bg: var(--lobey-bg-canvas);
+    --bs-body-bg-rgb: 11, 12, 14;
+    --bs-body-color: var(--lobey-text-primary);
+    --bs-body-color-rgb: 243, 242, 238;
+    --bs-emphasis-color: var(--lobey-text-primary);
+    --bs-emphasis-color-rgb: 243, 242, 238;
+    --bs-secondary-color: var(--lobey-text-secondary);
+    --bs-secondary-color-rgb: 146, 150, 160;
+    --bs-secondary-bg: var(--lobey-bg-elevated);
+    --bs-secondary-bg-rgb: 24, 27, 33;
+    --bs-tertiary-color: var(--lobey-text-muted);
+    --bs-tertiary-color-rgb: 102, 107, 118;
+    --bs-tertiary-bg: var(--lobey-bg-surface);
+    --bs-tertiary-bg-rgb: 18, 20, 24;
+    --bs-border-color: var(--lobey-border-subtle);
+    --bs-border-color-translucent: var(--lobey-border-subtle);
+    --bs-light: var(--lobey-bg-elevated);
+    --bs-light-rgb: 24, 27, 33;
+    --bs-dark: var(--lobey-bg-canvas);
+    --bs-dark-rgb: 11, 12, 14;
+    --bs-card-bg: var(--lobey-bg-surface);
+    --bs-card-color: var(--lobey-text-primary);
+    --bs-card-border-color: var(--lobey-border-subtle);
+    --bs-card-cap-bg: var(--lobey-bg-surface);
+    --bs-card-cap-color: var(--lobey-text-primary);
+    --bs-modal-bg: var(--lobey-bg-surface);
+    --bs-modal-color: var(--lobey-text-primary);
+    --bs-modal-border-color: var(--lobey-border-strong);
+    --bs-modal-header-border-color: var(--lobey-border-subtle);
+    --bs-modal-footer-border-color: var(--lobey-border-subtle);
+    --bs-offcanvas-bg: var(--lobey-bg-surface);
+    --bs-offcanvas-color: var(--lobey-text-primary);
+    --bs-offcanvas-border-color: var(--lobey-border-strong);
+    --bs-dropdown-bg: var(--lobey-bg-surface);
+    --bs-dropdown-color: var(--lobey-text-primary);
+    --bs-dropdown-border-color: var(--lobey-border-strong);
+    --bs-dropdown-link-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-bg: var(--lobey-bg-elevated);
+    --bs-dropdown-link-active-color: var(--lobey-text-primary);
+    --bs-dropdown-link-active-bg: var(--lobey-bg-elevated);
+    --bs-dropdown-divider-bg: var(--lobey-border-subtle);
+    --bs-accordion-bg: var(--lobey-bg-surface);
+    --bs-accordion-color: var(--lobey-text-primary);
+    --bs-accordion-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-active-color: var(--lobey-text-primary);
+    --bs-accordion-border-color: var(--lobey-border-subtle);
+    --bs-accordion-btn-color: var(--lobey-text-primary);
+    --bs-accordion-btn-active-color: var(--lobey-text-primary);
+    --bs-accordion-btn-bg: var(--lobey-bg-surface);
+    --bs-accordion-btn-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-btn-focus-border-color: var(--lobey-border-strong);
+    --bs-accordion-btn-focus-box-shadow: 0 0 0 2px var(--lobey-focus-ring);
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--lobey-text-primary);
+    --bs-table-hover-bg: var(--lobey-bg-elevated);
+    --bs-table-hover-color: var(--lobey-text-primary);
+    --bs-table-border-color: var(--lobey-border-subtle);
+    --bs-table-striped-bg: rgba(255, 255, 255, 0.02);
+    --bs-table-striped-color: var(--lobey-text-primary);
+    --bs-table-active-bg: var(--lobey-bg-elevated);
+    --bs-table-active-color: var(--lobey-text-primary);
+    --bs-toast-bg: var(--lobey-bg-surface);
+    --bs-toast-color: var(--lobey-text-primary);
+    --bs-toast-border-color: var(--lobey-border-strong);
+    --bs-toast-header-bg: var(--lobey-bg-surface);
+    --bs-toast-header-color: var(--lobey-text-primary);
+    --bs-toast-header-border-color: var(--lobey-border-subtle);
+    --bs-list-group-bg: var(--lobey-bg-surface);
+    --bs-list-group-color: var(--lobey-text-primary);
+    --bs-list-group-border-color: var(--lobey-border-subtle);
+    --bs-list-group-hover-bg: var(--lobey-bg-elevated);
+    --bs-list-group-active-bg: var(--lobey-bg-elevated);
+    --bs-list-group-active-color: var(--lobey-text-primary);
+    --bs-list-group-action-hover-bg: var(--lobey-bg-elevated);
+    --bs-list-group-action-active-bg: var(--lobey-bg-elevated);
 }
 
-html {
-    scroll-behavior: smooth;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
-}
+/* ============================================================================
+   AUTHENTIC DARK ATMOSPHERIC THEMES (Midnight, Slate, Pine, Umber, Plum)
+   Fully wired to Lobey design tokens and Bootstrap 5.3 surfaces
+   ============================================================================ */
 
-::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
-}
-
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(255, 255, 255, 0.26);
-}
-
-[data-theme="midnight"] {
-    --bg-canvas: #0d1117;
-    --bg-surface: #161b22;
-    --bg-elevated: #1c2129;
-    --ink-primary: #e6edf3;
-    --ink-secondary: #8b949e;
-    --ink-tertiary: #6e7681;
-    --border-subtle: rgba(110, 118, 129, 0.2);
-    --border-strong: rgba(110, 118, 129, 0.38);
+/* 1. Midnight — Deep slate graphite */
+[data-theme="midnight"],
+html[data-theme="midnight"],
+body[data-theme="midnight"] {
+    --lobey-bg-canvas: #0d1117;
+    --lobey-bg-surface: #161b22;
+    --lobey-bg-elevated: #1c2129;
+    --lobey-bg-inset: #090d13;
+    --lobey-text-primary: #e6edf3;
+    --lobey-text-secondary: #8b949e;
+    --lobey-text-muted: #6e7681;
+    --lobey-border-subtle: rgba(110, 118, 129, 0.20);
+    --lobey-border-strong: rgba(110, 118, 129, 0.38);
+    --lobey-focus-ring: #e6edf3;
     --accent: #e6edf3;
+    --color-primary: #e6edf3;
+
+    --bg-canvas: var(--lobey-bg-canvas);
+    --bg-surface: var(--lobey-bg-surface);
+    --bg-elevated: var(--lobey-bg-elevated);
+    --bg-inset: var(--lobey-bg-inset);
+    --ink-primary: var(--lobey-text-primary);
+    --ink-secondary: var(--lobey-text-secondary);
+    --ink-tertiary: var(--lobey-text-muted);
+    --text-primary: var(--lobey-text-primary);
+    --text-secondary: var(--lobey-text-secondary);
+    --text-muted: var(--lobey-text-muted);
+    --border-subtle: var(--lobey-border-subtle);
+    --border-strong: var(--lobey-border-strong);
+    --border-medium: var(--lobey-border-strong);
+    --focus-ring: var(--lobey-focus-ring);
+
+    --bg-chrome: color-mix(in srgb, var(--lobey-bg-canvas) 92%, transparent);
+    --bg-sidebar: var(--lobey-bg-surface);
+    --bg-dock: color-mix(in srgb, var(--lobey-bg-surface) 94%, transparent);
+    --bg-footer: var(--lobey-bg-canvas);
+    --bg-inset-glass: var(--lobey-bg-inset);
+
+    --background: var(--lobey-bg-canvas);
+    --foreground: var(--lobey-text-primary);
+    --card: var(--lobey-bg-surface);
+    --card-foreground: var(--lobey-text-primary);
+    --popover: var(--lobey-bg-surface);
+    --popover-foreground: var(--lobey-text-primary);
+    --primary: var(--lobey-text-primary);
+    --primary-foreground: var(--lobey-bg-canvas);
+    --secondary: var(--lobey-bg-elevated);
+    --secondary-foreground: var(--lobey-text-primary);
+    --muted: var(--lobey-bg-inset);
+    --muted-foreground: var(--lobey-text-secondary);
+    --border: var(--lobey-border-subtle);
+    --input: var(--lobey-border-strong);
+    --ring: var(--lobey-focus-ring);
+
+    --bs-body-bg: var(--lobey-bg-canvas);
+    --bs-body-bg-rgb: 13, 17, 23;
+    --bs-body-color: var(--lobey-text-primary);
+    --bs-body-color-rgb: 230, 237, 243;
+    --bs-emphasis-color: var(--lobey-text-primary);
+    --bs-secondary-color: var(--lobey-text-secondary);
+    --bs-tertiary-color: var(--lobey-text-muted);
+    --bs-secondary-bg: var(--lobey-bg-elevated);
+    --bs-tertiary-bg: var(--lobey-bg-surface);
+    --bs-border-color: var(--lobey-border-subtle);
+    --bs-card-bg: var(--lobey-bg-surface);
+    --bs-card-color: var(--lobey-text-primary);
+    --bs-modal-bg: var(--lobey-bg-surface);
+    --bs-modal-color: var(--lobey-text-primary);
+    --bs-offcanvas-bg: var(--lobey-bg-surface);
+    --bs-offcanvas-color: var(--lobey-text-primary);
+    --bs-dropdown-bg: var(--lobey-bg-surface);
+    --bs-dropdown-color: var(--lobey-text-primary);
+    --bs-dropdown-link-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-bg: var(--lobey-bg-elevated);
+    --bs-accordion-bg: var(--lobey-bg-surface);
+    --bs-accordion-color: var(--lobey-text-primary);
+    --bs-accordion-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-active-color: var(--lobey-text-primary);
+    --bs-table-color: var(--lobey-text-primary);
+    --bs-table-hover-bg: var(--lobey-bg-elevated);
+    --bs-toast-bg: var(--lobey-bg-surface);
+    --bs-toast-color: var(--lobey-text-primary);
 }
 
-[data-theme="ocean"] {
-    --bg-canvas: #0a1423;
-    --bg-surface: #0f1d33;
-    --bg-elevated: #162742;
-    --ink-primary: #e4eef9;
-    --ink-secondary: #8ba8c7;
-    --ink-tertiary: #5c7a9b;
-    --border-subtle: rgba(139, 168, 199, 0.15);
-    --border-strong: rgba(139, 168, 199, 0.30);
+/* 2. Slate (Ocean) — Cool deep navy */
+[data-theme="ocean"],
+html[data-theme="ocean"],
+body[data-theme="ocean"] {
+    --lobey-bg-canvas: #0a1423;
+    --lobey-bg-surface: #0f1d33;
+    --lobey-bg-elevated: #162742;
+    --lobey-bg-inset: #070e1a;
+    --lobey-text-primary: #e4eef9;
+    --lobey-text-secondary: #8ba8c7;
+    --lobey-text-muted: #5c7a9b;
+    --lobey-border-subtle: rgba(139, 168, 199, 0.15);
+    --lobey-border-strong: rgba(139, 168, 199, 0.30);
+    --lobey-focus-ring: #e4eef9;
     --accent: #e4eef9;
+    --color-primary: #e4eef9;
+
+    --bg-canvas: var(--lobey-bg-canvas);
+    --bg-surface: var(--lobey-bg-surface);
+    --bg-elevated: var(--lobey-bg-elevated);
+    --bg-inset: var(--lobey-bg-inset);
+    --ink-primary: var(--lobey-text-primary);
+    --ink-secondary: var(--lobey-text-secondary);
+    --ink-tertiary: var(--lobey-text-muted);
+    --text-primary: var(--lobey-text-primary);
+    --text-secondary: var(--lobey-text-secondary);
+    --text-muted: var(--lobey-text-muted);
+    --border-subtle: var(--lobey-border-subtle);
+    --border-strong: var(--lobey-border-strong);
+    --border-medium: var(--lobey-border-strong);
+    --focus-ring: var(--lobey-focus-ring);
+
+    --bg-chrome: color-mix(in srgb, var(--lobey-bg-canvas) 92%, transparent);
+    --bg-sidebar: var(--lobey-bg-surface);
+    --bg-dock: color-mix(in srgb, var(--lobey-bg-surface) 94%, transparent);
+    --bg-footer: var(--lobey-bg-canvas);
+    --bg-inset-glass: var(--lobey-bg-inset);
+
+    --background: var(--lobey-bg-canvas);
+    --foreground: var(--lobey-text-primary);
+    --card: var(--lobey-bg-surface);
+    --card-foreground: var(--lobey-text-primary);
+    --popover: var(--lobey-bg-surface);
+    --popover-foreground: var(--lobey-text-primary);
+    --primary: var(--lobey-text-primary);
+    --primary-foreground: var(--lobey-bg-canvas);
+    --secondary: var(--lobey-bg-elevated);
+    --secondary-foreground: var(--lobey-text-primary);
+    --muted: var(--lobey-bg-inset);
+    --muted-foreground: var(--lobey-text-secondary);
+    --border: var(--lobey-border-subtle);
+    --input: var(--lobey-border-strong);
+    --ring: var(--lobey-focus-ring);
+
+    --bs-body-bg: var(--lobey-bg-canvas);
+    --bs-body-bg-rgb: 10, 20, 35;
+    --bs-body-color: var(--lobey-text-primary);
+    --bs-body-color-rgb: 228, 238, 249;
+    --bs-emphasis-color: var(--lobey-text-primary);
+    --bs-secondary-color: var(--lobey-text-secondary);
+    --bs-tertiary-color: var(--lobey-text-muted);
+    --bs-secondary-bg: var(--lobey-bg-elevated);
+    --bs-tertiary-bg: var(--lobey-bg-surface);
+    --bs-border-color: var(--lobey-border-subtle);
+    --bs-card-bg: var(--lobey-bg-surface);
+    --bs-card-color: var(--lobey-text-primary);
+    --bs-modal-bg: var(--lobey-bg-surface);
+    --bs-modal-color: var(--lobey-text-primary);
+    --bs-offcanvas-bg: var(--lobey-bg-surface);
+    --bs-offcanvas-color: var(--lobey-text-primary);
+    --bs-dropdown-bg: var(--lobey-bg-surface);
+    --bs-dropdown-color: var(--lobey-text-primary);
+    --bs-dropdown-link-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-bg: var(--lobey-bg-elevated);
+    --bs-accordion-bg: var(--lobey-bg-surface);
+    --bs-accordion-color: var(--lobey-text-primary);
+    --bs-accordion-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-active-color: var(--lobey-text-primary);
+    --bs-table-color: var(--lobey-text-primary);
+    --bs-table-hover-bg: var(--lobey-bg-elevated);
+    --bs-toast-bg: var(--lobey-bg-surface);
+    --bs-toast-color: var(--lobey-text-primary);
 }
 
-[data-theme="forest"] {
-    --bg-canvas: #0b160d;
-    --bg-surface: #111f15;
-    --bg-elevated: #182a1d;
-    --ink-primary: #e2eee4;
-    --ink-secondary: #89ad91;
-    --ink-tertiary: #5b7d63;
-    --border-subtle: rgba(137, 173, 145, 0.15);
-    --border-strong: rgba(137, 173, 145, 0.30);
+/* 3. Pine (Forest) — Quiet botanical dark */
+[data-theme="forest"],
+html[data-theme="forest"],
+body[data-theme="forest"] {
+    --lobey-bg-canvas: #0b160d;
+    --lobey-bg-surface: #111f15;
+    --lobey-bg-elevated: #182a1d;
+    --lobey-bg-inset: #071009;
+    --lobey-text-primary: #e2eee4;
+    --lobey-text-secondary: #89ad91;
+    --lobey-text-muted: #5b7d63;
+    --lobey-border-subtle: rgba(137, 173, 145, 0.15);
+    --lobey-border-strong: rgba(137, 173, 145, 0.30);
+    --lobey-focus-ring: #e2eee4;
     --accent: #e2eee4;
+    --color-primary: #e2eee4;
+
+    --bg-canvas: var(--lobey-bg-canvas);
+    --bg-surface: var(--lobey-bg-surface);
+    --bg-elevated: var(--lobey-bg-elevated);
+    --bg-inset: var(--lobey-bg-inset);
+    --ink-primary: var(--lobey-text-primary);
+    --ink-secondary: var(--lobey-text-secondary);
+    --ink-tertiary: var(--lobey-text-muted);
+    --text-primary: var(--lobey-text-primary);
+    --text-secondary: var(--lobey-text-secondary);
+    --text-muted: var(--lobey-text-muted);
+    --border-subtle: var(--lobey-border-subtle);
+    --border-strong: var(--lobey-border-strong);
+    --border-medium: var(--lobey-border-strong);
+    --focus-ring: var(--lobey-focus-ring);
+
+    --bg-chrome: color-mix(in srgb, var(--lobey-bg-canvas) 92%, transparent);
+    --bg-sidebar: var(--lobey-bg-surface);
+    --bg-dock: color-mix(in srgb, var(--lobey-bg-surface) 94%, transparent);
+    --bg-footer: var(--lobey-bg-canvas);
+    --bg-inset-glass: var(--lobey-bg-inset);
+
+    --background: var(--lobey-bg-canvas);
+    --foreground: var(--lobey-text-primary);
+    --card: var(--lobey-bg-surface);
+    --card-foreground: var(--lobey-text-primary);
+    --popover: var(--lobey-bg-surface);
+    --popover-foreground: var(--lobey-text-primary);
+    --primary: var(--lobey-text-primary);
+    --primary-foreground: var(--lobey-bg-canvas);
+    --secondary: var(--lobey-bg-elevated);
+    --secondary-foreground: var(--lobey-text-primary);
+    --muted: var(--lobey-bg-inset);
+    --muted-foreground: var(--lobey-text-secondary);
+    --border: var(--lobey-border-subtle);
+    --input: var(--lobey-border-strong);
+    --ring: var(--lobey-focus-ring);
+
+    --bs-body-bg: var(--lobey-bg-canvas);
+    --bs-body-bg-rgb: 11, 22, 13;
+    --bs-body-color: var(--lobey-text-primary);
+    --bs-body-color-rgb: 226, 238, 228;
+    --bs-emphasis-color: var(--lobey-text-primary);
+    --bs-secondary-color: var(--lobey-text-secondary);
+    --bs-tertiary-color: var(--lobey-text-muted);
+    --bs-secondary-bg: var(--lobey-bg-elevated);
+    --bs-tertiary-bg: var(--lobey-bg-surface);
+    --bs-border-color: var(--lobey-border-subtle);
+    --bs-card-bg: var(--lobey-bg-surface);
+    --bs-card-color: var(--lobey-text-primary);
+    --bs-modal-bg: var(--lobey-bg-surface);
+    --bs-modal-color: var(--lobey-text-primary);
+    --bs-offcanvas-bg: var(--lobey-bg-surface);
+    --bs-offcanvas-color: var(--lobey-text-primary);
+    --bs-dropdown-bg: var(--lobey-bg-surface);
+    --bs-dropdown-color: var(--lobey-text-primary);
+    --bs-dropdown-link-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-bg: var(--lobey-bg-elevated);
+    --bs-accordion-bg: var(--lobey-bg-surface);
+    --bs-accordion-color: var(--lobey-text-primary);
+    --bs-accordion-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-active-color: var(--lobey-text-primary);
+    --bs-table-color: var(--lobey-text-primary);
+    --bs-table-hover-bg: var(--lobey-bg-elevated);
+    --bs-toast-bg: var(--lobey-bg-surface);
+    --bs-toast-color: var(--lobey-text-primary);
 }
 
-[data-theme="sunset"] {
-    --bg-canvas: #160e0b;
-    --bg-surface: #201511;
-    --bg-elevated: #2a1c17;
-    --ink-primary: #f4e6df;
-    --ink-secondary: #b7968a;
-    --ink-tertiary: #846559;
-    --border-subtle: rgba(183, 150, 138, 0.15);
-    --border-strong: rgba(183, 150, 138, 0.30);
+/* 4. Umber (Sunset) — Warm espresso dark */
+[data-theme="sunset"],
+html[data-theme="sunset"],
+body[data-theme="sunset"] {
+    --lobey-bg-canvas: #160e0b;
+    --lobey-bg-surface: #201511;
+    --lobey-bg-elevated: #2a1c17;
+    --lobey-bg-inset: #0f0907;
+    --lobey-text-primary: #f4e6df;
+    --lobey-text-secondary: #b7968a;
+    --lobey-text-muted: #846559;
+    --lobey-border-subtle: rgba(183, 150, 138, 0.15);
+    --lobey-border-strong: rgba(183, 150, 138, 0.30);
+    --lobey-focus-ring: #f4e6df;
     --accent: #f4e6df;
+    --color-primary: #f4e6df;
+
+    --bg-canvas: var(--lobey-bg-canvas);
+    --bg-surface: var(--lobey-bg-surface);
+    --bg-elevated: var(--lobey-bg-elevated);
+    --bg-inset: var(--lobey-bg-inset);
+    --ink-primary: var(--lobey-text-primary);
+    --ink-secondary: var(--lobey-text-secondary);
+    --ink-tertiary: var(--lobey-text-muted);
+    --text-primary: var(--lobey-text-primary);
+    --text-secondary: var(--lobey-text-secondary);
+    --text-muted: var(--lobey-text-muted);
+    --border-subtle: var(--lobey-border-subtle);
+    --border-strong: var(--lobey-border-strong);
+    --border-medium: var(--lobey-border-strong);
+    --focus-ring: var(--lobey-focus-ring);
+
+    --bg-chrome: color-mix(in srgb, var(--lobey-bg-canvas) 92%, transparent);
+    --bg-sidebar: var(--lobey-bg-surface);
+    --bg-dock: color-mix(in srgb, var(--lobey-bg-surface) 94%, transparent);
+    --bg-footer: var(--lobey-bg-canvas);
+    --bg-inset-glass: var(--lobey-bg-inset);
+
+    --background: var(--lobey-bg-canvas);
+    --foreground: var(--lobey-text-primary);
+    --card: var(--lobey-bg-surface);
+    --card-foreground: var(--lobey-text-primary);
+    --popover: var(--lobey-bg-surface);
+    --popover-foreground: var(--lobey-text-primary);
+    --primary: var(--lobey-text-primary);
+    --primary-foreground: var(--lobey-bg-canvas);
+    --secondary: var(--lobey-bg-elevated);
+    --secondary-foreground: var(--lobey-text-primary);
+    --muted: var(--lobey-bg-inset);
+    --muted-foreground: var(--lobey-text-secondary);
+    --border: var(--lobey-border-subtle);
+    --input: var(--lobey-border-strong);
+    --ring: var(--lobey-focus-ring);
+
+    --bs-body-bg: var(--lobey-bg-canvas);
+    --bs-body-bg-rgb: 22, 14, 11;
+    --bs-body-color: var(--lobey-text-primary);
+    --bs-body-color-rgb: 244, 230, 223;
+    --bs-emphasis-color: var(--lobey-text-primary);
+    --bs-secondary-color: var(--lobey-text-secondary);
+    --bs-tertiary-color: var(--lobey-text-muted);
+    --bs-secondary-bg: var(--lobey-bg-elevated);
+    --bs-tertiary-bg: var(--lobey-bg-surface);
+    --bs-border-color: var(--lobey-border-subtle);
+    --bs-card-bg: var(--lobey-bg-surface);
+    --bs-card-color: var(--lobey-text-primary);
+    --bs-modal-bg: var(--lobey-bg-surface);
+    --bs-modal-color: var(--lobey-text-primary);
+    --bs-offcanvas-bg: var(--lobey-bg-surface);
+    --bs-offcanvas-color: var(--lobey-text-primary);
+    --bs-dropdown-bg: var(--lobey-bg-surface);
+    --bs-dropdown-color: var(--lobey-text-primary);
+    --bs-dropdown-link-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-bg: var(--lobey-bg-elevated);
+    --bs-accordion-bg: var(--lobey-bg-surface);
+    --bs-accordion-color: var(--lobey-text-primary);
+    --bs-accordion-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-active-color: var(--lobey-text-primary);
+    --bs-table-color: var(--lobey-text-primary);
+    --bs-table-hover-bg: var(--lobey-bg-elevated);
+    --bs-toast-bg: var(--lobey-bg-surface);
+    --bs-toast-color: var(--lobey-text-primary);
 }
 
-[data-theme="rose"] {
-    --bg-canvas: #150b11;
-    --bg-surface: #1e1118;
-    --bg-elevated: #281721;
-    --ink-primary: #f2e2ea;
-    --ink-secondary: #b790a2;
-    --ink-tertiary: #835f70;
-    --border-subtle: rgba(183, 144, 162, 0.15);
-    --border-strong: rgba(183, 144, 162, 0.30);
+/* 5. Plum (Rose) — Muted burgundy dark */
+[data-theme="rose"],
+html[data-theme="rose"],
+body[data-theme="rose"] {
+    --lobey-bg-canvas: #150b11;
+    --lobey-bg-surface: #1e1118;
+    --lobey-bg-elevated: #281721;
+    --lobey-bg-inset: #0e070c;
+    --lobey-text-primary: #f2e2ea;
+    --lobey-text-secondary: #b790a2;
+    --lobey-text-muted: #835f70;
+    --lobey-border-subtle: rgba(183, 144, 162, 0.15);
+    --lobey-border-strong: rgba(183, 144, 162, 0.30);
+    --lobey-focus-ring: #f2e2ea;
     --accent: #f2e2ea;
+    --color-primary: #f2e2ea;
+
+    --bg-canvas: var(--lobey-bg-canvas);
+    --bg-surface: var(--lobey-bg-surface);
+    --bg-elevated: var(--lobey-bg-elevated);
+    --bg-inset: var(--lobey-bg-inset);
+    --ink-primary: var(--lobey-text-primary);
+    --ink-secondary: var(--lobey-text-secondary);
+    --ink-tertiary: var(--lobey-text-muted);
+    --text-primary: var(--lobey-text-primary);
+    --text-secondary: var(--lobey-text-secondary);
+    --text-muted: var(--lobey-text-muted);
+    --border-subtle: var(--lobey-border-subtle);
+    --border-strong: var(--lobey-border-strong);
+    --border-medium: var(--lobey-border-strong);
+    --focus-ring: var(--lobey-focus-ring);
+
+    --bg-chrome: color-mix(in srgb, var(--lobey-bg-canvas) 92%, transparent);
+    --bg-sidebar: var(--lobey-bg-surface);
+    --bg-dock: color-mix(in srgb, var(--lobey-bg-surface) 94%, transparent);
+    --bg-footer: var(--lobey-bg-canvas);
+    --bg-inset-glass: var(--lobey-bg-inset);
+
+    --background: var(--lobey-bg-canvas);
+    --foreground: var(--lobey-text-primary);
+    --card: var(--lobey-bg-surface);
+    --card-foreground: var(--lobey-text-primary);
+    --popover: var(--lobey-bg-surface);
+    --popover-foreground: var(--lobey-text-primary);
+    --primary: var(--lobey-text-primary);
+    --primary-foreground: var(--lobey-bg-canvas);
+    --secondary: var(--lobey-bg-elevated);
+    --secondary-foreground: var(--lobey-text-primary);
+    --muted: var(--lobey-bg-inset);
+    --muted-foreground: var(--lobey-text-secondary);
+    --border: var(--lobey-border-subtle);
+    --input: var(--lobey-border-strong);
+    --ring: var(--lobey-focus-ring);
+
+    --bs-body-bg: var(--lobey-bg-canvas);
+    --bs-body-bg-rgb: 21, 11, 17;
+    --bs-body-color: var(--lobey-text-primary);
+    --bs-body-color-rgb: 242, 226, 234;
+    --bs-emphasis-color: var(--lobey-text-primary);
+    --bs-secondary-color: var(--lobey-text-secondary);
+    --bs-tertiary-color: var(--lobey-text-muted);
+    --bs-secondary-bg: var(--lobey-bg-elevated);
+    --bs-tertiary-bg: var(--lobey-bg-surface);
+    --bs-border-color: var(--lobey-border-subtle);
+    --bs-card-bg: var(--lobey-bg-surface);
+    --bs-card-color: var(--lobey-text-primary);
+    --bs-modal-bg: var(--lobey-bg-surface);
+    --bs-modal-color: var(--lobey-text-primary);
+    --bs-offcanvas-bg: var(--lobey-bg-surface);
+    --bs-offcanvas-color: var(--lobey-text-primary);
+    --bs-dropdown-bg: var(--lobey-bg-surface);
+    --bs-dropdown-color: var(--lobey-text-primary);
+    --bs-dropdown-link-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-bg: var(--lobey-bg-elevated);
+    --bs-accordion-bg: var(--lobey-bg-surface);
+    --bs-accordion-color: var(--lobey-text-primary);
+    --bs-accordion-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-active-color: var(--lobey-text-primary);
+    --bs-table-color: var(--lobey-text-primary);
+    --bs-table-hover-bg: var(--lobey-bg-elevated);
+    --bs-toast-bg: var(--lobey-bg-surface);
+    --bs-toast-color: var(--lobey-text-primary);
+}
+
+/* ============================================================================
+   2. GLOBAL OVERRIDES FOR BOOTSTRAP 5.3 DEFAULT & LIGHT SURFACES
+   Eliminate all white/light-grey Bootstrap defaults across the entire DOM
+   ============================================================================ */
+
+/* Modals & Slide-Over Drawers (.modal-content, .offcanvas) */
+.modal-content,
+.offcanvas,
+.lobey-modal-surface,
+.lobey-bs-offcanvas {
+    background-color: var(--lobey-bg-surface);
+    color: var(--lobey-text-primary);
+    border: 1px solid var(--lobey-border-strong);
+}
+
+.modal-header,
+.offcanvas-header,
+.lobey-modal-header,
+.lobey-offcanvas-header {
+    border-bottom: 1px solid var(--lobey-border-subtle);
+    background-color: var(--lobey-bg-surface);
+    color: var(--lobey-text-primary);
+}
+
+.modal-footer,
+.offcanvas-footer,
+.lobey-modal-footer,
+.lobey-offcanvas-footer {
+    border-top: 1px solid var(--lobey-border-subtle);
+    background-color: var(--lobey-bg-surface);
+    color: var(--lobey-text-primary);
+}
+
+.modal-body,
+.offcanvas-body,
+.lobey-modal-body,
+.lobey-offcanvas-body {
+    background-color: var(--lobey-bg-surface);
+    color: var(--lobey-text-primary);
+}
+
+/* Monochrome Close Button */
+.btn-close,
+.lobey-close-btn {
+    filter: invert(1) grayscale(100%);
+    opacity: 0.75;
+    transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.btn-close:hover,
+.btn-close:focus,
+.lobey-close-btn:hover,
+.lobey-close-btn:focus {
+    opacity: 1;
+    filter: invert(1) grayscale(100%) brightness(1.2);
+}
+
+/* Backdrop */
+.modal-backdrop,
+.offcanvas-backdrop {
+    background-color: rgba(5, 6, 8, 0.78);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-backdrop.show,
+.offcanvas-backdrop.show {
+    opacity: 1;
+}
+
+/* Menus, Submenus & Dropdowns (.dropdown-menu, .lobey-menu, .lobey-submenu) */
+.dropdown-menu,
+.lobey-menu,
+.lobey-submenu,
+.lobey-drawer-menu-dropdown {
+    background-color: var(--lobey-bg-surface);
+    color: var(--lobey-text-primary);
+    border: 1px solid var(--lobey-border-strong);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    border-radius: 0.65rem;
+    padding: 0.35rem;
+}
+
+.dropdown-item,
+.lobey-menu-item,
+.lobey-submenu-item,
+.lobey-drawer-menu-item {
+    color: var(--lobey-text-primary);
+    background-color: transparent;
+    border-radius: 0.45rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus,
+.lobey-menu-item:hover,
+.lobey-menu-item:focus,
+.lobey-submenu-item:hover,
+.lobey-submenu-item:focus,
+.lobey-drawer-menu-item:hover,
+.lobey-drawer-menu-item:focus,
+.dropdown-item.active,
+.dropdown-item:active {
+    background-color: var(--lobey-bg-elevated);
+    color: var(--lobey-text-primary);
+}
+
+.dropdown-divider {
+    border-top: 1px solid var(--lobey-border-subtle) !important;
+    margin: 0.35rem 0 !important;
+    opacity: 1 !important;
+}
+
+.dropdown-header {
+    color: var(--lobey-text-muted) !important;
+    font-size: 0.7rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+}
+
+/* Collapsibles & Accordions (.accordion, .accordion-item, .accordion-button, .collapse) */
+.accordion {
+    --bs-accordion-bg: var(--lobey-bg-surface) !important;
+    --bs-accordion-color: var(--lobey-text-primary) !important;
+    --bs-accordion-active-bg: var(--lobey-bg-elevated) !important;
+    --bs-accordion-active-color: var(--lobey-text-primary) !important;
+    --bs-accordion-border-color: var(--lobey-border-subtle) !important;
+    --bs-accordion-btn-color: var(--lobey-text-primary) !important;
+    --bs-accordion-btn-active-color: var(--lobey-text-primary) !important;
+    --bs-accordion-btn-bg: var(--lobey-bg-surface) !important;
+    --bs-accordion-btn-active-bg: var(--lobey-bg-elevated) !important;
+    --bs-accordion-btn-focus-box-shadow: 0 0 0 2px var(--lobey-focus-ring) !important;
+    --bs-accordion-btn-focus-border-color: var(--lobey-border-strong) !important;
+    border: 1px solid var(--lobey-border-subtle) !important;
+    border-radius: 0.65rem !important;
+    overflow: hidden !important;
+}
+
+.accordion-item {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+    border-color: var(--lobey-border-subtle) !important;
+}
+
+.accordion-button {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+.accordion-button:not(.collapsed) {
+    background-color: var(--lobey-bg-elevated) !important;
+    color: var(--lobey-text-primary) !important;
+    box-shadow: inset 0 -1px 0 var(--lobey-border-subtle) !important;
+}
+
+.accordion-button:focus {
+    box-shadow: 0 0 0 2px var(--lobey-focus-ring) !important;
+    outline: none !important;
+}
+
+.accordion-button::after {
+    filter: invert(1) grayscale(100%) !important;
+    opacity: 0.75 !important;
+}
+
+.accordion-body {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.collapse,
+.collapsing {
+    background-color: transparent !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.lobey-collapse-card {
+    background-color: var(--lobey-bg-surface) !important;
+    border: 1px solid var(--lobey-border-subtle) !important;
+    border-radius: 0.65rem !important;
+}
+
+.lobey-collapse-trigger {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.lobey-collapse-trigger:hover {
+    background-color: var(--lobey-bg-elevated) !important;
+}
+
+.lobey-collapse-body {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+    border-top: 1px solid var(--lobey-border-subtle) !important;
+}
+
+/* Forms, Selects, Checks & Tables (.form-control, .form-select, .form-check-input, .table) */
+.form-control,
+.form-select,
+.sys-nav-input,
+.lobey-input {
+    background-color: var(--lobey-bg-inset) !important;
+    border: 1px solid var(--lobey-border-strong) !important;
+    color: var(--lobey-text-primary) !important;
+    border-radius: 0.5rem !important;
+}
+
+.form-control::placeholder,
+.form-select::placeholder,
+textarea::placeholder,
+input::placeholder {
+    color: var(--lobey-text-muted) !important;
+    opacity: 1 !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--lobey-bg-elevated) !important;
+    border-color: var(--lobey-focus-ring) !important;
+    box-shadow: 0 0 0 2px var(--lobey-focus-ring) !important;
+    color: var(--lobey-text-primary) !important;
+    outline: none !important;
+}
+
+.form-control:disabled,
+.form-control[readonly],
+.form-select:disabled {
+    background-color: var(--lobey-bg-canvas) !important;
+    border-color: var(--lobey-border-subtle) !important;
+    color: var(--lobey-text-muted) !important;
+    opacity: 0.65 !important;
+    cursor: not-allowed !important;
+}
+
+.form-select option {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.form-check-input {
+    background-color: var(--lobey-bg-inset) !important;
+    border: 1px solid var(--lobey-border-strong) !important;
+}
+
+.form-check-input:checked {
+    background-color: var(--lobey-text-primary) !important;
+    border-color: var(--lobey-text-primary) !important;
+}
+
+.form-check-input:focus {
+    border-color: var(--lobey-focus-ring) !important;
+    box-shadow: 0 0 0 2px rgba(243, 242, 238, 0.25) !important;
+}
+
+.form-check-label {
+    color: var(--lobey-text-primary) !important;
+}
+
+/* Tables */
+.table,
+table {
+    --bs-table-bg: transparent !important;
+    --bs-table-color: var(--lobey-text-primary) !important;
+    --bs-table-hover-bg: var(--lobey-bg-elevated) !important;
+    --bs-table-hover-color: var(--lobey-text-primary) !important;
+    --bs-table-border-color: var(--lobey-border-subtle) !important;
+    --bs-table-striped-bg: rgba(255, 255, 255, 0.02) !important;
+    --bs-table-striped-color: var(--lobey-text-primary) !important;
+    --bs-table-active-bg: var(--lobey-bg-elevated) !important;
+    --bs-table-active-color: var(--lobey-text-primary) !important;
+    color: var(--lobey-text-primary) !important;
+    border-color: var(--lobey-border-subtle) !important;
+}
+
+.table thead th,
+table thead th {
+    background-color: var(--lobey-bg-inset) !important;
+    color: var(--lobey-text-secondary) !important;
+    border-bottom: 1px solid var(--lobey-border-strong) !important;
+    font-size: 0.74rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+}
+
+.table tbody tr:hover td,
+table tbody tr:hover td {
+    background-color: var(--lobey-bg-elevated) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.table tbody td,
+table tbody td {
+    border-bottom: 1px solid var(--lobey-border-subtle) !important;
+    color: var(--lobey-text-primary);
+}
+
+/* Global Eradication of Bootstrap Default Light Surfaces */
+.bg-light,
+.bg-white,
+.table-light,
+[class*="bg-light"],
+[class*="bg-white"] {
+    background-color: var(--lobey-bg-elevated) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.text-dark,
+[class*="text-dark"] {
+    color: var(--lobey-text-primary) !important;
+}
+
+.text-muted {
+    color: var(--lobey-text-secondary) !important;
+}
+
+.border-light,
+.border-white {
+    border-color: var(--lobey-border-subtle) !important;
+}
+
+/* Cards & Elevated Containers */
+.card,
+.surface-card {
+    background-color: var(--lobey-bg-surface) !important;
+    border: 1px solid var(--lobey-border-subtle) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.card-header,
+.card-footer {
+    background-color: var(--lobey-bg-surface) !important;
+    border-color: var(--lobey-border-subtle) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.surface-inset,
+.recessed-well,
+pre,
+code {
+    background-color: var(--lobey-bg-inset) !important;
+    color: var(--lobey-text-primary);
+}
+
+.surface-elevated {
+    background-color: var(--lobey-bg-elevated) !important;
+    color: var(--lobey-text-primary);
+}
+
+/* List Groups */
+.list-group-item {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+    border-color: var(--lobey-border-subtle) !important;
+}
+
+.list-group-item:hover,
+.list-group-item:focus {
+    background-color: var(--lobey-bg-elevated) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+/* Nav Tabs & Nav Pills */
+.nav-tabs {
+    border-bottom: 1px solid var(--lobey-border-subtle) !important;
+}
+
+.nav-tabs .nav-link {
+    color: var(--lobey-text-secondary) !important;
+    border: 1px solid transparent !important;
+}
+
+.nav-tabs .nav-link:hover {
+    color: var(--lobey-text-primary) !important;
+    border-color: var(--lobey-border-subtle) var(--lobey-border-subtle) transparent !important;
+}
+
+.nav-tabs .nav-link.active {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+    border-color: var(--lobey-border-subtle) var(--lobey-border-subtle) transparent !important;
+}
+
+.nav-pills .nav-link {
+    color: var(--lobey-text-secondary) !important;
+}
+
+.nav-pills .nav-link:hover {
+    color: var(--lobey-text-primary) !important;
+    background-color: var(--lobey-bg-elevated) !important;
+}
+
+.nav-pills .nav-link.active {
+    background-color: var(--lobey-bg-elevated) !important;
+    color: var(--lobey-text-primary) !important;
+    border: 1px solid var(--lobey-border-strong) !important;
+}
+
+/* Subtle Semantic States (Restrained Monochrome-First Badges & Status Pills) */
+.badge,
+.lobey-pill,
+.badge-status-pill,
+.badge-outline-subtle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.2;
+    border-radius: 9999px;
+    border: 1px solid var(--lobey-border-subtle);
+    background-color: var(--lobey-bg-inset);
+    color: var(--lobey-text-secondary);
+}
+
+.badge-neutral,
+.badge-secondary,
+.bg-secondary,
+.lobey-pill--active {
+    background-color: var(--lobey-bg-elevated) !important;
+    border: 1px solid var(--lobey-border-strong) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.badge-success,
+.bg-success,
+.badge-status--success {
+    background-color: var(--lobey-status-success-bg) !important;
+    border: 1px solid var(--lobey-status-success-border) !important;
+    color: var(--lobey-status-success) !important;
+}
+
+.badge-warning,
+.bg-warning,
+.badge-status--warning {
+    background-color: var(--lobey-status-warning-bg) !important;
+    border: 1px solid var(--lobey-status-warning-border) !important;
+    color: var(--lobey-status-warning) !important;
+}
+
+.badge-danger,
+.bg-danger,
+.badge-status--danger {
+    background-color: var(--lobey-status-danger-bg) !important;
+    border: 1px solid var(--lobey-status-danger-border) !important;
+    color: var(--lobey-status-danger) !important;
+}
+
+.badge-info,
+.bg-info,
+.badge-primary,
+.bg-primary,
+.badge-status--sync {
+    background-color: var(--lobey-status-sync-bg) !important;
+    border: 1px solid var(--lobey-status-sync-border) !important;
+    color: var(--lobey-status-sync) !important;
+}
+
+/* Content Ingestion / Sanitization Rules for CMS, Legal & Changelogs */
+.lobey-content-reader,
+.whats-new-modal-body,
+.legal-content,
+.cms-content {
+    color: var(--lobey-text-primary);
+    background-color: var(--lobey-bg-surface);
+}
+
+.lobey-content-reader [style*="background"],
+.whats-new-modal-body [style*="background"],
+.legal-content [style*="background"],
+.cms-content [style*="background"] {
+    background-color: transparent !important;
+}
+
+.lobey-content-reader [style*="color: #000"],
+.lobey-content-reader [style*="color: black"],
+.lobey-content-reader [style*="color:#000"],
+.lobey-content-reader [style*="color:#111"],
+.lobey-content-reader [style*="color:#222"],
+.lobey-content-reader [style*="color:#333"],
+.whats-new-modal-body [style*="color: #000"],
+.legal-content [style*="color: #000"],
+.cms-content [style*="color: #000"] {
+    color: var(--lobey-text-primary) !important;
+}
+
+/* Typography Roles */
+h1, h2, h3, .font-editorial, .hero-title, .brand-heading, .lobey-brand-title,
+.display-1, .display-2, .display-3, .display-4, .display-5, .display-6 {
+    font-family: var(--lobey-font-display);
+    letter-spacing: -0.02em;
+}
+
+body, button, input, select, textarea, .form-control, .form-select, .btn,
+.dropdown-menu, .lobey-menu, .table, .nav, .nav-link, .modal-body, .offcanvas-body {
+    font-family: var(--lobey-font-sans);
+}
+
+.tabular-nums,
+.font-mono-subtle,
+.font-mono-code,
+.num,
+.currency,
+.score,
+.assessment-cell {
+    font-variant-numeric: tabular-nums;
+}
+
+code, kbd, samp, pre, .font-mono, .font-mono-subtle, .font-mono-code, .sys-nav-kbd, .doc-mono {
+    font-family: var(--lobey-font-mono);
 }
 
 /* ============================================================================
@@ -899,15 +1890,19 @@ section[id] {
 
 /* ============================================================================
    UNIFIED NOTIFICATION SYSTEM: TOAST STACK
-   Desktop: Fixed bottom-right | Mobile: Fixed top-center
+   Desktop: Fixed bottom-right | Mobile: Fixed bottom-right
    ============================================================================ */
 .lobey-toast-stack {
     position: fixed;
     bottom: 1.5rem;
     right: 1.5rem;
-    z-index: 1080;
+    left: auto;
+    top: auto;
+    transform: none;
+    z-index: 10050;
     display: flex;
     flex-direction: column;
+    align-items: flex-end;
     gap: 0.65rem;
     width: 360px;
     max-width: calc(100vw - 2rem);
@@ -916,13 +1911,17 @@ section[id] {
 
 @media (max-width: 767.98px) {
     .lobey-toast-stack {
-        bottom: auto;
-        top: 1rem;
-        right: auto;
-        left: 50%;
-        transform: translateX(-50%);
-        width: calc(100vw - 1.5rem);
-        max-width: 420px;
+        bottom: 1rem;
+        right: 1rem;
+        left: auto;
+        top: auto;
+        transform: none;
+        width: calc(100vw - 2rem);
+        max-width: 380px;
+    }
+
+    body:has(.os-mobile-tabbar) .lobey-toast-stack {
+        bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
     }
 }
 
@@ -937,14 +1936,21 @@ section[id] {
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
+    width: 100%;
     opacity: 0;
-    transform: translateY(8px);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    transform: translateY(12px) scale(0.96);
+    transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .lobey-toast.visible {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+}
+
+.lobey-toast.is-exiting {
+    opacity: 0;
+    transform: translateX(16px) scale(0.96);
+    pointer-events: none;
 }
 
 .lobey-toast-dot {
@@ -1558,11 +2564,12 @@ body.os-authenticated-shell #theme-fab {
 
 .lobey-kpi-value {
     font-family: var(--font-serif);
-    font-size: 2.15rem;
-    line-height: 1.05;
+    font-size: clamp(1.35rem, 1.55vw + 0.45rem, 2.15rem);
+    line-height: 1.12;
     color: var(--ink-primary);
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
+    min-width: 0;
     max-width: 100%;
     overflow-wrap: anywhere;
 }
@@ -1717,7 +2724,8 @@ body.os-authenticated-shell #theme-fab {
     position: sticky;
     top: 0;
     z-index: 1030;
-    height: 60px;
+    height: 56px;
+    min-height: 56px;
     padding: 0 1.25rem;
     background-color: var(--bg-chrome);
     backdrop-filter: blur(14px);
@@ -1867,63 +2875,86 @@ body.os-authenticated-shell #theme-fab {
     background-color: var(--status-warning-bg);
 }
 
-/* Floating Bottom Quick-Switch App Dock */
+/* Floating Bottom Quick-Switch App Dock (Flexible Width, Non-Scrollable, Up to 15 Apps) */
 .os-dock-wrap {
     position: fixed;
     bottom: 1.15rem;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1035;
-    max-width: calc(100vw - 1.5rem);
+    width: max-content !important;
+    max-width: calc(100vw - 1.5rem) !important;
+    overflow: visible !important;
+    pointer-events: auto;
 }
 
 .os-dock {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    width: max-content !important;
+    min-width: min-content !important;
+    max-width: 100% !important;
+    gap: clamp(0.18rem, 0.32vw, 0.42rem) !important;
+    padding: 0.32rem clamp(0.35rem, 0.55vw, 0.68rem) !important;
     background-color: var(--bg-dock);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid var(--border-strong);
     border-radius: 1.15rem;
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
-    overflow-x: auto;
-    scrollbar-width: none;
-    transition: background-color 0.25s ease, border-color 0.25s ease;
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    scrollbar-width: none !important;
+    transition: background-color 0.25s ease, border-color 0.25s ease, gap 0.2s ease, padding 0.2s ease;
 }
 
 .os-dock::-webkit-scrollbar {
-    display: none;
+    display: none !important;
 }
 
 .os-dock-divider {
     width: 1px;
-    height: 24px;
+    height: clamp(16px, 1.4vw, 22px) !important;
     background-color: var(--border-subtle);
-    margin: 0 0.2rem;
-    flex-shrink: 0;
+    margin: 0 clamp(0.1rem, 0.2vw, 0.25rem) !important;
+    flex-shrink: 0 !important;
 }
 
 .os-dock-item {
     position: relative;
-    width: 42px;
-    height: 42px;
-    border-radius: 11px;
+    width: clamp(28px, 2.25vw, 38px) !important;
+    height: clamp(28px, 2.25vw, 38px) !important;
+    min-width: clamp(28px, 2.25vw, 38px) !important;
+    min-height: clamp(28px, 2.25vw, 38px) !important;
+    border-radius: clamp(7px, 0.6vw, 10px) !important;
     border: 1px solid transparent;
     background-color: transparent;
     color: var(--ink-secondary);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     font-size: 0.95rem;
     text-decoration: none;
-    flex-shrink: 0;
-    transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0 !important;
+    transition: transform 0.18s var(--ease-smooth), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+
+.os-dock-item > svg,
+.os-dock-item > .lobey-icon,
+.os-dock-item > i {
+    width: clamp(15px, 1.18vw, 18px) !important;
+    height: clamp(15px, 1.18vw, 18px) !important;
+    display: block !important;
+    margin: 0 auto !important;
+    vertical-align: 0 !important;
+    align-self: center !important;
+    line-height: 1 !important;
 }
 
 .os-dock-item:hover {
-    transform: translateY(-2px);
+    transform: translateY(-2.5px) scale(1.08) !important;
     background-color: var(--bg-elevated);
     color: var(--ink-primary);
     border-color: var(--border-subtle);
@@ -1941,8 +2972,8 @@ body.os-authenticated-shell #theme-fab {
     bottom: 2px;
     left: 50%;
     transform: translateX(-50%);
-    width: 4px;
-    height: 4px;
+    width: 3.5px;
+    height: 3.5px;
     border-radius: 50%;
     background-color: var(--ink-primary);
 }
@@ -2331,20 +3362,25 @@ body.os-authenticated-shell #theme-fab {
 .os-body-frame {
     flex: 1;
     display: flex;
-    min-height: calc(100vh - 60px);
+    min-height: calc(100vh - 56px);
     position: relative;
 }
 
 .os-sidebar {
-    width: 248px;
+    width: 238px;
     flex-shrink: 0;
-    background-color: var(--bg-sidebar);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0%, rgba(255, 255, 255, 0) 24%),
+        color-mix(in srgb, var(--bg-sidebar) 92%, transparent);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
     border-right: 1px solid var(--border-subtle);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.025);
     display: flex;
     flex-direction: column;
     position: sticky;
-    top: 60px;
-    height: calc(100vh - 60px);
+    top: 56px;
+    height: calc(100vh - 56px);
     z-index: 1025;
     transition: width 0.24s var(--ease-smooth), transform 0.26s var(--ease-smooth), background-color 0.25s ease;
     overflow: hidden;
@@ -2371,8 +3407,12 @@ body.os-authenticated-shell #theme-fab {
 
 .os-sb-nav {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
     overflow-y: auto;
-    padding: 0.75rem 0.65rem;
+    padding: 0.65rem 0.5rem;
 }
 
 .os-sb-group-label {
@@ -2393,8 +3433,10 @@ body.os-authenticated-shell #theme-fab {
 .os-sb-link {
     display: flex;
     align-items: center;
+    width: 100%;
+    box-sizing: border-box;
     gap: 0.68rem;
-    padding: 0.42rem 0.65rem;
+    padding: 0.48rem 0.75rem;
     border-radius: 0.55rem;
     color: var(--ink-secondary);
     text-decoration: none;
@@ -2403,7 +3445,7 @@ body.os-authenticated-shell #theme-fab {
     margin-bottom: 0.25rem;
     border: 1px solid transparent;
     white-space: nowrap;
-    min-height: 34px;
+    min-height: 38px;
     transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
@@ -2655,7 +3697,7 @@ body.os-authenticated-shell #theme-fab {
    TOOLTIP SYSTEM (Theme-Adaptive Liquid Glass + Precision Pointer Edge)
    ============================================================================ */
 .lobey-tooltip {
-    --tip-bg: var(--bg-elevated, #181B20);
+    --tip-bg: color-mix(in srgb, var(--bg-elevated, #181B20) 96%, transparent);
     --tip-border: var(--border-strong, rgba(255, 255, 255, 0.18));
     --tip-glow: rgba(0, 0, 0, 0.72);
     --tip-color: var(--ink-primary, #F3F2EE);
@@ -2695,7 +3737,7 @@ body.os-authenticated-shell #theme-fab {
     --tip-bg: rgba(24, 27, 32, 0.96);
     --tip-border: rgba(255, 255, 255, 0.18);
     --tip-glow: rgba(0, 0, 0, 0.75);
-    color: #F3F2EE;
+    --tip-color: #F3F2EE;
 }
 
 [data-theme="midnight"] .lobey-tooltip,
@@ -2703,7 +3745,7 @@ body.os-authenticated-shell #theme-fab {
     --tip-bg: rgba(28, 33, 41, 0.96);
     --tip-border: rgba(110, 118, 129, 0.42);
     --tip-glow: rgba(13, 17, 23, 0.85);
-    color: #e6edf3;
+    --tip-color: #e6edf3;
 }
 
 [data-theme="ocean"] .lobey-tooltip,
@@ -2711,7 +3753,7 @@ body.os-authenticated-shell #theme-fab {
     --tip-bg: rgba(22, 39, 66, 0.96);
     --tip-border: rgba(139, 168, 199, 0.38);
     --tip-glow: rgba(10, 20, 35, 0.85);
-    color: #e4eef9;
+    --tip-color: #e4eef9;
 }
 
 [data-theme="forest"] .lobey-tooltip,
@@ -2719,7 +3761,7 @@ body.os-authenticated-shell #theme-fab {
     --tip-bg: rgba(24, 42, 29, 0.96);
     --tip-border: rgba(137, 173, 145, 0.38);
     --tip-glow: rgba(11, 22, 13, 0.85);
-    color: #e2eee4;
+    --tip-color: #e2eee4;
 }
 
 [data-theme="sunset"] .lobey-tooltip,
@@ -2727,7 +3769,7 @@ body.os-authenticated-shell #theme-fab {
     --tip-bg: rgba(42, 28, 23, 0.96);
     --tip-border: rgba(183, 150, 138, 0.38);
     --tip-glow: rgba(22, 14, 11, 0.85);
-    color: #f4e6df;
+    --tip-color: #f4e6df;
 }
 
 [data-theme="rose"] .lobey-tooltip,
@@ -2735,7 +3777,7 @@ body.os-authenticated-shell #theme-fab {
     --tip-bg: rgba(40, 23, 33, 0.96);
     --tip-border: rgba(183, 144, 162, 0.38);
     --tip-glow: rgba(21, 11, 17, 0.85);
-    color: #f2e2ea;
+    --tip-color: #f2e2ea;
 }
 
 /* Position Shift Micro-Animations */
@@ -3311,10 +4353,6 @@ body.os-authenticated-shell #theme-fab {
 
 .os-dock-item:active {
     transform: scale(0.92);
-}
-
-.os-sidebar {
-    transition: width 0.24s var(--ease-smooth), transform 0.26s var(--ease-smooth);
 }
 
 .os-sidebar-backdrop {
@@ -6604,14 +7642,15 @@ body.school-public-site #theme-fab {
    ============================================================================ */
 .lobey-icon {
     display: inline-block;
-    vertical-align: -0.15em;
+    vertical-align: -0.125em;
     flex-shrink: 0;
     transition: color 0.15s ease, transform 0.15s ease;
 }
 
 .os-sb-icon {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -7340,16 +8379,31 @@ body.lobey-overlay-lock {
 
 /* Support Audit Read-Only & Broadcast Announcement Banners */
 .os-support-banner {
-    background: rgba(245, 158, 11, 0.14);
-    border-bottom: 1px solid rgba(245, 158, 11, 0.35);
-    color: #FDE68A;
-    font-size: 0.8rem;
-    padding: 0.45rem 1.25rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.75rem;
+    padding: 0.5rem 1.25rem;
+    background: rgba(245, 158, 11, 0.14);
+    border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+    color: #FDE68A;
+    font-size: 0.8rem;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+    z-index: 1050;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.os-support-banner.os-support-override-banner,
+.os-support-banner.is-impersonation,
+.os-support-banner--danger {
+    background: linear-gradient(90deg, #dc2626 0%, #b91c1c 100%);
+    color: #ffffff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 4px 16px rgba(220, 38, 38, 0.35);
+    z-index: 99999;
 }
 
 .os-broadcast-banner {
@@ -8315,10 +9369,10 @@ body.lobey-overlay-lock {
     }
 }
 
-/* 6. Mobile Viewport Clearance & Toast Positioning Below Sticky Topbar */
+/* 6. Mobile Viewport Clearance & Toast Positioning */
 @media (max-width: 767.98px) {
     body:has(.os-topbar) .lobey-toast-stack {
-        top: 4.25rem;
+        top: auto;
     }
 
     .os-viewport {
@@ -9690,11 +10744,6 @@ button.pv-badge {
    ============================================================================ */
 
 /* 1. Desktop App Shell (56px slim bar) & Comfortable Reading Widths */
-.os-topbar {
-    height: 56px;
-    min-height: 56px;
-}
-
 .os-body-frame {
     min-height: calc(100vh - 56px);
 }
@@ -10092,9 +11141,9 @@ button.pv-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border-subtle);
-    color: var(--color-primary, #6366f1);
+    background: var(--lobey-bg-canvas);
+    border: 1px solid var(--lobey-border-subtle);
+    color: var(--lobey-text-primary);
     flex-shrink: 0;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
@@ -10104,7 +11153,7 @@ button.pv-badge {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.075em;
-    color: var(--color-primary, #6366f1);
+    color: var(--lobey-text-secondary);
     line-height: 1;
     margin-bottom: 3px;
     display: flex;
@@ -10127,9 +11176,9 @@ button.pv-badge {
     width: 32px;
     height: 32px;
     border-radius: 7px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
-    color: var(--text-secondary);
+    border: 1px solid var(--lobey-border-subtle);
+    background: var(--lobey-bg-surface);
+    color: var(--lobey-text-secondary);
     cursor: pointer;
     padding: 0;
     transition: all 0.16s ease;
@@ -10137,17 +11186,17 @@ button.pv-badge {
 }
 
 .lobey-drawer-action-btn:hover {
-    background: var(--bg-canvas);
-    color: var(--text-primary);
-    border-color: var(--border-medium);
+    background: var(--lobey-bg-canvas);
+    color: var(--lobey-text-primary);
+    border-color: var(--lobey-border-strong);
     transform: translateY(-1px);
 }
 
 .lobey-drawer-action-btn:active,
 .lobey-drawer-action-btn.active {
-    background: var(--bg-canvas);
-    border-color: var(--color-primary, #6366f1);
-    color: var(--color-primary, #6366f1);
+    background: var(--lobey-bg-canvas);
+    border-color: var(--lobey-border-strong);
+    color: var(--lobey-text-primary);
 }
 
 .lobey-drawer-menu-container {
@@ -10260,9 +11309,9 @@ button.pv-badge {
 }
 
 .lobey-drawer-tab-btn.active {
-    color: var(--color-primary, #6366f1);
-    background: var(--bg-canvas);
-    border-color: var(--border-subtle);
+    color: var(--lobey-text-primary);
+    background: var(--lobey-bg-canvas);
+    border-color: var(--lobey-border-subtle);
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
@@ -10271,8 +11320,9 @@ button.pv-badge {
     font-size: 0.68rem;
     padding: 0.1rem 0.42rem;
     border-radius: 999px;
-    background: rgba(99, 102, 241, 0.12);
-    color: var(--color-primary, #6366f1);
+    background: var(--lobey-bg-elevated);
+    border: 1px solid var(--lobey-border-subtle);
+    color: var(--lobey-text-secondary);
     font-weight: 600;
     line-height: 1.2;
 }
@@ -10518,23 +11568,6 @@ button.pv-badge {
 /* ==========================================================================
    SUPPORT IMPERSONATION AUDIT MODE & WARNING GUARD
    ========================================================================== */
-.os-support-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.65rem 1.25rem;
-    background: linear-gradient(90deg, #dc2626 0%, #b91c1c 100%);
-    color: #ffffff;
-    font-size: 0.825rem;
-    font-weight: 600;
-    position: sticky;
-    top: 0;
-    z-index: 99999;
-    box-shadow: 0 4px 16px rgba(220, 38, 38, 0.35);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-}
-
 body.lobey-support-audit-mode button[type="submit"],
 body.lobey-support-audit-mode button[data-save],
 body.lobey-support-audit-mode button[data-delete],
@@ -10851,15 +11884,6 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
     max-width: 100%;
     overflow-wrap: anywhere;
     word-break: break-word;
-}
-
-/* Fluid KPI values & wrapping delta rows so large currency totals never clip or spill */
-.lobey-kpi-value {
-    font-size: clamp(1.35rem, 1.55vw + 0.45rem, 2rem);
-    line-height: 1.12;
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
 }
 
 .lobey-kpi-card > .d-flex {
@@ -11402,29 +12426,29 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
    FLOATING DOCK SYSTEM STATUS TRAY (WI-FI, BATTERY & LIVE TIME)
    ============================================================================ */
 .os-dock-tray {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    height: 42px;
-    padding: 0 0.25rem 0 0.15rem;
-    flex-shrink: 0;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: clamp(0.12rem, 0.22vw, 0.25rem) !important;
+    height: clamp(28px, 2.25vw, 38px) !important;
+    padding: 0 0.15rem !important;
+    flex-shrink: 0 !important;
 }
 
 .os-dock-tray-item {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.32rem;
-    height: 36px;
-    padding: 0 0.48rem;
-    border-radius: 9px;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: clamp(0.18rem, 0.28vw, 0.32rem) !important;
+    height: clamp(24px, 1.9vw, 32px) !important;
+    padding: 0 clamp(0.28rem, 0.4vw, 0.45rem) !important;
+    border-radius: 8px !important;
     border: 1px solid transparent;
     background: transparent;
     color: var(--ink-secondary);
-    font-size: 0.74rem;
-    line-height: 1;
-    white-space: nowrap;
-    flex-shrink: 0;
+    font-size: clamp(0.66rem, 0.72vw, 0.74rem) !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -11506,41 +12530,57 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
 
     /* Dock Sizes (Compact / Standard / Large) */
     body.os-dock-size-sm .os-dock {
-        padding: 0.35rem 0.55rem;
-        gap: 0.35rem;
+        padding: 0.25rem clamp(0.3rem, 0.45vw, 0.5rem) !important;
+        gap: clamp(0.14rem, 0.22vw, 0.28rem) !important;
     }
 
     body.os-dock-size-sm .os-dock-item {
-        width: 36px;
-        height: 36px;
-        border-radius: 9px;
+        width: clamp(24px, 1.8vw, 32px) !important;
+        height: clamp(24px, 1.8vw, 32px) !important;
+        min-width: clamp(24px, 1.8vw, 32px) !important;
+        min-height: clamp(24px, 1.8vw, 32px) !important;
+        border-radius: 8px !important;
+    }
+
+    body.os-dock-size-sm .os-dock-item > svg,
+    body.os-dock-size-sm .os-dock-item > .lobey-icon {
+        width: clamp(13px, 1vw, 16px) !important;
+        height: clamp(13px, 1vw, 16px) !important;
     }
 
     body.os-dock-size-sm .os-dock-tray {
-        height: 36px;
+        height: clamp(24px, 1.8vw, 32px) !important;
     }
 
     body.os-dock-size-sm .os-dock-tray-item {
-        height: 30px;
+        height: clamp(22px, 1.6vw, 28px) !important;
     }
 
     body.os-dock-size-lg .os-dock {
-        padding: 0.6rem 0.9rem;
-        gap: 0.65rem;
+        padding: 0.42rem clamp(0.5rem, 0.7vw, 0.85rem) !important;
+        gap: clamp(0.24rem, 0.4vw, 0.5rem) !important;
     }
 
     body.os-dock-size-lg .os-dock-item {
-        width: 48px;
-        height: 48px;
-        border-radius: 13px;
+        width: clamp(34px, 2.6vw, 44px) !important;
+        height: clamp(34px, 2.6vw, 44px) !important;
+        min-width: clamp(34px, 2.6vw, 44px) !important;
+        min-height: clamp(34px, 2.6vw, 44px) !important;
+        border-radius: 11px !important;
+    }
+
+    body.os-dock-size-lg .os-dock-item > svg,
+    body.os-dock-size-lg .os-dock-item > .lobey-icon {
+        width: clamp(17px, 1.35vw, 22px) !important;
+        height: clamp(17px, 1.35vw, 22px) !important;
     }
 
     body.os-dock-size-lg .os-dock-tray {
-        height: 48px;
+        height: clamp(34px, 2.6vw, 44px) !important;
     }
 
     body.os-dock-size-lg .os-dock-tray-item {
-        height: 40px;
+        height: clamp(28px, 2.2vw, 36px) !important;
     }
 
     /* Auto-Hide Floating Dock (reveals smoothly on bottom-edge hover or focus) */
@@ -11564,23 +12604,16 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
 /* ============================================================================
    SLEEK REFINED OS SIDEBAR (LINEAR / MACOS MONOCHROME GLASS RAIL)
    ============================================================================ */
-.os-sidebar {
-    width: 238px;
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0%, rgba(255, 255, 255, 0) 24%),
-        color-mix(in srgb, var(--bg-sidebar) 92%, transparent);
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    border-right: 1px solid var(--border-subtle);
-    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.025);
-}
-
 .os-sidebar.collapsed {
     width: 64px;
 }
 
 .os-sb-nav {
-    padding: 0.65rem 0.55rem 1rem;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 0.65rem 0.5rem 1rem !important;
     scroll-behavior: smooth;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -11630,29 +12663,40 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
 
 .os-sb-link {
     position: relative;
-    display: flex;
-    align-items: center;
+    display: flex !important;
+    align-items: center !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
     gap: 0.68rem;
-    padding: 0.42rem 0.65rem;
+    padding: 0.48rem 0.75rem !important;
     border-radius: 0.58rem;
-    font-size: 0.825rem;
+    font-size: 0.835rem;
     font-weight: 500;
     letter-spacing: -0.005em;
-    min-height: 34px;
+    min-height: 38px !important;
     margin-bottom: 0.25rem;
     color: var(--ink-secondary);
     border: 1px solid transparent;
+    text-decoration: none;
+    white-space: nowrap;
     transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
 }
 
+.os-sb-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+}
+
 .os-sb-icon {
-    width: 19px;
-    height: 19px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     color: var(--ink-tertiary);
-    flex-shrink: 0;
+    flex-shrink: 0 !important;
     transition: color 0.16s ease, transform 0.16s ease;
 }
 
@@ -11712,51 +12756,73 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
     border-color: var(--border-strong);
 }
 
-/* Collapsed Desktop Icon Rail */
-.os-sidebar.collapsed .os-sb-nav {
-    padding: 0.7rem 0.45rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
+/* Collapsed Desktop Icon Rail: buttons fill the rail width (Scoped strictly to >= 992px) */
+@media (min-width: 992px) {
+    .os-dock {
+        overflow: visible;
+    }
 
-.os-sidebar.collapsed .os-sb-group-label {
-    display: block !important;
-    width: 28px;
-    height: 1px;
-    padding: 0 !important;
-    margin: 0.55rem auto !important;
-    background-color: var(--border-subtle);
-    overflow: hidden;
-    color: transparent !important;
-    font-size: 0 !important;
-    border: none !important;
-}
+    .os-sidebar.collapsed .os-sb-nav {
+        padding: 0.65rem 0.35rem 1rem !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
 
-.os-sidebar.collapsed .os-sb-group-label:first-child {
-    display: none !important;
-}
+    .os-sidebar.collapsed .os-sb-group-label {
+        display: block !important;
+        width: 28px;
+        height: 1px;
+        padding: 0 !important;
+        margin: 0.55rem auto !important;
+        background-color: var(--border-subtle);
+        overflow: hidden;
+        color: transparent !important;
+        font-size: 0 !important;
+        border: none !important;
+    }
 
-.os-sidebar.collapsed .os-sb-link {
-    width: 38px;
-    height: 38px;
-    min-height: 38px;
-    padding: 0;
-    border-radius: 0.65rem;
-    justify-content: center;
-    margin-bottom: 0.35rem;
-}
+    .os-sidebar.collapsed .os-sb-group-label:first-child {
+        display: none !important;
+    }
 
-.os-sidebar.collapsed .os-sb-link.active::before {
-    left: -4px;
-    height: 14px;
-}
+    .os-sidebar.collapsed .os-sb-link {
+        width: 100% !important;
+        height: 42px !important;
+        min-height: 42px !important;
+        padding: 0 !important;
+        border-radius: 0.65rem;
+        justify-content: center !important;
+        align-items: center !important;
+        margin-bottom: 0.35rem;
+        box-sizing: border-box !important;
+    }
 
-.os-sidebar.collapsed .os-sb-footer {
-    padding: 0.55rem 0.45rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    .os-sidebar.collapsed .os-sb-link.active::before {
+        left: 2px;
+        height: 16px;
+    }
+
+    .os-sidebar.collapsed .os-sb-footer {
+        padding: 0.55rem 0.35rem !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .os-sidebar.collapsed .os-sb-footer .os-sb-link {
+        width: 100% !important;
+        height: 42px !important;
+        min-height: 42px !important;
+        padding: 0 !important;
+        justify-content: center !important;
+        align-items: center !important;
+        box-sizing: border-box !important;
+    }
 }
 
 /* Sleek Sidebar Footer */
@@ -11767,7 +12833,7 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
 }
 
 .os-sb-footer .os-sb-link {
-    min-height: 34px;
+    min-height: 38px !important;
     font-size: 0.78rem;
     color: var(--ink-tertiary);
 }
@@ -11836,11 +12902,18 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
  * CONTEXTUAL ICON CONTROLS & COMPACT STATUS BADGES (DECLUTTERED UI)
  * ============================================================================ */
 .lobey-subtab.is-icon-only {
-    padding: 0.44rem;
-    width: 34px;
-    height: 34px;
-    justify-content: center;
-    gap: 0;
+    padding: 0 !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    flex: 0 0 34px !important;
 }
 
 .lobey-icon-btn.is-primary {
@@ -12426,6 +13499,7 @@ button:active:not(:disabled),
     z-index: 1060;
     background: rgba(0, 0, 0, 0.75);
     backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     display: flex;
     align-items: flex-start;
     justify-content: center;
@@ -12545,148 +13619,628 @@ button:active:not(:disabled),
 }
 
 /* ============================================================================
-   SLEEK AI COCKPIT INTERFACE
+   LOBEY OS — MINIMALIST AI CONFIGURATION COCKPIT DESIGN SYSTEM
+   Dark monochrome theme (#0B0C0E / #121418), hairline borders,
+   dock-clearance layout, refined minimalist composer & thread
    ============================================================================ */
 
+.lobey-ai-cockpit.gemini-cockpit,
 .lobey-ai-cockpit {
     display: flex;
     flex-direction: column;
-    height: clamp(580px, calc(100vh - 210px), 880px);
-    min-height: 540px;
-    max-height: 880px;
-    background: radial-gradient(ellipse 90% 60% at 50% -15%, rgba(14, 165, 233, 0.14) 0%, rgba(15, 23, 42, 0.75) 40%, rgba(8, 9, 11, 0.98) 85%);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 1.15rem;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    height: clamp(480px, calc(100vh - 280px), 760px);
+    min-height: 460px;
+    max-height: 760px;
+    background: #121418 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52);
     overflow: hidden;
     position: relative;
-    transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-    margin-bottom: 5rem;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    margin-bottom: 7.5rem !important; /* Ample clearance above fixed bottom app dock */
 }
 
 .lobey-ai-cockpit.is-collapsed {
-    height: 60px !important;
-    max-height: 60px !important;
-    min-height: auto !important;
-    margin-bottom: 2rem;
+    height: 56px !important;
+    max-height: 56px !important;
+    min-height: 56px !important;
+    margin-bottom: 2rem !important;
 }
 
 .lobey-ai-cockpit.is-collapsed .lobey-ai-chat-thread,
+.lobey-ai-cockpit.is-collapsed .gemini-chat-thread,
+.lobey-ai-cockpit.is-collapsed .gemini-composer-wrap,
 .lobey-ai-cockpit.is-collapsed .lobey-ai-composer,
 .lobey-ai-cockpit.is-collapsed .lobey-ai-staging-bar,
 .lobey-ai-cockpit.is-collapsed .lobey-ai-history-panel,
+.lobey-ai-cockpit.is-collapsed .gemini-session-bar,
+.lobey-ai-cockpit.is-collapsed .lobey-ai-session-banner,
+.lobey-ai-cockpit.is-collapsed .gemini-views-pill,
 .lobey-ai-cockpit.is-collapsed .lobey-ai-tabs-nav {
     display: none !important;
 }
 
-/* Header */
+/* Minimalist Top Header */
+.gemini-header.lobey-ai-header,
 .lobey-ai-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 60px;
-    min-height: 60px;
+    height: 56px;
+    min-height: 56px;
     padding: 0 1.25rem;
-    background: rgba(18, 20, 24, 0.88);
+    background: #121418 !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    z-index: 5;
+    z-index: 10;
+    flex-shrink: 0;
+    gap: 0.75rem;
+    position: relative;
+    box-sizing: border-box;
+}
+
+.gemini-header-left.lobey-ai-header-left,
+.lobey-ai-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
     flex-shrink: 0;
 }
 
-.lobey-ai-brand {
+.gemini-header-center.lobey-ai-header-center,
+.lobey-ai-header-center {
     display: flex;
     align-items: center;
-    gap: 0.85rem;
+    justify-content: center;
+    flex: 1 1 auto;
     min-width: 0;
 }
 
-.lobey-ai-avatar-shell {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
+.gemini-header-right.lobey-ai-header-right,
+.lobey-ai-header-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+/* Brand & Icon Badge */
+.gemini-brand.lobey-ai-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    flex-shrink: 0;
+    user-select: none;
+}
+
+.gemini-sparkle-badge,
+.lobey-ai-brand-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 0 16px rgba(0, 0, 0, 0.35);
-    position: relative;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #38BDF8;
+    transition: transform 0.18s ease;
 }
 
-.lobey-ai-title-wrap {
+.gemini-brand:hover .gemini-sparkle-badge,
+.gemini-brand:hover .lobey-ai-brand-badge {
+    transform: scale(1.05);
+}
+
+.gemini-title-wrap {
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
 }
 
-.lobey-ai-status-pill {
+.gemini-brand-name {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #F3F2EE;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+.gemini-model-pill.lobey-ai-status-pill,
+.gemini-model-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-family: var(--font-mono, monospace);
+    font-weight: 500;
+    color: #9296A0;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    line-height: 1.25;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.gemini-model-pill:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #F3F2EE;
+}
+
+.gemini-subtitle.lobey-ai-subtitle,
+.gemini-subtitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    color: #9296A0;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+/* Minimalist Segmented Tabs */
+.gemini-views-pill.lobey-ai-tabs-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: #181A20;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 9999px;
+    padding: 3px;
+    user-select: none;
+}
+
+.gemini-view-tab.lobey-ai-tab-btn {
+    border: none;
+    background: transparent;
+    color: #9296A0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.15rem 0.55rem;
-    border-radius: 999px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.gemini-view-tab:hover {
+    color: #F3F2EE;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.gemini-view-tab.is-active {
+    background: #282A32 !important;
+    color: #FFFFFF !important;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+.gemini-view-count.lobey-ai-tab-badge {
     font-size: 0.65rem;
-    letter-spacing: 0.03em;
-    font-family: var(--font-mono, monospace);
-    background: rgba(255, 255, 255, 0.05);
+    font-weight: 600;
+    padding: 0.05rem 0.4rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #9296A0;
+    line-height: 1.1;
+}
+
+.gemini-view-tab.is-active .gemini-view-count {
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+}
+
+/* Action Buttons & Token Pill */
+.gemini-btn-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 30px;
+    padding: 0 0.75rem;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    color: var(--ink-secondary);
+    color: #F3F2EE;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 500;
+    transition: all 0.15s ease;
 }
 
-.lobey-ai-status-pill.is-active {
-    border-color: rgba(88, 184, 132, 0.35);
-    color: #A3E635;
-    background: rgba(88, 184, 132, 0.08);
+.gemini-btn-pill:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
 }
 
-.lobey-ai-pulse-dot {
+.gemini-token-chip.lobey-ai-token-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 30px;
+    padding: 0 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-family: var(--font-mono, monospace);
+    font-weight: 500;
+    background: #181A20;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #9296A0;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.gemini-token-chip:hover {
+    background: #20222A;
+    color: #F3F2EE;
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.gemini-icon-btn.lobey-ai-btn-icon,
+.gemini-icon-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid transparent !important;
+    color: #9296A0;
+    padding: 0;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    font-size: 0.8rem;
+}
+
+.gemini-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Active Session Sub-bar */
+.gemini-session-bar.lobey-ai-session-banner {
+    background: #101115;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    padding: 0.35rem 1.25rem;
+    margin-bottom: 0;
+    font-size: 0.72rem;
+}
+
+.gemini-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #58B884;
-    box-shadow: 0 0 8px #58B884;
-    animation: lobey-pulse-dot 2s ease-in-out infinite alternate;
+    background: #38BDF8;
 }
 
-@keyframes lobey-pulse-dot {
-    0%   { opacity: 0.4; transform: scale(0.85); }
-    100% { opacity: 1; transform: scale(1.15); }
-}
-
-.lobey-ai-token-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.25rem 0.65rem;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-family: var(--font-mono, monospace);
-    background: rgba(216, 162, 74, 0.08);
-    border: 1px solid rgba(216, 162, 74, 0.25);
-    color: #FBBF24;
-    cursor: pointer;
-    transition: all 0.18s ease;
-}
-
-.lobey-ai-token-chip:hover {
-    background: rgba(216, 162, 74, 0.16);
-    border-color: rgba(216, 162, 74, 0.45);
-    transform: translateY(-1px);
-}
-
-/* Chat Thread */
+/* Chat Thread Canvas */
+.gemini-chat-thread.lobey-ai-chat-thread,
 .lobey-ai-chat-thread {
     flex: 1;
-    min-height: 0;
+    min-height: 200px;
     overflow-y: auto;
-    padding: 1.25rem 1.15rem;
+    padding: 1.25rem 1.25rem;
     display: flex;
     flex-direction: column;
     gap: 1.15rem;
+    background: #0B0C0E !important;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
+
+/* Minimalist Hero Greeting */
+.gemini-hero-box,
+.lobey-ai-hero-box {
+    max-width: 820px;
+    margin: 0.5rem auto 0.75rem;
+    width: 100%;
+}
+
+.gemini-hero-greeting {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #F3F2EE;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    margin-bottom: 0.35rem;
+}
+
+.gemini-hero-subtitle {
+    font-size: 0.84rem;
+    font-weight: 400;
+    color: #9296A0;
+    line-height: 1.45;
+}
+
+/* Message Rows */
+.gemini-msg.lobey-ai-msg {
+    max-width: 820px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    animation: lp-fade-in 0.2s ease-out;
+}
+
+.gemini-msg--user.lobey-ai-msg--user {
+    align-items: flex-end;
+}
+
+.gemini-user-bubble.lobey-ai-bubble {
+    background: #1C1E26;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 0.75rem 1.1rem;
+    color: #F3F2EE;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    max-width: 82%;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.gemini-msg--assistant.lobey-ai-msg--assistant {
+    align-items: flex-start;
+}
+
+.gemini-assistant-body.lobey-ai-bubble {
+    width: 100%;
+    background: #14161C !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px;
+    padding: 1rem 1.25rem !important;
+    color: #F3F2EE;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3) !important;
+}
+
+.gemini-prose {
+    color: #F3F2EE;
+    line-height: 1.65;
+    font-size: 0.9rem;
+}
+
+.gemini-prose p:last-child {
+    margin-bottom: 0;
+}
+
+.gemini-prose pre {
+    background: #0B0C0E !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 8px !important;
+    padding: 0.85rem 1rem !important;
+}
+
+.gemini-prose code {
+    background: rgba(255, 255, 255, 0.08);
+    color: #E0E7FF;
+    padding: 0.15rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.85em;
+    font-family: var(--font-mono, monospace);
+}
+
+/* Prompt Suggestions Grid */
+.gemini-cards-section {
+    max-width: 820px;
+    width: 100%;
+    margin: 1rem auto 0;
+}
+
+.gemini-cards-title {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #9296A0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.65rem;
+}
+
+.gemini-cards-grid.lobey-ai-prompt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.75rem;
+}
+
+.gemini-card.lobey-ai-prompt-card {
+    background: #16181D;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 85px;
+    color: #F3F2EE;
+    box-shadow: none;
+}
+
+.gemini-card:hover {
+    background: #1E2028;
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateY(-1px);
+    color: #FFFFFF;
+}
+
+.gemini-card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.gemini-card-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.12);
+    color: #38BDF8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+}
+
+.gemini-card-title {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #F3F2EE;
+}
+
+.gemini-card-desc {
+    font-size: 0.72rem;
+    color: #9296A0;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* Minimalist Floating Composer */
+.gemini-composer-wrap.lobey-ai-composer,
+.lobey-ai-composer {
+    padding: 0.75rem 1.25rem 0.95rem;
+    background: #121418 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+    width: 100%;
+    z-index: 5;
+}
+
+.gemini-capsule.lobey-ai-input-wrap,
+.lobey-ai-input-wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    background: #181A20;
+    border-radius: 10px;
+    padding: 0.45rem 0.65rem 0.45rem 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.gemini-capsule:focus-within,
+.lobey-ai-input-wrap:focus-within {
+    background: #1C1E26;
+    border-color: rgba(255, 255, 255, 0.25);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.gemini-capsule-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: #9296A0;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    flex-shrink: 0;
+}
+
+.gemini-capsule-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+}
+
+.gemini-textarea.lobey-ai-textarea,
+.lobey-ai-textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #F3F2EE;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    resize: none;
+    max-height: 120px;
+    padding: 0.25rem 0;
+}
+
+.gemini-textarea::placeholder,
+.lobey-ai-textarea::placeholder {
+    color: #6E7280;
+}
+
+.gemini-send-btn.lobey-ai-send-btn,
+.lobey-ai-send-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.08);
+    color: #9296A0;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.gemini-send-btn:hover,
+.gemini-capsule:focus-within .gemini-send-btn {
+    background: #F3F2EE;
+    color: #0B0C0E;
+    border-color: #F3F2EE;
+}
+
+.gemini-footer-disclaimer {
+    max-width: 820px;
+    margin: 0.45rem auto 0;
+    text-align: center;
+    font-size: 0.68rem;
+    color: #9296A0;
+    line-height: 1.35;
+    font-family: var(--font-mono, monospace);
+}
+
+.gemini-thinking-wrap {
+    padding: 0.2rem 0;
+}
+
+.gemini-thinking-shimmer {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #38BDF8;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.gemini-thinking-step {
+    font-size: 0.78rem;
+    color: #8e8e93;
+    margin-top: 0.35rem;
+    font-family: var(--font-mono, monospace);
+}
+
+/* ── Lobey AI Chat Thread (extends gemini-chat-thread rules above) ── */
+/* NOTE: Primary styling lives in the .gemini-* block above (§13620).
+   Rules here only ADD to that block — never contradict it.              */
 
 .lobey-ai-chat-thread::-webkit-scrollbar {
     width: 6px;
@@ -12697,70 +14251,12 @@ button:active:not(:disabled),
     border-radius: 999px;
 }
 
-/* Messages */
+/* Messages — column layout (no side-avatar), aligned by the gemini-msg rules */
 .lobey-ai-msg {
-    display: flex;
-    gap: 0.9rem;
-    max-width: 88%;
     animation: lp-fade-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.lobey-ai-msg--user {
-    align-self: flex-end;
-    flex-direction: row-reverse;
-}
-
-.lobey-ai-msg--assistant {
-    align-self: flex-start;
-}
-
-.lobey-ai-msg-avatar {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 2px;
-    background: rgba(14, 165, 233, 0.12);
-    border: 1px solid rgba(14, 165, 233, 0.25);
-}
-
-.lobey-ai-msg-avatar i {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-}
-
-.lobey-ai-bubble {
-    padding: 0.95rem 1.25rem;
-    border-radius: 1rem;
-    font-size: 0.875rem;
-    line-height: 1.62;
-    position: relative;
-}
-
-.lobey-ai-msg--user .lobey-ai-bubble {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.05) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #FFFFFF;
-    border-top-right-radius: 0.3rem;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-}
-
-.lobey-ai-msg--assistant .lobey-ai-bubble {
-    background: rgba(18, 20, 24, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: var(--ink-primary);
-    border-top-left-radius: 0.3rem;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-}
-
+/* Bubble meta line (author · timestamp) */
 .lobey-ai-bubble-meta {
     display: flex;
     align-items: center;
@@ -12769,15 +14265,6 @@ button:active:not(:disabled),
     font-size: 0.7rem;
     color: var(--ink-tertiary);
     font-family: var(--font-mono, monospace);
-}
-
-/* Sleek Welcome Box */
-.lobey-ai-welcome-box {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 0.9rem;
-    padding: 1.25rem;
-    margin-bottom: 0.75rem;
 }
 
 /* Quick Prompt Action Grid */
@@ -13097,6 +14584,39 @@ button:active:not(:disabled),
     line-height: 1;
 }
 
+/* Optimistic UI Indicators */
+.lobey-ai-msg.is-optimistic .lobey-ai-bubble {
+    border-color: rgba(56, 189, 248, 0.4);
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.10) 0%, rgba(18, 20, 24, 0.88) 100%);
+    box-shadow: 0 0 20px rgba(14, 165, 233, 0.16);
+    position: relative;
+    overflow: hidden;
+}
+
+.lobey-ai-msg.is-optimistic .lobey-ai-bubble::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 200%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #38bdf8, #818cf8, transparent);
+    animation: lobey-ai-scanline 2s linear infinite;
+}
+
+.lobey-optimistic-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.65rem;
+    font-family: var(--font-mono, monospace);
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #38bdf8;
+}
+
 .lobey-ai-copy-btn {
     width: 24px;
     height: 24px;
@@ -13174,47 +14694,68 @@ button:active:not(:disabled),
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 9999px;
     padding: 3px;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    user-select: none;
 }
 
 .lobey-ai-tab-btn {
     border: none;
     background: transparent;
-    color: var(--ink-secondary);
-    font-size: 0.73rem;
+    color: var(--ink-secondary, #94a3b8);
+    font-size: 0.74rem;
     font-weight: 500;
-    padding: 0.28rem 0.72rem;
-    border-radius: 999px;
+    padding: 0.3rem 0.75rem;
+    border-radius: 9999px;
     cursor: pointer;
-    transition: background-color 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-                color 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-                box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-                transform 0.14s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.42rem;
     user-select: none;
+    line-height: 1.25;
+    white-space: nowrap;
 }
 
 .lobey-ai-tab-btn:hover {
     color: #FFFFFF;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.06);
 }
 
 .lobey-ai-tab-btn:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
 }
 
 .lobey-ai-tab-btn.is-active {
-    background: rgba(255, 255, 255, 0.16) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
     color: #FFFFFF !important;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+.lobey-ai-tab-badge {
+    font-size: 0.65rem;
+    font-family: var(--font-mono, monospace);
+    font-weight: 600;
+    padding: 0.08rem 0.45rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--ink-secondary, #94a3b8);
+    line-height: 1;
+    display: inline-block;
+    transition: all 0.16s ease;
+}
+
+.lobey-ai-tab-btn.is-active .lobey-ai-tab-badge {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #38bdf8;
 }
 
 /* Detailed History Log View */
@@ -13591,6 +15132,39 @@ thinking-orb canvas {
     width: 58px;
     height: 58px;
     position: relative;
+}
+
+@media (max-width: 960px) {
+    .lobey-ai-header {
+        height: auto;
+        min-height: 104px;
+        padding: 0.75rem 1rem;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+    }
+
+    .lobey-ai-header-left {
+        order: 1;
+        flex: 1 1 auto;
+    }
+
+    .lobey-ai-header-right {
+        order: 2;
+        flex-shrink: 0;
+    }
+
+    .lobey-ai-header-center {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+        margin-top: 0.25rem;
+    }
+
+    .lobey-ai-tabs-nav {
+        width: 100%;
+        max-width: 440px;
+        justify-content: center;
+    }
 }
 
 @media (max-width: 768px) {
@@ -15413,15 +16987,135 @@ pre.break-all {
     min-width: 0;
 }
 
-/* Ensure all FontAwesome and SVG icons keep intrinsic dimensions and center alignment */
+/* ----------------------------------------------------------------------------
+   LOBEY OS — UNIVERSAL ICON GEOMETRY & TYPOGRAPHIC BASELINE ALIGNMENT
+   Restores native baseline alignment and crisp centering across
+   FontAwesome glyphs and contextual SVG icons throughout the entire app.
+   ---------------------------------------------------------------------------- */
+
+/* 1. Font Awesome Icons (WebFont Glyphs) */
 i.fa-solid, i.fa-regular, i.fa-light, i.fa-thin, i.fa-duotone, i.fa-brands,
-.fa, .fas, .far, .fal, .fab,
-svg.feather, svg.lucide, .lobey-icon, .icon-wrap {
+.fa, .fas, .far, .fal, .fab {
+    display: inline-block !important;
+    font-style: normal;
+    font-variant: normal;
+    line-height: 1 !important;
+    text-rendering: auto;
+    vertical-align: -0.125em !important;
     flex-shrink: 0 !important;
+}
+
+/* 2. Modern Contextual SVG Icons (.lobey-icon, Feather, Lucide) */
+svg.lobey-icon,
+svg.feather,
+svg.lucide,
+.lobey-icon {
+    display: inline-block !important;
+    vertical-align: -0.125em !important;
+    flex-shrink: 0 !important;
+    stroke-width: 1.7;
+    overflow: visible;
+}
+
+/* 3. Center Alignment Inside Flex & Grid Contexts (Text-Adjacent or Mixed Containers) */
+.d-flex > i, .d-flex > svg, .d-flex > .lobey-icon,
+.d-inline-flex > i, .d-inline-flex > svg, .d-inline-flex > .lobey-icon,
+.align-items-center > i, .align-items-center > svg, .align-items-center > .lobey-icon,
+.btn > i, .btn > svg, .btn > .lobey-icon,
+.nav-link > i, .nav-link > svg, .nav-link > .lobey-icon,
+.os-sb-link > i, .os-sb-link > svg, .os-sb-link > .lobey-icon,
+.dropdown-item > i, .dropdown-item > svg, .dropdown-item > .lobey-icon,
+.badge > i, .badge > svg, .badge > .lobey-icon,
+.breadcrumb-item > i, .breadcrumb-item > svg, .breadcrumb-item > .lobey-icon,
+.input-group-text > i, .input-group-text > svg, .input-group-text > .lobey-icon,
+.form-icon-wrap > i, .form-icon-wrap > svg, .form-icon-wrap > .lobey-icon,
+.lobey-menu-item > i, .lobey-menu-item > svg, .lobey-menu-item > .lobey-icon,
+.alert > i, .alert > svg, .alert > .lobey-icon,
+.toast-header > i, .toast-header > svg, .toast-header > .lobey-icon {
+    vertical-align: 0 !important;
+    align-self: center !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    line-height: 1 !important;
+}
+
+/* 4. Dedicated Icon Buttons & Containers (Pure Geometric Centering Everywhere) */
+.lobey-icon-btn,
+.lobey-ai-btn-icon,
+.os-sb-icon,
+.os-dock-item,
+.os-dock-tray-item,
+.os-dock-wifi,
+.os-dock-battery,
+.os-dock-customize-btn,
+.os-dock-app-btn,
+.os-dock-wifi-icon,
+.os-dock-bat-icon,
+.icon-wrap,
+.btn-icon,
+.lobey-drawer-icon,
+.lobey-drawer-icon-wrap,
+.lobey-menu-icon,
+.lobey-status-icon,
+.lobey-subtab.is-icon-only,
+.theme-fab-toggle,
+.dc-move-btn,
+.sys-nav-item-icon,
+.lobey-ov-app-icon,
+.wb-tool-btn,
+.asanshay-tool-icon,
+.lobey-kpi-icon,
+.lobey-feature-icon,
+.lobey-empty-icon,
+.os-quick-task-icon,
+.lobey-tour-icon,
+.ss-feature-icon,
+.ss-program-icon {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    vertical-align: middle;
+    flex-shrink: 0 !important;
+}
+
+.lobey-icon-btn > i, .lobey-icon-btn > svg,
+.lobey-ai-btn-icon > i, .lobey-ai-btn-icon > svg,
+.os-sb-icon > i, .os-sb-icon > svg,
+.os-dock-item > i, .os-dock-item > svg, .os-dock-item > .lobey-icon,
+.os-dock-tray-item > i, .os-dock-tray-item > svg, .os-dock-tray-item > .lobey-icon,
+.os-dock-wifi > i, .os-dock-wifi > svg,
+.os-dock-battery > i, .os-dock-battery > svg,
+.os-dock-customize-btn > i, .os-dock-customize-btn > svg,
+.os-dock-app-btn > i, .os-dock-app-btn > svg,
+.os-dock-wifi-icon > i, .os-dock-wifi-icon > svg,
+.os-dock-bat-icon > i, .os-dock-bat-icon > svg,
+.icon-wrap > i, .icon-wrap > svg,
+.btn-icon > i, .btn-icon > svg,
+.lobey-drawer-icon > i, .lobey-drawer-icon > svg,
+.lobey-drawer-icon-wrap > i, .lobey-drawer-icon-wrap > svg,
+.lobey-menu-icon > i, .lobey-menu-icon > svg,
+.lobey-status-icon > i, .lobey-status-icon > svg,
+.lobey-subtab.is-icon-only > i, .lobey-subtab.is-icon-only > svg,
+.theme-fab-toggle > i, .theme-fab-toggle > svg,
+.dc-move-btn > i, .dc-move-btn > svg,
+.sys-nav-item-icon > i, .sys-nav-item-icon > svg,
+.lobey-ov-app-icon > i, .lobey-ov-app-icon > svg,
+.wb-tool-btn > i, .wb-tool-btn > svg,
+.asanshay-tool-icon > i, .asanshay-tool-icon > svg,
+.lobey-kpi-icon > i, .lobey-kpi-icon > svg,
+.lobey-feature-icon > i, .lobey-feature-icon > svg,
+.lobey-empty-icon > i, .lobey-empty-icon > svg,
+.os-quick-task-icon > i, .os-quick-task-icon > svg,
+.lobey-tour-icon > i, .lobey-tour-icon > svg,
+.ss-feature-icon > i, .ss-feature-icon > svg,
+.ss-program-icon > i, .ss-program-icon > svg {
+    display: block !important;
+    margin: 0 auto !important;
+    vertical-align: 0 !important;
+    align-self: center !important;
+    justify-self: center !important;
+    line-height: 1 !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
 }
 
 /* Flex Column Overflow Containment */
@@ -15652,4 +17346,519 @@ samp {
     max-width: 100%;
     overflow-x: auto;
     overflow-wrap: anywhere;
+}
+
+
+/* ============================================================================
+   GOOGLE GEMINI AUTHENTIC UI SPECIFICATION OVERRIDES
+   ============================================================================ */
+
+/* 1. Cockpit Canvas */
+.lobey-ai-cockpit.gemini-cockpit {
+    background: #131314 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 1.5rem !important;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6) !important;
+    font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: clamp(540px, calc(100vh - 180px), 860px) !important;
+    min-height: 520px !important;
+    max-height: 860px !important;
+    overflow: hidden !important;
+}
+
+/* 2. Top Header */
+.gemini-cockpit .gemini-header {
+    background: #131314 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+    height: 60px !important;
+    min-height: 60px !important;
+    max-height: 60px !important;
+    padding: 0 1.25rem !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 1rem !important;
+    flex-shrink: 0 !important;
+    flex-wrap: nowrap !important;
+    z-index: 10 !important;
+}
+
+.gemini-cockpit .gemini-header-left {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.75rem !important;
+    min-width: 0 !important;
+    flex-shrink: 0 !important;
+    order: 1 !important;
+}
+
+.gemini-cockpit .gemini-sparkle-badge {
+    width: 32px !important;
+    height: 32px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+}
+
+.gemini-cockpit .gemini-brand-name {
+    font-size: 1.1rem !important;
+    font-weight: 500 !important;
+    color: #e3e3e3 !important;
+    letter-spacing: -0.015em !important;
+}
+
+.gemini-cockpit .gemini-model-pill {
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: #c4c7c5 !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    border-radius: 9999px !important;
+    padding: 0.2rem 0.65rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+}
+
+.gemini-cockpit .gemini-model-pill:hover {
+    background: #282a2c !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+.gemini-cockpit .gemini-subtitle {
+    font-size: 0.7rem !important;
+    color: #8e8e93 !important;
+    white-space: nowrap !important;
+}
+
+/* Center Pill Tabs */
+.gemini-cockpit .gemini-header-center {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    order: 2 !important;
+    width: auto !important;
+    margin-top: 0 !important;
+}
+
+.gemini-cockpit .gemini-views-pill {
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 9999px !important;
+    padding: 3px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+}
+
+.gemini-cockpit .gemini-view-tab {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 9999px !important;
+    padding: 0.35rem 0.85rem !important;
+    color: #c4c7c5 !important;
+    font-size: 0.76rem !important;
+    font-weight: 500 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.4rem !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    box-shadow: none !important;
+}
+
+.gemini-cockpit .gemini-view-tab:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #ffffff !important;
+}
+
+.gemini-cockpit .gemini-view-tab.is-active {
+    background: #333537 !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4) !important;
+}
+
+.gemini-cockpit .gemini-view-count {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #c4c7c5 !important;
+    border-radius: 9999px !important;
+    font-size: 0.65rem !important;
+    padding: 0.08rem 0.45rem !important;
+}
+
+.gemini-cockpit .gemini-view-tab.is-active .gemini-view-count {
+    background: rgba(66, 133, 244, 0.25) !important;
+    color: #8ab4f8 !important;
+}
+
+/* Right Header Controls */
+.gemini-cockpit .gemini-header-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    flex-shrink: 0 !important;
+    order: 3 !important;
+}
+
+.gemini-cockpit .gemini-icon-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+    border-radius: 50% !important;
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    color: #c4c7c5 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    box-shadow: none !important;
+}
+
+.gemini-cockpit .gemini-icon-btn:hover {
+    background: #282a2c !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.gemini-cockpit .gemini-token-chip {
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 9999px !important;
+    height: 32px !important;
+    padding: 0 0.85rem !important;
+    font-size: 0.74rem !important;
+    color: #e3e3e3 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    font-family: var(--font-mono, monospace) !important;
+    box-shadow: none !important;
+}
+
+.gemini-cockpit .gemini-token-chip:hover {
+    background: #282a2c !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* 3. Chat Thread Container */
+.gemini-cockpit .gemini-chat-thread {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding: 1.5rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1.5rem !important;
+    background: #131314 !important;
+}
+
+/* 4. Hero Welcome State */
+.gemini-cockpit .gemini-hero-box {
+    max-width: 820px !important;
+    margin: 1.5rem auto 1rem !important;
+    width: 100% !important;
+}
+
+.gemini-cockpit .gemini-hero-greeting {
+    font-size: 2.4rem !important;
+    font-weight: 500 !important;
+    background: linear-gradient(74deg, #4285f4 0%, #9b72cb 35%, #d96570 70%, #d96570 100%) !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    letter-spacing: -0.025em !important;
+    line-height: 1.15 !important;
+    margin-bottom: 0.35rem !important;
+}
+
+.gemini-cockpit .gemini-hero-subtitle {
+    font-size: 1.45rem !important;
+    font-weight: 500 !important;
+    color: #444746 !important;
+    letter-spacing: -0.015em !important;
+    line-height: 1.3 !important;
+}
+
+/* 5. Messages Layout */
+.gemini-cockpit .gemini-msg {
+    max-width: 820px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    gap: 1rem !important;
+    animation: lp-fade-in 0.2s ease-out !important;
+}
+
+/* User Message: Authentic Right-Aligned Charcoal Bubble */
+.gemini-cockpit .gemini-msg--user {
+    justify-content: flex-end !important;
+    align-self: flex-end !important;
+    flex-direction: row !important;
+    margin-left: auto !important;
+    margin-right: 0 !important;
+    width: 100% !important;
+}
+
+.gemini-cockpit .gemini-msg--user .gemini-user-bubble,
+.gemini-cockpit .gemini-user-bubble {
+    background: #282a2c !important;
+    border: none !important;
+    border-radius: 1.5rem 1.5rem 0.35rem 1.5rem !important;
+    box-shadow: none !important;
+    padding: 0.85rem 1.25rem !important;
+    color: #e3e3e3 !important;
+    font-size: 0.93rem !important;
+    line-height: 1.55 !important;
+    max-width: 78% !important;
+    margin-left: auto !important;
+}
+
+.gemini-cockpit .gemini-msg--user .gemini-user-bubble::after,
+.gemini-cockpit .gemini-user-bubble::after {
+    display: none !important;
+}
+
+.gemini-cockpit .gemini-user-text {
+    color: #e3e3e3 !important;
+    font-size: 0.93rem !important;
+    line-height: 1.55 !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+}
+
+/* Assistant Message: Authentic Left-Aligned Open Canvas */
+.gemini-cockpit .gemini-msg--assistant {
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+    flex-direction: row !important;
+    margin-right: auto !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+}
+
+.gemini-cockpit .gemini-sparkle-avatar {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    margin-top: 0.2rem !important;
+}
+
+.gemini-cockpit .gemini-assistant-body {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color: #e3e3e3 !important;
+    font-size: 0.93rem !important;
+    line-height: 1.72 !important;
+}
+
+.gemini-cockpit .gemini-prose {
+    color: #e3e3e3 !important;
+    font-size: 0.93rem !important;
+    line-height: 1.72 !important;
+}
+
+.gemini-cockpit .gemini-prose p {
+    margin-bottom: 0.85rem !important;
+    color: #e3e3e3 !important;
+}
+
+.gemini-cockpit .gemini-prose strong {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+}
+
+.gemini-cockpit .gemini-prose code {
+    background: #1e1f20 !important;
+    color: #c4c7c5 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding: 0.15rem 0.4rem !important;
+    border-radius: 6px !important;
+    font-size: 0.84rem !important;
+}
+
+.gemini-cockpit .gemini-prose pre {
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    padding: 1rem !important;
+    color: #e3e3e3 !important;
+    margin: 0.85rem 0 !important;
+}
+
+.gemini-cockpit .gemini-msg-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.4rem !important;
+    padding-top: 0.5rem !important;
+}
+
+/* 6. Suggested Prompts Cards */
+.gemini-cockpit .gemini-cards-section {
+    margin-top: 1.25rem !important;
+}
+
+.gemini-cockpit .gemini-cards-title {
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    color: #8e8e93 !important;
+    margin-bottom: 0.65rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+}
+
+.gemini-cockpit .gemini-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+    gap: 0.75rem !important;
+}
+
+.gemini-cockpit .gemini-card {
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 16px !important;
+    padding: 1rem !important;
+    text-align: left !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    color: #e3e3e3 !important;
+}
+
+.gemini-cockpit .gemini-card:hover {
+    background: #282a2c !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+.gemini-cockpit .gemini-card-title {
+    font-size: 0.86rem !important;
+    font-weight: 500 !important;
+    color: #ffffff !important;
+    margin-bottom: 0.25rem !important;
+}
+
+.gemini-cockpit .gemini-card-desc {
+    font-size: 0.78rem !important;
+    color: #8e8e93 !important;
+    line-height: 1.4 !important;
+}
+
+/* 7. Floating Capsule Composer */
+.gemini-cockpit .gemini-composer-wrap {
+    background: #131314 !important;
+    padding: 0.75rem 1.5rem 1rem !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.04) !important;
+    flex-shrink: 0 !important;
+}
+
+.gemini-cockpit .gemini-capsule {
+    max-width: 820px !important;
+    margin: 0 auto !important;
+    background: #1e1f20 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 28px !important;
+    padding: 0.55rem 0.75rem 0.55rem 1.15rem !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.75rem !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+    transition: all 0.2s ease !important;
+}
+
+.gemini-cockpit .gemini-capsule:focus-within {
+    background: #282a2c !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+.gemini-cockpit .gemini-capsule-btn {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #c4c7c5 !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    flex-shrink: 0 !important;
+}
+
+.gemini-cockpit .gemini-capsule-btn:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+}
+
+.gemini-cockpit .gemini-textarea {
+    flex: 1 1 auto !important;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    color: #e3e3e3 !important;
+    font-size: 0.93rem !important;
+    line-height: 1.5 !important;
+    resize: none !important;
+    max-height: 140px !important;
+    padding: 0.25rem 0 !important;
+    font-family: inherit !important;
+}
+
+.gemini-cockpit .gemini-textarea::placeholder {
+    color: #8e8e93 !important;
+}
+
+.gemini-cockpit .gemini-send-btn {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #333537 !important;
+    border: none !important;
+    color: #8e8e93 !important;
+    cursor: pointer !important;
+    transition: all 0.18s ease !important;
+    flex-shrink: 0 !important;
+}
+
+.gemini-cockpit .gemini-capsule:focus-within .gemini-send-btn,
+.gemini-cockpit .gemini-send-btn:hover {
+    background: #e3e3e3 !important;
+    color: #131314 !important;
+    transform: scale(1.05) !important;
+}
+
+.gemini-cockpit .gemini-footer-disclaimer {
+    max-width: 820px !important;
+    margin: 0.5rem auto 0 !important;
+    text-align: center !important;
+    font-size: 0.72rem !important;
+    color: #8e8e93 !important;
+    line-height: 1.35 !important;
 }

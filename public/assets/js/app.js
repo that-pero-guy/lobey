@@ -18,7 +18,7 @@ import {
     bindFullscreenButton,
     toggleFullscreen
 } from './ui/components.js';
-import { ModalManager, openTerminalPinSwitchModal } from './ui/disclosure.js';
+import { ModalManager, openTerminalPinSwitchModal, openFirstLoginPasswordResetModal } from './ui/disclosure.js';
 import { renderIcon, initContextualIconObserver } from './ui/icons.js';
 import {
     getDockPreferences,
@@ -113,6 +113,7 @@ import {
     mountMandatorySchoolOnboarding
 } from './modules/first-run-setup.js';
 import { renderOsHomeLauncher, buildInstalledAppRoster } from './modules/os-launcher.js';
+import { renderWorkflowStudio } from './modules/workflow-studio.js';
 import { renderSupportWorkspace, flushOfflineSupportQueue } from './modules/support.js';
 
 const APP_MODE = document.body.dataset.mode || 'tenant';
@@ -147,6 +148,7 @@ const LOBEY_THEMES = [
 function applyLobeyTheme(themeId) {
     const valid = LOBEY_THEMES.find((t) => t.id === themeId) || LOBEY_THEMES[0];
     document.documentElement.setAttribute('data-theme', valid.id);
+    document.documentElement.setAttribute('data-bs-theme', 'dark');
     localStorage.setItem('lobey-theme', valid.id);
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -512,12 +514,12 @@ function showCelebratoryWhatsNewModal(changelog, onDismiss) {
 
     const categoryBadge = (cat) => {
         switch (cat) {
-            case 'feature': return 'bg-success bg-opacity-20 text-success';
-            case 'academics': return 'bg-info bg-opacity-20 text-info';
-            case 'finance': return 'bg-warning bg-opacity-20 text-warning';
-            case 'security': return 'bg-primary bg-opacity-20 text-white';
-            case 'fix': return 'bg-danger bg-opacity-20 text-danger';
-            default: return 'bg-secondary bg-opacity-20 text-subtle-ink';
+            case 'feature': return 'badge-success';
+            case 'academics': return 'badge-info';
+            case 'finance': return 'badge-warning';
+            case 'security': return 'badge-primary';
+            case 'fix': return 'badge-danger';
+            default: return 'badge-neutral';
         }
     };
 
@@ -529,7 +531,7 @@ function showCelebratoryWhatsNewModal(changelog, onDismiss) {
         size: 'md',
         scrollable: true,
         bodyHtml: `
-            <div class="whats-new-modal-body p-3 p-md-4 text-center">
+            <div class="whats-new-modal-body lobey-content-reader p-3 p-md-4 text-center">
                 <div class="whats-new-confetti-wrap" aria-hidden="true">
                     <span class="whats-new-confetti c1"></span>
                     <span class="whats-new-confetti c2"></span>
@@ -537,18 +539,18 @@ function showCelebratoryWhatsNewModal(changelog, onDismiss) {
                     <span class="whats-new-confetti c4"></span>
                     <span class="whats-new-confetti c5"></span>
                 </div>
-                <div class="d-inline-flex align-items-center justify-content-center p-3 rounded-circle bg-warning bg-opacity-10 text-warning mb-3 shadow-sm" style="width:64px; height:64px;">
+                <div class="d-inline-flex align-items-center justify-content-center p-3 rounded-circle surface-elevated text-warning mb-3 shadow-sm" style="width:64px; height:64px; border: 1px solid var(--lobey-border-subtle);">
                     ${renderIcon('sparkles', { size: 32 })}
                 </div>
                 <div>
-                    <span class="badge bg-warning bg-opacity-20 text-warning font-mono-subtle mb-2 px-3 py-1" style="font-size:0.78rem;">${escapeHtml(changelog.version_tag)}</span>
+                    <span class="badge badge-warning font-mono-subtle mb-2 px-3 py-1" style="font-size:0.78rem;">${escapeHtml(changelog.version_tag)}</span>
                 </div>
                 <h2 class="h5 fw-bold text-white mb-1">${escapeHtml(changelog.title || "What's New in Lobey OS")}</h2>
                 <p class="text-subtle-ink small mb-4">Released ${escapeHtml(relDate)}</p>
 
                 <div class="d-flex flex-column gap-2.5 text-start mb-4" style="max-height:360px; overflow-y:auto;">
                     ${feats.map((f) => `
-                        <div class="surface-card p-3 rounded-3 border border-secondary border-opacity-25 whats-new-feature-card">
+                        <div class="surface-card p-3 rounded-3 whats-new-feature-card" style="border: 1px solid var(--lobey-border-subtle);">
                             <div class="d-flex align-items-center justify-content-between mb-1">
                                 <span class="badge ${categoryBadge(f.category)} text-uppercase" style="font-size:0.62rem; letter-spacing:0.04em;">${escapeHtml(f.category || 'Feature')}</span>
                             </div>
@@ -1093,32 +1095,73 @@ async function renderTenantShell(tenant) {
                             <div id="smart-switch-form-wrap">
                         `}
 
-                            <ul class="nav nav-pills nav-fill p-1 rounded border border-secondary border-opacity-25 mb-4" style="background: var(--bg-canvas);" role="tablist">
-                                <li class="nav-item" role="presentation">
-                                    <button class="nav-link active text-white small py-1.5" id="tab-pin-btn" data-bs-toggle="pill" data-bs-target="#pane-pin" type="button" role="tab">
-                                        Terminal PIN
-                                    </button>
-                                </li>
-                                <li class="nav-item" role="presentation">
-                                    <button class="nav-link text-muted-ink small py-1.5" id="tab-pass-btn" data-bs-toggle="pill" data-bs-target="#pane-pass" type="button" role="tab">
-                                        Email &amp; Password
-                                    </button>
-                                </li>
-                            </ul>
+                            <!-- Dual-Mode Login: Primary Online Credentials -->
+                            <form id="password-login-form" novalidate class="mb-4">
+                                <div class="mb-3">
+                                    <label for="login-ident" class="lobey-label">Email or Staff ID</label>
+                                    <input id="login-ident" name="identifier" required autocomplete="username" placeholder="staff@school.edu.ng" class="form-control lobey-input" />
+                                </div>
+                                <div class="mb-3">
+                                    <label for="login-pass-field" class="lobey-label">Password</label>
+                                    <div class="input-group">
+                                        <input id="login-pass-field" name="password" type="password" required autocomplete="current-password" class="form-control lobey-input" />
+                                        <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#login-pass-field" aria-label="Show password">
+                                            ${renderIcon('eye', { size: 16 })}
+                                        </button>
+                                    </div>
+                                </div>
+                                <button type="submit" id="pass-submit-btn" class="btn btn-primary-minimal w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2">
+                                    ${renderIcon('arrow-right', { size: 15 })}
+                                    <span>Sign In</span>
+                                </button>
+                            </form>
 
-                            <div class="tab-content">
-                                <!-- Flow 1: Shared Terminal Offline PIN -->
-                                <div class="tab-pane fade show active" id="pane-pin" role="tabpanel">
-                                    ${staffList.length === 0 ? renderEmptyState({
-                                        icon: 'fa-solid fa-key',
-                                        title: 'No staff PIN profiles cached',
-                                        description: 'Use Email & Password sign-in while online to sync staff terminal profiles.'
-                                    }) : `
+                            <!-- Shared Device Quick-Switch (Offline & Online) -->
+                            <div class="pt-3 border-top border-secondary border-opacity-25">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="small fw-semibold text-white">Shared Terminal Quick-Switch</span>
+                                    <span class="badge bg-secondary bg-opacity-25 text-muted-ink font-mono-subtle">${staffList.length} staff cached</span>
+                                </div>
+                                <p class="text-subtle-ink small mb-3" style="font-size:0.75rem;">Tap any staff avatar to unlock with 4–6 digit offline PIN in 0ms.</p>
+
+                                ${staffList.length === 0 ? `
+                                    <div class="p-3 text-center border border-secondary border-opacity-25 rounded-3 text-subtle-ink small">
+                                        <i class="fa-solid fa-users me-1.5 opacity-50"></i>No staff cached on this terminal yet. Sign in with password once while online.
+                                    </div>
+                                ` : `
+                                    <div class="terminal-staff-roster-grid d-flex flex-column gap-2 mb-3" style="max-height: 220px; overflow-y: auto;">
+                                        ${staffList.map((s) => {
+                                            const initials = (s.full_name || 'Staff').split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('');
+                                            const roleName = s.role_name || (s.role ? s.role.replace(/_/g, ' ') : 'Staff');
+                                            return `
+                                                <button type="button" class="btn btn-ghost-minimal w-100 text-start p-2 d-flex align-items-center gap-3 border border-secondary border-opacity-25 rounded-3 staff-quick-switch-btn" data-staff-id="${escapeHtml(s.id)}" style="background: rgba(255, 255, 255, 0.02); transition: background 0.15s ease;">
+                                                    <div class="position-relative flex-shrink-0">
+                                                        <span class="lobey-operator-avatar d-inline-flex align-items-center justify-content-center rounded-circle" style="width:36px;height:36px;background: rgba(255,255,255,0.08); font-size:0.85rem; font-weight:600; color:#F3F2EE;">
+                                                            ${escapeHtml(initials)}
+                                                        </span>
+                                                        <span class="lobey-presence-dot is-offline is-avatar-badge"></span>
+                                                    </div>
+                                                    <div class="min-w-0 flex-grow-1">
+                                                        <div class="fw-semibold text-white text-truncate small">${escapeHtml(s.full_name)}</div>
+                                                        <div class="text-subtle-ink text-truncate text-capitalize" style="font-size:0.72rem;">${escapeHtml(roleName)}</div>
+                                                    </div>
+                                                    <span class="text-muted-ink small font-mono-subtle flex-shrink-0">
+                                                        <i class="fa-solid fa-key me-1 opacity-75"></i>PIN
+                                                    </span>
+                                                </button>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                `}
+
+                                <details class="lobey-disclosure mt-2">
+                                    <summary class="small text-subtle-ink text-center py-1 cursor-pointer">Manual PIN Keypad</summary>
+                                    <div class="pt-3">
                                         <form id="pin-unlock-form" novalidate>
                                             <div class="mb-3">
-                                                <label for="staff-select" class="lobey-label">Staff Profile</label>
+                                                <label for="staff-select" class="lobey-label">Select Staff Profile</label>
                                                 <select id="staff-select" class="form-select lobey-input">
-                                                    ${staffList.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.full_name)} (${escapeHtml(s.role.replace(/_/g, ' '))})</option>`).join('')}
+                                                    ${staffList.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.full_name)} (${escapeHtml((s.role_name || s.role || 'staff').replace(/_/g, ' '))})</option>`).join('')}
                                                 </select>
                                             </div>
                                             <div class="mb-3">
@@ -1131,35 +1174,15 @@ async function renderTenantShell(tenant) {
                                                     </button>
                                                 </div>
                                             </div>
-                                            <div class="mb-4">
+                                            <div class="mb-3">
                                                 ${renderPinKeypad('#pin-input')}
                                             </div>
                                             <button type="submit" id="pin-submit-btn" class="btn btn-primary-minimal w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2">
                                                 ${renderIcon('unlock', { size: 16 })}<span>Unlock Terminal</span>
                                             </button>
                                         </form>
-                                    `}
-                                </div>
-
-                                <!-- Flow 2: Online Email/Code + Password -->
-                                <div class="tab-pane fade" id="pane-pass" role="tabpanel">
-                                    <form id="password-login-form" novalidate>
-                                        <div class="mb-3">
-                                            <label for="login-ident" class="lobey-label">Email or Staff ID</label>
-                                            <input id="login-ident" name="identifier" required autocomplete="username" placeholder="admin@school.edu.ng" class="form-control lobey-input" />
-                                        </div>
-                                        <div class="mb-4">
-                                            <label for="login-pass-field" class="lobey-label">Password</label>
-                                            <div class="input-group">
-                                                <input id="login-pass-field" name="password" type="password" required autocomplete="current-password" class="form-control lobey-input" />
-                                                <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#login-pass-field" aria-label="Show password">
-                                                    ${renderIcon('eye', { size: 16 })}
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <button type="submit" id="pass-submit-btn" class="btn btn-primary-minimal w-100 py-2">Sign In</button>
-                                    </form>
-                                </div>
+                                    </div>
+                                </details>
                             </div>
                         </div>
                     </div>
@@ -1172,6 +1195,24 @@ async function renderTenantShell(tenant) {
         bindPasswordToggles(root);
         bindPinKeypad(root);
         mountSyncStatusInto('tenant-login-sync-slot', tenant.id);
+
+        root.querySelectorAll('.staff-quick-switch-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const staffId = btn.getAttribute('data-staff-id');
+                openTerminalPinSwitchModal({
+                    tenant,
+                    staffList,
+                    selectedStaffId: staffId,
+                    currentOperator: operator,
+                    unlockFn: unlockTerminalWithPin,
+                    onSwitched: (newOp) => {
+                        toast.success('Terminal unlocked', `Welcome back, ${newOp.full_name}.`);
+                        window.history.replaceState({}, '', '/');
+                        renderTenantShell(tenant);
+                    }
+                });
+            });
+        });
 
         if (operator) {
             loginHeartbeatTicker = setInterval(() => {
@@ -1263,6 +1304,55 @@ async function renderTenantShell(tenant) {
                 const result = await res.json();
                 if (!res.ok) {
                     setFieldError(passEl, result.error || 'Invalid credentials.');
+                    return;
+                }
+
+                // First-Login Security: Force permanent password & offline PIN setup on initial login
+                if (result.user?.must_change_password) {
+                    openFirstLoginPasswordResetModal({
+                        tenant,
+                        token: result.token,
+                        user: result.user,
+                        onSuccess: async (updatedUser, refreshedToken) => {
+                            const sid = result.session?.session_id || '';
+                            localStorage.setItem(`lobey_jwt_${tenant.id}`, refreshedToken);
+                            if (sid) setSessionId(tenant.id, updatedUser.id, sid);
+                            await db.meta.put({
+                                key: `active_operator_${tenant.id}`,
+                                value: {
+                                    id: updatedUser.id,
+                                    tenant_id: tenant.id,
+                                    full_name: updatedUser.full_name,
+                                    email: updatedUser.email,
+                                    code: updatedUser.staff_or_student_code,
+                                    role: updatedUser.role,
+                                    role_id: updatedUser.role_id || null,
+                                    role_name: updatedUser.role_name || null,
+                                    permissions: updatedUser.resolved_permissions || {},
+                                    permissions_matrix: updatedUser.permissions_matrix || null,
+                                    assigned_class_arms: updatedUser.assigned_class_arms || [],
+                                    assigned_subjects: updatedUser.assigned_subjects || [],
+                                    academic_scopes: updatedUser.academic_scopes || [],
+                                    linked_student_ids: updatedUser.linked_student_ids || [],
+                                    profile: updatedUser.profile || {},
+                                    auth_method: 'password',
+                                    session_id: sid,
+                                    active_status: 'online',
+                                    last_heartbeat_at: result.session?.last_heartbeat_at || Date.now(),
+                                    unlocked_at: Date.now()
+                                }
+                            });
+                            if (updatedUser.profile?.preferences?.theme) {
+                                document.documentElement.setAttribute('data-theme', updatedUser.profile.preferences.theme);
+                                localStorage.setItem('lobey-theme', updatedUser.profile.preferences.theme);
+                            }
+                            broadcastSessionEvent('login', { mode: 'tenant', tenantId: tenant.id, operatorId: updatedUser.id, sessionId: sid });
+                            toast.success('Security setup complete', `Welcome to your workspace, ${updatedUser.full_name}.`);
+                            const prefLanding = updatedUser.profile?.preferences?.default_landing || '/';
+                            window.history.replaceState({}, '', (updatedUser.role === 'student' || updatedUser.role === 'parent') ? '/' : prefLanding);
+                            renderTenantShell(tenant);
+                        }
+                    });
                     return;
                 }
 
@@ -1813,6 +1903,7 @@ async function renderTenantShell(tenant) {
                     : `${dSchool.map(renderDockAppLink).join('')}${dSys.length > 0 ? `<span class="os-dock-divider" aria-hidden="true"></span>${dSys.map(renderDockAppLink).join('')}` : ''}`}
                 ${renderDockStatusTrayMarkup(prefs)}
             `;
+            dockEl.scrollLeft = 0;
             document.getElementById('os-dock-apps-btn')?.addEventListener('click', triggerAppsOverlay);
             document.getElementById('os-dock-nav-btn')?.addEventListener('click', () => activeSysNav?.open());
             mountDockStatusTray(dockEl, { onCustomize: openDockSettings });
@@ -2706,6 +2797,8 @@ async function renderTenantShell(tenant) {
         });
     } else if (effectivePath === '/terminals') {
         await mountTerminalsView({ mountEl: workspaceMain, tenant, operator, navigateTo });
+    } else if (effectivePath === '/workflows') {
+        renderWorkflowStudio(workspaceMain, { tenant, operator, navigateTo });
     } else if (effectivePath === '/support') {
         await renderSupportWorkspace(workspaceMain, { tenant, operator });
     } else {

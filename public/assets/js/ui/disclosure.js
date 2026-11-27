@@ -12,6 +12,7 @@
  */
 import {
     escapeHtml,
+    normalizeMonochromeContent,
     setButtonLoading,
     setFieldError,
     clearFieldError,
@@ -200,7 +201,7 @@ class ModalManagerClass {
         titleEl.textContent = title;
         subtitleEl.textContent = subtitle;
         subtitleEl.classList.toggle('d-none', !subtitle);
-        bodyEl.innerHTML = bodyHtml;
+        bodyEl.innerHTML = normalizeMonochromeContent(bodyHtml);
         el.scrollTop = 0;
         bodyEl.scrollTop = 0;
 
@@ -614,7 +615,7 @@ class DrawerManagerClass {
             },
             setBody(html) {
                 if (!bodyEl) return;
-                bodyEl.innerHTML = html;
+                bodyEl.innerHTML = normalizeMonochromeContent(html);
                 bindPasswordToggles(bodyEl);
                 bindPinKeypad(bodyEl);
             },
@@ -845,7 +846,7 @@ class DrawerManagerClass {
 
         subtitleEl.textContent = subtitle;
         subtitleEl.classList.toggle('d-none', !subtitle);
-        bodyEl.innerHTML = bodyHtml;
+        bodyEl.innerHTML = normalizeMonochromeContent(bodyHtml);
         el.scrollTop = 0;
         bodyEl.scrollTop = 0;
 
@@ -1004,6 +1005,7 @@ export function confirmAction({
 export function openTerminalPinSwitchModal({
     tenant,
     staffList = [],
+    selectedStaffId = null,
     currentOperator = null,
     unlockFn,
     onSwitched = null,
@@ -1011,26 +1013,29 @@ export function openTerminalPinSwitchModal({
 } = {}) {
     if (!staffList || staffList.length === 0) return;
 
+    const initialStaffId = selectedStaffId || currentOperator?.id || staffList[0]?.id;
+    const initialStaff = staffList.find(s => s.id === initialStaffId) || staffList[0];
     const formId = 'lobey-quick-switch-pin-form';
+
     ModalManager.open({
-        title: 'Switch Staff Operator',
-        subtitle: `${tenant?.school_name || 'Shared Terminal'} · Offline PIN unlock`,
+        title: initialStaff ? `Unlock ${initialStaff.full_name}` : 'Switch Staff Operator',
+        subtitle: `${tenant?.school_name || 'Shared Terminal'} · 0ms Offline PIN unlock`,
         size: 'sm',
         trigger,
         bodyHtml: `
             <form id="${formId}" novalidate>
                 <div class="mb-3">
-                    <label for="qs-staff-select" class="lobey-label">Select Staff Profile</label>
+                    <label for="qs-staff-select" class="lobey-label">Staff Profile</label>
                     <select id="qs-staff-select" class="form-select lobey-input">
                         ${staffList.map((s) => `
-                            <option value="${escapeHtml(s.id)}" ${s.id === currentOperator?.id ? 'selected' : ''}>
-                                ${escapeHtml(s.full_name)} (${escapeHtml(String(s.role || 'staff').replace(/_/g, ' '))})${s.id === currentOperator?.id ? ' · Current' : ''}
+                            <option value="${escapeHtml(s.id)}" ${s.id === initialStaffId ? 'selected' : ''}>
+                                ${escapeHtml(s.full_name)} (${escapeHtml(String(s.role_name || s.role || 'staff').replace(/_/g, ' '))})
                             </option>
                         `).join('')}
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label for="qs-pin-input" class="lobey-label">Offline Access PIN</label>
+                    <label for="qs-pin-input" class="lobey-label">Terminal PIN (4–6 digits)</label>
                     <div class="input-group">
                         <input
                             id="qs-pin-input"
@@ -1054,7 +1059,7 @@ export function openTerminalPinSwitchModal({
         footerHtml: `
             <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
             <button type="submit" form="${formId}" id="qs-pin-submit-btn" class="btn btn-primary-minimal btn-sm px-4">
-                Unlock Profile
+                Unlock Session
             </button>
         `,
         onMount: ({ el, close }) => {
@@ -1067,6 +1072,9 @@ export function openTerminalPinSwitchModal({
                 clearFieldError(pinInput);
                 pinInput.value = '';
                 pinInput.focus();
+                const sel = staffList.find(s => s.id === staffSelect.value);
+                const titleEl = el.querySelector('.modal-title');
+                if (titleEl && sel) titleEl.textContent = `Unlock ${sel.full_name}`;
             });
 
             form?.addEventListener('submit', async (e) => {
@@ -1088,6 +1096,130 @@ export function openTerminalPinSwitchModal({
                 } catch (err) {
                     setFieldError(pinInput, err.message || 'Incorrect PIN.');
                     pinInput.select();
+                    setButtonLoading(submitBtn, false);
+                }
+            });
+        }
+    });
+}
+
+/**
+ * First-Login Security Setup Modal (forces permanent password & offline PIN configuration).
+ */
+export function openFirstLoginPasswordResetModal({
+    tenant,
+    token,
+    user,
+    onSuccess = null
+} = {}) {
+    const formId = 'lobey-first-login-reset-form';
+
+    ModalManager.open({
+        title: 'First-Login Security Setup',
+        subtitle: `Welcome ${user?.full_name || 'Staff'} · Please configure your permanent credentials`,
+        size: 'sm',
+        staticBackdrop: true,
+        bodyHtml: `
+            <div class="mb-3 p-2.5 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25 text-warning small">
+                <i class="fa-solid fa-shield-halved me-1.5"></i>
+                You were assigned a temporary password. Please set your own private password and a 4–6 digit offline terminal PIN.
+            </div>
+            <form id="${formId}" novalidate>
+                <div class="mb-3">
+                    <label for="fl-new-pass" class="lobey-label">New Password (6+ chars)</label>
+                    <div class="input-group">
+                        <input id="fl-new-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" class="form-control lobey-input" />
+                        <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#fl-new-pass" aria-label="Show password">
+                            ${renderIcon('eye', { size: 16 })}
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="fl-confirm-pass" class="lobey-label">Confirm New Password</label>
+                    <div class="input-group">
+                        <input id="fl-confirm-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" class="form-control lobey-input" />
+                        <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#fl-confirm-pass" aria-label="Show password">
+                            ${renderIcon('eye', { size: 16 })}
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="fl-pin" class="lobey-label">Personal Offline Terminal PIN (4–6 digits)</label>
+                    <div class="input-group">
+                        <input id="fl-pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="form-control lobey-input text-center font-mono-subtle fs-5" style="letter-spacing: 0.35em;" />
+                        <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#fl-pin" aria-label="Show PIN">
+                            ${renderIcon('eye', { size: 16 })}
+                        </button>
+                    </div>
+                    <div class="form-text text-subtle-ink" style="font-size:0.7rem;">Used to switch into your account on shared offline school terminals in 0ms.</div>
+                </div>
+                ${renderPinKeypad('#fl-pin')}
+            </form>
+        `,
+        footerHtml: `
+            <button type="submit" form="${formId}" id="fl-submit-btn" class="btn btn-primary-minimal btn-sm w-100 py-2">
+                Save &amp; Enter Workspace
+            </button>
+        `,
+        onMount: ({ el, close }) => {
+            const form = el.querySelector(`#${formId}`);
+            const newPassEl = el.querySelector('#fl-new-pass');
+            const confirmPassEl = el.querySelector('#fl-confirm-pass');
+            const pinEl = el.querySelector('#fl-pin');
+            const submitBtn = el.querySelector('#fl-submit-btn');
+
+            bindPasswordToggles(el);
+            bindPinKeypad(el);
+
+            form?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                clearFieldError(newPassEl);
+                clearFieldError(confirmPassEl);
+                clearFieldError(pinEl);
+
+                const newPass = newPassEl.value;
+                const confirmPass = confirmPassEl.value;
+                const pin = pinEl.value.trim();
+
+                if (newPass.length < 6) {
+                    setFieldError(newPassEl, 'Password must be at least 6 characters long.');
+                    return;
+                }
+                if (newPass !== confirmPass) {
+                    setFieldError(confirmPassEl, 'Passwords do not match.');
+                    return;
+                }
+                if (pin !== '' && !/^\d{4,6}$/.test(pin)) {
+                    setFieldError(pinEl, 'Offline PIN must be 4 to 6 digits.');
+                    return;
+                }
+
+                setButtonLoading(submitBtn, true, 'Updating credentials...');
+                try {
+                    const res = await fetch('/api/v1/auth/change-initial-password', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({
+                            token,
+                            new_password: newPass,
+                            offline_pin: pin
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        setFieldError(newPassEl, data.error || 'Failed to update credentials.');
+                        setButtonLoading(submitBtn, false);
+                        return;
+                    }
+
+                    close();
+                    onSuccess?.(data.user, data.token);
+                } catch (err) {
+                    setFieldError(newPassEl, err.message || 'Server error.');
                     setButtonLoading(submitBtn, false);
                 }
             });

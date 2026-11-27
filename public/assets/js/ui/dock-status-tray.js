@@ -99,16 +99,18 @@ export function resetDockPreferences() {
 export function resolvePinnedDockApps(schoolApps = [], systemApps = [], prefs = getDockPreferences()) {
     const all = [...schoolApps, ...systemApps];
     if (!Array.isArray(prefs.pinnedAppIds)) {
+        const combined = [...schoolApps.filter((a) => a.dock), ...systemApps.filter((a) => a.dock)].slice(0, 15);
+        const schoolIds = new Set(schoolApps.map((a) => a.id));
         return {
-            dockSchoolApps: schoolApps.filter((a) => a.dock),
-            dockSystemApps: systemApps.filter((a) => a.dock),
-            orderedPinned: [...schoolApps.filter((a) => a.dock), ...systemApps.filter((a) => a.dock)],
+            dockSchoolApps: combined.filter((a) => schoolIds.has(a.id)),
+            dockSystemApps: combined.filter((a) => !schoolIds.has(a.id)),
+            orderedPinned: combined,
             isCustomOrder: false
         };
     }
 
     const byId = new Map(all.map((a) => [a.id, a]));
-    const orderedPinned = prefs.pinnedAppIds.map((id) => byId.get(id)).filter(Boolean);
+    const orderedPinned = prefs.pinnedAppIds.map((id) => byId.get(id)).filter(Boolean).slice(0, 15);
     const schoolIds = new Set(schoolApps.map((a) => a.id));
     return {
         dockSchoolApps: orderedPinned.filter((a) => schoolIds.has(a.id)),
@@ -559,7 +561,7 @@ export function openDockCustomizer({ schoolApps = [], systemApps = [] } = {}) {
                     <!-- 4. Pinned Dock Apps & Reordering -->
                     <div class="${prefs.navLayout === 'sidebar' ? 'opacity-50' : ''}">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="lobey-label mb-0">Pinned Dock Apps (${pinnedIds.length})</span>
+                            <span class="lobey-label mb-0">Pinned Dock Apps (${pinnedIds.length} / 15 max)</span>
                             <span class="text-subtle-ink" style="font-size:0.7rem;">Toggle or reorder</span>
                         </div>
                         <div class="d-flex flex-column gap-1">
@@ -622,6 +624,11 @@ export function openDockCustomizer({ schoolApps = [], systemApps = [] } = {}) {
                         const appId = chk.dataset.appId;
                         let next = [...pinnedIds];
                         if (chk.checked) {
+                            if (next.length >= 15) {
+                                chk.checked = false;
+                                toast.warning('Dock limit reached', 'The dock accommodates a maximum of 15 pinned apps.');
+                                return;
+                            }
                             if (!next.includes(appId)) next.push(appId);
                         } else {
                             next = next.filter((id) => id !== appId);

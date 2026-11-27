@@ -7,6 +7,7 @@ use Lobey\Core\PermissionGuard;
 use Lobey\Core\PlanEntitlementGuard;
 use Lobey\Database\Phase8Migrator;
 use Lobey\Database\TenantDB;
+use Lobey\Modules\Workflows\WorkflowEngine;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -31,6 +32,7 @@ class SyncProcessor {
 
         $ackIds = [];
         $errors = [];
+        $emittedEvents = [];
 
         $checkStmt = $pdo->prepare("SELECT 1 FROM sync_mutations_log WHERE mutation_id = :mid LIMIT 1");
         $logStmt = $pdo->prepare("
@@ -115,12 +117,16 @@ class SyncProcessor {
                         break;
                     case 'students':
                         $this->upsertStudent($pdo, $tenantId, $payload, $clientTs, $serverNowMs);
+                        $emittedEvents[] = ['name' => 'student.created', 'payload' => $payload, 'actor' => $userId];
                         break;
                     case 'assessments':
                         $this->upsertAssessment($pdo, $tenantId, $payload, $userId, $clientTs, $serverNowMs);
                         break;
                     case 'attendance_logs':
                         $this->upsertAttendance($pdo, $tenantId, $payload, $userId, $clientTs, $serverNowMs);
+                        if (($payload['status'] ?? '') === 'absent') {
+                            $emittedEvents[] = ['name' => 'attendance.absent', 'payload' => $payload, 'actor' => $userId];
+                        }
                         break;
                     case 'report_card_remarks':
                         $this->upsertReportCardRemark($pdo, $tenantId, $payload, $userId, $clientTs, $serverNowMs);
@@ -136,6 +142,9 @@ class SyncProcessor {
                         break;
                     case 'bursary_ledger_entries':
                         $this->insertImmutableLedgerEntry($pdo, $tenantId, $payload, $userId, $clientTs, $serverNowMs);
+                        if (($payload['entry_type'] ?? '') === 'credit') {
+                            $emittedEvents[] = ['name' => 'bursary.receipt_minted', 'payload' => $payload, 'actor' => $userId];
+                        }
                         break;
                     case 'terminal_devices':
                         $this->upsertTerminalDevice($pdo, $tenantId, $payload, $userId, $clientTs, $serverNowMs);
@@ -160,6 +169,18 @@ class SyncProcessor {
                 $ackIds[] = $mutationId;
             }
             $pdo->commit();
+
+            // Asynchronously/sequentially trigger active tenant workflows
+            if (!empty($emittedEvents)) {
+                try {
+                    $wfEngine = new WorkflowEngine($pdo);
+                    foreach ($emittedEvents as $ev) {
+                        $wfEngine->dispatchEvent($tenantId, $ev['name'], $ev['payload'], $ev['actor']);
+                    }
+                } catch (Throwable $e) {
+                    error_log('Workflow dispatch error: ' . $e->getMessage());
+                }
+            }
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();

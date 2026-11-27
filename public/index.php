@@ -21,6 +21,8 @@ use Lobey\Database\Phase10Migrator;
 use Lobey\Database\Phase11Migrator;
 use Lobey\Database\Phase12Migrator;
 use Lobey\Database\Phase13Migrator;
+use Lobey\Database\Phase14Migrator;
+use Lobey\Database\Phase15Migrator;
 use Lobey\Database\TenantDB;
 use Lobey\Modules\Academics\ReportCardRenderer;
 use Lobey\Modules\Academics\SyncProcessor;
@@ -37,6 +39,7 @@ use Lobey\Modules\Migration\TenantExportService;
 use Lobey\Modules\Settings\TenantConfigService;
 use Lobey\Modules\Superadmin\SuperadminService;
 use Lobey\Modules\Support\SupportRelayService;
+use Lobey\Modules\Workflows\WorkflowEngine;
 
 Autoloader::register();
 Env::load(__DIR__ . '/../.env');
@@ -51,7 +54,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v88';
+const LOBEY_OS_KERNEL_VERSION = 'v99';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -248,6 +251,8 @@ if (str_starts_with($uri, '/api/v1/')) {
         Phase10Migrator::ensure($pdo);
         Phase11Migrator::ensure($pdo);
         Phase12Migrator::ensure($pdo);
+        Phase14Migrator::ensure($pdo);
+        Phase15Migrator::ensure($pdo);
         $t = $resolved['tenant'];
         $tenantDb = new TenantDB($pdo, $t['id']);
         $tid = $tenantDb->getTenantId();
@@ -546,8 +551,9 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
 
         Phase8Migrator::ensure($pdo);
+        Phase15Migrator::ensure($pdo);
         $stmt = $pdo->prepare("
-            SELECT id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, role_id, permissions_json
+            SELECT id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, role_id, permissions_json, must_change_password
             FROM users
             WHERE tenant_id = :tid AND (email = :ident1 OR staff_or_student_code = :ident2)
               AND is_active = 1 AND is_deleted = 0
@@ -574,12 +580,14 @@ if (str_starts_with($uri, '/api/v1/')) {
         $user['resolved_permissions'] = $perm['flags'];
         $user['role_id'] = $eff['role_id'];
         $user['role_name'] = $eff['role_name'];
+        $user['role_slug'] = $eff['role_slug'] ?? $user['role'];
         $user['permissions_matrix'] = $eff['permissions_matrix'];
         $user['assigned_class_arms'] = $eff['assigned_class_arms'];
         $user['assigned_subjects'] = $eff['assigned_subjects'];
         $user['academic_scopes'] = $eff['academic_scopes'];
         $user['linked_student_ids'] = $perm['linked_student_ids'];
         $user['profile'] = $perm['profile'];
+        $user['must_change_password'] = (int)($user['must_change_password'] ?? 0);
 
         $session = PresenceService::startSession($pdo, [
             'tenant_id'    => $user['tenant_id'],
@@ -591,11 +599,16 @@ if (str_starts_with($uri, '/api/v1/')) {
         ]);
 
         $token = JwtStateless::issue([
-            'sub'       => $user['id'],
-            'sid'       => $session['session_id'],
-            'tenant_id' => $user['tenant_id'],
-            'subdomain' => $resolved['tenant']['subdomain'],
-            'role'      => $user['role'],
+            'sub'                     => $user['id'],
+            'user_id'                 => $user['id'],
+            'sid'                     => $session['session_id'],
+            'tenant_id'               => $user['tenant_id'],
+            'subdomain'               => $resolved['tenant']['subdomain'],
+            'role'                    => $user['role'],
+            'role_id'                 => $user['role_id'],
+            'role_slug'               => $user['role_slug'],
+            'permissions_matrix_json' => json_encode($eff['permissions_matrix'], JSON_UNESCAPED_SLASHES),
+            'must_change_password'    => $user['must_change_password'],
         ], $masterKey);
 
         PresenceService::setSessionCookie(
@@ -630,7 +643,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                     $claims = JwtStateless::verify($token, $masterKey);
                     if (($claims['tenant_id'] ?? '') === $tid && !empty($claims['sub'])) {
                         $stmt = $pdo->prepare("
-                            SELECT id, tenant_id, full_name, email, staff_or_student_code, offline_pin_hash, role, role_id, permissions_json, is_active, is_deleted
+                            SELECT id, tenant_id, full_name, email, staff_or_student_code, offline_pin_hash, role, role_id, permissions_json, must_change_password, is_active, is_deleted
                             FROM users
                             WHERE id = :id AND tenant_id = :tid
                             LIMIT 1
@@ -647,12 +660,14 @@ if (str_starts_with($uri, '/api/v1/')) {
                                 $user['resolved_permissions'] = $perm['flags'];
                                 $user['role_id'] = $eff['role_id'];
                                 $user['role_name'] = $eff['role_name'];
+                                $user['role_slug'] = $eff['role_slug'] ?? $user['role'];
                                 $user['permissions_matrix'] = $eff['permissions_matrix'];
                                 $user['assigned_class_arms'] = $eff['assigned_class_arms'];
                                 $user['assigned_subjects'] = $eff['assigned_subjects'];
                                 $user['academic_scopes'] = $eff['academic_scopes'];
                                 $user['linked_student_ids'] = $perm['linked_student_ids'];
                                 $user['profile'] = $perm['profile'];
+                                $user['must_change_password'] = (int)($user['must_change_password'] ?? 0);
                                 unset($user['offline_pin_hash'], $user['is_deleted']);
 
                                 lobey_json([
@@ -755,6 +770,117 @@ if (str_starts_with($uri, '/api/v1/')) {
             'scope'          => 'platform',
             'reason'         => 'not_signed_in',
             'server_time_ms' => $nowMs,
+        ]);
+    }
+
+    // 4b-2. Self-Service Initial Password & Offline PIN Setup (First-Login Security)
+    if ($uri === '/api/v1/auth/change-initial-password' && $method === 'POST') {
+        if ($resolved['mode'] !== 'tenant_verified') {
+            lobey_json(['error' => 'Verified tenant workspace required.'], 403);
+        }
+        $tid = $resolved['tenant']['id'];
+        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+
+        $token = PresenceService::extractToken(PresenceService::TENANT_COOKIE_NAME)
+            ?? trim(str_replace('Bearer ', '', (string)($_SERVER['HTTP_AUTHORIZATION'] ?? '')));
+        if (!$token && !empty($body['token'])) {
+            $token = trim((string)$body['token']);
+        }
+        if (!$token) {
+            lobey_json(['error' => 'Authentication token required.'], 401);
+        }
+
+        try {
+            $claims = JwtStateless::verify($token, $masterKey);
+        } catch (Throwable) {
+            lobey_json(['error' => 'Invalid or expired session token.'], 401);
+        }
+
+        $userId = (string)($claims['sub'] ?? $claims['user_id'] ?? '');
+        if ($userId === '' || ($claims['tenant_id'] ?? '') !== $tid) {
+            lobey_json(['error' => 'Session does not belong to this school.'], 403);
+        }
+
+        $newPassword = (string)($body['new_password'] ?? $body['password'] ?? '');
+        $newPin = preg_replace('/[^0-9]/', '', (string)($body['offline_pin'] ?? ''));
+
+        if (strlen($newPassword) < 6) {
+            lobey_json(['error' => 'Password must be at least 6 characters long.'], 422);
+        }
+        if ($newPin !== '' && (strlen($newPin) < 4 || strlen($newPin) > 6)) {
+            lobey_json(['error' => 'Offline PIN must be 4 to 6 digits.'], 422);
+        }
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $passHash = password_hash($newPassword, PASSWORD_BCRYPT);
+        $pinHash = $newPin !== '' ? hash('sha256', $tid . ':' . $newPin) : null;
+
+        if ($pinHash !== null) {
+            $upd = $pdo->prepare("
+                UPDATE users
+                SET password_hash = :pass, offline_pin_hash = :pin, must_change_password = 0, updated_at = :now
+                WHERE id = :id AND tenant_id = :tid
+            ");
+            $upd->execute([':pass' => $passHash, ':pin' => $pinHash, ':now' => $nowMs, ':id' => $userId, ':tid' => $tid]);
+        } else {
+            $upd = $pdo->prepare("
+                UPDATE users
+                SET password_hash = :pass, must_change_password = 0, updated_at = :now
+                WHERE id = :id AND tenant_id = :tid
+            ");
+            $upd->execute([':pass' => $passHash, ':now' => $nowMs, ':id' => $userId, ':tid' => $tid]);
+        }
+
+        PermissionGuard::logAudit($pdo, $tid, $userId, 'auth_password_changed', [
+            'has_pin_updated' => $pinHash !== null,
+            'source'          => 'initial_password_reset'
+        ]);
+
+        // Re-fetch user profile and issue fresh token
+        $uStmt = $pdo->prepare("SELECT * FROM users WHERE id = :id AND tenant_id = :tid LIMIT 1");
+        $uStmt->execute([':id' => $userId, ':tid' => $tid]);
+        $user = $uStmt->fetch();
+
+        $perm = RbacGuard::resolveUserPermissions($user);
+        $eff = PermissionGuard::resolveEffectivePermissions($pdo, $tid, $user);
+        $user['resolved_permissions'] = $perm['flags'];
+        $user['role_id'] = $eff['role_id'];
+        $user['role_name'] = $eff['role_name'];
+        $user['role_slug'] = $eff['role_slug'] ?? $user['role'];
+        $user['permissions_matrix'] = $eff['permissions_matrix'];
+        $user['assigned_class_arms'] = $eff['assigned_class_arms'];
+        $user['assigned_subjects'] = $eff['assigned_subjects'];
+        $user['academic_scopes'] = $eff['academic_scopes'];
+        $user['linked_student_ids'] = $perm['linked_student_ids'];
+        $user['profile'] = $perm['profile'];
+        $user['must_change_password'] = 0;
+        unset($user['password_hash']);
+
+        $newToken = JwtStateless::issue([
+            'sub'                     => $user['id'],
+            'user_id'                 => $user['id'],
+            'sid'                     => (string)($claims['sid'] ?? ''),
+            'tenant_id'               => $user['tenant_id'],
+            'subdomain'               => $resolved['tenant']['subdomain'],
+            'role'                    => $user['role'],
+            'role_id'                 => $user['role_id'],
+            'role_slug'               => $user['role_slug'],
+            'permissions_matrix_json' => json_encode($eff['permissions_matrix'], JSON_UNESCAPED_SLASHES),
+            'must_change_password'    => 0,
+        ], $masterKey);
+
+        PresenceService::setSessionCookie(
+            PresenceService::TENANT_COOKIE_NAME,
+            $newToken,
+            604800,
+            $scheme === 'https'
+        );
+
+        lobey_json([
+            'status'  => 'password_updated',
+            'token'   => $newToken,
+            'user'    => $user,
+            'message' => 'Your personal password and offline PIN have been successfully configured.',
         ]);
     }
 
@@ -1337,6 +1463,79 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
+    // 6a-2. TENANT VISUAL WORKFLOW STUDIO API (N8N-Inspired Monochrome Engine)
+    if (str_starts_with($uri, '/api/v1/workflows')) {
+        if ($resolved['mode'] !== 'tenant_verified') {
+            lobey_json(['error' => 'Verified school workspace required.'], 403);
+        }
+        $tid = (string)$resolved['tenant']['id'];
+        $engine = new WorkflowEngine($pdo, $masterKey);
+
+        try {
+            if ($uri === '/api/v1/workflows/list' && $method === 'GET') {
+                $workflows = $engine->listWorkflows($tid);
+                lobey_json(['status' => 'ok', 'workflows' => $workflows]);
+            }
+
+            if ($uri === '/api/v1/workflows/get' && $method === 'GET') {
+                $id = trim((string)($_GET['id'] ?? ''));
+                if ($id === '') lobey_json(['error' => 'id is required.'], 422);
+                $wf = $engine->getWorkflow($tid, $id);
+                if (!$wf) lobey_json(['error' => 'Workflow not found.'], 404);
+                lobey_json(['status' => 'ok', 'workflow' => $wf]);
+            }
+
+            if ($uri === '/api/v1/workflows/save' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $payload = $body['workflow'] ?? $body['app'] ?? $body;
+                $actorId = $resolveOperatorId($body);
+                $saved = $engine->saveWorkflow($tid, $payload, $actorId);
+                lobey_json(['status' => 'saved', 'workflow' => $saved, 'app' => $saved]);
+            }
+
+            if ($uri === '/api/v1/workflows/duplicate' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $id = trim((string)($body['id'] ?? ''));
+                if ($id === '') lobey_json(['error' => 'id is required.'], 422);
+                $orig = $engine->getWorkflow($tid, $id);
+                if (!$orig) lobey_json(['error' => 'Workflow not found.'], 404);
+                $clonedData = $orig;
+                $clonedData['id'] = WorkflowEngine::uuidv4();
+                $clonedData['name'] = $orig['name'] . ' (Copy)';
+                $clonedData['slug'] = $orig['slug'] . '-copy-' . substr(md5(uniqid('', true)), 0, 4);
+                $clonedData['status'] = 'draft';
+                $actorId = $resolveOperatorId($body);
+                $saved = $engine->saveWorkflow($tid, $clonedData, $actorId);
+                lobey_json(['status' => 'duplicated', 'workflow' => $saved, 'app' => $saved]);
+            }
+
+            if ($uri === '/api/v1/workflows/dry-run' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $wf = $body['workflow'] ?? $body;
+                $mockPayload = is_array($body['mock_payload'] ?? null) ? $body['mock_payload'] : ($body['payload'] ?? []);
+                $actorId = $resolveOperatorId($body);
+                $runResult = $engine->execute($tid, $wf, $mockPayload, 'dry_run_test', true, $actorId);
+                lobey_json(['status' => 'ok', 'result' => $runResult]);
+            }
+
+            if ($uri === '/api/v1/workflows/logs' && $method === 'GET') {
+                $wfId = !empty($_GET['workflow_id']) ? trim((string)$_GET['workflow_id']) : null;
+                $logs = $engine->getExecutionLogs($tid, $wfId, 40);
+                lobey_json(['status' => 'ok', 'logs' => $logs]);
+            }
+
+            if ($uri === '/api/v1/workflows/delete' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $id = trim((string)($body['id'] ?? ''));
+                if ($id === '') lobey_json(['error' => 'id is required.'], 422);
+                $engine->deleteWorkflow($tid, $id);
+                lobey_json(['status' => 'deleted', 'id' => $id]);
+            }
+        } catch (Throwable $e) {
+            lobey_json(['error' => $e->getMessage()], 422);
+        }
+    }
+
     // 6b. SCHOOL SUPPORT WORKSPACE RELAY (/api/v1/support/tickets*)
     if (str_starts_with($uri, '/api/v1/support/tickets')) {
         if ($resolved['mode'] !== 'tenant_verified') {
@@ -1825,8 +2024,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             $nowMs = (int)round(microtime(true) * 1000);
             $pinHash = strlen($pin) >= 4 ? hash('sha256', $tid . ':' . $pin) : null;
             $stmt = $pdo->prepare("
-                INSERT INTO users (id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, role_id, permissions_json, updated_at)
-                VALUES (:id, :tid, :name, :email, :code, :pass, :pin, :role, :role_id, :perms, :now)
+                INSERT INTO users (id, tenant_id, full_name, email, staff_or_student_code, password_hash, offline_pin_hash, role, role_id, permissions_json, must_change_password, updated_at)
+                VALUES (:id, :tid, :name, :email, :code, :pass, :pin, :role, :role_id, :perms, 1, :now)
             ");
             $stmt->execute([
                 ':id'      => $uid,
@@ -1877,6 +2076,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                     'role'                  => $role,
                     'role_id'               => $roleId,
                     'offline_pin_hash'      => $pinHash,
+                    'must_change_password'  => 1,
                     'permissions_json'      => $permPayload,
                     'resolved_permissions'  => array_intersect_key($permPayload, RbacGuard::CAPABILITIES),
                 ],
@@ -1902,7 +2102,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         $scopesByUser = PermissionGuard::fetchAcademicScopesByUser($pdo, $tid);
 
         $stmt = $pdo->prepare("
-            SELECT id, tenant_id, full_name, email, staff_or_student_code, role, role_id, permissions_json, is_active,
+            SELECT id, tenant_id, full_name, email, staff_or_student_code, role, role_id, permissions_json, is_active, must_change_password,
                    (offline_pin_hash IS NOT NULL AND offline_pin_hash <> '') AS has_pin,
                    active_status, last_heartbeat_at, last_login_at, updated_at
             FROM users
@@ -1915,6 +2115,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             $eff = PermissionGuard::resolveEffectivePermissions($pdo, $tid, $row, $rolesById, $scopesByUser);
             $p = $presenceMap[$row['id']] ?? null;
             $row['has_pin'] = (bool)$row['has_pin'];
+            $row['must_change_password'] = (int)($row['must_change_password'] ?? 0) === 1;
             $row['is_active'] = (bool)$row['is_active'];
             $row['role_id'] = $eff['role_id'];
             $row['role_name'] = $eff['role_name'];
@@ -2240,6 +2441,67 @@ if (str_starts_with($uri, '/api/v1/')) {
             ':tid' => $tid,
         ]);
         lobey_json(['status' => 'pin_updated', 'user_id' => $targetId, 'offline_pin_hash' => $pinHash]);
+    }
+
+    // 10e. RBAC: Admin Reset Staff Password & Terminal PIN
+    if ($uri === '/api/v1/staff/admin-reset' && $method === 'POST') {
+        if ($resolved['mode'] !== 'tenant_verified') {
+            lobey_json(['error' => 'Verified tenant context required.'], 403);
+        }
+        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+        $tid = $resolved['tenant']['id'];
+        RbacGuard::requirePermission($pdo, $tid, $masterKey, $body, 'can_manage_staff');
+
+        $targetId = trim((string)($body['user_id'] ?? ''));
+        $tempPass = (string)($body['temporary_password'] ?? $body['password'] ?? '');
+        $pin = preg_replace('/[^0-9]/', '', (string)($body['offline_pin'] ?? ''));
+        $requireChange = isset($body['must_change_password']) ? ((bool)$body['must_change_password'] ? 1 : 0) : 1;
+
+        if ($targetId === '') {
+            lobey_json(['error' => 'user_id is required.'], 422);
+        }
+        if ($tempPass === '' && $pin === '') {
+            lobey_json(['error' => 'Either temporary password or offline PIN must be provided.'], 422);
+        }
+        if ($tempPass !== '' && strlen($tempPass) < 6) {
+            lobey_json(['error' => 'Password must be at least 6 characters long.'], 422);
+        }
+        if ($pin !== '' && (strlen($pin) < 4 || strlen($pin) > 6)) {
+            lobey_json(['error' => 'Offline PIN must be 4 to 6 digits.'], 422);
+        }
+
+        $nowMs = (int)round(microtime(true) * 1000);
+        $updates = ['updated_at = :now'];
+        $params = [':now' => $nowMs, ':id' => $targetId, ':tid' => $tid];
+
+        if ($tempPass !== '') {
+            $updates[] = 'password_hash = :pass';
+            $params[':pass'] = password_hash($tempPass, PASSWORD_BCRYPT);
+            $updates[] = 'must_change_password = :mcp';
+            $params[':mcp'] = $requireChange;
+        }
+        if ($pin !== '') {
+            $updates[] = 'offline_pin_hash = :pin';
+            $params[':pin'] = hash('sha256', $tid . ':' . $pin);
+        }
+
+        $sql = "UPDATE users SET " . implode(', ', $updates) . " WHERE id = :id AND tenant_id = :tid";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        PermissionGuard::logAudit($pdo, $tid, (string)($body['operator_id'] ?? 'admin'), 'staff_credentials_reset', [
+            'target_user_id'       => $targetId,
+            'password_reset'       => $tempPass !== '',
+            'pin_reset'            => $pin !== '',
+            'must_change_password' => $requireChange,
+        ]);
+
+        lobey_json([
+            'status'               => 'credentials_reset',
+            'user_id'              => $targetId,
+            'must_change_password' => $requireChange,
+            'has_pin'              => $pin !== '',
+        ]);
     }
 
     // 11. Bursary: Paystack Online Checkout Initialization (Uses School's Vaulted Keys + Split Subaccount)
@@ -4079,6 +4341,7 @@ if ($resolved['mode'] === 'not_found') {
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
             document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.setAttribute('data-bs-theme', 'dark');
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {
@@ -4149,6 +4412,7 @@ if ($resolved['mode'] === 'unverified') {
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
             document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.setAttribute('data-bs-theme', 'dark');
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {
@@ -4297,6 +4561,7 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
             document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.setAttribute('data-bs-theme', 'dark');
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {
@@ -4321,6 +4586,52 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <div id="lobey-modal-root"></div>
     <div id="theme-fab"></div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Guard against Bootstrap 5.3 tooltip lifecycle bug where _queueCallback fires after element disposal
+        if (window.bootstrap?.Tooltip?.prototype) {
+            const proto = window.bootstrap.Tooltip.prototype;
+            if (typeof proto._queueCallback === 'function') {
+                const origQueue = proto._queueCallback;
+                proto._queueCallback = function (callback, element, isAnimated) {
+                    const safeCallback = () => {
+                        if (!this || !this._element) return;
+                        try {
+                            callback.call(this);
+                        } catch (_) {}
+                    };
+                    return origQueue.call(this, safeCallback, element, isAnimated);
+                };
+            }
+            if (typeof proto._cleanUp === 'function') {
+                const origCleanUp = proto._cleanUp;
+                proto._cleanUp = function () {
+                    if (!this._element) return;
+                    try { return origCleanUp.call(this); } catch (_) {}
+                };
+            }
+            if (typeof proto._isWithActiveTrigger === 'function') {
+                const origActiveTrigger = proto._isWithActiveTrigger;
+                proto._isWithActiveTrigger = function () {
+                    if (!this._activeTrigger || typeof this._activeTrigger !== 'object') return false;
+                    try { return origActiveTrigger.call(this); } catch (_) { return false; }
+                };
+            }
+            if (typeof proto.hide === 'function') {
+                const origHide = proto.hide;
+                proto.hide = function () {
+                    if (!this._element) return;
+                    try { origHide.call(this); } catch (_) {}
+                };
+            }
+            if (typeof proto.dispose === 'function') {
+                const origDispose = proto.dispose;
+                proto.dispose = function () {
+                    if (!this._element) return;
+                    try { origDispose.call(this); } catch (_) {}
+                };
+            }
+        }
+    </script>
     <script type="module" src="/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>"></script>
 </body>
 </html>

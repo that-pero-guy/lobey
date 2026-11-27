@@ -1182,7 +1182,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                         <div class="text-muted-ink" style="font-size:0.72rem;">Admission: ${escapeHtml(curStudent.adm)} · Class: JSS 2 Gold</div>
                                     </div>
                                     <div class="text-end">
-                                        <div class="badge bg-light text-dark font-mono-subtle mb-1">Rank: #${curStudent.rank} of 38</div>
+                                        <div class="badge badge-neutral font-mono-subtle mb-1">Rank: #${curStudent.rank} of 38</div>
                                         <div class="text-subtle-ink" style="font-size:0.7rem;">GPA: ${(total / 20).toFixed(1)} / 5.0</div>
                                     </div>
                                 </div>
@@ -1193,7 +1193,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                         <span class="font-mono-subtle text-white fw-bold">${total}% (${band.grade})</span>
                                     </div>
                                     <div class="progress" style="height: 5px; background: rgba(255,255,255,0.1);">
-                                        <div class="progress-bar bg-white" style="width: ${total}%;"></div>
+                                        <div class="progress-bar" style="width: ${total}%; background-color: var(--lobey-text-primary);"></div>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center mt-1 text-muted-ink" style="font-size:0.7rem;">
                                         <span>CA: ${curStudent.ca1 + curStudent.ca2}/40</span>
@@ -1398,7 +1398,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr><td><span class="badge bg-white text-dark font-mono-subtle">1st</span></td><td class="text-white">Adaeze Okafor</td><td class="text-center font-mono-subtle">89%</td><td class="text-center font-mono-subtle">92%</td><td class="text-end font-mono-subtle fw-bold text-white">90.5%</td></tr>
+                                <tr><td><span class="badge badge-neutral font-mono-subtle">1st</span></td><td class="text-white">Adaeze Okafor</td><td class="text-center font-mono-subtle">89%</td><td class="text-center font-mono-subtle">92%</td><td class="text-end font-mono-subtle fw-bold text-white">90.5%</td></tr>
                                 <tr><td><span class="badge bg-secondary font-mono-subtle">2nd</span></td><td class="text-white">Zainab Musa</td><td class="text-center font-mono-subtle">93%</td><td class="text-center font-mono-subtle">84%</td><td class="text-end font-mono-subtle fw-bold text-white">88.5%</td></tr>
                                 <tr><td><span class="badge bg-secondary font-mono-subtle">12th</span></td><td class="text-white">Chinedu Bello</td><td class="text-center font-mono-subtle">73%</td><td class="text-center font-mono-subtle">68%</td><td class="text-end font-mono-subtle fw-bold text-white">70.5%</td></tr>
                             </tbody>
@@ -1717,7 +1717,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                         <div class="flex-grow-1 w-100 min-w-0">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="small fw-semibold text-white">Interactive Grade Simulator</span>
-                                <span class="badge bg-light text-dark font-mono-subtle px-2 py-1" id="curr-sim-grade">${escapeHtml(sim.grade)}</span>
+                                <span class="badge badge-neutral font-mono-subtle px-2 py-1" id="curr-sim-grade">${escapeHtml(sim.grade)}</span>
                             </div>
                             <input type="range" id="curr-sim-slider" min="0" max="100" value="${currSimScore}" class="form-range my-1" aria-label="Simulate student score percentage" />
                             <div class="d-flex justify-content-between align-items-center small">

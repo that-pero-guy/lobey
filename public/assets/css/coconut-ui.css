@@ -400,13 +400,15 @@
    ============================================================================ */
 .co-toast-region {
     position: fixed;
-    bottom: 1.25rem;
-    left: 50%;
-    transform: translateX(-50%);
+    bottom: 1.5rem;
+    right: 1.5rem;
+    left: auto;
+    top: auto;
+    transform: none;
     z-index: 10050;
     display: flex;
-    flex-direction: column-reverse;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-end;
     gap: 0.5rem;
     pointer-events: none;
     max-width: calc(100vw - 2rem);
@@ -462,7 +464,7 @@
 }
 @keyframes co-toast-out {
     0%   { opacity: 1; transform: translateY(0)   scale(1);    }
-    100% { opacity: 0; transform: translateY(8px) scale(0.94); }
+    100% { opacity: 0; transform: translateX(16px) scale(0.94); }
 }
 
 
@@ -1601,16 +1603,24 @@ button > svg,
 }
 
 /* 21.9 OS Dock Centering */
-.os-dock-wrap {
-    display: flex !important;
-    justify-content: center !important;
-    align-items: center !important;
+@media (min-width: 768px) {
+    .os-dock-wrap {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+    }
+
+    .os-dock {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+    }
 }
 
-.os-dock {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
+@media (max-width: 767.98px) {
+    .os-dock-wrap {
+        display: none !important;
+    }
 }
 
 .os-dock-item {
@@ -1620,29 +1630,59 @@ button > svg,
     text-align: center !important;
 }
 
-/* 21.10 Notification Toast Centering */
+/* 21.10 Notification Toast Positioning & Stacking (Bottom-Right Anchor) */
 .lobey-toast-stack,
 .co-toast-region {
     position: fixed !important;
     bottom: 1.5rem !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
+    right: 1.5rem !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
     display: flex !important;
-    flex-direction: column-reverse !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 0.5rem !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    justify-content: flex-end !important;
+    gap: 0.65rem !important;
     z-index: 10050 !important;
     pointer-events: none !important;
+    width: 360px !important;
     max-width: calc(100vw - 2rem) !important;
 }
 
-.lobey-toast,
+.lobey-toast {
+    pointer-events: auto !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+}
+
 .co-toast {
     pointer-events: auto !important;
     display: inline-flex !important;
     align-items: center !important;
-    justify-content: center !important;
+    justify-content: flex-start !important;
+    width: auto !important;
+    max-width: 100% !important;
+}
+
+@media (max-width: 767.98px) {
+    .lobey-toast-stack,
+    .co-toast-region {
+        bottom: 1rem !important;
+        right: 1rem !important;
+        left: auto !important;
+        top: auto !important;
+        transform: none !important;
+        width: calc(100vw - 2rem) !important;
+        max-width: 380px !important;
+    }
+
+    body:has(.os-mobile-tabbar) .lobey-toast-stack,
+    body:has(.os-mobile-tabbar) .co-toast-region {
+        bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important;
+    }
 }
 
 /* 21.11 KPI Metric Cards Optical Polish */
