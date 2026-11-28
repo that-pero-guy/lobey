@@ -7,6 +7,7 @@ use Lobey\Core\Autoloader;
 use Lobey\Core\AIEducationalEngine;
 use Lobey\Core\Env;
 use Lobey\Core\JwtStateless;
+use Lobey\Core\Mailer;
 use Lobey\Core\PermissionGuard;
 use Lobey\Core\PlanEntitlementGuard;
 use Lobey\Core\PresenceService;
@@ -23,9 +24,11 @@ use Lobey\Database\Phase12Migrator;
 use Lobey\Database\Phase13Migrator;
 use Lobey\Database\Phase14Migrator;
 use Lobey\Database\Phase15Migrator;
+use Lobey\Database\Phase16SingleTenantBursaryMigrator;
 use Lobey\Database\TenantDB;
 use Lobey\Modules\Academics\ReportCardRenderer;
 use Lobey\Modules\Academics\SyncProcessor;
+use Lobey\Modules\Bursary\BursaryController;
 use Lobey\Modules\Bursary\CompanyPaystackService;
 use Lobey\Modules\Bursary\PaystackPlugin;
 use Lobey\Modules\Bursary\TokenPurchaseService;
@@ -54,7 +57,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v99';
+const LOBEY_OS_KERNEL_VERSION = 'v100';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -101,7 +104,8 @@ try {
     exit('Database unavailable. Please ensure MySQL is running and the lobey_os schema is imported.');
 }
 
-$baseDomain = Env::get('APP_BASE_DOMAIN', 'lobey.local');
+$rawBaseDomain = Env::get('APP_BASE_DOMAIN', 'lobey.local');
+$baseDomain = rtrim(preg_replace('#^https?://#i', '', strtolower(trim($rawBaseDomain))) ?? '', '/') ?: 'lobey.local';
 $masterKey = Env::get('APP_MASTER_KEY');
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 
@@ -398,8 +402,9 @@ if (str_starts_with($uri, '/api/v1/')) {
                     'terminal_devices'    => $tenantDb->fetchDelta('terminal_devices', 0, 100),
                 ],
                 'bursary_snapshot'      => [
-                    'fee_structures'         => $tenantDb->fetchDelta('fee_structures', 0, 1000),
-                    'bursary_ledger_entries' => $tenantDb->fetchDelta('bursary_ledger_entries', 0, 10000),
+                    'fee_structures'             => $tenantDb->fetchDelta('fee_structures', 0, 1000),
+                    'bursary_ledger_entries'     => $tenantDb->fetchDelta('bursary_ledger_entries', 0, 10000),
+                    'bursary_document_templates' => $tenantDb->fetchDelta('bursary_document_templates', 0, 200),
                 ],
                 'terminal_devices'      => $tenantDb->fetchDelta('terminal_devices', 0, 200),
             ],
@@ -1769,6 +1774,33 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
+    // 8d-2. Send Test Email (verifies tenant custom_smtp_mailer vault or system .env MAIL_* SMTP)
+    if ($uri === '/api/v1/settings/test-email' && $method === 'POST') {
+        if ($resolved['mode'] !== 'tenant_verified') {
+            lobey_json(['error' => 'Verified tenant required.'], 403);
+        }
+        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+        RbacGuard::requirePermission($pdo, $resolved['tenant']['id'], $masterKey, $body, 'can_configure_marketplace');
+        $to = trim((string)($body['to'] ?? ''));
+        if ($to === '') {
+            lobey_json(['error' => 'Recipient email ("to") is required.'], 422);
+        }
+        $schoolName = (string)($resolved['tenant']['school_name'] ?? 'Lobey OS');
+        $mailer = Mailer::forTenant($pdo, $resolved['tenant']['id'], $masterKey);
+        if (!$mailer->isConfigured()) {
+            lobey_json(['error' => 'SMTP is not configured in .env (MAIL_HOST / MAIL_FROM_ADDRESS) or Custom SMTP Mailer.'], 422);
+        }
+        $res = $mailer->send(
+            $to,
+            "Lobey OS SMTP Test — {$schoolName}",
+            "This is a test email from {$schoolName} on Lobey OS confirming your SMTP configuration is working."
+        );
+        if (!$res['success']) {
+            lobey_json(['error' => $res['error'] ?? 'SMTP send failed.'], 422);
+        }
+        lobey_json(['status' => 'sent', 'to' => $to, 'provider' => $res['provider']]);
+    }
+
     // 8e. Controls Suite: List Per-Term Student Subject Enrollments
     if ($uri === '/api/v1/controls/subject-enrollments' && $method === 'GET') {
         if ($resolved['mode'] !== 'tenant_verified') {
@@ -2504,91 +2536,149 @@ if (str_starts_with($uri, '/api/v1/')) {
         ]);
     }
 
-    // 11. Bursary: Paystack Online Checkout Initialization (Uses School's Vaulted Keys + Split Subaccount)
+    // 11a. Bursary: Single-Tenant Snapshot & Role-Masked KPIs (JWT permissions_matrix_json)
+    if ($uri === '/api/v1/bursary/snapshot' && $method === 'GET') {
+        try {
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
+            $sinceMs = max(0, (int)($_GET['since'] ?? 0));
+            $currency = (string)($_GET['currency'] ?? 'NGN');
+            lobey_json($bursaryCtrl->getSnapshot($sinceMs, $requestClaims, $currency));
+        } catch (Throwable $e) {
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
+            lobey_json(['error' => $e->getMessage()], $code);
+        }
+    }
+
+    // 11b. Bursary: Dedicated Atomic Offline Sync Endpoint
+    if ($uri === '/api/v1/bursary/sync' && $method === 'POST') {
+        $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+        try {
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
+            $mutations = is_array($body['mutations'] ?? null) ? $body['mutations'] : [];
+            $lastSyncMs = max(0, (int)($body['last_sync_ms'] ?? 0));
+            lobey_json($bursaryCtrl->syncMutations($mutations, $lastSyncMs, $requestClaims));
+        } catch (Throwable $e) {
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
+            lobey_json(['error' => $e->getMessage()], $code);
+        }
+    }
+
+    // 11c. Bursary: Raw-HTML Contract, Invoice & Receipt Templates (Zero JS Permitted)
+    if ($uri === '/api/v1/bursary/templates' && $method === 'GET') {
+        try {
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
+            $snap = $bursaryCtrl->getSnapshot(0, $requestClaims);
+            lobey_json([
+                'status'    => 'ok',
+                'templates' => $snap['bursary_document_templates'],
+            ]);
+        } catch (Throwable $e) {
+            lobey_json(['error' => $e->getMessage()], 400);
+        }
+    }
+
+    if ($uri === '/api/v1/bursary/templates/save' && $method === 'POST') {
+        $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+        try {
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
+            lobey_json($bursaryCtrl->saveTemplate($body, $requestClaims));
+        } catch (Throwable $e) {
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 422;
+            lobey_json(['error' => $e->getMessage()], $code);
+        }
+    }
+
+    // 11d. Bursary: Paystack Online Checkout Initialization (Uses School's Vaulted Keys + Split Subaccount)
     if ($uri === '/api/v1/bursary/paystack/initialize' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
-            lobey_json(['error' => 'Verified tenant context required.'], 403);
+            lobey_json(['error' => 'Verified school workspace required.'], 403);
         }
         $access = PlanEntitlementGuard::checkModuleAccess($pdo, $resolved['tenant']['id'], 'paystack_gateway');
         if (!$access['allowed']) {
             lobey_json(['error' => $access['reason'], 'code' => $access['code']], 403);
         }
-        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+        $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
         try {
             $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
             $vault = new PluginVaultService($tenantDb, $masterKey);
-            $paystack = new PaystackPlugin($tenantDb, $vault);
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
 
-            $callbackUrl = $body['callback_url']
-                ?? "{$scheme}://{$resolved['tenant']['subdomain']}.{$baseDomain}/?tab=bursary";
+            $body['callback_url'] = $body['callback_url']
+                ?? "{$scheme}://{$resolved['tenant']['subdomain']}.{$baseDomain}/bursary";
+            $body['email'] = $body['email'] ?? ('bursary@' . $baseDomain);
 
-            $result = $paystack->initializePayment([
-                'email'         => $body['email'] ?? 'bursary@' . $baseDomain,
-                'amount'        => (float)($body['amount'] ?? 0),
-                'student_id'    => (string)($body['student_id'] ?? ''),
-                'academic_year' => (string)($body['academic_year'] ?? '2026/2027'),
-                'term_label'    => (string)($body['term_label'] ?? 'First Term'),
-                'title'         => (string)($body['title'] ?? 'School Fee Payment'),
-                'callback_url'  => $callbackUrl,
-            ]);
+            $expectedHost = (string)($_SERVER['HTTP_HOST'] ?? $baseDomain);
+            $result = $bursaryCtrl->initializePaystack($body, $requestClaims, $vault, $expectedHost);
             lobey_json(['status' => 'ok'] + $result);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 400);
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
+            lobey_json(['error' => $e->getMessage()], $code);
         }
     }
 
     // 12. Bursary: Paystack Transaction Verification & Append-Only Ledger Credit
     if ($uri === '/api/v1/bursary/paystack/verify' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
-            lobey_json(['error' => 'Verified tenant context required.'], 403);
+            lobey_json(['error' => 'Verified school workspace required.'], 403);
         }
         $access = PlanEntitlementGuard::checkModuleAccess($pdo, $resolved['tenant']['id'], 'paystack_gateway');
         if (!$access['allowed']) {
             lobey_json(['error' => $access['reason'], 'code' => $access['code']], 403);
         }
-        $body = json_decode(file_get_contents('php://input'), true) ?? [];
-        $reference = trim((string)($body['reference'] ?? ''));
-        if ($reference === '') {
-            lobey_json(['error' => 'Transaction reference is required.'], 422);
-        }
+        $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+        $body['recorded_by'] = $resolveOperatorId($body);
 
         try {
             $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
             $vault = new PluginVaultService($tenantDb, $masterKey);
-            $paystack = new PaystackPlugin($tenantDb, $vault);
-            $result = $paystack->verifyAndCreditLedger($reference, $resolveOperatorId($body));
-            lobey_json($result);
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
+            lobey_json($bursaryCtrl->verifyPaystack($body, $requestClaims, $vault));
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 400);
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
+            lobey_json(['error' => $e->getMessage()], $code);
         }
     }
 
-    // 12b. Bursary: Mono Direct Debit Mandate Initialization
+    // 12b. Bursary: Mono Direct Debit Mandate Initialization & Verification
     if ($uri === '/api/v1/bursary/mono/initialize' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
-            lobey_json(['error' => 'Verified tenant context required.'], 403);
+            lobey_json(['error' => 'Verified school workspace required.'], 403);
         }
         $access = PlanEntitlementGuard::checkModuleAccess($pdo, $resolved['tenant']['id'], 'mono_direct_debit');
         if (!$access['allowed']) {
             lobey_json(['error' => $access['reason'], 'code' => $access['code']], 403);
         }
-        $body = json_decode(file_get_contents('php://input'), true) ?? [];
-        $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
-        $vault = new PluginVaultService($tenantDb, $masterKey);
-        $secrets = $vault->getDecryptedSecrets('mono_direct_debit');
-        $public = $vault->getPublicSettings('mono_direct_debit');
-
-        if (empty($secrets['mono_secret_key']) || empty($public['mono_public_key'])) {
-            lobey_json(['error' => 'Mono Direct Debit API keys are not configured in Integrations yet.'], 400);
+        $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+        try {
+            $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
+            $vault = new PluginVaultService($tenantDb, $masterKey);
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
+            $expectedHost = (string)($_SERVER['HTTP_HOST'] ?? $baseDomain);
+            lobey_json($bursaryCtrl->initializeMonoMandate($body, $requestClaims, $vault, $expectedHost));
+        } catch (Throwable $e) {
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
+            lobey_json(['error' => $e->getMessage()], $code);
         }
+    }
 
-        lobey_json([
-            'status'          => 'mandate_ready',
-            'mandate_ref'     => 'MNO-' . strtoupper(bin2hex(random_bytes(5))),
-            'mono_public_key' => $public['mono_public_key'],
-            'amount'          => (float)($body['amount'] ?? 0),
-            'installments'    => max(1, min(12, (int)($body['installments'] ?? 3))),
-        ]);
+    if ($uri === '/api/v1/bursary/mono/verify' && $method === 'POST') {
+        if ($resolved['mode'] !== 'tenant_verified') {
+            lobey_json(['error' => 'Verified school workspace required.'], 403);
+        }
+        $access = PlanEntitlementGuard::checkModuleAccess($pdo, $resolved['tenant']['id'], 'mono_direct_debit');
+        if (!$access['allowed']) {
+            lobey_json(['error' => $access['reason'], 'code' => $access['code']], 403);
+        }
+        $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+        try {
+            $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
+            $vault = new PluginVaultService($tenantDb, $masterKey);
+            $bursaryCtrl = new BursaryController($pdo, $masterKey);
+            lobey_json($bursaryCtrl->verifyMonoMandate($body, $requestClaims, $vault));
+        } catch (Throwable $e) {
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
+            lobey_json(['error' => $e->getMessage()], $code);
+        }
     }
 
     // 12c. Security: Revoke Authorized Shared Terminal
@@ -2852,8 +2942,9 @@ if (str_starts_with($uri, '/api/v1/')) {
             $attStmt->execute(array_merge([$tid], $studentIds));
             $attendance = $attStmt->fetchAll();
 
-            $ledStmt = $pdo->prepare("SELECT * FROM bursary_ledger_entries WHERE tenant_id = ? AND student_id IN ({$sPlace}) ORDER BY created_at_ms DESC");
-            $ledStmt->execute(array_merge([$tid], $studentIds));
+            Phase16SingleTenantBursaryMigrator::ensure($pdo);
+            $ledStmt = $pdo->prepare("SELECT * FROM bursary_ledger_entries WHERE student_id IN ({$sPlace}) ORDER BY created_at_ms DESC");
+            $ledStmt->execute(array_values($studentIds));
             $ledger = $ledStmt->fetchAll();
 
             try {
@@ -4341,7 +4432,11 @@ if ($resolved['mode'] === 'not_found') {
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
             document.documentElement.setAttribute('data-theme', t);
-            document.documentElement.setAttribute('data-bs-theme', 'dark');
+            if (t === 'light') {
+                document.documentElement.setAttribute('data-bs-theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-bs-theme', 'dark');
+            }
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {
@@ -4412,7 +4507,11 @@ if ($resolved['mode'] === 'unverified') {
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
             document.documentElement.setAttribute('data-theme', t);
-            document.documentElement.setAttribute('data-bs-theme', 'dark');
+            if (t === 'light') {
+                document.documentElement.setAttribute('data-bs-theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-bs-theme', 'dark');
+            }
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {
@@ -4461,12 +4560,13 @@ if ($resolved['mode'] === 'unverified') {
     <script>
         (function(){
             var themes = [
-                { id:'default',  label:'Default',  icon:'fa-solid fa-circle-half-stroke', swatch:'#0B0C0E' },
-                { id:'midnight', label:'Midnight', icon:'fa-solid fa-moon',               swatch:'#0d1117' },
-                { id:'ocean',    label:'Ocean',    icon:'fa-solid fa-water',              swatch:'#0a1628' },
-                { id:'forest',   label:'Forest',   icon:'fa-solid fa-tree',               swatch:'#0c1a0e' },
-                { id:'sunset',   label:'Sunset',   icon:'fa-solid fa-sun',                swatch:'#1a0e0a' },
-                { id:'rose',     label:'Rose',     icon:'fa-solid fa-heart',              swatch:'#18080f' }
+                { id:'default',  label:'Obsidian', icon:'fa-solid fa-circle-half-stroke', swatch:'linear-gradient(135deg, #F3F2EE 0%, #272B33 55%, #0B0C0E 100%)' },
+                { id:'midnight', label:'Midnight', icon:'fa-solid fa-moon',               swatch:'linear-gradient(135deg, #6EA0FF 0%, #1E293B 58%, #0d1117 100%)' },
+                { id:'ocean',    label:'Ocean',    icon:'fa-solid fa-water',              swatch:'linear-gradient(135deg, #38BDF8 0%, #0F294A 58%, #0a1423 100%)' },
+                { id:'forest',   label:'Forest',   icon:'fa-solid fa-tree',               swatch:'linear-gradient(135deg, #34D399 0%, #143320 58%, #0b160d 100%)' },
+                { id:'sunset',   label:'Sunset',   icon:'fa-solid fa-sun',                swatch:'linear-gradient(135deg, #FB923C 0%, #3B1D12 58%, #160e0b 100%)' },
+                { id:'rose',     label:'Rose',     icon:'fa-solid fa-heart',              swatch:'linear-gradient(135deg, #FB7185 0%, #381526 58%, #150b11 100%)' },
+                { id:'light',    label:'Daylight', icon:'fa-solid fa-sparkles',           swatch:'linear-gradient(135deg, #FFFFFF 0%, #E7E4DC 62%, #14161B 100%)' }
             ];
             var cur = localStorage.getItem('lobey-theme') || 'default';
             var c = document.getElementById('theme-fab');
@@ -4484,8 +4584,10 @@ if ($resolved['mode'] === 'unverified') {
             document.addEventListener('click',function(e){ if(!panel.contains(e.target)&&e.target!==fab) panel.classList.remove('open'); });
             c.querySelectorAll('.theme-option').forEach(function(btn){
                 btn.onclick=function(){
-                    document.documentElement.setAttribute('data-theme',btn.dataset.theme);
-                    localStorage.setItem('lobey-theme',btn.dataset.theme);
+                    var tid = btn.dataset.theme;
+                    document.documentElement.setAttribute('data-theme', tid);
+                    document.documentElement.setAttribute('data-bs-theme', tid === 'light' ? 'light' : 'dark');
+                    localStorage.setItem('lobey-theme', tid);
                     c.querySelectorAll('.theme-option').forEach(function(b){b.classList.remove('active');});
                     btn.classList.add('active');
                     panel.classList.remove('open');
@@ -4561,7 +4663,11 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
         (function(){
             var t = localStorage.getItem('lobey-theme') || 'default';
             document.documentElement.setAttribute('data-theme', t);
-            document.documentElement.setAttribute('data-bs-theme', 'dark');
+            if (t === 'light') {
+                document.documentElement.setAttribute('data-bs-theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-bs-theme', 'dark');
+            }
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {

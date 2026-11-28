@@ -14,7 +14,8 @@ class TenantContext {
 
     public function __construct(PDO $pdo, string $baseDomain) {
         $this->pdo = $pdo;
-        $this->baseDomain = strtolower(trim($baseDomain));
+        $normalized = preg_replace('#^https?://#i', '', strtolower(trim($baseDomain))) ?? '';
+        $this->baseDomain = rtrim($normalized, '/');
     }
 
     public function resolveFromHost(string $httpHost): array {
