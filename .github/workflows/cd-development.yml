@@ -80,6 +80,8 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$DEV_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          printf 'Host *\n  PubkeyAcceptedAlgorithms +ssh-rsa\n  HostkeyAlgorithms +ssh-rsa\n' > ~/.ssh/config
+          chmod 600 ~/.ssh/config
           ssh-keyscan -p "$DEV_SSH_PORT" -H "$DEV_SSH_HOST" >> ~/.ssh/known_hosts
 
           # Transfer archive and unpack
