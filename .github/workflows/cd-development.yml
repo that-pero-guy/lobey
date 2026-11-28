@@ -69,6 +69,7 @@ jobs:
           DEV_SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
           DEV_SSH_USER: ${{ secrets.DEV_SSH_USER }}
           DEV_SSH_KEY: ${{ secrets.DEV_SSH_KEY }}
+          DEV_SSH_PORT: ${{ vars.DEV_SSH_PORT || '22' }}
           DEV_DEPLOY_PATH: ${{ vars.DEV_DEPLOY_PATH || '/var/www/dev.lobey.app' }}
         run: |
           if [ -z "$DEV_SSH_HOST" ] || [ -z "$DEV_SSH_USER" ] || [ -z "$DEV_SSH_KEY" ]; then
@@ -76,19 +77,22 @@ jobs:
             exit 0
           fi
           echo "Deploying release to development server..."
-          eval $(ssh-agent -s)
-          echo "$DEV_SSH_KEY" | tr -d '\r' | ssh-add -
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          ssh-keyscan -H "$DEV_SSH_HOST" >> ~/.ssh/known_hosts
+          printf '%s\n' "$DEV_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$DEV_SSH_PORT" -H "$DEV_SSH_HOST" >> ~/.ssh/known_hosts
 
           # Transfer archive and unpack
-          scp /tmp/build_output/lobey-dev-build-${{ github.sha }}.tar.gz "$DEV_SSH_USER@$DEV_SSH_HOST:/tmp/"
-          ssh "$DEV_SSH_USER@$DEV_SSH_HOST" "
+          scp -i ~/.ssh/deploy_key -P "$DEV_SSH_PORT" -o BatchMode=yes \
+            /tmp/build_output/lobey-dev-build-${{ github.sha }}.tar.gz \
+            "$DEV_SSH_USER@$DEV_SSH_HOST:/tmp/"
+          ssh -i ~/.ssh/deploy_key -p "$DEV_SSH_PORT" -o BatchMode=yes "$DEV_SSH_USER@$DEV_SSH_HOST" "
             mkdir -p $DEV_DEPLOY_PATH
             tar -xzf /tmp/lobey-dev-build-${{ github.sha }}.tar.gz -C $DEV_DEPLOY_PATH
             rm -f /tmp/lobey-dev-build-${{ github.sha }}.tar.gz
             chmod -R 775 $DEV_DEPLOY_PATH/storage $DEV_DEPLOY_PATH/backups
           "
+          rm -f ~/.ssh/deploy_key
           echo "Development deployment completed successfully."
 
       - name: Post-Deployment Smoke Test (Development)
