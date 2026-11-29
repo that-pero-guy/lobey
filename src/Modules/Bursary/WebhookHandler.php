@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Lobey\Modules\Bursary;
 
 use Lobey\Database\Phase7Migrator;
+use Lobey\Database\Phase16SingleTenantBursaryMigrator;
 use Lobey\Database\TenantDB;
 use Lobey\Modules\Marketplace\PluginVaultService;
 use PDO;
@@ -12,7 +13,8 @@ use RuntimeException;
 
 /**
  * Verifies signed Paystack (HMAC-SHA512) and Mono webhooks and credits student
- * bursary ledgers idempotently even if the parent closes their browser mid-checkout.
+ * bursary ledgers idempotently in single-tenant school deployments (zero `tenant_id`
+ * ledger scoping) with strict integer minor-unit precision.
  */
 class WebhookHandler {
     private PDO $pdo;
@@ -21,9 +23,10 @@ class WebhookHandler {
     public function __construct(PDO $pdo, string $masterKey) {
         $this->pdo = $pdo;
         $this->masterKey = $masterKey;
+        Phase16SingleTenantBursaryMigrator::ensure($this->pdo);
     }
 
-    public function handlePaystack(string $rawBody, string $signatureHeader, ?string $resolvedTenantId = null): array {
+    public function handlePaystack(string $rawBody, string $signatureHeader, ?string $resolvedContextId = null): array {
         $payload = json_decode($rawBody, true);
         if (!is_array($payload)) {
             throw new RuntimeException('Invalid JSON webhook payload.', 400);
@@ -32,8 +35,7 @@ class WebhookHandler {
         $event = (string)($payload['event'] ?? 'unknown');
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
         $meta = is_array($data['metadata'] ?? null) ? $data['metadata'] : [];
-        $reference = (string)($data['reference'] ?? '');
-        $tenantId = $resolvedTenantId ?: (string)($meta['tenant_id'] ?? '');
+        $reference = trim((string)($data['reference'] ?? ''));
 
         // 1. Check for Central Company Paystack Token Purchases (Platform direct settlement)
         $companySecret = CompanyPaystackService::getSecretKey();
@@ -45,28 +47,24 @@ class WebhookHandler {
             || str_starts_with($reference, 'LBY-TOK-');
 
         if ($isCompanySig || ($isTokenPurchase && CompanyPaystackService::isTestMode())) {
-            $this->auditEvent($tenantId ?: null, 'company_paystack', $event, $reference, true, $rawBody);
+            $this->auditEvent('company_paystack', $event, $reference, true, $rawBody, $resolvedContextId);
             $companyPaystack = new CompanyPaystackService($this->pdo);
             return $companyPaystack->fulfillWebhook($payload);
         }
 
-        if ($tenantId === '') {
-            throw new RuntimeException('Unable to resolve tenant for Paystack webhook.', 400);
-        }
-
-        $tenantDb = new TenantDB($this->pdo, $tenantId);
-        $vault = new PluginVaultService($tenantDb, $this->masterKey);
+        $vaultContextId = $this->resolveSchoolVaultContextId($resolvedContextId);
+        $vault = new PluginVaultService(new TenantDB($this->pdo, $vaultContextId), $this->masterKey);
         $secrets = $vault->getDecryptedSecrets('paystack_gateway');
-        $secretKey = (string)($secrets['secret_key'] ?? '');
+        $secretKey = trim((string)($secrets['webhook_secret'] ?? ($secrets['secret_key'] ?? '')));
 
         if ($secretKey === '') {
-            $this->auditEvent($tenantId, 'paystack', $event, $reference, false, $rawBody);
-            throw new RuntimeException('Paystack secret key not configured for tenant.', 400);
+            $this->auditEvent('paystack', $event, $reference, false, $rawBody, $vaultContextId);
+            throw new RuntimeException('Paystack secret key is not configured for this school.', 400);
         }
 
         $expected = hash_hmac('sha512', $rawBody, $secretKey);
         $isValid = $signatureHeader !== '' && hash_equals($expected, $signatureHeader);
-        $this->auditEvent($tenantId, 'paystack', $event, $reference, $isValid, $rawBody);
+        $this->auditEvent('paystack', $event, $reference, $isValid, $rawBody, $vaultContextId);
 
         if (!$isValid) {
             throw new RuntimeException('Invalid X-Paystack-Signature.', 401);
@@ -76,22 +74,25 @@ class WebhookHandler {
             return ['status' => 'ignored', 'event' => $event];
         }
 
-        $studentId = (string)($meta['student_id'] ?? '');
+        $studentId = trim((string)($meta['student_id'] ?? ''));
         if ($studentId === '' || $reference === '') {
             return ['status' => 'acknowledged_no_student', 'reference' => $reference];
         }
 
-        $amountMajor = ((float)($data['amount'] ?? 0)) / 100.0;
-        $receiptNo = 'PSK-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $reference), -8));
+        $amountMinor = (int)round((float)($data['amount'] ?? 0), 0, PHP_ROUND_HALF_UP);
+        if ($amountMinor <= 0) {
+            return ['status' => 'ignored_zero_amount', 'reference' => $reference];
+        }
+        $amountMajor = BursaryController::toMajorUnits($amountMinor);
+        $receiptNo = 'PSK-' . strtoupper(substr((string)preg_replace('/[^A-Za-z0-9]/', '', $reference), -8));
         $nowMs = (int)round(microtime(true) * 1000);
 
         $this->creditLedgerIdempotent(
-            $tenantId,
             $studentId,
             $amountMajor,
-            (string)($meta['academic_year'] ?? '2026/2027'),
-            (string)($meta['term_label'] ?? 'First Term'),
-            (string)($meta['title'] ?? 'Online Fee Payment (Webhook)'),
+            substr(trim((string)($meta['academic_year'] ?? '2026/2027')), 0, 20),
+            substr(trim((string)($meta['term_label'] ?? 'First Term')), 0, 40),
+            substr(trim((string)($meta['title'] ?? 'Online Fee Payment (Webhook)')), 0, 140),
             $receiptNo,
             'paystack',
             $reference,
@@ -107,7 +108,7 @@ class WebhookHandler {
         ];
     }
 
-    public function handleMono(string $rawBody, string $secretHeader, ?string $resolvedTenantId = null): array {
+    public function handleMono(string $rawBody, string $secretHeader, ?string $resolvedContextId = null): array {
         $payload = json_decode($rawBody, true);
         if (!is_array($payload)) {
             throw new RuntimeException('Invalid JSON webhook payload.', 400);
@@ -116,25 +117,23 @@ class WebhookHandler {
         $event = (string)($payload['event'] ?? 'unknown');
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
         $meta = is_array($data['meta'] ?? ($data['metadata'] ?? null)) ? ($data['meta'] ?? $data['metadata']) : [];
-        $reference = (string)($data['reference'] ?? ($data['id'] ?? ''));
-        $tenantId = $resolvedTenantId ?: (string)($meta['tenant_id'] ?? '');
+        $reference = trim((string)($data['reference'] ?? ($data['id'] ?? '')));
 
-        if ($tenantId === '') {
-            throw new RuntimeException('Unable to resolve tenant for Mono webhook.', 400);
-        }
-
-        $tenantDb = new TenantDB($this->pdo, $tenantId);
-        $vault = new PluginVaultService($tenantDb, $this->masterKey);
+        $vaultContextId = $this->resolveSchoolVaultContextId($resolvedContextId);
+        $vault = new PluginVaultService(new TenantDB($this->pdo, $vaultContextId), $this->masterKey);
         $secrets = $vault->getDecryptedSecrets('mono_direct_debit');
-        $webhookSecret = (string)($secrets['mono_webhook_secret'] ?? ($secrets['mono_secret_key'] ?? ''));
+        $webhookSecret = trim((string)($secrets['mono_webhook_secret'] ?? ($secrets['mono_secret_key'] ?? '')));
 
         if ($webhookSecret === '') {
-            $this->auditEvent($tenantId, 'mono', $event, $reference, false, $rawBody);
-            throw new RuntimeException('Mono webhook secret not configured for tenant.', 400);
+            $this->auditEvent('mono', $event, $reference, false, $rawBody, $vaultContextId);
+            throw new RuntimeException('Mono webhook secret is not configured for this school.', 400);
         }
 
-        $isValid = $secretHeader !== '' && hash_equals($webhookSecret, $secretHeader);
-        $this->auditEvent($tenantId, 'mono', $event, $reference, $isValid, $rawBody);
+        // Accept either exact secret match or HMAC-SHA512 signature for Mono v2/v3 compatibility
+        $hmacExpected = hash_hmac('sha512', $rawBody, $webhookSecret);
+        $isValid = $secretHeader !== ''
+            && (hash_equals($webhookSecret, $secretHeader) || hash_equals($hmacExpected, $secretHeader));
+        $this->auditEvent('mono', $event, $reference, $isValid, $rawBody, $vaultContextId);
 
         if (!$isValid) {
             throw new RuntimeException('Invalid mono-webhook-secret header.', 401);
@@ -144,23 +143,25 @@ class WebhookHandler {
             return ['status' => 'ignored', 'event' => $event];
         }
 
-        $studentId = (string)($meta['student_id'] ?? '');
+        $studentId = trim((string)($meta['student_id'] ?? ''));
         if ($studentId === '' || $reference === '') {
             return ['status' => 'acknowledged_no_student', 'reference' => $reference];
         }
 
-        $rawAmount = (float)($data['amount'] ?? 0);
-        $amountMajor = $rawAmount > 0 ? ($rawAmount / 100.0) : 0.0;
-        $receiptNo = 'MNO-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $reference), -8));
+        $amountMinor = (int)round((float)($data['amount'] ?? 0), 0, PHP_ROUND_HALF_UP);
+        if ($amountMinor <= 0) {
+            return ['status' => 'ignored_zero_amount', 'reference' => $reference];
+        }
+        $amountMajor = BursaryController::toMajorUnits($amountMinor);
+        $receiptNo = 'MNO-' . strtoupper(substr((string)preg_replace('/[^A-Za-z0-9]/', '', $reference), -8));
         $nowMs = (int)round(microtime(true) * 1000);
 
         $this->creditLedgerIdempotent(
-            $tenantId,
             $studentId,
             $amountMajor,
-            (string)($meta['academic_year'] ?? '2026/2027'),
-            (string)($meta['term_label'] ?? 'First Term'),
-            (string)($meta['title'] ?? 'Mono Direct Debit Installment'),
+            substr(trim((string)($meta['academic_year'] ?? '2026/2027')), 0, 20),
+            substr(trim((string)($meta['term_label'] ?? 'First Term')), 0, 40),
+            substr(trim((string)($meta['title'] ?? 'Mono Direct Debit Installment')), 0, 140),
             $receiptNo,
             'mono_direct_debit',
             $reference,
@@ -176,8 +177,27 @@ class WebhookHandler {
         ];
     }
 
+    /**
+     * Resolve the single-school configuration record ID without requiring `tenant_id` in webhook payloads.
+     */
+    private function resolveSchoolVaultContextId(?string $explicitId): string {
+        if ($explicitId !== null && trim($explicitId) !== '') {
+            return trim($explicitId);
+        }
+        try {
+            $id = $this->pdo->query("SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1")->fetchColumn();
+            if (is_string($id) && $id !== '') {
+                return $id;
+            }
+        } catch (\Throwable) {}
+
+        return 'single-school';
+    }
+
+    /**
+     * Credit single-tenant `bursary_ledger_entries` idempotently (zero `tenant_id` scoping).
+     */
     private function creditLedgerIdempotent(
-        string $tenantId,
         string $studentId,
         float $amount,
         string $academicYear,
@@ -190,33 +210,29 @@ class WebhookHandler {
     ): void {
         $exists = $this->pdo->prepare("
             SELECT 1 FROM bursary_ledger_entries
-            WHERE tenant_id = :tid AND (external_reference = :ref OR receipt_no = :rct)
+            WHERE external_reference = :ref OR receipt_no = :rct
             LIMIT 1
         ");
-        $exists->execute([':tid' => $tenantId, ':ref' => $externalRef, ':rct' => $receiptNo]);
+        $exists->execute([':ref' => $externalRef, ':rct' => $receiptNo]);
         if ($exists->fetchColumn()) {
             return;
         }
 
-        $entryId = sprintf(
-            '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-            random_int(0, 0xffff), random_int(0, 0xffff),
-            random_int(0, 0xffff),
-            random_int(0, 0x0fff) | 0x4000,
-            random_int(0, 0x3fff) | 0x8000,
-            random_int(0, 0xffff), random_int(0, 0xffff), random_int(0, 0xffff)
-        );
+        $entryId = BursaryController::uuidV4();
+        $normalizedAmount = BursaryController::normalizeCurrency($amount);
 
         $ins = $this->pdo->prepare("
             INSERT IGNORE INTO bursary_ledger_entries
-            (id, tenant_id, student_id, entry_type, amount, academic_year, term_label, title, receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
-            VALUES (:id, :tid, :sid, 'credit', :amt, :yr, :term, :title, :rct, :chan, :ref, :rec, :now1, :now2)
+                (id, student_id, entry_type, amount, academic_year, term_label, title,
+                 receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
+            VALUES
+                (:id, :sid, 'credit', :amt, :yr, :term, :title,
+                 :rct, :chan, :ref, :rec, :now1, :now2)
         ");
         $ins->execute([
             ':id'    => $entryId,
-            ':tid'   => $tenantId,
             ':sid'   => $studentId,
-            ':amt'   => $amount,
+            ':amt'   => $normalizedAmount,
             ':yr'    => $academicYear,
             ':term'  => $termLabel,
             ':title' => $title,
@@ -229,22 +245,15 @@ class WebhookHandler {
         ]);
     }
 
-    private function auditEvent(?string $tenantId, string $provider, string $eventType, string $reference, bool $valid, string $rawPayload): void {
-        $id = sprintf(
-            '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-            random_int(0, 0xffff), random_int(0, 0xffff),
-            random_int(0, 0xffff),
-            random_int(0, 0x0fff) | 0x4000,
-            random_int(0, 0x3fff) | 0x8000,
-            random_int(0, 0xffff), random_int(0, 0xffff), random_int(0, 0xffff)
-        );
+    private function auditEvent(string $provider, string $eventType, string $reference, bool $valid, string $rawPayload, ?string $contextId = null): void {
+        $id = BursaryController::uuidV4();
         $sql = "
             INSERT INTO payment_webhook_events (id, tenant_id, provider, event_type, reference, signature_valid, payload_json)
             VALUES (:id, :tid, :prov, :ev, :ref, :sig, :payload)
         ";
         $params = [
             ':id'      => $id,
-            ':tid'     => $tenantId ?: null,
+            ':tid'     => $contextId ?: null,
             ':prov'    => $provider,
             ':ev'      => substr($eventType, 0, 80),
             ':ref'     => $reference !== '' ? substr($reference, 0, 120) : null,

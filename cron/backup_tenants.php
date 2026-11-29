@@ -140,8 +140,12 @@ foreach ($tenants as $tenant) {
     $sqlLines[] = 'REPLACE INTO `tenants` (`' . implode('`, `', $tCols) . '`) VALUES (' . implode(', ', $tVals) . ');';
 
     foreach ($activeTables as $table) {
-        $stmt = $pdo->prepare("SELECT * FROM `{$table}` WHERE tenant_id = :tid");
-        $stmt->execute([':tid' => $tid]);
+        if (\Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id')) {
+            $stmt = $pdo->prepare("SELECT * FROM `{$table}` WHERE tenant_id = :tid");
+            $stmt->execute([':tid' => $tid]);
+        } else {
+            $stmt = $pdo->query("SELECT * FROM `{$table}`");
+        }
         $rows = $stmt->fetchAll();
         $snapshot['tables'][$table] = $rows;
 

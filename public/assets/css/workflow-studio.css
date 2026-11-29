@@ -1,95 +1,585 @@
 /* ============================================================================
-   LOBEY OS — N8N WORKFLOW APP STUDIO STYLESHEET
-   Accurate N8N-grade visual canvas, authentic node cards, SVG bezier connections,
-   execution badges, live data inspector & responsive theme adaptation.
-   Respects all Lobey OS theme variables: --bg-canvas, --bg-surface, --bg-elevated,
-   --ink-primary, --ink-secondary, --border-subtle, --border-strong, --accent.
+   LOBEY OS — AUTHENTIC N8N WORKFLOW STUDIO STYLESHEET
+   True n8n visual language: full-bleed reactive dotted canvas, uniform 96x96
+   icon tile nodes (D-shaped triggers with bolt), mathematical port alignment,
+   real SVG Bezier connectors with arrowheads, trailing '+' stubs, midpoint
+   edge controls, docked Node Creator, 3-column NDV inspector, minimap & themes.
    ============================================================================ */
 
-/* 1. Main Studio Shell & Viewport */
+/* 0. Full-bleed Studio Override inside Lobey OS Viewport */
+.os-viewport:has(> .workflow-studio-root) {
+    max-width: none !important;
+    padding: 0 !important;
+    height: calc(100vh - 56px);
+    overflow: hidden;
+}
+
+/* 1. Theme Tokens & Studio Shell */
+.workflow-studio-root,
+.wf-catalog-wrap {
+    --n8n-brand: #ff6d5a;
+    --n8n-brand-hover: #ff5640;
+    --n8n-brand-soft: rgba(255, 109, 90, 0.14);
+    --n8n-brand-ring: rgba(255, 109, 90, 0.24);
+    --n8n-canvas-bg: #16181d;
+    --n8n-canvas-dot: rgba(255, 255, 255, 0.15);
+    --n8n-chrome-bg: var(--bg-surface, #121418);
+    --n8n-panel-bg: #1b1e25;
+    --n8n-panel-inset: #111318;
+    --n8n-node-bg: #262932;
+    --n8n-node-hover-bg: #2c303b;
+    --n8n-node-border: rgba(255, 255, 255, 0.16);
+    --n8n-node-border-hover: rgba(255, 255, 255, 0.34);
+    --n8n-node-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 1px 2px rgba(0, 0, 0, 0.35);
+    --n8n-ink: var(--ink-primary, #F3F2EE);
+    --n8n-ink-muted: var(--ink-secondary, #9AA0AD);
+    --n8n-ink-faint: var(--ink-tertiary, #6C7280);
+    --n8n-border: var(--border-subtle, rgba(255, 255, 255, 0.09));
+    --n8n-border-strong: var(--border-strong, rgba(255, 255, 255, 0.18));
+    --n8n-wire: #828899;
+    --n8n-wire-hover: #ff6d5a;
+    --n8n-wire-success: #22c55e;
+    --n8n-wire-true: #22c55e;
+    --n8n-wire-false: #f59e0b;
+    --n8n-wire-error: #ef4444;
+    --n8n-success: #22c55e;
+    --n8n-warning: #f59e0b;
+    --n8n-danger: #ef4444;
+    --n8n-stub: #5b6172;
+}
+
+/* Light (Daylight) Theme Adaptation */
+[data-theme="light"] .workflow-studio-root,
+[data-theme="light"] .wf-catalog-wrap {
+    --n8n-canvas-bg: #f3f4f7;
+    --n8n-canvas-dot: rgba(24, 29, 39, 0.18);
+    --n8n-chrome-bg: #ffffff;
+    --n8n-panel-bg: #ffffff;
+    --n8n-panel-inset: #f6f7fa;
+    --n8n-node-bg: #ffffff;
+    --n8n-node-hover-bg: #fafbfd;
+    --n8n-node-border: rgba(15, 23, 42, 0.16);
+    --n8n-node-border-hover: rgba(15, 23, 42, 0.34);
+    --n8n-node-shadow: 0 6px 20px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.06);
+    --n8n-ink: #111827;
+    --n8n-ink-muted: #4b5563;
+    --n8n-ink-faint: #6b7280;
+    --n8n-border: rgba(15, 23, 42, 0.1);
+    --n8n-border-strong: rgba(15, 23, 42, 0.2);
+    --n8n-wire: #7d8597;
+    --n8n-stub: #9aa2b4;
+}
+
 .workflow-studio-root {
     display: flex;
     flex-direction: column;
+    width: 100%;
     height: calc(100vh - 56px);
+    min-height: 540px;
     overflow: hidden;
-    background: var(--bg-canvas, #0B0C0E);
-    color: var(--ink-primary, #F3F2EE);
+    background: var(--n8n-canvas-bg);
+    color: var(--n8n-ink);
     position: relative;
     user-select: none;
     -webkit-user-select: none;
-    font-family: inherit;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
 }
 
-/* 2. App Catalog View */
+/* 2. Catalog / Workflows Dashboard View */
 .wf-catalog-wrap {
     height: 100%;
     overflow-y: auto;
-    padding: 1.5rem 2rem 3rem;
-    background: var(--bg-canvas, #0B0C0E);
+    padding: 0.25rem 0 2.5rem;
+    color: var(--n8n-ink);
     user-select: text;
     -webkit-user-select: text;
 }
 
+.wf-catalog-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.wf-brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: 6px;
+    background: var(--n8n-brand-soft);
+    border: 1px solid rgba(255, 109, 90, 0.3);
+    color: var(--n8n-brand);
+    font-family: var(--font-mono, monospace);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.wf-btn-n8n {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--n8n-brand);
+    color: #ffffff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    box-shadow: 0 2px 10px rgba(255, 109, 90, 0.28);
+}
+
+.wf-btn-n8n:hover {
+    background: var(--n8n-brand-hover);
+    color: #ffffff;
+    box-shadow: 0 4px 16px rgba(255, 109, 90, 0.38);
+}
+
+.wf-btn-n8n:active {
+    transform: translateY(1px);
+}
+
+.wf-btn-n8n:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.wf-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.42rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--n8n-border-strong);
+    background: transparent;
+    color: var(--n8n-ink);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.wf-btn-ghost:hover {
+    background: var(--bg-elevated, rgba(255, 255, 255, 0.06));
+    border-color: var(--n8n-node-border-hover);
+}
+
 .wf-kpi-card {
-    background: var(--bg-surface, #121418);
-    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+    background: var(--n8n-chrome-bg);
+    border: 1px solid var(--n8n-border);
     border-radius: 12px;
-    padding: 1.1rem 1.25rem;
-    position: relative;
-    overflow: hidden;
-    transition: transform var(--co-dur-normal, 240ms) var(--co-spring, cubic-bezier(0.16, 1, 0.3, 1)),
-                border-color var(--co-dur-fast, 140ms);
+    padding: 1rem 1.15rem;
+    transition: border-color 0.16s ease, transform 0.18s ease;
 }
 
 .wf-kpi-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
+    border-color: var(--n8n-border-strong);
+    transform: translateY(-1px);
+}
+
+.wf-kpi-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--n8n-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.wf-kpi-sub {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.72rem;
+    color: var(--n8n-ink-muted);
+    margin-top: 0.25rem;
 }
 
 .wf-app-card {
-    background: var(--bg-surface, #121418);
-    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-    border-radius: 14px;
-    padding: 1.25rem;
+    background: var(--n8n-chrome-bg);
+    border: 1px solid var(--n8n-border);
+    border-radius: 12px;
+    padding: 1.15rem;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     height: 100%;
     position: relative;
-    transition: all var(--co-dur-normal, 240ms) var(--co-spring, cubic-bezier(0.16, 1, 0.3, 1));
+    transition: border-color 0.16s ease, transform 0.18s ease, box-shadow 0.2s ease;
+    cursor: pointer;
 }
 
 .wf-app-card:hover {
-    transform: translateY(-3px);
-    border-color: rgba(99, 102, 241, 0.5);
-    box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(99, 102, 241, 0.3);
+    transform: translateY(-2px);
+    border-color: rgba(255, 109, 90, 0.45);
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.42);
 }
 
 .wf-app-icon-badge {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.25rem;
     flex-shrink: 0;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
 }
 
-/* 3. Real N8N Canvas Workspace */
+.wf-mini-flow-preview {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0.5rem 0.65rem;
+    margin-bottom: 0.85rem;
+    border-radius: 8px;
+    background: var(--n8n-panel-inset);
+    border: 1px solid var(--n8n-border);
+    overflow: hidden;
+}
+
+.wf-mini-node-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.wf-mini-node-dot.is-trigger {
+    border-radius: 10px 6px 6px 10px;
+}
+
+.wf-mini-wire-seg {
+    width: 14px;
+    height: 2px;
+    background: var(--n8n-wire);
+    opacity: 0.65;
+    flex-shrink: 0;
+}
+
+.wf-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    margin-bottom: 1.25rem;
+}
+
+.wf-filter-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 9px;
+    background: var(--n8n-chrome-bg);
+    border: 1px solid var(--n8n-border);
+}
+
+.wf-filter-pill {
+    border: none;
+    background: transparent;
+    color: var(--n8n-ink-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.34rem 0.75rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.wf-filter-pill:hover {
+    color: var(--n8n-ink);
+}
+
+.wf-filter-pill.is-active {
+    background: var(--n8n-brand);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.wf-search-box {
+    position: relative;
+    width: 270px;
+    max-width: 100%;
+}
+
+.wf-search-box input {
+    width: 100%;
+    padding: 0.44rem 0.75rem 0.44rem 2.1rem;
+    border-radius: 8px;
+    border: 1px solid var(--n8n-border-strong);
+    background: var(--n8n-chrome-bg);
+    color: var(--n8n-ink);
+    font-size: 0.82rem;
+    outline: none;
+}
+
+.wf-search-box input:focus {
+    border-color: var(--n8n-brand);
+}
+
+.wf-search-box .wf-search-ico {
+    position: absolute;
+    left: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--n8n-ink-faint);
+    pointer-events: none;
+    display: flex;
+}
+
+/* 3. Authentic Docked n8n Top Editor Header */
+.wf-editor-header {
+    height: 52px;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0.9rem;
+    background: var(--n8n-chrome-bg);
+    border-bottom: 1px solid var(--n8n-border);
+    z-index: 25;
+}
+
+.wf-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.wf-header-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wf-header-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.wf-title-input {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--n8n-ink);
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 0.25rem 0.45rem;
+    min-width: 120px;
+    max-width: 280px;
+    width: auto;
+    outline: none;
+    text-overflow: ellipsis;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.wf-title-input:hover {
+    border-color: var(--n8n-border-strong);
+    background: var(--n8n-panel-inset);
+}
+
+.wf-title-input:focus {
+    border-color: var(--n8n-brand);
+    background: var(--n8n-panel-inset);
+}
+
+/* n8n Center Segmented Tabs (Editor / Executions) */
+.wf-mode-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.2rem;
+    border-radius: 8px;
+    background: var(--n8n-panel-inset);
+    border: 1px solid var(--n8n-border);
+}
+
+.wf-mode-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.28rem 0.8rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--n8n-ink-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.wf-mode-tab:hover {
+    color: var(--n8n-ink);
+}
+
+.wf-mode-tab.is-active {
+    background: var(--n8n-node-bg);
+    color: var(--n8n-ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* n8n Active/Inactive Toggle Switch */
+.wf-active-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.22rem 0.55rem 0.22rem 0.65rem;
+    border-radius: 999px;
+    background: var(--n8n-panel-inset);
+    border: 1px solid var(--n8n-border);
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--n8n-ink-muted);
+    transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.wf-active-toggle.is-active {
+    color: var(--n8n-success);
+    border-color: rgba(34, 197, 94, 0.35);
+}
+
+.wf-switch-track {
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: #474d5c;
+    position: relative;
+    transition: background 0.18s ease;
+    flex-shrink: 0;
+}
+
+.wf-active-toggle.is-active .wf-switch-track {
+    background: var(--n8n-success);
+}
+
+.wf-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wf-active-toggle.is-active .wf-switch-thumb {
+    transform: translateX(13px);
+}
+
+.wf-webhook-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.55rem;
+    border-radius: 7px;
+    background: var(--n8n-panel-inset);
+    border: 1px solid var(--n8n-border);
+    font-family: var(--font-mono, monospace);
+    font-size: 0.69rem;
+    color: var(--n8n-ink-muted);
+    max-width: 240px;
+}
+
+.wf-webhook-chip code {
+    color: #38bdf8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wf-save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.36rem 0.85rem;
+    border-radius: 7px;
+    border: 1px solid var(--n8n-border-strong);
+    background: transparent;
+    color: var(--n8n-ink);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.wf-save-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.wf-save-btn.is-dirty {
+    background: var(--n8n-brand);
+    border-color: var(--n8n-brand);
+    color: #ffffff;
+    box-shadow: 0 2px 10px rgba(255, 109, 90, 0.3);
+}
+
+.wf-save-btn.is-dirty:hover {
+    background: var(--n8n-brand-hover);
+}
+
+.wf-save-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ffffff;
+}
+
+/* 4. Main Workspace Body (Canvas + Docked Creator + Bottom Execution Dock) */
+.wf-editor-body {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.wf-stage-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+}
+
+/* Reactive n8n Dotted Canvas */
 .wf-canvas-container {
     flex: 1;
     position: relative;
     overflow: hidden;
     cursor: grab;
-    background-color: var(--bg-canvas, #0B0C0E);
-    background-image: radial-gradient(circle, var(--border-subtle, rgba(255, 255, 255, 0.12)) 1.25px, transparent 1.25px);
-    background-size: 22px 22px;
+    background-color: var(--n8n-canvas-bg);
+    background-image: radial-gradient(circle, var(--n8n-canvas-dot) 1.15px, transparent 1.15px);
+    background-size: var(--wf-grid-size, 20px) var(--wf-grid-size, 20px);
+    background-position: var(--wf-grid-x, 0px) var(--wf-grid-y, 0px);
+    touch-action: none;
 }
 
 .wf-canvas-container.panning {
     cursor: grabbing;
+}
+
+.wf-canvas-container.wiring {
+    cursor: crosshair;
 }
 
 .wf-canvas-world {
@@ -102,463 +592,1250 @@
     will-change: transform;
 }
 
-/* SVG Connection Wire Layer */
+/* 5. Real SVG Connectors Layer & Edge Hover Controls */
 .wf-svg-layer {
     position: absolute;
     top: 0;
     left: 0;
+    width: 1px;
+    height: 1px;
     overflow: visible;
     pointer-events: none;
-    z-index: 1;
+    z-index: 2;
+}
+
+.wf-wire-group {
+    pointer-events: auto;
+}
+
+.wf-wire-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 20px;
+    pointer-events: stroke;
+    cursor: pointer;
 }
 
 .wf-wire-path {
     fill: none;
-    stroke: var(--ink-tertiary, #64748b);
-    stroke-width: 2.75px;
-    pointer-events: stroke;
-    cursor: pointer;
-    transition: stroke 0.15s ease, stroke-width 0.15s ease;
+    stroke: var(--n8n-wire);
+    stroke-width: 2.35px;
+    stroke-linecap: round;
+    pointer-events: none;
+    transition: stroke 0.14s ease, stroke-width 0.14s ease;
 }
 
-.wf-wire-path:hover {
-    stroke: #38bdf8;
-    stroke-width: 4.5px;
-}
-
-.wf-wire-path.wire-active {
-    stroke: #10b981;
-    stroke-dasharray: 6 4;
-    animation: wfWireFlow 0.8s linear infinite;
+.wf-wire-group:hover .wf-wire-path,
+.wf-wire-group.is-hovered .wf-wire-path,
+.wf-wire-group.is-selected .wf-wire-path {
+    stroke: var(--n8n-wire-hover);
+    stroke-width: 3px;
 }
 
 .wf-wire-path.wire-branch-true {
-    stroke: #10b981;
+    stroke: #3f9c67;
 }
 
 .wf-wire-path.wire-branch-false {
-    stroke: #f59e0b;
+    stroke: #b98331;
+}
+
+.wf-wire-path.wire-executed {
+    stroke: var(--n8n-wire-success);
+    stroke-width: 2.6px;
+}
+
+.wf-wire-path.wire-active {
+    stroke: var(--n8n-brand);
+    stroke-width: 2.8px;
+    stroke-dasharray: 8 5;
+    animation: wfWireFlow 0.55s linear infinite;
 }
 
 .wf-wire-path.wire-dragging {
-    stroke: #ff6d5a;
-    stroke-width: 3px;
-    stroke-dasharray: 5 4;
-    animation: wfWireFlow 0.5s linear infinite;
-}
-
-@keyframes wfWireFlow {
-    from { stroke-dashoffset: 20; }
-    to { stroke-dashoffset: 0; }
-}
-
-/* 4. Canvas Floating Chrome (Authentic N8N Topbar) */
-.wf-canvas-topbar {
-    position: absolute;
-    top: 0.85rem;
-    left: 1rem;
-    right: 1rem;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    stroke: var(--n8n-brand);
+    stroke-width: 2.6px;
+    stroke-dasharray: 6 4;
+    animation: wfWireFlow 0.45s linear infinite;
     pointer-events: none;
 }
 
-.wf-canvas-topbar > * {
+.wf-wire-path.wire-dragging.is-snapped {
+    stroke: var(--n8n-success);
+    stroke-dasharray: none;
+    stroke-width: 3px;
+}
+
+@keyframes wfWireFlow {
+    from { stroke-dashoffset: 26; }
+    to { stroke-dashoffset: 0; }
+}
+
+/* World-space overlay for edge item badges & midpoint +/trash buttons */
+.wf-edges-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    z-index: 6;
+}
+
+.wf-edge-midpoint {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.wf-edge-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--n8n-chrome-bg);
+    border: 1px solid var(--n8n-border-strong);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transform: scale(0.86);
+    pointer-events: none;
+    transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.wf-edge-midpoint.is-visible .wf-edge-actions,
+.wf-edge-midpoint:hover .wf-edge-actions {
+    opacity: 1;
+    transform: scale(1);
     pointer-events: auto;
 }
 
-.wf-glass-pill {
-    background: color-mix(in srgb, var(--bg-surface, #121418) 88%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-    border-radius: 9999px;
-    padding: 0.35rem 0.85rem;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-}
-
-.wf-canvas-nav-controls {
-    position: absolute;
-    bottom: 1.25rem;
-    left: 1.25rem;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    background: color-mix(in srgb, var(--bg-surface, #121418) 90%, transparent);
-    backdrop-filter: blur(16px);
-    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-    border-radius: 10px;
-    padding: 0.35rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-
-.wf-canvas-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
+.wf-edge-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
     border: none;
-    background: transparent;
-    color: var(--ink-secondary, #9296A0);
-    display: flex;
+    background: var(--n8n-panel-inset);
+    color: var(--n8n-ink);
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 0.85rem;
-    transition: all 0.15s ease;
+    transition: background 0.12s ease, color 0.12s ease;
 }
 
-.wf-canvas-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: var(--ink-primary, #F3F2EE);
+.wf-edge-btn.is-insert:hover {
+    background: var(--n8n-brand);
+    color: #ffffff;
 }
 
-/* 5. Real N8N Node Cards */
-.wf-node-card {
+.wf-edge-btn.is-delete:hover {
+    background: var(--n8n-danger);
+    color: #ffffff;
+}
+
+.wf-edge-item-pill {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(22, 101, 52, 0.92);
+    border: 1px solid rgba(34, 197, 94, 0.65);
+    color: #dcfce7;
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+
+/* 6. Authentic n8n Nodes (Uniform 96x96 Tile + Label Below) */
+#wf-nodes-layer {
     position: absolute;
-    width: 270px;
-    background: var(--bg-surface, #121418);
-    border: 1.5px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-    border-radius: 12px;
-    box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
-    z-index: 2;
-    cursor: default;
-    transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-    user-select: none;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    z-index: 4;
 }
 
-.wf-node-card:hover {
-    border-color: var(--border-strong, rgba(255, 255, 255, 0.25));
-    box-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.75), 0 0 0 1.5px rgba(255, 255, 255, 0.12);
+.wf-node {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    z-index: 4;
 }
 
-.wf-node-card.selected {
-    border-color: #ff6d5a;
-    box-shadow: 0 0 0 2px #ff6d5a, 0 18px 44px -4px rgba(255, 109, 90, 0.35);
+.wf-node:hover {
+    z-index: 12;
 }
 
-.wf-node-card.node-running {
-    border-color: #f59e0b;
-    box-shadow: 0 0 0 2.5px #f59e0b, 0 0 28px rgba(245, 158, 11, 0.45);
-    animation: wfNodePulse 1s infinite alternate;
+.wf-node.selected {
+    z-index: 14;
 }
 
-.wf-node-card.node-success {
-    border-color: #10b981;
-    box-shadow: 0 0 0 1.5px #10b981;
+.wf-node.is-dragging {
+    z-index: 20;
 }
 
-.wf-node-card.node-error {
-    border-color: #ef4444;
-    box-shadow: 0 0 0 2px #ef4444, 0 0 24px rgba(239, 68, 68, 0.4);
-}
-
-@keyframes wfNodePulse {
-    from { transform: scale(1); }
-    to { transform: scale(1.02); }
-}
-
-.wf-node-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem 0.9rem;
-    border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
-    cursor: move;
-    border-top-left-radius: 11px;
-    border-top-right-radius: 11px;
-    background: color-mix(in srgb, var(--bg-surface) 96%, var(--bg-canvas));
-}
-
-.wf-node-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+/* Iconic Trigger Lightning Bolt outside left curve */
+.wf-trigger-bolt {
+    position: absolute;
+    left: -24px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--n8n-brand);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.95rem;
-    color: #fff;
-    flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+    filter: drop-shadow(0 0 6px rgba(255, 109, 90, 0.45));
 }
 
-.wf-node-title {
-    font-size: 0.85rem;
+/* The 96x96 Square / D-Shape Node Tile */
+.wf-node-tile {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    border-radius: 14px;
+    background: var(--n8n-node-bg);
+    border: 1.75px solid var(--n8n-node-border);
+    box-shadow: var(--n8n-node-shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.16s ease;
+}
+
+.wf-node.is-trigger .wf-node-tile {
+    border-radius: 36px 14px 14px 36px;
+}
+
+.wf-node-tile:hover {
+    background: var(--n8n-node-hover-bg);
+    border-color: var(--n8n-node-border-hover);
+}
+
+.wf-node.is-dragging .wf-node-tile {
+    cursor: grabbing;
+}
+
+.wf-node.selected .wf-node-tile {
+    border-color: var(--n8n-brand);
+    box-shadow: 0 0 0 2px var(--n8n-brand), 0 0 0 6px var(--n8n-brand-ring), var(--n8n-node-shadow);
+}
+
+.wf-node.node-running .wf-node-tile {
+    border-color: var(--n8n-brand);
+    box-shadow: 0 0 0 2px var(--n8n-brand), 0 0 24px rgba(255, 109, 90, 0.45);
+    animation: wfTilePulse 0.9s ease-in-out infinite alternate;
+}
+
+.wf-node.node-success .wf-node-tile {
+    border-color: var(--n8n-success);
+    box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.35), var(--n8n-node-shadow);
+}
+
+.wf-node.node-error .wf-node-tile {
+    border-color: var(--n8n-danger);
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.45), 0 0 18px rgba(239, 68, 68, 0.25);
+}
+
+.wf-node.is-disabled .wf-node-tile {
+    opacity: 0.52;
+    background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 7px,
+        rgba(255, 255, 255, 0.035) 7px,
+        rgba(255, 255, 255, 0.035) 14px
+    );
+}
+
+@keyframes wfTilePulse {
+    from { box-shadow: 0 0 0 2px var(--n8n-brand), 0 0 12px rgba(255, 109, 90, 0.3); }
+    to { box-shadow: 0 0 0 3px var(--n8n-brand), 0 0 28px rgba(255, 109, 90, 0.58); }
+}
+
+/* Centered Crisp Node Icon */
+.wf-node-icon-wrap {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    pointer-events: none;
+}
+
+/* Corner Execution Check / Error Badge inside Tile */
+.wf-tile-status-badge {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+}
+
+.wf-tile-status-badge.is-success {
+    background: var(--n8n-success);
+}
+
+.wf-tile-status-badge.is-error {
+    background: var(--n8n-danger);
+}
+
+.wf-tile-status-badge.is-skipped {
+    background: #64748b;
+}
+
+.wf-node-disabled-tag {
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 5px;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid var(--n8n-border-strong);
+    color: var(--n8n-ink-muted);
+    font-family: var(--font-mono, monospace);
+    font-size: 9px;
     font-weight: 600;
-    color: var(--ink-primary, #F3F2EE);
+    letter-spacing: 0.04em;
+    pointer-events: none;
+}
+
+/* Floating Node Hover Action Toolbar (Right above Tile, Authentic n8n!) */
+.wf-node-actions {
+    position: absolute;
+    top: -34px;
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--n8n-chrome-bg);
+    border: 1px solid var(--n8n-border-strong);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.13s ease, transform 0.13s ease;
+    z-index: 15;
+    white-space: nowrap;
+}
+
+.wf-node:hover .wf-node-actions,
+.wf-node.selected .wf-node-actions {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+}
+
+.wf-node.is-dragging .wf-node-actions {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.wf-node-act-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--n8n-ink-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.wf-node-act-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--n8n-ink);
+}
+
+.wf-node-act-btn.is-play:hover {
+    color: var(--n8n-brand);
+}
+
+.wf-node-act-btn.is-danger:hover {
+    color: var(--n8n-danger);
+    background: rgba(239, 68, 68, 0.12);
+}
+
+/* Node Caption Centered Below the 96x96 Tile */
+.wf-node-caption {
+    position: absolute;
+    top: 105px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 176px;
+    text-align: center;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.wf-node-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--n8n-ink);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+}
+
+.wf-node-sub {
+    margin-top: 2px;
+    font-size: 10.5px;
+    color: var(--n8n-ink-muted);
+    line-height: 1.3;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-left: 0.65rem;
-    flex: 1;
-}
-
-.wf-node-body {
-    padding: 0.7rem 0.9rem;
-    font-size: 0.74rem;
-    color: var(--ink-secondary, #9296A0);
-    line-height: 1.45;
-    word-break: break-word;
-    background: var(--bg-surface, #121418);
-    border-bottom-left-radius: 11px;
-    border-bottom-right-radius: 11px;
-}
-
-/* Iconic N8N Execution Badge */
-.wf-node-exec-badge {
-    position: absolute;
-    top: -12px;
-    right: 12px;
-    border-radius: 9999px;
-    padding: 0.2rem 0.65rem;
-    font-size: 0.68rem;
     font-family: var(--font-mono, monospace);
-    font-weight: 600;
-    display: flex;
+}
+
+.wf-node-timing {
+    display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
-    z-index: 5;
-    animation: wfBadgePop 0.25s var(--co-spring, cubic-bezier(0.16, 1, 0.3, 1));
+    gap: 3px;
+    margin-top: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-family: var(--font-mono, monospace);
+    font-size: 9.5px;
+    font-weight: 600;
 }
 
-@keyframes wfBadgePop {
-    0% { transform: scale(0.6); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
+.wf-node-timing.is-success {
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.3);
 }
 
-.wf-node-exec-badge.is-success {
-    background: #064e3b;
-    border: 1px solid #10b981;
-    color: #34d399;
-}
-
-.wf-node-exec-badge.is-error {
-    background: #7f1d1d;
-    border: 1px solid #ef4444;
+.wf-node-timing.is-error {
+    background: rgba(239, 68, 68, 0.14);
     color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
-.wf-node-exec-badge.is-running {
-    background: #78350f;
-    border: 1px solid #f59e0b;
-    color: #fcd34d;
-}
-
-/* 6. Ports (Inputs & Outputs) */
+/* 7. Real n8n Ports (Vertical Capsule Input + Circular Socket Output + Trailing '+' Stub) */
 .wf-port {
     position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--bg-surface, #121418);
-    border: 2px solid var(--border-strong, #94a3b8);
+    z-index: 8;
     cursor: crosshair;
-    z-index: 4;
-    transition: all 0.15s ease;
+    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.wf-port:hover {
-    background: #ff6d5a;
-    border-color: #fff;
-    transform: scale(1.4);
-    box-shadow: 0 0 12px rgba(255, 109, 90, 0.8);
-}
-
+/* Authentic n8n vertical pill input handle on left edge */
 .wf-port.input-port {
-    left: -7px;
-    top: 50%;
+    left: -5px;
+    top: 48px;
+    width: 9px;
+    height: 22px;
+    border-radius: 4px;
+    background: var(--n8n-wire);
+    border: 2px solid var(--n8n-node-bg);
     transform: translateY(-50%);
 }
 
 .wf-port.input-port:hover {
-    transform: translateY(-50%) scale(1.4);
+    background: var(--n8n-brand);
+    transform: translateY(-50%) scale(1.22);
+    box-shadow: 0 0 10px rgba(255, 109, 90, 0.6);
 }
 
+.wf-port.input-port.is-drop-candidate {
+    background: #94a3b8;
+    box-shadow: 0 0 0 4px rgba(255, 109, 90, 0.22);
+}
+
+.wf-port.input-port.is-snap-target {
+    background: var(--n8n-success) !important;
+    transform: translateY(-50%) scale(1.38);
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.3), 0 0 14px rgba(34, 197, 94, 0.65);
+}
+
+/* Authentic n8n circular output port socket on right edge */
 .wf-port.output-port {
     right: -7px;
-    top: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--n8n-node-bg);
+    border: 2.5px solid var(--n8n-wire);
     transform: translateY(-50%);
 }
 
-.wf-port.output-port:hover {
-    transform: translateY(-50%) scale(1.4);
-}
-
-.wf-port.port-true {
-    top: 36%;
-    border-color: #10b981;
-}
-
-.wf-port.port-false {
-    top: 66%;
-    border-color: #f59e0b;
-}
-
-.wf-port-label {
+.wf-port.output-port::after {
+    content: '';
     position: absolute;
-    right: 15px;
-    font-size: 0.65rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-}
-
-.wf-label-true {
-    top: calc(36% - 8px);
-    color: #10b981;
-}
-
-.wf-label-false {
-    top: calc(66% - 8px);
-    color: #f59e0b;
-}
-
-/* N8N Quick Connector '+' button on hover */
-.wf-quick-add-btn {
-    position: absolute;
-    right: -28px;
-    top: 50%;
-    transform: translateY(-50%) scale(0);
-    width: 20px;
-    height: 20px;
+    inset: 2px;
     border-radius: 50%;
-    background: #ff6d5a;
-    color: #fff;
-    border: none;
+    background: var(--n8n-wire);
+    transition: background 0.12s ease;
+}
+
+.wf-port.output-port:hover {
+    border-color: var(--n8n-brand);
+    transform: translateY(-50%) scale(1.28);
+    box-shadow: 0 0 10px rgba(255, 109, 90, 0.6);
+}
+
+.wf-port.output-port:hover::after {
+    background: var(--n8n-brand);
+}
+
+.wf-port.output-port.port-true {
+    border-color: var(--n8n-wire-true);
+}
+.wf-port.output-port.port-true::after {
+    background: var(--n8n-wire-true);
+}
+
+.wf-port.output-port.port-false {
+    border-color: var(--n8n-wire-false);
+}
+.wf-port.output-port.port-false::after {
+    background: var(--n8n-wire-false);
+}
+
+/* External Crisp Branch Labels next to IF ports (True / False) */
+.wf-out-port-tag {
+    position: absolute;
+    left: 108px;
+    transform: translateY(-50%);
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--n8n-canvas-bg);
+    pointer-events: none;
+    z-index: 7;
+}
+
+.wf-out-port-tag.is-true {
+    color: var(--n8n-wire-true);
+}
+
+.wf-out-port-tag.is-false {
+    color: var(--n8n-wire-false);
+}
+
+/* Iconic n8n Trailing '+' Connector Stub on Unconnected Outputs */
+.wf-port-stub {
+    position: absolute;
+    left: 102px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+    z-index: 6;
+}
+
+.wf-port-stub-line {
+    width: 34px;
+    height: 2px;
+    background: var(--n8n-stub);
+    transition: background 0.14s ease;
+}
+
+.wf-port-stub.is-branch .wf-port-stub-line {
+    width: 50px;
+}
+
+.wf-port-stub-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1.5px solid var(--n8n-stub);
+    background: var(--n8n-node-bg);
+    color: var(--n8n-ink-muted);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.75rem;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(255, 109, 90, 0.5);
-    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
-    z-index: 5;
+    padding: 0;
+    transition: all 0.14s ease;
 }
 
-.wf-node-card:hover .wf-quick-add-btn {
-    transform: translateY(-50%) scale(1);
+.wf-port-stub:hover .wf-port-stub-line {
+    background: var(--n8n-brand);
 }
 
-/* 7. Component Palette Drawer */
+.wf-port-stub:hover .wf-port-stub-btn {
+    border-color: var(--n8n-brand);
+    background: var(--n8n-brand);
+    color: #ffffff;
+    transform: scale(1.1);
+    box-shadow: 0 2px 10px rgba(255, 109, 90, 0.45);
+}
+
+/* Empty Canvas "Add first step..." n8n Placeholder */
+.wf-empty-first-step {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    z-index: 10;
+}
+
+.wf-empty-step-box {
+    width: 100px;
+    height: 100px;
+    border-radius: 16px;
+    border: 2px dashed var(--n8n-border-strong);
+    background: color-mix(in srgb, var(--n8n-node-bg) 65%, transparent);
+    color: var(--n8n-ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.wf-empty-step-box:hover {
+    border-color: var(--n8n-brand);
+    color: var(--n8n-brand);
+    background: var(--n8n-brand-soft);
+    transform: scale(1.04);
+}
+
+/* 8. Floating Canvas Chrome (Top-Right '+', Bottom-Center Execute, Bottom-Left Zoom/Tidy, Minimap) */
+.wf-fab-add {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 18;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1.5px solid var(--n8n-border-strong);
+    background: var(--n8n-chrome-bg);
+    color: var(--n8n-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    transition: all 0.15s ease;
+}
+
+.wf-fab-add:hover,
+.wf-fab-add.is-open {
+    border-color: var(--n8n-brand);
+    background: var(--n8n-brand);
+    color: #ffffff;
+}
+
+/* Bottom-Center Iconic Coral 'Test workflow' Button */
+.wf-execute-bar {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 18;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.wf-execute-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.62rem 1.25rem;
+    border-radius: 10px;
+    border: none;
+    background: var(--n8n-brand);
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 26px rgba(255, 109, 90, 0.38), 0 2px 6px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+
+.wf-execute-cta:hover {
+    background: var(--n8n-brand-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 30px rgba(255, 109, 90, 0.48), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.wf-execute-cta:active {
+    transform: translateY(0);
+}
+
+.wf-execute-cta:disabled {
+    opacity: 0.72;
+    cursor: wait;
+}
+
+.wf-kbd-chip {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.92);
+}
+
+/* Bottom-Left Canvas Controls (Zoom + Fit + Tidy Up + Undo/Redo) */
+.wf-canvas-nav-controls {
+    position: absolute;
+    bottom: 18px;
+    left: 16px;
+    z-index: 18;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--n8n-chrome-bg);
+    border: 1px solid var(--n8n-border-strong);
+    border-radius: 10px;
+    padding: 4px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.wf-nav-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--n8n-border-strong);
+    margin: 0 3px;
+}
+
+.wf-canvas-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--n8n-ink-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: background 0.13s ease, color 0.13s ease;
+}
+
+.wf-canvas-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--n8n-ink);
+}
+
+.wf-canvas-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.wf-canvas-btn.is-active {
+    background: var(--n8n-brand-soft);
+    color: var(--n8n-brand);
+}
+
+.wf-zoom-readout {
+    min-width: 44px;
+    width: auto;
+    padding: 0 5px;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+/* Bottom-Right Interactive Minimap */
+.wf-minimap {
+    position: absolute;
+    bottom: 18px;
+    right: 16px;
+    width: 176px;
+    height: 112px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--n8n-chrome-bg) 92%, transparent);
+    border: 1px solid var(--n8n-border-strong);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    z-index: 16;
+    cursor: pointer;
+}
+
+.wf-minimap.is-hidden {
+    display: none;
+}
+
+.wf-minimap svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Marquee Multi-Select Box */
+.wf-marquee-box {
+    position: absolute;
+    border: 1.5px solid var(--n8n-brand);
+    background: rgba(255, 109, 90, 0.1);
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 19;
+}
+
+/* 9. Docked Right-Side n8n Node Creator Panel */
+.wf-creator-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 360px;
+    max-width: 92vw;
+    background: var(--n8n-panel-bg);
+    border-left: 1px solid var(--n8n-border-strong);
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    z-index: 30;
+    transform: translateX(100%);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.wf-creator-drawer.is-open {
+    transform: translateX(0);
+    pointer-events: auto;
+}
+
+.wf-creator-header {
+    padding: 1rem 1.05rem 0.75rem;
+    border-bottom: 1px solid var(--n8n-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.wf-creator-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.wf-creator-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.wf-creator-cat-btn {
+    border: 1px solid var(--n8n-border);
+    background: transparent;
+    color: var(--n8n-ink-muted);
+    font-size: 0.69rem;
+    font-weight: 600;
+    padding: 0.2rem 0.52rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.wf-creator-cat-btn:hover {
+    color: var(--n8n-ink);
+    border-color: var(--n8n-border-strong);
+}
+
+.wf-creator-cat-btn.is-active {
+    background: var(--n8n-brand);
+    border-color: var(--n8n-brand);
+    color: #ffffff;
+}
+
+.wf-creator-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.65rem 0.85rem 1.5rem;
+}
+
 .wf-palette-category {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--ink-secondary, #9296A0);
-    margin-top: 1.25rem;
-    margin-bottom: 0.5rem;
+    color: var(--n8n-ink-faint);
+    margin: 0.85rem 0 0.45rem 0.25rem;
+}
+
+.wf-palette-category:first-child {
+    margin-top: 0.2rem;
 }
 
 .wf-palette-item {
     display: flex;
     align-items: center;
-    gap: 0.85rem;
-    padding: 0.75rem 0.95rem;
-    background: var(--bg-surface, #121418);
-    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+    gap: 0.75rem;
+    padding: 0.62rem 0.72rem;
+    background: var(--n8n-chrome-bg);
+    border: 1px solid var(--n8n-border);
     border-radius: 10px;
     cursor: pointer;
-    transition: all 0.15s ease;
-    margin-bottom: 0.45rem;
+    margin-bottom: 0.4rem;
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.13s ease;
 }
 
 .wf-palette-item:hover {
-    background: color-mix(in srgb, var(--bg-elevated) 90%, #ff6d5a 10%);
-    border-color: rgba(255, 109, 90, 0.4);
-    transform: translateX(4px);
+    border-color: rgba(255, 109, 90, 0.55);
+    background: var(--n8n-node-bg);
+    transform: translateX(-2px);
 }
 
-/* 8. Code & JSON Inspection Trees */
-.wf-json-viewer {
-    background: var(--bg-canvas, #090c13);
-    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+.wf-palette-ico {
+    width: 34px;
+    height: 34px;
     border-radius: 8px;
-    padding: 0.95rem;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.76rem;
-    color: #67e8f9;
-    overflow-x: auto;
-    max-height: 290px;
-    line-height: 1.5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.wf-palette-ico.is-trigger {
+    border-radius: 12px 8px 8px 12px;
+}
+
+/* 10. Authentic 3-Column n8n Node Detail View (NDV Modal) */
+.wf-ndv-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 10, 14, 0.72);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    animation: wfFadeIn 0.15s ease;
+}
+
+@keyframes wfFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.wf-ndv-shell {
+    width: min(1240px, 100%);
+    height: min(760px, 100%);
+    background: var(--n8n-panel-bg);
+    border: 1px solid var(--n8n-border-strong);
+    border-radius: 14px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     user-select: text;
     -webkit-user-select: text;
+}
+
+.wf-ndv-topbar {
+    height: 52px;
+    flex-shrink: 0;
+    padding: 0 1rem;
+    background: var(--n8n-chrome-bg);
+    border-bottom: 1px solid var(--n8n-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.wf-ndv-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1.35fr 1fr;
+    min-height: 0;
+    overflow: hidden;
+}
+
+@media (max-width: 1024px) {
+    .wf-ndv-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+    }
+}
+
+.wf-ndv-col {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--n8n-border);
+    background: var(--n8n-panel-bg);
+}
+
+.wf-ndv-col:last-child {
+    border-right: none;
+}
+
+.wf-ndv-col.is-params {
+    background: var(--n8n-chrome-bg);
+}
+
+.wf-ndv-col-head {
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--n8n-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--n8n-ink-muted);
+    flex-shrink: 0;
+}
+
+.wf-ndv-col-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.95rem 1rem 1.25rem;
+}
+
+.wf-field-group {
+    margin-bottom: 0.95rem;
+}
+
+.wf-field-label {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--n8n-ink-muted);
+    margin-bottom: 0.35rem;
+}
+
+.wf-input,
+.wf-select,
+.wf-textarea {
+    width: 100%;
+    padding: 0.48rem 0.68rem;
+    border-radius: 7px;
+    border: 1px solid var(--n8n-border-strong);
+    background: var(--n8n-panel-inset);
+    color: var(--n8n-ink);
+    font-size: 0.8125rem;
+    outline: none;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.wf-input:focus,
+.wf-select:focus,
+.wf-textarea:focus {
+    border-color: var(--n8n-brand);
+    box-shadow: 0 0 0 2px var(--n8n-brand-ring);
+}
+
+.wf-mono {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.77rem;
+}
+
+/* JSON Viewer & Clickable Variable Chips */
+.wf-json-viewer {
+    background: var(--n8n-panel-inset);
+    border: 1px solid var(--n8n-border);
+    border-radius: 8px;
+    padding: 0.8rem 0.9rem;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.74rem;
+    color: #7dd3fc;
+    overflow: auto;
+    max-height: 360px;
+    line-height: 1.52;
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+}
+
+[data-theme="light"] .wf-json-viewer {
+    color: #0369a1;
 }
 
 .wf-var-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.22rem 0.55rem;
-    background: rgba(255, 109, 90, 0.14);
+    padding: 0.2rem 0.5rem;
+    background: var(--n8n-brand-soft);
     border: 1px solid rgba(255, 109, 90, 0.35);
-    border-radius: 6px;
-    color: #fca5a5;
+    border-radius: 5px;
+    color: var(--n8n-brand);
     font-family: var(--font-mono, monospace);
-    font-size: 0.7rem;
+    font-size: 0.69rem;
+    font-weight: 500;
     cursor: pointer;
     transition: all 0.12s ease;
 }
 
 .wf-var-chip:hover {
-    background: #ff6d5a;
-    color: #fff;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(255, 109, 90, 0.4);
+    background: var(--n8n-brand);
+    color: #ffffff;
 }
 
-/* 9. Execution Trace Overlay */
-.wf-execution-timeline {
-    border-left: 2px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-    margin-left: 0.75rem;
-    padding-left: 1rem;
+/* 11. Collapsible Bottom Execution Output Dock */
+.wf-exec-dock {
+    height: 215px;
+    flex-shrink: 0;
+    background: var(--n8n-chrome-bg);
+    border-top: 1px solid var(--n8n-border-strong);
+    display: flex;
+    flex-direction: column;
+    z-index: 22;
     user-select: text;
     -webkit-user-select: text;
 }
 
-.wf-exec-step {
-    position: relative;
-    margin-bottom: 1rem;
+.wf-exec-dock.is-collapsed {
+    display: none;
+}
+
+.wf-exec-dock-head {
+    height: 36px;
+    flex-shrink: 0;
+    padding: 0 0.9rem;
+    border-bottom: 1px solid var(--n8n-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+}
+
+.wf-exec-dock-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 270px 1fr;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.wf-exec-steps-list {
+    border-right: 1px solid var(--n8n-border);
+    overflow-y: auto;
+    padding: 0.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.wf-exec-step-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.42rem 0.6rem;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--n8n-ink);
+    font-size: 0.76rem;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.wf-exec-step-row:hover {
+    background: var(--n8n-panel-inset);
+}
+
+.wf-exec-step-row.is-active {
+    background: var(--n8n-panel-inset);
+    border-color: var(--n8n-brand);
+}
+
+.wf-exec-step-detail {
+    overflow: auto;
+    padding: 0.65rem 0.9rem;
+}
+
+/* 12. Full Executions History Tab View (inside Editor) */
+.wf-executions-view {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--n8n-canvas-bg);
     user-select: text;
     -webkit-user-select: text;
 }
 
-.wf-exec-step-dot {
-    position: absolute;
-    left: calc(-1rem - 5px);
-    top: 4px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ink-tertiary, #64748b);
+.wf-executions-sidebar {
+    background: var(--n8n-chrome-bg);
+    border-right: 1px solid var(--n8n-border);
+    overflow-y: auto;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
 }
 
-.wf-exec-step-dot.success { background: #10b981; box-shadow: 0 0 8px #10b981; }
-.wf-exec-step-dot.error { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
-.wf-exec-step-dot.running { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.wf-executions-detail {
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem;
+}
 
-/* 10. Selectable Inspection & Trace Content */
-.wf-inspector-panel,
-.wf-inspector-body,
-.wf-node-inspector,
-.wf-node-body,
-.offcanvas-body,
+.wf-run-list-item {
+    padding: 0.68rem 0.78rem;
+    border-radius: 9px;
+    border: 1px solid var(--n8n-border);
+    background: var(--n8n-panel-inset);
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.wf-run-list-item:hover {
+    border-color: var(--n8n-border-strong);
+}
+
+.wf-run-list-item.is-selected {
+    border-color: var(--n8n-brand);
+    background: var(--n8n-node-bg);
+}
+
+/* 13. Text Selection & Reduced Motion */
 .workflow-studio-root input,
 .workflow-studio-root textarea,
 .workflow-studio-root select,
 .workflow-studio-root pre,
-.workflow-studio-root code,
-.workflow-studio-root .user-select-text {
+.workflow-studio-root code {
     user-select: text !important;
     -webkit-user-select: text !important;
 }
 
-/* 11. Prefers-Reduced-Motion Support */
 @media (prefers-reduced-motion: reduce) {
     .workflow-studio-root,
     .workflow-studio-root *,

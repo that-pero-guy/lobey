@@ -124,15 +124,23 @@ class TooltipManager {
 
         patchBootstrapTooltip();
 
-        // Delegated pointerover / mouseover (mouse-first desktop)
+        // Delegated pointerover + mouseover (lazy-initialized only on hover/focusin; zero eager DOM instances)
         document.addEventListener('pointerover', (e) => {
             if (e.pointerType === 'touch') return;
             this._handlePointerEnter(e);
         }, { passive: true });
 
-        // Delegated pointerout / mouseleave
+        document.addEventListener('mouseover', (e) => {
+            this._handlePointerEnter(e);
+        }, { passive: true });
+
+        // Delegated pointerout + mouseout
         document.addEventListener('pointerout', (e) => {
             if (e.pointerType === 'touch') return;
+            this._handlePointerLeave(e);
+        }, { passive: true });
+
+        document.addEventListener('mouseout', (e) => {
             this._handlePointerLeave(e);
         }, { passive: true });
 

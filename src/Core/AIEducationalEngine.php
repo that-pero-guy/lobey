@@ -284,14 +284,14 @@ PROMPT;
         $studentsCount = (int)$pdo->query("SELECT COUNT(*) FROM students WHERE tenant_id = '{$tid}' AND is_deleted = 0")->fetchColumn();
         $classArmsCount = (int)$pdo->query("SELECT COUNT(*) FROM class_arms WHERE tenant_id = '{$tid}' AND is_deleted = 0")->fetchColumn();
 
-        // Bursary audit
+        // Bursary audit (single-tenant bursary_ledger_entries)
+        \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
         $bursaryStats = $pdo->query("
             SELECT 
                 COALESCE(SUM(CASE WHEN entry_type = 'credit' THEN amount ELSE 0 END), 0) AS total_collected,
                 COALESCE(SUM(CASE WHEN entry_type = 'debit' THEN amount ELSE 0 END), 0) AS total_invoiced,
                 COUNT(*) AS total_transactions
-            FROM bursary_ledger_entries 
-            WHERE tenant_id = '{$tid}'
+            FROM bursary_ledger_entries
         ")->fetch(PDO::FETCH_ASSOC) ?: ['total_collected' => 0, 'total_invoiced' => 0, 'total_transactions' => 0];
 
         $invoiced = (float)$bursaryStats['total_invoiced'];

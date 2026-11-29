@@ -14,6 +14,7 @@ use Lobey\Database\Phase8Migrator;
 use Lobey\Database\Phase12Migrator;
 use Lobey\Database\Phase13Migrator;
 use Lobey\Database\Phase14Migrator;
+use Lobey\Database\Phase16SingleTenantBursaryMigrator;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -35,6 +36,7 @@ class SuperadminService {
         Phase7Migrator::ensure($pdo);
         Phase8Migrator::ensure($pdo);
         Phase14Migrator::ensure($pdo);
+        Phase16SingleTenantBursaryMigrator::ensure($pdo);
     }
 
     // ========================================================================
@@ -258,7 +260,7 @@ class SuperadminService {
             SELECT t.id, t.school_name, t.subdomain, t.plan_slug, t.verification_status,
                    (SELECT COUNT(*) FROM students st WHERE st.tenant_id = t.id AND st.is_deleted = 0) AS student_count,
                    (SELECT COUNT(*) FROM assessments a WHERE a.tenant_id = t.id AND a.is_deleted = 0) AS assessment_count,
-                   (SELECT COUNT(*) FROM bursary_ledger_entries b WHERE b.tenant_id = t.id) AS ledger_count,
+                   (SELECT COUNT(*) FROM bursary_ledger_entries b INNER JOIN students st2 ON st2.id = b.student_id WHERE st2.tenant_id = t.id) AS ledger_count,
                    (SELECT COUNT(*) FROM sync_mutations_log sm WHERE sm.tenant_id = t.id) AS sync_events,
                    (SELECT MAX(sm.processed_at) FROM sync_mutations_log sm WHERE sm.tenant_id = t.id) AS last_sync_at
             FROM tenants t
@@ -316,7 +318,7 @@ class SuperadminService {
                    (SELECT u.email FROM users u WHERE u.tenant_id = t.id AND u.role = 'school_owner' AND u.is_deleted = 0 LIMIT 1) AS owner_email,
                    (SELECT COUNT(*) FROM students s WHERE s.tenant_id = t.id AND s.is_deleted = 0) AS student_count,
                    (SELECT COUNT(*) FROM users u2 WHERE u2.tenant_id = t.id AND u2.is_deleted = 0 AND u2.role IN ('school_owner','principal','bursar','teacher')) AS staff_count,
-                   (SELECT COALESCE(SUM(b.amount), 0) FROM bursary_ledger_entries b WHERE b.tenant_id = t.id AND b.entry_type = 'credit') AS fee_collected,
+                   (SELECT COALESCE(SUM(b.amount), 0) FROM bursary_ledger_entries b INNER JOIN students st2 ON st2.id = b.student_id WHERE st2.tenant_id = t.id AND b.entry_type = 'credit') AS fee_collected,
                    (SELECT COUNT(*) FROM terminal_devices td WHERE td.tenant_id = t.id AND td.is_deleted = 0 AND td.is_authorized = 1) AS terminal_count,
                    (SELECT COUNT(*) FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.is_enabled = 1) AS active_modules_count,
                    (SELECT MAX(sm.processed_at) FROM sync_mutations_log sm WHERE sm.tenant_id = t.id) AS last_sync_at,
@@ -1566,19 +1568,29 @@ class SuperadminService {
 
         $now = (int)(microtime(true) * 1000);
 
-        if ($id === '') {
-            $id = sprintf(
-                '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-                mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-                mt_rand(0, 0xffff),
-                mt_rand(0, 0x0fff) | 0x4000,
-                mt_rand(0, 0x3fff) | 0x8000,
-                mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-            );
+        $isUpdate = false;
+        if ($id !== '') {
+            $chkStmt = $this->pdo->prepare("SELECT COUNT(*) FROM platform_workflow_apps WHERE id = :id");
+            $chkStmt->execute([':id' => $id]);
+            $isUpdate = (int)$chkStmt->fetchColumn() > 0;
+        }
+
+        if (!$isUpdate) {
+            if ($id === '') {
+                $id = sprintf(
+                    '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
+                    mt_rand(0, 0xffff), mt_rand(0, 0xffff),
+                    mt_rand(0, 0xffff),
+                    mt_rand(0, 0x0fff) | 0x4000,
+                    mt_rand(0, 0x3fff) | 0x8000,
+                    mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
+                );
+            }
 
             // Ensure unique slug
-            $existing = (int)$this->pdo->query("SELECT COUNT(*) FROM platform_workflow_apps WHERE slug = " . $this->pdo->quote($slug))->fetchColumn();
-            if ($existing > 0) {
+            $existingStmt = $this->pdo->prepare("SELECT COUNT(*) FROM platform_workflow_apps WHERE slug = :slug");
+            $existingStmt->execute([':slug' => $slug]);
+            if ((int)$existingStmt->fetchColumn() > 0) {
                 $slug .= '-' . substr(bin2hex(random_bytes(2)), 0, 4);
             }
 
@@ -1610,6 +1622,13 @@ class SuperadminService {
 
             $this->logAudit($admin, 'workflow_app_created', 'workflow_app', $id, "Created app: {$name} ({$slug})");
         } else {
+            // Ensure slug uniqueness against other apps on update
+            $slugCheck = $this->pdo->prepare("SELECT COUNT(*) FROM platform_workflow_apps WHERE slug = :slug AND id <> :id");
+            $slugCheck->execute([':slug' => $slug, ':id' => $id]);
+            if ((int)$slugCheck->fetchColumn() > 0) {
+                $slug .= '-' . substr(bin2hex(random_bytes(2)), 0, 4);
+            }
+
             $stmt = $this->pdo->prepare("
                 UPDATE platform_workflow_apps
                 SET name = :name,

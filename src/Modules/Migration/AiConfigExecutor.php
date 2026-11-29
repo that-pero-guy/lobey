@@ -473,9 +473,16 @@ class AiConfigExecutor {
             foreach (['fee_structures', 'subjects', 'class_arms', 'students'] as $table) {
                 $ids = is_array($created[$table] ?? null) ? $created[$table] : [];
                 if (empty($ids)) continue;
-                $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id AND tenant_id = :tid");
-                foreach ($ids as $id) {
-                    $del->execute([':now' => $nowMs, ':id' => (string)$id, ':tid' => $tid]);
+                if (\Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id')) {
+                    $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id AND tenant_id = :tid");
+                    foreach ($ids as $id) {
+                        $del->execute([':now' => $nowMs, ':id' => (string)$id, ':tid' => $tid]);
+                    }
+                } else {
+                    $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id");
+                    foreach ($ids as $id) {
+                        $del->execute([':now' => $nowMs, ':id' => (string)$id]);
+                    }
                 }
                 $restored[] = "{$table} (" . count($ids) . " reverted)";
             }
@@ -683,10 +690,11 @@ class AiConfigExecutor {
             }
 
             case 'provision_fee_structures': {
+                \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
                 $items = is_array($params['items'] ?? null) ? $params['items'] : [];
                 $ay = substr(trim((string)($params['academic_year'] ?? '2026/2027')), 0, 20) ?: '2026/2027';
                 $tl = substr(trim((string)($params['term_label'] ?? 'First Term')), 0, 40) ?: 'First Term';
-                $ins = $pdo->prepare("INSERT INTO fee_structures (id, tenant_id, class_arm_id, academic_year, term_label, title, amount, updated_at, is_deleted) VALUES (:id, :tid, NULL, :ay, :tl, :title, :amt, :now, 0)");
+                $ins = $pdo->prepare("INSERT INTO fee_structures (id, class_arm_id, academic_year, term_label, title, amount, updated_at, is_deleted) VALUES (:id, NULL, :ay, :tl, :title, :amt, :now, 0)");
                 $created = 0;
 
                 foreach (array_slice($items, 0, 30) as $item) {
@@ -695,7 +703,7 @@ class AiConfigExecutor {
                     $amt = max(0.0, (float)($item['amount'] ?? 0));
                     if ($title === '' || $amt <= 0) continue;
                     $id = TenantExportService::uuidV4();
-                    $ins->execute([':id' => $id, ':tid' => $tid, ':ay' => $ay, ':tl' => $tl, ':title' => $title, ':amt' => round($amt, 2), ':now' => $nowMs]);
+                    $ins->execute([':id' => $id, ':ay' => $ay, ':tl' => $tl, ':title' => $title, ':amt' => round($amt, 2), ':now' => $nowMs]);
                     $createdEntities['fee_structures'][] = $id;
                     $created++;
                 }
@@ -841,20 +849,18 @@ class AiConfigExecutor {
         $staffRoles = $staffStmt->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
         $totalStaff = array_sum($staffRoles);
 
-        $feeStmt = $pdo->prepare("
+        $feeStmt = $pdo->query("
             SELECT f.title, f.amount, f.academic_year, f.term_label, COALESCE(ca.level_name, 'All Levels') as class_level
             FROM fee_structures f
             LEFT JOIN class_arms ca ON ca.id = f.class_arm_id
-            WHERE f.tenant_id = :tid AND f.is_deleted = 0
+            WHERE f.is_deleted = 0
             ORDER BY f.amount DESC
             LIMIT 20
         ");
-        $feeStmt->execute([':tid' => $tid]);
-        $feeList = $feeStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $feeList = $feeStmt ? ($feeStmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
 
-        $bursaryStmt = $pdo->prepare("SELECT COUNT(*) as tx_count, COALESCE(SUM(CASE WHEN entry_type = 'credit' THEN amount ELSE 0 END), 0) as total_collected FROM bursary_ledger_entries WHERE tenant_id = :tid");
-        $bursaryStmt->execute([':tid' => $tid]);
-        $bursaryRow = $bursaryStmt->fetch(PDO::FETCH_ASSOC) ?: ['tx_count' => 0, 'total_collected' => 0];
+        $bursaryStmt = $pdo->query("SELECT COUNT(*) as tx_count, COALESCE(SUM(CASE WHEN entry_type = 'credit' THEN amount ELSE 0 END), 0) as total_collected FROM bursary_ledger_entries");
+        $bursaryRow = ($bursaryStmt ? $bursaryStmt->fetch(PDO::FETCH_ASSOC) : false) ?: ['tx_count' => 0, 'total_collected' => 0];
 
         $cbtStmt = $pdo->prepare("SELECT COUNT(*) FROM cbt_exams WHERE tenant_id = :tid");
         $cbtStmt->execute([':tid' => $tid]);

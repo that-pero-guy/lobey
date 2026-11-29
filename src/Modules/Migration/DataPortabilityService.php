@@ -316,12 +316,12 @@ class DataPortabilityService {
                 COALESCE(u.full_name, b.recorded_by) AS recorded_by_name,
                 b.created_at_ms
             FROM bursary_ledger_entries b
-            JOIN students s ON s.id = b.student_id AND s.tenant_id = b.tenant_id
-            LEFT JOIN users u ON u.id = b.recorded_by AND u.tenant_id = b.tenant_id
-            WHERE b.tenant_id = :tid
+            JOIN students s ON s.id = b.student_id
+            LEFT JOIN users u ON u.id = b.recorded_by
+            WHERE 1 = 1
         ";
 
-        $params = [':tid' => $tid];
+        $params = [];
         if (!empty($filters['academic_year'])) {
             $sql .= " AND b.academic_year = :year";
             $params[':year'] = (string)$filters['academic_year'];

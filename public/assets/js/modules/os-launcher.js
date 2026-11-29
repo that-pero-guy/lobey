@@ -337,7 +337,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
     const [rawStudents, rawAttendance, ledger, pendingOutbox, setupStatus] = await Promise.all([
         db.students.where('tenant_id').equals(tenant.id).toArray(),
         db.attendance_logs.where('tenant_id').equals(tenant.id).toArray(),
-        db.bursary_ledger_entries.where('tenant_id').equals(tenant.id).toArray(),
+        db.bursary_ledger_entries.toArray(),
         getPendingOutboxCount(tenant.id),
         getFirstRunSetupStatus(tenant.id)
     ]);

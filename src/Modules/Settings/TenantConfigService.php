@@ -501,12 +501,12 @@ class TenantConfigService {
                 SELECT DISTINCT academic_year FROM (
                     SELECT academic_year FROM assessments WHERE tenant_id = :tid1 AND is_deleted = 0
                     UNION
-                    SELECT academic_year FROM fee_structures WHERE tenant_id = :tid2 AND is_deleted = 0
+                    SELECT academic_year FROM fee_structures WHERE is_deleted = 0
                     UNION
-                    SELECT academic_year FROM bursary_ledger_entries WHERE tenant_id = :tid3
+                    SELECT academic_year FROM bursary_ledger_entries
                 ) s WHERE academic_year IS NOT NULL AND academic_year != ''
             ");
-            $q->execute([':tid1' => $tid, ':tid2' => $tid, ':tid3' => $tid]);
+            $q->execute([':tid1' => $tid]);
             $dbSessions = $q->fetchAll(PDO::FETCH_COLUMN);
         } catch (Throwable) {}
 

@@ -261,6 +261,9 @@ if (empty($tenants)) {
 echo TermColor::BOLD . "[PHASE 1] Truncation & Preservation Logic" . TermColor::RESET . "\n";
 echo str_repeat("─", 80) . "\n";
 
+// Ensure single-tenant Bursary schema before disabling FK checks or starting transactions
+\Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
+
 // Disable foreign key checks
 $pdo->exec("SET FOREIGN_KEY_CHECKS = 0;");
 echo TermColor::info() . " Foreign key checks disabled (SET FOREIGN_KEY_CHECKS = 0)\n";
@@ -563,7 +566,6 @@ foreach ($tenants as $tenant) {
 
         $feeStructureRow = [
             'id'              => $feeStructureId,
-            'tenant_id'       => $tenantId,
             'class_arm_id'    => null, // General for all arms
             'academic_year'   => '2025/2026',
             'term_label'      => 'First Term',
@@ -582,7 +584,7 @@ foreach ($tenants as $tenant) {
 
         if (!$options['dry-run']) {
             batchInsert($pdo, 'fee_structures', [
-                'id', 'tenant_id', 'class_arm_id', 'academic_year', 'term_label',
+                'id', 'class_arm_id', 'academic_year', 'term_label',
                 'title', 'amount', 'updated_at', 'is_deleted', 'category', 'fee_code',
                 'is_mandatory', 'due_date', 'late_fee_amount', 'discount_pct', 'notes'
             ], [$feeStructureRow]);
@@ -602,7 +604,6 @@ foreach ($tenants as $tenant) {
             // 1. Debit Entry: Billing tuition to student account
             $ledgerRows[] = [
                 'id'                 => generateUuid(),
-                'tenant_id'          => $tenantId,
                 'student_id'         => $st['id'],
                 'entry_type'         => 'debit',
                 'amount'             => $tuitionFeeAmount,
@@ -624,7 +625,7 @@ foreach ($tenants as $tenant) {
             // 2. Credit Entry: 70% random payment collection
             if (mt_rand(1, 100) <= 70) {
                 $channel = $channels[array_rand($channels)];
-                $rctNo = sprintf('RCT-%05d', $receiptSeq++);
+                $rctNo = sprintf('RCT-%05d-%s', $receiptSeq++, substr(bin2hex(random_bytes(2)), 0, 4));
                 $extRef = $channel === 'paystack'
                     ? 'pstk_' . bin2hex(random_bytes(6))
                     : ($channel === 'bank_transfer' ? 'NIP/' . mt_rand(10000000, 99999999) : null);
@@ -632,7 +633,6 @@ foreach ($tenants as $tenant) {
 
                 $ledgerRows[] = [
                     'id'                 => generateUuid(),
-                    'tenant_id'          => $tenantId,
                     'student_id'         => $st['id'],
                     'entry_type'         => 'credit',
                     'amount'             => $tuitionFeeAmount,
@@ -655,7 +655,7 @@ foreach ($tenants as $tenant) {
 
         if (!$options['dry-run']) {
             batchInsert($pdo, 'bursary_ledger_entries', [
-                'id', 'tenant_id', 'student_id', 'entry_type', 'amount', 'academic_year',
+                'id', 'student_id', 'entry_type', 'amount', 'academic_year',
                 'term_label', 'title', 'receipt_no', 'payment_channel', 'external_reference',
                 'recorded_by', 'created_at_ms', 'updated_at', 'invoice_no', 'due_date', 'fee_category'
             ], $ledgerRows, 200);

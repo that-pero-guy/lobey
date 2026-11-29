@@ -181,12 +181,65 @@ export function isSupportOverride(operator) {
     return Boolean(operator?.is_support_override || sessionStorage.getItem('lobey_support_control_mode') === 'full_control');
 }
 
+function extractJwtMatrix(operator) {
+    if (operator?.permissions_matrix_json && typeof operator.permissions_matrix_json === 'string') {
+        try {
+            const parsed = JSON.parse(operator.permissions_matrix_json);
+            if (parsed && parsed.pages) return parsed;
+        } catch (_) {}
+    }
+
+    try {
+        let token = '';
+        if (typeof localStorage !== 'undefined') {
+            if (operator?.tenant_id) {
+                token = localStorage.getItem(`lobey_jwt_${operator.tenant_id}`) || '';
+            }
+            if (!token) {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith('lobey_jwt_')) {
+                        token = localStorage.getItem(k) || '';
+                        if (token) break;
+                    }
+                }
+            }
+        }
+        if (!token && typeof document !== 'undefined' && document.cookie) {
+            const match = document.cookie.match(/(?:^|;\s*)lobey_tenant_jwt=([^;]+)/);
+            if (match) token = decodeURIComponent(match[1]);
+        }
+        if (token) {
+            const parts = token.split('.');
+            if (parts.length === 3) {
+                const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+                const jsonStr = atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '='));
+                const claims = JSON.parse(jsonStr);
+                if (claims?.permissions_matrix_json && typeof claims.permissions_matrix_json === 'string') {
+                    const parsed = JSON.parse(claims.permissions_matrix_json);
+                    if (parsed && parsed.pages) return parsed;
+                }
+            }
+        }
+    } catch (_) {}
+
+    return null;
+}
+
 export function getEffectiveMatrix(operator) {
-    if (!operator) return buildLegacyFallbackMatrix('guest');
+    if (!operator) {
+        const jwtOnly = extractJwtMatrix(null);
+        return jwtOnly || buildLegacyFallbackMatrix('guest');
+    }
     if (operator.permissions_matrix && operator.permissions_matrix.pages) {
         return operator.permissions_matrix;
     }
-    return buildLegacyFallbackMatrix(operator.role);
+    const fromJwt = extractJwtMatrix(operator);
+    if (fromJwt) {
+        return fromJwt;
+    }
+    const role = operator.role_slug === 'senior_bursar' ? 'bursar' : operator.role;
+    return buildLegacyFallbackMatrix(role);
 }
 
 export function canAccessPage(operator, pageKey) {
@@ -228,9 +281,18 @@ export function getDataScope(operator) {
 
 export function shouldMaskFinance(operator) {
     if (!operator) return true;
-    if (operator.role === 'school_owner' && !operator.is_support_read_only) return false;
     const matrix = getEffectiveMatrix(operator);
-    return Boolean(matrix.data_rules?.actions?.mask_financial_figures);
+    if (matrix.data_rules?.actions?.mask_financial_figures) return true;
+
+    const role = String(operator.role_slug || operator.role || '').toLowerCase();
+    const isBursaryOrExec = ['school_owner', 'platform_superadmin', 'principal', 'bursar', 'senior_bursar'].includes(role);
+    if (role === 'school_owner' && !operator.is_support_read_only) {
+        return Boolean(matrix.data_rules?.actions?.mask_financial_figures);
+    }
+    if (!isBursaryOrExec && !matrix.pages?.['bursary.overview']) {
+        return true;
+    }
+    return !matrix.pages?.['bursary.overview'] && !isBursaryOrExec;
 }
 
 export function filterScopedClassArms(classArms, operator) {

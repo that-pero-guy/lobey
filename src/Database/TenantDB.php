@@ -24,7 +24,14 @@ class TenantDB {
         'cbt_attempts',
         'fee_structures',
         'bursary_ledger_entries',
+        'bursary_document_templates',
         'terminal_devices',
+    ];
+
+    private const SINGLE_TENANT_TABLES = [
+        'fee_structures',
+        'bursary_ledger_entries',
+        'bursary_document_templates',
     ];
 
     public function __construct(PDO $pdo, string $tenantId) {
@@ -102,6 +109,14 @@ class TenantDB {
         }
 
         $safeLimit = max(1, min($limit, 20000));
+        if (in_array($table, self::SINGLE_TENANT_TABLES, true)) {
+            Phase16SingleTenantBursaryMigrator::ensure($this->pdo);
+            $sql = "SELECT * FROM {$table} WHERE updated_at > :since ORDER BY updated_at ASC LIMIT {$safeLimit}";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute([':since' => $sinceEpochMs]);
+            return $stmt->fetchAll();
+        }
+
         $sql = "SELECT * FROM {$table} WHERE tenant_id = :tid AND updated_at > :since ORDER BY updated_at ASC LIMIT {$safeLimit}";
         try {
             $stmt = $this->pdo->prepare($sql);

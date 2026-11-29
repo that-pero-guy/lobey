@@ -472,9 +472,9 @@ assertTest(
 );
 
 // 3. Test Financial Audit Trail (Bursary Ledger) Streaming
-// Seed or ensure a bursary ledger entry
-$checkLedger = $pdo->prepare("SELECT id FROM bursary_ledger_entries WHERE tenant_id = :tid LIMIT 1");
-$checkLedger->execute([':tid' => $tid]);
+// Seed or ensure a single-tenant bursary ledger entry
+\Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
+$checkLedger = $pdo->query("SELECT id FROM bursary_ledger_entries LIMIT 1");
 $ledgerId = $checkLedger->fetchColumn();
 
 if (!$ledgerId) {
@@ -482,13 +482,12 @@ if (!$ledgerId) {
     if ($stuId) {
         $insLedger = $pdo->prepare("
             INSERT INTO bursary_ledger_entries
-                (id, tenant_id, student_id, entry_type, amount, academic_year, term_label, title, receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
+                (id, student_id, entry_type, amount, academic_year, term_label, title, receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
             VALUES
-                (:id, :tid, :sid, 'credit', 45000.00, '2026/2027', 'First Term', 'Tuition Fee Payment', :rcpt, 'cash', 'REF-TEST-01', 'bursar', :ms, :now)
+                (:id, :sid, 'credit', 45000.00, '2026/2027', 'First Term', 'Tuition Fee Payment', :rcpt, 'cash', 'REF-TEST-01', 'bursar', :ms, :now)
         ");
         $insLedger->execute([
             ':id'   => 'led-test-' . uniqid(),
-            ':tid'  => $tid,
             ':sid'  => $stuId,
             ':rcpt' => 'RCT-' . uniqid(),
             ':ms'   => 1763760000000, // Fixed test ms timestamp

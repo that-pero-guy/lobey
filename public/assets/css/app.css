@@ -1,13 +1,14 @@
 /* ============================================================================
-   LOBEY OS — SINGLE-SOURCE-OF-TRUTH MONOCHROME UI DESIGN SYSTEM & THEME LOCK
-   Monochrome Foundations, Dark Surface Depth, and Universal Bootstrap 5.3 Lock
+   LOBEY OS — DESIGN TOKENS, DEFAULT MONOCHROME FOUNDATION & MULTI-THEME ENGINE
+   Default Obsidian Monochrome (#0B0C0E / #121418 / #F3F2EE) + Authentic Themes
    ============================================================================ */
 
 :root,
 [data-theme="default"],
-[data-bs-theme="dark"] {
+html[data-bs-theme="dark"]:not([data-theme]),
+html[data-bs-theme="dark"][data-theme="default"] {
     /* ========================================================================
-       1. SINGLE-SOURCE MONOCHROME DESIGN TOKENS
+       1. SINGLE-SOURCE MONOCHROME DESIGN TOKENS (Default Obsidian Theme)
        ======================================================================== */
     /* Surfaces & Depth */
     --lobey-bg-canvas: #0B0C0E;    /* primary viewport & OS background */
@@ -20,10 +21,17 @@
     --lobey-text-secondary: #9296A0; /* muted labels, helper text, metadata */
     --lobey-text-muted: #666B76;     /* placeholders, timestamps, secondary hints */
 
-    /* Hairline Borders & Dividers */
+    /* Hairline Borders, Accents & Primary CTA Tokens */
     --lobey-border-subtle: rgba(255, 255, 255, 0.08);
     --lobey-border-strong: rgba(255, 255, 255, 0.16);
     --lobey-focus-ring: #F3F2EE;
+    --lobey-accent: #F3F2EE;
+    --lobey-accent-fg: #0B0C0E;
+    --lobey-accent-soft: rgba(243, 242, 238, 0.12);
+    --lobey-btn-primary-bg: linear-gradient(180deg, #FFFFFF 0%, #ECEBE6 100%);
+    --lobey-btn-primary-fg: #0B0C0E;
+    --lobey-btn-primary-border: rgba(255, 255, 255, 0.85);
+    --lobey-btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 
     /* Typography Roles */
     --lobey-font-display: 'Instrument Serif', Georgia, serif;
@@ -59,8 +67,8 @@
     --border-strong: var(--lobey-border-strong);
     --border-medium: var(--lobey-border-strong);
     --focus-ring: var(--lobey-focus-ring);
-    --accent: var(--lobey-text-primary);
-    --color-primary: var(--lobey-text-primary);
+    --accent: var(--lobey-accent);
+    --color-primary: var(--lobey-accent);
     --status-success: var(--lobey-status-success);
     --status-success-bg: var(--lobey-status-success-bg);
     --status-warning: var(--lobey-status-warning);
@@ -94,8 +102,8 @@
     --card-foreground: var(--lobey-text-primary);
     --popover: var(--lobey-bg-surface);
     --popover-foreground: var(--lobey-text-primary);
-    --primary: var(--lobey-text-primary);
-    --primary-foreground: var(--lobey-bg-canvas);
+    --primary: var(--lobey-accent);
+    --primary-foreground: var(--lobey-accent-fg);
     --secondary: var(--lobey-bg-elevated);
     --secondary-foreground: var(--lobey-text-primary);
     --muted: var(--lobey-bg-inset);
@@ -107,7 +115,7 @@
     --ring: var(--lobey-focus-ring);
     --radius: 0.5rem;
 
-    /* Bootstrap 5.3 Theme Lock Overrides */
+    /* Bootstrap 5.3 Surface Overrides */
     --bs-body-bg: var(--lobey-bg-canvas);
     --bs-body-bg-rgb: 11, 12, 14;
     --bs-body-color: var(--lobey-text-primary);
@@ -187,26 +195,33 @@
 }
 
 /* ============================================================================
-   AUTHENTIC DARK ATMOSPHERIC THEMES (Midnight, Slate, Pine, Umber, Plum)
-   Fully wired to Lobey design tokens and Bootstrap 5.3 surfaces
+   RESTORED MULTI-THEME PALETTES (Midnight, Ocean, Forest, Sunset, Rose, Daylight)
+   Authentic surfaces, chromatic accents & button tokens without monochrome lock
    ============================================================================ */
 
-/* 1. Midnight — Deep slate graphite */
+/* 1. Midnight — Deep indigo slate & periwinkle accent */
 [data-theme="midnight"],
 html[data-theme="midnight"],
 body[data-theme="midnight"] {
     --lobey-bg-canvas: #0d1117;
     --lobey-bg-surface: #161b22;
-    --lobey-bg-elevated: #1c2129;
+    --lobey-bg-elevated: #1f2733;
     --lobey-bg-inset: #090d13;
     --lobey-text-primary: #e6edf3;
-    --lobey-text-secondary: #8b949e;
-    --lobey-text-muted: #6e7681;
-    --lobey-border-subtle: rgba(110, 118, 129, 0.20);
-    --lobey-border-strong: rgba(110, 118, 129, 0.38);
-    --lobey-focus-ring: #e6edf3;
-    --accent: #e6edf3;
-    --color-primary: #e6edf3;
+    --lobey-text-secondary: #9ba4b1;
+    --lobey-text-muted: #747e8b;
+    --lobey-border-subtle: rgba(121, 168, 255, 0.16);
+    --lobey-border-strong: rgba(121, 168, 255, 0.34);
+    --lobey-focus-ring: #6ea0ff;
+    --lobey-accent: #6ea0ff;
+    --lobey-accent-fg: #08101e;
+    --lobey-accent-soft: rgba(110, 160, 255, 0.14);
+    --lobey-btn-primary-bg: linear-gradient(180deg, #79a8ff 0%, #4f86f7 100%);
+    --lobey-btn-primary-fg: #08101e;
+    --lobey-btn-primary-border: rgba(121, 168, 255, 0.78);
+    --lobey-btn-primary-shadow: 0 2px 10px rgba(79, 134, 247, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    --accent: var(--lobey-accent);
+    --color-primary: var(--lobey-accent);
 
     --bg-canvas: var(--lobey-bg-canvas);
     --bg-surface: var(--lobey-bg-surface);
@@ -235,8 +250,8 @@ body[data-theme="midnight"] {
     --card-foreground: var(--lobey-text-primary);
     --popover: var(--lobey-bg-surface);
     --popover-foreground: var(--lobey-text-primary);
-    --primary: var(--lobey-text-primary);
-    --primary-foreground: var(--lobey-bg-canvas);
+    --primary: var(--lobey-accent);
+    --primary-foreground: var(--lobey-accent-fg);
     --secondary: var(--lobey-bg-elevated);
     --secondary-foreground: var(--lobey-text-primary);
     --muted: var(--lobey-bg-inset);
@@ -275,22 +290,29 @@ body[data-theme="midnight"] {
     --bs-toast-color: var(--lobey-text-primary);
 }
 
-/* 2. Slate (Ocean) — Cool deep navy */
+/* 2. Ocean — Deep marine navy & luminous sky-cyan accent */
 [data-theme="ocean"],
 html[data-theme="ocean"],
 body[data-theme="ocean"] {
     --lobey-bg-canvas: #0a1423;
     --lobey-bg-surface: #0f1d33;
-    --lobey-bg-elevated: #162742;
+    --lobey-bg-elevated: #162a47;
     --lobey-bg-inset: #070e1a;
     --lobey-text-primary: #e4eef9;
-    --lobey-text-secondary: #8ba8c7;
-    --lobey-text-muted: #5c7a9b;
-    --lobey-border-subtle: rgba(139, 168, 199, 0.15);
-    --lobey-border-strong: rgba(139, 168, 199, 0.30);
-    --lobey-focus-ring: #e4eef9;
-    --accent: #e4eef9;
-    --color-primary: #e4eef9;
+    --lobey-text-secondary: #98b3d1;
+    --lobey-text-muted: #6e8bae;
+    --lobey-border-subtle: rgba(56, 189, 248, 0.16);
+    --lobey-border-strong: rgba(56, 189, 248, 0.34);
+    --lobey-focus-ring: #38bdf8;
+    --lobey-accent: #38bdf8;
+    --lobey-accent-fg: #051322;
+    --lobey-accent-soft: rgba(56, 189, 248, 0.14);
+    --lobey-btn-primary-bg: linear-gradient(180deg, #56ccf8 0%, #0ea5e9 100%);
+    --lobey-btn-primary-fg: #051322;
+    --lobey-btn-primary-border: rgba(86, 204, 248, 0.78);
+    --lobey-btn-primary-shadow: 0 2px 10px rgba(14, 165, 233, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    --accent: var(--lobey-accent);
+    --color-primary: var(--lobey-accent);
 
     --bg-canvas: var(--lobey-bg-canvas);
     --bg-surface: var(--lobey-bg-surface);
@@ -319,8 +341,8 @@ body[data-theme="ocean"] {
     --card-foreground: var(--lobey-text-primary);
     --popover: var(--lobey-bg-surface);
     --popover-foreground: var(--lobey-text-primary);
-    --primary: var(--lobey-text-primary);
-    --primary-foreground: var(--lobey-bg-canvas);
+    --primary: var(--lobey-accent);
+    --primary-foreground: var(--lobey-accent-fg);
     --secondary: var(--lobey-bg-elevated);
     --secondary-foreground: var(--lobey-text-primary);
     --muted: var(--lobey-bg-inset);
@@ -359,22 +381,29 @@ body[data-theme="ocean"] {
     --bs-toast-color: var(--lobey-text-primary);
 }
 
-/* 3. Pine (Forest) — Quiet botanical dark */
+/* 3. Forest — Botanical pine dark & emerald mint accent */
 [data-theme="forest"],
 html[data-theme="forest"],
 body[data-theme="forest"] {
     --lobey-bg-canvas: #0b160d;
     --lobey-bg-surface: #111f15;
-    --lobey-bg-elevated: #182a1d;
+    --lobey-bg-elevated: #182d1e;
     --lobey-bg-inset: #071009;
     --lobey-text-primary: #e2eee4;
-    --lobey-text-secondary: #89ad91;
-    --lobey-text-muted: #5b7d63;
-    --lobey-border-subtle: rgba(137, 173, 145, 0.15);
-    --lobey-border-strong: rgba(137, 173, 145, 0.30);
-    --lobey-focus-ring: #e2eee4;
-    --accent: #e2eee4;
-    --color-primary: #e2eee4;
+    --lobey-text-secondary: #95b99d;
+    --lobey-text-muted: #6e9176;
+    --lobey-border-subtle: rgba(52, 211, 153, 0.16);
+    --lobey-border-strong: rgba(52, 211, 153, 0.34);
+    --lobey-focus-ring: #34d399;
+    --lobey-accent: #34d399;
+    --lobey-accent-fg: #06150a;
+    --lobey-accent-soft: rgba(52, 211, 153, 0.14);
+    --lobey-btn-primary-bg: linear-gradient(180deg, #6ee7b7 0%, #34d399 100%);
+    --lobey-btn-primary-fg: #06150a;
+    --lobey-btn-primary-border: rgba(110, 231, 183, 0.78);
+    --lobey-btn-primary-shadow: 0 2px 10px rgba(52, 211, 153, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    --accent: var(--lobey-accent);
+    --color-primary: var(--lobey-accent);
 
     --bg-canvas: var(--lobey-bg-canvas);
     --bg-surface: var(--lobey-bg-surface);
@@ -403,8 +432,8 @@ body[data-theme="forest"] {
     --card-foreground: var(--lobey-text-primary);
     --popover: var(--lobey-bg-surface);
     --popover-foreground: var(--lobey-text-primary);
-    --primary: var(--lobey-text-primary);
-    --primary-foreground: var(--lobey-bg-canvas);
+    --primary: var(--lobey-accent);
+    --primary-foreground: var(--lobey-accent-fg);
     --secondary: var(--lobey-bg-elevated);
     --secondary-foreground: var(--lobey-text-primary);
     --muted: var(--lobey-bg-inset);
@@ -443,22 +472,29 @@ body[data-theme="forest"] {
     --bs-toast-color: var(--lobey-text-primary);
 }
 
-/* 4. Umber (Sunset) — Warm espresso dark */
+/* 4. Sunset — Warm espresso umber & golden amber-coral accent */
 [data-theme="sunset"],
 html[data-theme="sunset"],
 body[data-theme="sunset"] {
     --lobey-bg-canvas: #160e0b;
     --lobey-bg-surface: #201511;
-    --lobey-bg-elevated: #2a1c17;
+    --lobey-bg-elevated: #2d1e18;
     --lobey-bg-inset: #0f0907;
     --lobey-text-primary: #f4e6df;
-    --lobey-text-secondary: #b7968a;
-    --lobey-text-muted: #846559;
-    --lobey-border-subtle: rgba(183, 150, 138, 0.15);
-    --lobey-border-strong: rgba(183, 150, 138, 0.30);
-    --lobey-focus-ring: #f4e6df;
-    --accent: #f4e6df;
-    --color-primary: #f4e6df;
+    --lobey-text-secondary: #c4a396;
+    --lobey-text-muted: #927164;
+    --lobey-border-subtle: rgba(251, 146, 60, 0.16);
+    --lobey-border-strong: rgba(251, 146, 60, 0.34);
+    --lobey-focus-ring: #fb923c;
+    --lobey-accent: #fb923c;
+    --lobey-accent-fg: #180904;
+    --lobey-accent-soft: rgba(251, 146, 60, 0.15);
+    --lobey-btn-primary-bg: linear-gradient(180deg, #fdba74 0%, #fb923c 100%);
+    --lobey-btn-primary-fg: #180904;
+    --lobey-btn-primary-border: rgba(253, 186, 116, 0.78);
+    --lobey-btn-primary-shadow: 0 2px 10px rgba(249, 115, 22, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    --accent: var(--lobey-accent);
+    --color-primary: var(--lobey-accent);
 
     --bg-canvas: var(--lobey-bg-canvas);
     --bg-surface: var(--lobey-bg-surface);
@@ -487,8 +523,8 @@ body[data-theme="sunset"] {
     --card-foreground: var(--lobey-text-primary);
     --popover: var(--lobey-bg-surface);
     --popover-foreground: var(--lobey-text-primary);
-    --primary: var(--lobey-text-primary);
-    --primary-foreground: var(--lobey-bg-canvas);
+    --primary: var(--lobey-accent);
+    --primary-foreground: var(--lobey-accent-fg);
     --secondary: var(--lobey-bg-elevated);
     --secondary-foreground: var(--lobey-text-primary);
     --muted: var(--lobey-bg-inset);
@@ -527,22 +563,29 @@ body[data-theme="sunset"] {
     --bs-toast-color: var(--lobey-text-primary);
 }
 
-/* 5. Plum (Rose) — Muted burgundy dark */
+/* 5. Rose — Velvet plum burgundy & rose blossom accent */
 [data-theme="rose"],
 html[data-theme="rose"],
 body[data-theme="rose"] {
     --lobey-bg-canvas: #150b11;
     --lobey-bg-surface: #1e1118;
-    --lobey-bg-elevated: #281721;
+    --lobey-bg-elevated: #2b1823;
     --lobey-bg-inset: #0e070c;
     --lobey-text-primary: #f2e2ea;
-    --lobey-text-secondary: #b790a2;
-    --lobey-text-muted: #835f70;
-    --lobey-border-subtle: rgba(183, 144, 162, 0.15);
-    --lobey-border-strong: rgba(183, 144, 162, 0.30);
-    --lobey-focus-ring: #f2e2ea;
-    --accent: #f2e2ea;
-    --color-primary: #f2e2ea;
+    --lobey-text-secondary: #c49cb0;
+    --lobey-text-muted: #916a7d;
+    --lobey-border-subtle: rgba(251, 113, 133, 0.16);
+    --lobey-border-strong: rgba(251, 113, 133, 0.34);
+    --lobey-focus-ring: #fb7185;
+    --lobey-accent: #fb7185;
+    --lobey-accent-fg: #19060d;
+    --lobey-accent-soft: rgba(251, 113, 133, 0.15);
+    --lobey-btn-primary-bg: linear-gradient(180deg, #fda4af 0%, #fb7185 100%);
+    --lobey-btn-primary-fg: #19060d;
+    --lobey-btn-primary-border: rgba(253, 164, 175, 0.78);
+    --lobey-btn-primary-shadow: 0 2px 10px rgba(251, 113, 133, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    --accent: var(--lobey-accent);
+    --color-primary: var(--lobey-accent);
 
     --bg-canvas: var(--lobey-bg-canvas);
     --bg-surface: var(--lobey-bg-surface);
@@ -571,8 +614,8 @@ body[data-theme="rose"] {
     --card-foreground: var(--lobey-text-primary);
     --popover: var(--lobey-bg-surface);
     --popover-foreground: var(--lobey-text-primary);
-    --primary: var(--lobey-text-primary);
-    --primary-foreground: var(--lobey-bg-canvas);
+    --primary: var(--lobey-accent);
+    --primary-foreground: var(--lobey-accent-fg);
     --secondary: var(--lobey-bg-elevated);
     --secondary-foreground: var(--lobey-text-primary);
     --muted: var(--lobey-bg-inset);
@@ -609,6 +652,140 @@ body[data-theme="rose"] {
     --bs-table-hover-bg: var(--lobey-bg-elevated);
     --bs-toast-bg: var(--lobey-bg-surface);
     --bs-toast-color: var(--lobey-text-primary);
+}
+
+/* 6. Daylight (Ivory) — Warm editorial paper light mode */
+[data-theme="light"],
+html[data-theme="light"],
+body[data-theme="light"] {
+    --lobey-bg-canvas: #f6f5f1;
+    --lobey-bg-surface: #ffffff;
+    --lobey-bg-elevated: #eceae3;
+    --lobey-bg-inset: #efede6;
+    --lobey-text-primary: #14161b;
+    --lobey-text-secondary: #525866;
+    --lobey-text-muted: #767d8c;
+    --lobey-border-subtle: rgba(20, 22, 27, 0.10);
+    --lobey-border-strong: rgba(20, 22, 27, 0.20);
+    --lobey-focus-ring: #1d4ed8;
+    --lobey-accent: #14161b;
+    --lobey-accent-fg: #f6f5f1;
+    --lobey-accent-soft: rgba(20, 22, 27, 0.08);
+    --lobey-btn-primary-bg: linear-gradient(180deg, #23262f 0%, #14161b 100%);
+    --lobey-btn-primary-fg: #f6f5f1;
+    --lobey-btn-primary-border: rgba(20, 22, 27, 0.90);
+    --lobey-btn-primary-shadow: 0 2px 8px rgba(20, 22, 27, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    --lobey-status-success: #15803d;
+    --lobey-status-success-bg: rgba(21, 128, 61, 0.10);
+    --lobey-status-success-border: rgba(21, 128, 61, 0.26);
+    --lobey-status-warning: #b45309;
+    --lobey-status-warning-bg: rgba(180, 83, 9, 0.10);
+    --lobey-status-warning-border: rgba(180, 83, 9, 0.26);
+    --lobey-status-danger: #b91c1c;
+    --lobey-status-danger-bg: rgba(185, 28, 28, 0.09);
+    --lobey-status-danger-border: rgba(185, 28, 28, 0.26);
+    --lobey-status-sync: #1d4ed8;
+    --lobey-status-sync-bg: rgba(29, 78, 216, 0.09);
+    --lobey-status-sync-border: rgba(29, 78, 216, 0.24);
+    --accent: var(--lobey-accent);
+    --color-primary: var(--lobey-accent);
+
+    --bg-canvas: var(--lobey-bg-canvas);
+    --bg-surface: var(--lobey-bg-surface);
+    --bg-elevated: var(--lobey-bg-elevated);
+    --bg-inset: var(--lobey-bg-inset);
+    --ink-primary: var(--lobey-text-primary);
+    --ink-secondary: var(--lobey-text-secondary);
+    --ink-tertiary: var(--lobey-text-muted);
+    --text-primary: var(--lobey-text-primary);
+    --text-secondary: var(--lobey-text-secondary);
+    --text-muted: var(--lobey-text-muted);
+    --border-subtle: var(--lobey-border-subtle);
+    --border-strong: var(--lobey-border-strong);
+    --border-medium: var(--lobey-border-strong);
+    --focus-ring: var(--lobey-focus-ring);
+    --status-success: var(--lobey-status-success);
+    --status-success-bg: var(--lobey-status-success-bg);
+    --status-warning: var(--lobey-status-warning);
+    --status-warning-bg: var(--lobey-status-warning-bg);
+    --status-danger: var(--lobey-status-danger);
+    --status-danger-bg: var(--lobey-status-danger-bg);
+    --status-sync: var(--lobey-status-sync);
+    --status-sync-bg: var(--lobey-status-sync-bg);
+
+    --bg-chrome: color-mix(in srgb, var(--lobey-bg-surface) 92%, transparent);
+    --bg-sidebar: var(--lobey-bg-surface);
+    --bg-dock: color-mix(in srgb, var(--lobey-bg-surface) 95%, transparent);
+    --bg-footer: var(--lobey-bg-canvas);
+    --bg-inset-glass: var(--lobey-bg-inset);
+
+    --background: var(--lobey-bg-canvas);
+    --foreground: var(--lobey-text-primary);
+    --card: var(--lobey-bg-surface);
+    --card-foreground: var(--lobey-text-primary);
+    --popover: var(--lobey-bg-surface);
+    --popover-foreground: var(--lobey-text-primary);
+    --primary: var(--lobey-accent);
+    --primary-foreground: var(--lobey-accent-fg);
+    --secondary: var(--lobey-bg-elevated);
+    --secondary-foreground: var(--lobey-text-primary);
+    --muted: var(--lobey-bg-inset);
+    --muted-foreground: var(--lobey-text-secondary);
+    --border: var(--lobey-border-subtle);
+    --input: var(--lobey-border-strong);
+    --ring: var(--lobey-focus-ring);
+
+    --bs-body-bg: var(--lobey-bg-canvas);
+    --bs-body-bg-rgb: 246, 245, 241;
+    --bs-body-color: var(--lobey-text-primary);
+    --bs-body-color-rgb: 20, 22, 27;
+    --bs-emphasis-color: var(--lobey-text-primary);
+    --bs-secondary-color: var(--lobey-text-secondary);
+    --bs-tertiary-color: var(--lobey-text-muted);
+    --bs-secondary-bg: var(--lobey-bg-elevated);
+    --bs-tertiary-bg: var(--lobey-bg-surface);
+    --bs-border-color: var(--lobey-border-subtle);
+    --bs-card-bg: var(--lobey-bg-surface);
+    --bs-card-color: var(--lobey-text-primary);
+    --bs-modal-bg: var(--lobey-bg-surface);
+    --bs-modal-color: var(--lobey-text-primary);
+    --bs-offcanvas-bg: var(--lobey-bg-surface);
+    --bs-offcanvas-color: var(--lobey-text-primary);
+    --bs-dropdown-bg: var(--lobey-bg-surface);
+    --bs-dropdown-color: var(--lobey-text-primary);
+    --bs-dropdown-link-color: var(--lobey-text-primary);
+    --bs-dropdown-link-hover-bg: var(--lobey-bg-elevated);
+    --bs-accordion-bg: var(--lobey-bg-surface);
+    --bs-accordion-color: var(--lobey-text-primary);
+    --bs-accordion-active-bg: var(--lobey-bg-elevated);
+    --bs-accordion-active-color: var(--lobey-text-primary);
+    --bs-table-color: var(--lobey-text-primary);
+    --bs-table-hover-bg: var(--lobey-bg-elevated);
+    --bs-table-striped-bg: rgba(20, 22, 27, 0.025);
+    --bs-toast-bg: var(--lobey-bg-surface);
+    --bs-toast-color: var(--lobey-text-primary);
+    color-scheme: light;
+}
+
+[data-theme="light"] .text-white {
+    color: var(--lobey-text-primary) !important;
+}
+
+[data-theme="light"] .btn-primary-minimal .text-white,
+[data-theme="light"] .btn-primary-minimal.text-white {
+    color: var(--lobey-btn-primary-fg) !important;
+}
+
+[data-theme="light"] .btn-close,
+[data-theme="light"] .lobey-close-btn,
+[data-theme="light"] .accordion-button::after {
+    filter: none !important;
+}
+
+[data-theme="light"] .wb,
+[data-theme="light"] .wb-fs,
+[data-theme="light"] .wb-studio {
+    color-scheme: light;
 }
 
 /* ============================================================================
@@ -862,13 +1039,13 @@ input::placeholder {
 }
 
 .form-check-input:checked {
-    background-color: var(--lobey-text-primary) !important;
-    border-color: var(--lobey-text-primary) !important;
+    background-color: var(--lobey-accent, var(--lobey-text-primary)) !important;
+    border-color: var(--lobey-accent, var(--lobey-text-primary)) !important;
 }
 
 .form-check-input:focus {
     border-color: var(--lobey-focus-ring) !important;
-    box-shadow: 0 0 0 2px rgba(243, 242, 238, 0.25) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--lobey-focus-ring) 25%, transparent) !important;
 }
 
 .form-check-label {
@@ -2975,7 +3152,7 @@ body.os-authenticated-shell #theme-fab {
     width: 3.5px;
     height: 3.5px;
     border-radius: 50%;
-    background-color: var(--ink-primary);
+    background-color: var(--lobey-accent, var(--ink-primary));
 }
 
 /* App Store Editorial Spotlight & Slide-Over Product Detail Sheet */
@@ -3528,19 +3705,19 @@ body.os-authenticated-shell #theme-fab {
    BOOTSTRAP 5.3 & POPPER.JS TOOLTIP SYSTEM (Lobey Dark Monochrome Architecture)
    ============================================================================ */
 :root {
-    --bs-tooltip-bg: #121418;
-    --bs-tooltip-color: #F3F2EE;
+    --bs-tooltip-bg: var(--lobey-bg-surface, #121418);
+    --bs-tooltip-color: var(--lobey-text-primary, #F3F2EE);
     --bs-tooltip-border-radius: 0.35rem;
     --bs-tooltip-font-size: 0.75rem;
     --bs-tooltip-padding-x: 0.62rem;
     --bs-tooltip-padding-y: 0.32rem;
     --bs-tooltip-opacity: 1;
     --bs-tooltip-zindex: 10999;
-    --bs-tooltip-border: rgba(255, 255, 255, 0.14);
+    --bs-tooltip-border: var(--lobey-border-strong, rgba(255, 255, 255, 0.14));
     --bs-tooltip-glow: rgba(0, 0, 0, 0.78);
 }
 
-/* 6 Theme-Matching Color Palettes for Bootstrap Tooltips */
+/* Theme-Matching Color Palettes for Bootstrap Tooltips */
 [data-theme="default"],
 [data-theme="default"] .tooltip,
 .tooltip[data-theme="default"],
@@ -3557,7 +3734,7 @@ body.os-authenticated-shell #theme-fab {
 .tooltip.theme-midnight {
     --bs-tooltip-bg: #161b22;
     --bs-tooltip-color: #e6edf3;
-    --bs-tooltip-border: rgba(110, 118, 129, 0.38);
+    --bs-tooltip-border: rgba(121, 168, 255, 0.34);
     --bs-tooltip-glow: rgba(13, 17, 23, 0.85);
 }
 
@@ -3567,7 +3744,7 @@ body.os-authenticated-shell #theme-fab {
 .tooltip.theme-ocean {
     --bs-tooltip-bg: #0f1d33;
     --bs-tooltip-color: #e4eef9;
-    --bs-tooltip-border: rgba(139, 168, 199, 0.35);
+    --bs-tooltip-border: rgba(56, 189, 248, 0.34);
     --bs-tooltip-glow: rgba(10, 20, 35, 0.85);
 }
 
@@ -3577,7 +3754,7 @@ body.os-authenticated-shell #theme-fab {
 .tooltip.theme-forest {
     --bs-tooltip-bg: #111f15;
     --bs-tooltip-color: #e2eee4;
-    --bs-tooltip-border: rgba(137, 173, 145, 0.35);
+    --bs-tooltip-border: rgba(52, 211, 153, 0.34);
     --bs-tooltip-glow: rgba(11, 22, 13, 0.85);
 }
 
@@ -3587,7 +3764,7 @@ body.os-authenticated-shell #theme-fab {
 .tooltip.theme-sunset {
     --bs-tooltip-bg: #201511;
     --bs-tooltip-color: #f4e6df;
-    --bs-tooltip-border: rgba(183, 150, 138, 0.35);
+    --bs-tooltip-border: rgba(251, 146, 60, 0.34);
     --bs-tooltip-glow: rgba(22, 14, 11, 0.85);
 }
 
@@ -3597,8 +3774,18 @@ body.os-authenticated-shell #theme-fab {
 .tooltip.theme-rose {
     --bs-tooltip-bg: #1e1118;
     --bs-tooltip-color: #f2e2ea;
-    --bs-tooltip-border: rgba(183, 144, 162, 0.35);
+    --bs-tooltip-border: rgba(251, 113, 133, 0.34);
     --bs-tooltip-glow: rgba(21, 11, 17, 0.85);
+}
+
+[data-theme="light"],
+[data-theme="light"] .tooltip,
+.tooltip[data-theme="light"],
+.tooltip.theme-light {
+    --bs-tooltip-bg: #14161b;
+    --bs-tooltip-color: #f6f5f1;
+    --bs-tooltip-border: rgba(20, 22, 27, 0.24);
+    --bs-tooltip-glow: rgba(20, 22, 27, 0.22);
 }
 
 /* Bootstrap 5.3 Tooltip Core Overrides */
@@ -3775,9 +3962,17 @@ body.os-authenticated-shell #theme-fab {
 [data-theme="rose"] .lobey-tooltip,
 .lobey-tooltip[data-theme="rose"] {
     --tip-bg: rgba(40, 23, 33, 0.96);
-    --tip-border: rgba(183, 144, 162, 0.38);
+    --tip-border: rgba(251, 113, 133, 0.36);
     --tip-glow: rgba(21, 11, 17, 0.85);
     --tip-color: #f2e2ea;
+}
+
+[data-theme="light"] .lobey-tooltip,
+.lobey-tooltip[data-theme="light"] {
+    --tip-bg: rgba(20, 22, 27, 0.96);
+    --tip-border: rgba(20, 22, 27, 0.24);
+    --tip-glow: rgba(20, 22, 27, 0.22);
+    --tip-color: #f6f5f1;
 }
 
 /* Position Shift Micro-Animations */
@@ -4440,8 +4635,8 @@ body.os-authenticated-shell #theme-fab {
 }
 
 .lobey-subtab.active {
-    background-color: var(--ink-primary);
-    color: var(--bg-canvas);
+    background-color: var(--lobey-accent, var(--ink-primary));
+    color: var(--lobey-accent-fg, var(--bg-canvas));
     font-weight: 600;
 }
 
@@ -12730,11 +12925,11 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
     width: 2.5px;
     height: 16px;
     border-radius: 999px;
-    background-color: var(--ink-primary);
+    background-color: var(--lobey-accent, var(--ink-primary));
 }
 
 .os-sb-link.active .os-sb-icon {
-    color: var(--ink-primary);
+    color: var(--lobey-accent, var(--ink-primary));
 }
 
 .os-sb-badge {
@@ -13631,8 +13826,8 @@ button:active:not(:disabled),
     height: clamp(480px, calc(100vh - 280px), 760px);
     min-height: 460px;
     max-height: 760px;
-    background: #121418 !important;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--lobey-bg-surface, #121418) !important;
+    border: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.08));
     border-radius: 14px;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52);
     overflow: hidden;
@@ -13670,8 +13865,8 @@ button:active:not(:disabled),
     height: 56px;
     min-height: 56px;
     padding: 0 1.25rem;
-    background: #121418 !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--lobey-bg-surface, #121418) !important;
+    border-bottom: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.08));
     z-index: 10;
     flex-shrink: 0;
     gap: 0.75rem;
@@ -13935,9 +14130,9 @@ button:active:not(:disabled),
     display: flex;
     flex-direction: column;
     gap: 1.15rem;
-    background: #0B0C0E !important;
+    background: var(--lobey-bg-canvas, #0B0C0E) !important;
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+    scrollbar-color: var(--lobey-border-strong, rgba(255, 255, 255, 0.12)) transparent;
 }
 
 /* Minimalist Hero Greeting */
@@ -13951,7 +14146,7 @@ button:active:not(:disabled),
 .gemini-hero-greeting {
     font-size: 1.15rem;
     font-weight: 600;
-    color: #F3F2EE;
+    color: var(--lobey-text-primary, #F3F2EE);
     letter-spacing: -0.015em;
     line-height: 1.3;
     margin-bottom: 0.35rem;
@@ -13960,7 +14155,7 @@ button:active:not(:disabled),
 .gemini-hero-subtitle {
     font-size: 0.84rem;
     font-weight: 400;
-    color: #9296A0;
+    color: var(--lobey-text-secondary, #9296A0);
     line-height: 1.45;
 }
 
@@ -13979,11 +14174,11 @@ button:active:not(:disabled),
 }
 
 .gemini-user-bubble.lobey-ai-bubble {
-    background: #1C1E26;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--lobey-bg-elevated, #1C1E26);
+    border: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.1));
     border-radius: 12px;
     padding: 0.75rem 1.1rem;
-    color: #F3F2EE;
+    color: var(--lobey-text-primary, #F3F2EE);
     font-size: 0.9rem;
     line-height: 1.55;
     max-width: 82%;
@@ -13996,18 +14191,18 @@ button:active:not(:disabled),
 
 .gemini-assistant-body.lobey-ai-bubble {
     width: 100%;
-    background: #14161C !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: var(--lobey-bg-surface, #14161C) !important;
+    border: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.08)) !important;
     border-radius: 12px;
     padding: 1rem 1.25rem !important;
-    color: #F3F2EE;
+    color: var(--lobey-text-primary, #F3F2EE);
     font-size: 0.9rem;
     line-height: 1.65;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3) !important;
 }
 
 .gemini-prose {
-    color: #F3F2EE;
+    color: var(--lobey-text-primary, #F3F2EE);
     line-height: 1.65;
     font-size: 0.9rem;
 }
@@ -14017,8 +14212,8 @@ button:active:not(:disabled),
 }
 
 .gemini-prose pre {
-    background: #0B0C0E !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: var(--lobey-bg-inset, #0B0C0E) !important;
+    border: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.08)) !important;
     border-radius: 8px !important;
     padding: 0.85rem 1rem !important;
 }
@@ -14055,8 +14250,8 @@ button:active:not(:disabled),
 }
 
 .gemini-card.lobey-ai-prompt-card {
-    background: #16181D;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--lobey-bg-elevated, #16181D);
+    border: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.08));
     border-radius: 10px;
     padding: 0.85rem 1rem;
     text-align: left;
@@ -14066,15 +14261,15 @@ button:active:not(:disabled),
     flex-direction: column;
     justify-content: space-between;
     min-height: 85px;
-    color: #F3F2EE;
+    color: var(--lobey-text-primary, #F3F2EE);
     box-shadow: none;
 }
 
 .gemini-card:hover {
-    background: #1E2028;
-    border-color: rgba(255, 255, 255, 0.18);
+    background: color-mix(in srgb, var(--lobey-bg-elevated) 85%, var(--lobey-text-primary));
+    border-color: var(--lobey-border-strong, rgba(255, 255, 255, 0.18));
     transform: translateY(-1px);
-    color: #FFFFFF;
+    color: var(--lobey-text-primary, #FFFFFF);
 }
 
 .gemini-card-header {
@@ -14100,12 +14295,12 @@ button:active:not(:disabled),
 .gemini-card-title {
     font-size: 0.8rem;
     font-weight: 500;
-    color: #F3F2EE;
+    color: var(--lobey-text-primary, #F3F2EE);
 }
 
 .gemini-card-desc {
     font-size: 0.72rem;
-    color: #9296A0;
+    color: var(--lobey-text-secondary, #9296A0);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -14117,8 +14312,8 @@ button:active:not(:disabled),
 .gemini-composer-wrap.lobey-ai-composer,
 .lobey-ai-composer {
     padding: 0.75rem 1.25rem 0.95rem;
-    background: #121418 !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--lobey-bg-surface, #121418) !important;
+    border-top: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.08));
     flex-shrink: 0;
     width: 100%;
     z-index: 5;
@@ -14128,21 +14323,21 @@ button:active:not(:disabled),
 .lobey-ai-input-wrap {
     max-width: 820px;
     margin: 0 auto;
-    background: #181A20;
+    background: var(--lobey-bg-inset, #181A20);
     border-radius: 10px;
     padding: 0.45rem 0.65rem 0.45rem 0.95rem;
     display: flex;
     align-items: center;
     gap: 0.65rem;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--lobey-border-strong, rgba(255, 255, 255, 0.12));
     transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 .gemini-capsule:focus-within,
 .lobey-ai-input-wrap:focus-within {
-    background: #1C1E26;
-    border-color: rgba(255, 255, 255, 0.25);
+    background: var(--lobey-bg-elevated, #1C1E26);
+    border-color: var(--lobey-focus-ring, rgba(255, 255, 255, 0.25));
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
@@ -14154,7 +14349,7 @@ button:active:not(:disabled),
     align-items: center;
     justify-content: center;
     background: transparent;
-    color: #9296A0;
+    color: var(--lobey-text-secondary, #9296A0);
     border: none;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
@@ -14162,8 +14357,8 @@ button:active:not(:disabled),
 }
 
 .gemini-capsule-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #FFFFFF;
+    background: var(--lobey-bg-elevated, rgba(255, 255, 255, 0.08));
+    color: var(--lobey-text-primary, #FFFFFF);
 }
 
 .gemini-textarea.lobey-ai-textarea,
@@ -14172,7 +14367,7 @@ button:active:not(:disabled),
     background: transparent;
     border: none;
     outline: none;
-    color: #F3F2EE;
+    color: var(--lobey-text-primary, #F3F2EE);
     font-size: 0.88rem;
     line-height: 1.45;
     resize: none;
@@ -14182,7 +14377,7 @@ button:active:not(:disabled),
 
 .gemini-textarea::placeholder,
 .lobey-ai-textarea::placeholder {
-    color: #6E7280;
+    color: var(--lobey-text-muted, #6E7280);
 }
 
 .gemini-send-btn.lobey-ai-send-btn,
@@ -14193,9 +14388,9 @@ button:active:not(:disabled),
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.08);
-    color: #9296A0;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--lobey-bg-elevated, rgba(255, 255, 255, 0.08));
+    color: var(--lobey-text-secondary, #9296A0);
+    border: 1px solid var(--lobey-border-subtle, rgba(255, 255, 255, 0.1));
     cursor: pointer;
     transition: all 0.15s ease;
     flex-shrink: 0;
@@ -14203,9 +14398,9 @@ button:active:not(:disabled),
 
 .gemini-send-btn:hover,
 .gemini-capsule:focus-within .gemini-send-btn {
-    background: #F3F2EE;
-    color: #0B0C0E;
-    border-color: #F3F2EE;
+    background: var(--lobey-accent, #F3F2EE);
+    color: var(--lobey-accent-fg, #0B0C0E);
+    border-color: var(--lobey-accent, #F3F2EE);
 }
 
 .gemini-footer-disclaimer {
@@ -15251,8 +15446,8 @@ body {
     color: #FFFFFF;
 }
 
-/* Enhanced Contrast Inks for Effortless Dark-Mode Readability */
-:root,
+/* Enhanced Contrast Inks — Scoped per Theme Without Overriding Non-Default Palettes */
+:root:not([data-theme]),
 [data-theme="default"] {
     --ink-secondary: #9EA3B0;
     --ink-tertiary: #757A87;
@@ -15263,19 +15458,31 @@ body {
 [data-theme="midnight"] {
     --ink-secondary: #9BA4B1;
     --ink-tertiary: #747E8B;
-    --border-subtle: rgba(110, 118, 129, 0.22);
+    --border-subtle: rgba(121, 168, 255, 0.16);
 }
 
 [data-theme="ocean"] {
     --ink-secondary: #98B3D1;
     --ink-tertiary: #6E8BAE;
-    --border-subtle: rgba(139, 168, 199, 0.18);
+    --border-subtle: rgba(56, 189, 248, 0.16);
 }
 
 [data-theme="forest"] {
     --ink-secondary: #95B99D;
     --ink-tertiary: #6E9176;
-    --border-subtle: rgba(137, 173, 145, 0.18);
+    --border-subtle: rgba(52, 211, 153, 0.16);
+}
+
+[data-theme="sunset"] {
+    --ink-secondary: #C4A396;
+    --ink-tertiary: #927164;
+    --border-subtle: rgba(251, 146, 60, 0.16);
+}
+
+[data-theme="rose"] {
+    --ink-secondary: #C49CB0;
+    --ink-tertiary: #916A7D;
+    --border-subtle: rgba(251, 113, 133, 0.16);
 }
 
 /* 2. Elevated Glassmorphic Surface System */
@@ -15288,7 +15495,7 @@ body {
 }
 
 .surface-card:hover {
-    border-color: rgba(255, 255, 255, 0.14);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.14));
 }
 
 .surface-card.surface-interactive:hover {
@@ -15305,25 +15512,25 @@ body {
 
 .surface-inset {
     background: color-mix(in srgb, var(--bg-canvas) 85%, transparent);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
     border-radius: 10px;
     box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
-/* 3. Polished Interactive Buttons */
+/* 3. Polished Interactive Buttons (Monochrome Default + Theme-Adaptive Accents) */
 .btn-primary-minimal {
-    background: linear-gradient(180deg, #FFFFFF 0%, #ECEBE6 100%) !important;
-    color: #0B0C0E !important;
+    background: var(--lobey-btn-primary-bg, linear-gradient(180deg, #FFFFFF 0%, #ECEBE6 100%)) !important;
+    color: var(--lobey-btn-primary-fg, #0B0C0E) !important;
     font-weight: 600 !important;
-    border: 1px solid rgba(255, 255, 255, 0.85) !important;
+    border: 1px solid var(--lobey-btn-primary-border, rgba(255, 255, 255, 0.85)) !important;
     border-radius: 9px !important;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+    box-shadow: var(--lobey-btn-primary-shadow, 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.8)) !important;
     transition: transform 0.18s var(--ease-snap), box-shadow 0.18s ease, filter 0.18s ease !important;
 }
 
 .btn-primary-minimal:hover {
-    filter: brightness(1.04);
-    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    filter: brightness(1.06);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--lobey-accent, #FFFFFF) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.75) !important;
 }
 
 .btn-primary-minimal:active {
@@ -15332,7 +15539,7 @@ body {
 }
 
 .btn-ghost-minimal {
-    background: rgba(255, 255, 255, 0.03) !important;
+    background: color-mix(in srgb, var(--ink-primary) 4%, transparent) !important;
     color: var(--ink-primary) !important;
     border: none !important;
     outline: none !important;
@@ -15341,10 +15548,10 @@ body {
 }
 
 .btn-ghost-minimal:hover {
-    background: rgba(255, 255, 255, 0.07) !important;
+    background: var(--lobey-bg-elevated, rgba(255, 255, 255, 0.07)) !important;
     border: none !important;
     outline: none !important;
-    color: #FFFFFF !important;
+    color: var(--ink-primary) !important;
 }
 
 .btn-ghost-minimal:active {
@@ -15364,8 +15571,8 @@ body {
 /* 4. Form Controls, Focus Rings & Select Fields */
 .form-control,
 .form-select {
-    background-color: color-mix(in srgb, var(--bg-canvas) 92%, transparent) !important;
-    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    background-color: var(--lobey-bg-inset, color-mix(in srgb, var(--bg-canvas) 92%, transparent)) !important;
+    border: 1px solid var(--lobey-border-strong, rgba(255, 255, 255, 0.11)) !important;
     border-radius: 9px !important;
     color: var(--ink-primary) !important;
     padding: 0.55rem 0.85rem !important;
@@ -15376,14 +15583,14 @@ body {
 .form-control:focus,
 .form-select:focus {
     background-color: var(--bg-canvas) !important;
-    border-color: rgba(243, 242, 238, 0.42) !important;
-    box-shadow: 0 0 0 3px rgba(243, 242, 238, 0.14) !important;
+    border-color: color-mix(in srgb, var(--lobey-focus-ring, #F3F2EE) 55%, transparent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lobey-focus-ring, #F3F2EE) 16%, transparent) !important;
     outline: none !important;
 }
 
 .form-select option {
-    background-color: #121418 !important;
-    color: #F3F2EE !important;
+    background-color: var(--lobey-bg-surface, #121418) !important;
+    color: var(--lobey-text-primary, #F3F2EE) !important;
     padding: 0.5rem !important;
 }
 
@@ -17861,4 +18068,218 @@ samp {
     font-size: 0.72rem !important;
     color: #8e8e93 !important;
     line-height: 1.35 !important;
+}
+
+
+/* ============================================================================
+   PHASE 16 — GLOBAL FLEX/GRID MIN-WIDTH LOCK, POPPER ••• SUBMENUS & BURSARY UI
+   Theme-adaptive via Lobey tokens (Default Monochrome #0B0C0E / #121418 + All Themes)
+   ============================================================================ */
+
+.d-flex > *,
+.d-inline-flex > *,
+.d-grid > *,
+.row > *,
+.lobey-minw-children > *,
+.lobey-bursary-shell .d-flex > *,
+.lobey-bursary-shell .row > * {
+    min-width: 0;
+}
+
+.lobey-bursary-shell .btn,
+.lobey-dots-trigger {
+    flex-shrink: 0;
+}
+
+.lobey-empty-card {
+    max-width: 520px;
+}
+
+.lobey-search-pill--bursary {
+    width: 220px;
+    max-width: 100%;
+}
+
+.lobey-col-student {
+    min-width: 195px;
+}
+
+.lobey-micro-meta {
+    font-size: 0.73rem;
+    line-height: 1.35;
+}
+
+.lobey-select-compact {
+    width: auto;
+    min-width: 132px;
+}
+
+.text-status-success {
+    color: var(--lobey-status-success) !important;
+}
+
+.text-status-warning {
+    color: var(--lobey-status-warning) !important;
+}
+
+.text-status-danger {
+    color: var(--lobey-status-danger) !important;
+}
+
+/* Unified ••• Action Button & Bootstrap 5.3 Popper.js Monochrome Dropdowns */
+.lobey-dots-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 30px;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    background-color: var(--lobey-bg-surface);
+    color: var(--lobey-text-secondary);
+    border: 1px solid var(--lobey-border-subtle);
+    font-family: var(--lobey-font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.lobey-dots-trigger:hover,
+.lobey-dots-trigger:focus-visible,
+.lobey-dots-trigger[aria-expanded="true"] {
+    background-color: var(--lobey-bg-elevated);
+    color: var(--lobey-text-primary);
+    border-color: var(--lobey-border-strong);
+    outline: none;
+}
+
+.lobey-mono-dropdown.dropdown-menu {
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-primary) !important;
+    border: 1px solid var(--lobey-border-strong) !important;
+    border-radius: 8px;
+    padding: 0.35rem;
+    min-width: 220px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.lobey-mono-dropdown .dropdown-item {
+    color: var(--lobey-text-primary) !important;
+    background-color: transparent;
+    border-radius: 6px;
+    padding: 0.44rem 0.65rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lobey-mono-dropdown .dropdown-item:hover,
+.lobey-mono-dropdown .dropdown-item:focus,
+.lobey-mono-dropdown .dropdown-item.active {
+    background-color: var(--lobey-bg-elevated) !important;
+    color: var(--lobey-text-primary) !important;
+}
+
+.lobey-dropdown-header {
+    color: var(--lobey-text-muted) !important;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.35rem 0.65rem 0.25rem;
+}
+
+.lobey-dropdown-divider {
+    border-top-color: var(--lobey-border-subtle) !important;
+    margin: 0.3rem 0;
+    opacity: 1;
+}
+
+.dropdown-submenu {
+    position: relative;
+}
+
+.dropdown-submenu > .lobey-mono-submenu {
+    display: none;
+    position: absolute;
+    top: -4px;
+    right: calc(100% + 4px);
+    left: auto;
+    margin-top: 0;
+}
+
+@media (min-width: 768px) {
+    .dropdown-submenu:hover > .lobey-mono-submenu,
+    .dropdown-submenu.is-open > .lobey-mono-submenu {
+        display: block;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .dropdown-submenu > .lobey-mono-submenu {
+        position: static;
+        box-shadow: none;
+        border: none !important;
+        border-left: 1px solid var(--lobey-border-subtle) !important;
+        border-radius: 0;
+        margin: 0.15rem 0 0.25rem 0.65rem;
+        padding: 0.15rem 0 0.15rem 0.35rem;
+        min-width: 0;
+    }
+    .dropdown-submenu.is-open > .lobey-mono-submenu {
+        display: block;
+    }
+}
+
+.lobey-submenu-caret {
+    color: var(--lobey-text-muted);
+    font-size: 0.95rem;
+    line-height: 1;
+}
+
+/* Native HTML5 <progress> Bar (Eliminates Inline Width Styles) */
+progress.lobey-progress {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 6px;
+    border: 1px solid var(--lobey-border-subtle);
+    border-radius: 999px;
+    background-color: var(--lobey-bg-inset);
+    overflow: hidden;
+}
+
+progress.lobey-progress::-webkit-progress-bar {
+    background-color: var(--lobey-bg-inset);
+    border-radius: 999px;
+}
+
+progress.lobey-progress::-webkit-progress-value {
+    background-color: var(--lobey-accent, var(--lobey-text-primary));
+    border-radius: 999px;
+    transition: width 220ms ease;
+}
+
+progress.lobey-progress::-moz-progress-bar {
+    background-color: var(--lobey-accent, var(--lobey-text-primary));
+    border-radius: 999px;
+}
+
+progress.lobey-progress--success::-webkit-progress-value {
+    background-color: var(--lobey-status-success);
+}
+
+progress.lobey-progress--success::-moz-progress-bar {
+    background-color: var(--lobey-status-success);
+}
+
+progress.lobey-progress--warning::-webkit-progress-value {
+    background-color: var(--lobey-status-warning);
+}
+
+progress.lobey-progress--warning::-moz-progress-bar {
+    background-color: var(--lobey-status-warning);
 }

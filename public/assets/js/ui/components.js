@@ -14,19 +14,27 @@ export function escapeHtml(value) {
 }
 
 /**
- * Strip or normalize inline light backgrounds/colors on CMS/legal/changelog content
- * so every dynamically injected block adheres strictly to the monochrome surface hierarchy.
+ * Strip or normalize pasted inline white backgrounds / pure-black CMS text
+ * on legal/changelog content without stripping chromatic theme swatches or accents.
  */
 export function normalizeMonochromeContent(content) {
     if (!content) return '';
     if (typeof content !== 'string') {
         if (content instanceof HTMLElement || content?.querySelectorAll) {
             content.querySelectorAll('*').forEach((el) => {
+                if (
+                    el.hasAttribute('data-preserve-style') ||
+                    el.classList.contains('theme-swatch') ||
+                    el.classList.contains('sys-nav-swatch') ||
+                    el.classList.contains('wb-swatch')
+                ) {
+                    return;
+                }
                 const s = el.getAttribute('style');
                 if (s) {
                     const cleaned = s
-                        .replace(/(background(?:-color)?)\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|#[e-f][0-9a-f]{5})\s*;?/gi, '$1: transparent;')
-                        .replace(/(color)\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|#[0-3][0-9a-f]{5})\s*;?/gi, '$1: inherit;');
+                        .replace(/(background(?:-color)?)\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|#f(?:8f9fa|9fafb|afafa|5f5f5))\s*;?/gi, '$1: transparent;')
+                        .replace(/(color)\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|#(?:111111|212529|222222|333333))\s*;?/gi, '$1: inherit;');
                     el.setAttribute('style', cleaned);
                 }
                 if (el.classList.contains('bg-light') || el.classList.contains('bg-white')) {
@@ -43,8 +51,8 @@ export function normalizeMonochromeContent(content) {
     }
 
     return content
-        .replace(/(style\s*=\s*["'][^"']*)(?:background(?:-color)?)\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|#[e-f][0-9a-f]{5})\s*;?/gi, '$1background-color: transparent;')
-        .replace(/(style\s*=\s*["'][^"']*)(?:color)\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|#[0-3][0-9a-f]{5})\s*;?/gi, '$1color: inherit;')
+        .replace(/(style\s*=\s*["'][^"']*)(?:background(?:-color)?)\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|#f(?:8f9fa|9fafb|afafa|5f5f5))\s*;?/gi, '$1background-color: transparent;')
+        .replace(/(style\s*=\s*["'][^"']*)(?:color)\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|#(?:111111|212529|222222|333333))\s*;?/gi, '$1color: inherit;')
         .replace(/\bbg-light\b/g, 'badge-neutral')
         .replace(/\bbg-white\b/g, 'badge-neutral')
         .replace(/\btext-dark\b/g, 'text-white');

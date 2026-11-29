@@ -742,8 +742,9 @@ class PermissionGuard {
             'report_card_remarks'    => 'academics.report_cards',
             'cbt_exams'              => 'academics.gradebook',
             'cbt_attempts'           => 'academics.gradebook',
-            'fee_structures'         => 'bursary.ledger',
-            'bursary_ledger_entries' => 'bursary.receipts',
+            'fee_structures'             => 'bursary.ledger',
+            'bursary_ledger_entries'     => 'bursary.receipts',
+            'bursary_document_templates' => 'bursary.ledger',
         ];
         $reqPage = $pageMap[$entity] ?? null;
         if ($reqPage !== null && empty($pages[$reqPage])) {

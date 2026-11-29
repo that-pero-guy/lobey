@@ -6,7 +6,9 @@ namespace Lobey\Modules\Academics;
 use Lobey\Core\PermissionGuard;
 use Lobey\Core\PlanEntitlementGuard;
 use Lobey\Database\Phase8Migrator;
+use Lobey\Database\Phase16SingleTenantBursaryMigrator;
 use Lobey\Database\TenantDB;
+use Lobey\Modules\Bursary\BursaryController;
 use Lobey\Modules\Workflows\WorkflowEngine;
 use PDO;
 use RuntimeException;
@@ -90,10 +92,11 @@ class SyncProcessor {
 
                 // Plan Entitlement & App Installation Guard for Optional Modules
                 $entityModuleMap = [
-                    'fee_structures'         => 'bursary_ledger',
-                    'bursary_ledger_entries' => 'bursary_ledger',
-                    'cbt_exams'              => 'cbt_exams',
-                    'cbt_attempts'           => 'cbt_exams',
+                    'fee_structures'             => 'bursary_ledger',
+                    'bursary_ledger_entries'     => 'bursary_ledger',
+                    'bursary_document_templates' => 'bursary_ledger',
+                    'cbt_exams'                  => 'cbt_exams',
+                    'cbt_attempts'               => 'cbt_exams',
                 ];
                 if (isset($entityModuleMap[$entity])) {
                     $modAccess = PlanEntitlementGuard::checkModuleAccess($pdo, $tenantId, $entityModuleMap[$entity]);
@@ -138,13 +141,16 @@ class SyncProcessor {
                         $this->upsertCbtAttempt($pdo, $tenantId, $payload, $clientTs, $serverNowMs);
                         break;
                     case 'fee_structures':
-                        $this->upsertFeeStructure($pdo, $tenantId, $payload, $clientTs, $serverNowMs);
+                        $this->upsertFeeStructure($pdo, $payload, $clientTs, $serverNowMs);
                         break;
                     case 'bursary_ledger_entries':
-                        $this->insertImmutableLedgerEntry($pdo, $tenantId, $payload, $userId, $clientTs, $serverNowMs);
+                        $this->insertImmutableLedgerEntry($pdo, $payload, $userId, $clientTs, $serverNowMs);
                         if (($payload['entry_type'] ?? '') === 'credit') {
                             $emittedEvents[] = ['name' => 'bursary.receipt_minted', 'payload' => $payload, 'actor' => $userId];
                         }
+                        break;
+                    case 'bursary_document_templates':
+                        $this->upsertBursaryTemplate($pdo, $payload, $userId, $clientTs, $serverNowMs);
                         break;
                     case 'terminal_devices':
                         $this->upsertTerminalDevice($pdo, $tenantId, $payload, $userId, $clientTs, $serverNowMs);
@@ -206,9 +212,10 @@ class SyncProcessor {
                 'report_card_remarks'    => $this->tenantDb->fetchDelta('report_card_remarks', $lastSyncMs),
                 'cbt_exams'              => $this->tenantDb->fetchDelta('cbt_exams', $lastSyncMs),
                 'cbt_attempts'           => $this->tenantDb->fetchDelta('cbt_attempts', $lastSyncMs),
-                'fee_structures'         => $this->tenantDb->fetchDelta('fee_structures', $lastSyncMs),
-                'bursary_ledger_entries' => $this->tenantDb->fetchDelta('bursary_ledger_entries', $lastSyncMs),
-                'terminal_devices'       => $this->tenantDb->fetchDelta('terminal_devices', $lastSyncMs),
+                'fee_structures'             => $this->tenantDb->fetchDelta('fee_structures', $lastSyncMs),
+                'bursary_ledger_entries'     => $this->tenantDb->fetchDelta('bursary_ledger_entries', $lastSyncMs),
+                'bursary_document_templates' => $this->tenantDb->fetchDelta('bursary_document_templates', $lastSyncMs),
+                'terminal_devices'           => $this->tenantDb->fetchDelta('terminal_devices', $lastSyncMs),
             ],
         ];
     }
@@ -367,87 +374,22 @@ class SyncProcessor {
         ]);
     }
 
-    private function upsertFeeStructure(PDO $pdo, string $tenantId, array $d, int $clientTs, int $serverNowMs): void {
-        Phase8Migrator::ensure($pdo);
-        $allowedCats = ['tuition', 'levy', 'exam', 'boarding', 'transport', 'uniform_books', 'ict_lab', 'other'];
-        $rawCat = strtolower(trim((string)($d['category'] ?? 'tuition')));
-        $cat = in_array($rawCat, $allowedCats, true) ? $rawCat : 'tuition';
-        $dueDate = !empty($d['due_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$d['due_date']) ? (string)$d['due_date'] : null;
-
-        $stmt = $pdo->prepare("
-            INSERT INTO fee_structures
-                (id, tenant_id, class_arm_id, academic_year, term_label, title, amount, category, fee_code, is_mandatory, due_date, late_fee_amount, discount_pct, notes, updated_at, is_deleted)
-            VALUES
-                (:id, :tid, :cid, :yr, :term, :title, :amt, :cat, :fcode, :mand, :due, :late, :disc, :notes, :now1, :del)
-            ON DUPLICATE KEY UPDATE
-                class_arm_id    = IF(tenant_id = :tid0 AND :cts0 >= updated_at, VALUES(class_arm_id), class_arm_id),
-                title           = IF(tenant_id = :tid1 AND :cts1 >= updated_at, VALUES(title), title),
-                amount          = IF(tenant_id = :tid2 AND :cts2 >= updated_at, VALUES(amount), amount),
-                category        = IF(tenant_id = :tid5 AND :cts5 >= updated_at, VALUES(category), category),
-                fee_code        = IF(tenant_id = :tid6 AND :cts6 >= updated_at, VALUES(fee_code), fee_code),
-                is_mandatory    = IF(tenant_id = :tid7 AND :cts7 >= updated_at, VALUES(is_mandatory), is_mandatory),
-                due_date        = IF(tenant_id = :tid8 AND :cts8 >= updated_at, VALUES(due_date), due_date),
-                late_fee_amount = IF(tenant_id = :tid9 AND :cts9 >= updated_at, VALUES(late_fee_amount), late_fee_amount),
-                discount_pct    = IF(tenant_id = :tid10 AND :cts10 >= updated_at, VALUES(discount_pct), discount_pct),
-                notes           = IF(tenant_id = :tid11 AND :cts11 >= updated_at, VALUES(notes), notes),
-                is_deleted      = IF(tenant_id = :tid3 AND :cts3 >= updated_at, VALUES(is_deleted), is_deleted),
-                updated_at      = IF(tenant_id = :tid4, GREATEST(updated_at, :now2), updated_at)
-        ");
-        $stmt->execute([
-            ':id'    => (string)$d['id'],
-            ':tid'   => $tenantId,
-            ':cid'   => !empty($d['class_arm_id']) ? (string)$d['class_arm_id'] : null,
-            ':yr'    => (string)$d['academic_year'],
-            ':term'  => (string)$d['term_label'],
-            ':title' => (string)$d['title'],
-            ':amt'   => (float)$d['amount'],
-            ':cat'   => $cat,
-            ':fcode' => !empty($d['fee_code']) ? substr(trim((string)$d['fee_code']), 0, 32) : null,
-            ':mand'  => array_key_exists('is_mandatory', $d) ? (!empty($d['is_mandatory']) ? 1 : 0) : 1,
-            ':due'   => $dueDate,
-            ':late'  => max(0.0, (float)($d['late_fee_amount'] ?? 0)),
-            ':disc'  => max(0.0, min(100.0, (float)($d['discount_pct'] ?? 0))),
-            ':notes' => !empty($d['notes']) ? substr(trim((string)$d['notes']), 0, 255) : null,
-            ':now1'  => $serverNowMs,
-            ':now2'  => $serverNowMs,
-            ':del'   => (int)($d['is_deleted'] ?? 0),
-            ':tid0'  => $tenantId, ':tid1' => $tenantId, ':tid2' => $tenantId, ':tid3' => $tenantId, ':tid4' => $tenantId,
-            ':tid5'  => $tenantId, ':tid6' => $tenantId, ':tid7' => $tenantId, ':tid8' => $tenantId, ':tid9' => $tenantId,
-            ':tid10' => $tenantId, ':tid11' => $tenantId,
-            ':cts0'  => $clientTs, ':cts1' => $clientTs, ':cts2' => $clientTs, ':cts3' => $clientTs,
-            ':cts5'  => $clientTs, ':cts6' => $clientTs, ':cts7' => $clientTs, ':cts8' => $clientTs,
-            ':cts9'  => $clientTs, ':cts10' => $clientTs, ':cts11' => $clientTs,
-        ]);
+    private function upsertFeeStructure(PDO $pdo, array $d, int $clientTs, int $serverNowMs): void {
+        Phase16SingleTenantBursaryMigrator::ensure($pdo);
+        $controller = new BursaryController($pdo, '');
+        $controller->upsertFeeStructure($d, $clientTs, $serverNowMs);
     }
 
-    private function insertImmutableLedgerEntry(PDO $pdo, string $tenantId, array $d, string $userId, int $clientTs, int $serverNowMs): void {
-        Phase8Migrator::ensure($pdo);
-        $dueDate = !empty($d['due_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$d['due_date']) ? (string)$d['due_date'] : null;
-        // Append-only: INSERT IGNORE guarantees financial entries are never mutated once written
-        $stmt = $pdo->prepare("
-            INSERT IGNORE INTO bursary_ledger_entries
-            (id, tenant_id, student_id, entry_type, amount, academic_year, term_label, title, receipt_no, invoice_no, due_date, fee_category, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
-            VALUES (:id, :tid, :sid, :etype, :amt, :yr, :term, :title, :rct, :inv, :due, :fcat, :chan, :ref, :rec, :cts, :now)
-        ");
-        $stmt->execute([
-            ':id'    => (string)$d['id'],
-            ':tid'   => $tenantId,
-            ':sid'   => (string)$d['student_id'],
-            ':etype' => ($d['entry_type'] ?? 'debit') === 'credit' ? 'credit' : 'debit',
-            ':amt'   => (float)$d['amount'],
-            ':yr'    => (string)$d['academic_year'],
-            ':term'  => (string)$d['term_label'],
-            ':title' => (string)$d['title'],
-            ':rct'   => !empty($d['receipt_no']) ? (string)$d['receipt_no'] : null,
-            ':inv'   => !empty($d['invoice_no']) ? substr(trim((string)$d['invoice_no']), 0, 48) : null,
-            ':due'   => $dueDate,
-            ':fcat'  => !empty($d['fee_category']) ? substr(trim((string)$d['fee_category']), 0, 40) : null,
-            ':chan'  => (string)($d['payment_channel'] ?? 'cash'),
-            ':ref'   => !empty($d['external_reference']) ? (string)$d['external_reference'] : null,
-            ':rec'   => (string)($d['recorded_by'] ?? ($userId !== '' ? $userId : 'system')),
-            ':cts'   => (int)($d['created_at_ms'] ?? $clientTs),
-            ':now'   => $serverNowMs,
-        ]);
+    private function insertImmutableLedgerEntry(PDO $pdo, array $d, string $userId, int $clientTs, int $serverNowMs): void {
+        Phase16SingleTenantBursaryMigrator::ensure($pdo);
+        $controller = new BursaryController($pdo, '');
+        $controller->insertImmutableLedgerEntry($d, $userId !== '' ? $userId : 'system', $clientTs, $serverNowMs);
+    }
+
+    private function upsertBursaryTemplate(PDO $pdo, array $d, string $userId, int $clientTs, int $serverNowMs): void {
+        Phase16SingleTenantBursaryMigrator::ensure($pdo);
+        $controller = new BursaryController($pdo, '');
+        $controller->upsertDocumentTemplate($d, $userId !== '' ? $userId : 'system', $clientTs, $serverNowMs);
     }
 
     private function upsertTerminalDevice(PDO $pdo, string $tenantId, array $d, string $userId, int $clientTs, int $serverNowMs): void {

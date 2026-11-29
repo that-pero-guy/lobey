@@ -90,15 +90,19 @@ assertCondition(strpos($componentsJs, 'normalizeMonochromeContent') !== false, '
 assertCondition(strpos($disclosureJs, 'normalizeMonochromeContent(bodyHtml)') !== false, 'disclosure.js sanitizes modal & drawer bodyHtml');
 assertCondition(strpos($indexPhp, "document.documentElement.setAttribute('data-bs-theme', 'dark');") !== false, 'index.php locks data-bs-theme="dark" early');
 
-echo "\n--- SECTION 4: Restored Atmospheric Dark Themes ---\n";
+echo "\n--- SECTION 4: Restored Multi-Theme Engine (Without Overriding Default Monochrome) ---\n";
 $appJs = file_get_contents(__DIR__ . '/../public/assets/js/app.js');
 
-// Theme definitions in app.css
-assertCondition(strpos($appCss, '[data-theme="midnight"]') !== false && strpos($appCss, '#0d1117') !== false, 'Midnight theme defined in app.css');
-assertCondition(strpos($appCss, '[data-theme="ocean"]') !== false && strpos($appCss, '#0a1423') !== false, 'Ocean theme defined in app.css');
-assertCondition(strpos($appCss, '[data-theme="forest"]') !== false && strpos($appCss, '#0b160d') !== false, 'Forest theme defined in app.css');
-assertCondition(strpos($appCss, '[data-theme="sunset"]') !== false && strpos($appCss, '#160e0b') !== false, 'Sunset theme defined in app.css');
-assertCondition(strpos($appCss, '[data-theme="rose"]') !== false && strpos($appCss, '#150b11') !== false, 'Rose theme defined in app.css');
+// Verify [data-bs-theme="dark"] does not blindly override non-default [data-theme] palettes
+assertCondition(strpos($appCss, 'html[data-bs-theme="dark"]:not([data-theme])') !== false, '[data-bs-theme="dark"] scoped so non-default themes are never overridden');
+
+// Theme definitions & distinct chromatic accents in app.css
+assertCondition(strpos($appCss, '[data-theme="midnight"]') !== false && strpos($appCss, '#0d1117') !== false && strpos($appCss, '#6ea0ff') !== false, 'Midnight theme & indigo accent defined in app.css');
+assertCondition(strpos($appCss, '[data-theme="ocean"]') !== false && strpos($appCss, '#0a1423') !== false && strpos($appCss, '#38bdf8') !== false, 'Ocean theme & sky-cyan accent defined in app.css');
+assertCondition(strpos($appCss, '[data-theme="forest"]') !== false && strpos($appCss, '#0b160d') !== false && strpos($appCss, '#34d399') !== false, 'Forest theme & emerald accent defined in app.css');
+assertCondition(strpos($appCss, '[data-theme="sunset"]') !== false && strpos($appCss, '#160e0b') !== false && strpos($appCss, '#fb923c') !== false, 'Sunset theme & amber accent defined in app.css');
+assertCondition(strpos($appCss, '[data-theme="rose"]') !== false && strpos($appCss, '#150b11') !== false && strpos($appCss, '#fb7185') !== false, 'Rose theme & rose accent defined in app.css');
+assertCondition(strpos($appCss, '[data-theme="light"]') !== false && strpos($appCss, '#f6f5f1') !== false, 'Daylight (Ivory) light theme defined in app.css');
 
 // Theme registry in app.js
 assertCondition(strpos($appJs, "id: 'midnight'") !== false, 'Midnight theme registered in app.js');
@@ -106,6 +110,7 @@ assertCondition(strpos($appJs, "id: 'ocean'") !== false, 'Ocean theme registered
 assertCondition(strpos($appJs, "id: 'forest'") !== false, 'Forest theme registered in app.js');
 assertCondition(strpos($appJs, "id: 'sunset'") !== false, 'Sunset theme registered in app.js');
 assertCondition(strpos($appJs, "id: 'rose'") !== false, 'Rose theme registered in app.js');
+assertCondition(strpos($appJs, "id: 'light'") !== false, 'Daylight theme registered in app.js');
 
 // Theme options in index.php FAB
 assertCondition(strpos($indexPhp, "id:'midnight'") !== false, 'Midnight theme in index.php FAB');
@@ -113,6 +118,7 @@ assertCondition(strpos($indexPhp, "id:'ocean'") !== false, 'Ocean theme in index
 assertCondition(strpos($indexPhp, "id:'forest'") !== false, 'Forest theme in index.php FAB');
 assertCondition(strpos($indexPhp, "id:'sunset'") !== false, 'Sunset theme in index.php FAB');
 assertCondition(strpos($indexPhp, "id:'rose'") !== false, 'Rose theme in index.php FAB');
+assertCondition(strpos($indexPhp, "id:'light'") !== false, 'Daylight theme in index.php FAB');
 
 echo "\n=======================================================================\n";
 echo "  SUMMARY: $passed Passed, $failed Failed\n";

@@ -59,6 +59,10 @@ class WorkflowExecutionEngine {
             $edges = json_decode($edges, true) ?? [];
         }
 
+        $soloNodeId = isset($initialPayload['solo_node_id']) ? (string)$initialPayload['solo_node_id'] : (isset($initialPayload['_solo_node_id']) ? (string)$initialPayload['_solo_node_id'] : null);
+        $cleanPayload = $initialPayload;
+        unset($cleanPayload['solo_node_id'], $cleanPayload['_solo_node_id']);
+
         // Map nodes by ID
         $nodesById = [];
         $triggerNode = null;
@@ -67,7 +71,8 @@ class WorkflowExecutionEngine {
             if ($nid === '') continue;
             $nodesById[$nid] = $n;
             $ntype = (string)($n['type'] ?? '');
-            if ($triggerNode === null && (str_ends_with($ntype, '_trigger') || str_starts_with($ntype, 'trigger_'))) {
+            $ncat = strtolower((string)($n['category'] ?? ''));
+            if ($triggerNode === null && ($ncat === 'trigger' || str_ends_with($ntype, '_trigger') || str_starts_with($ntype, 'trigger_'))) {
                 $triggerNode = $n;
             }
         }
@@ -78,10 +83,10 @@ class WorkflowExecutionEngine {
         // Build adjacency map: from_node => [ [to_node, from_port, to_port] ]
         $outgoing = [];
         foreach ($edges as $e) {
-            $from = (string)($e['from_node'] ?? $e['source'] ?? '');
-            $to = (string)($e['to_node'] ?? $e['target'] ?? '');
-            $fromPort = (string)($e['from_port'] ?? $e['sourceHandle'] ?? 'out');
-            $toPort = (string)($e['to_port'] ?? $e['targetHandle'] ?? 'in');
+            $from = (string)($e['from_node'] ?? $e['from'] ?? $e['source'] ?? $e['source_node'] ?? '');
+            $to = (string)($e['to_node'] ?? $e['to'] ?? $e['target'] ?? $e['target_node'] ?? '');
+            $fromPort = (string)($e['from_port'] ?? $e['fromPort'] ?? $e['sourceHandle'] ?? $e['source_port'] ?? 'out');
+            $toPort = (string)($e['to_port'] ?? $e['toPort'] ?? $e['targetHandle'] ?? $e['target_port'] ?? 'in');
             if ($from === '' || $to === '') continue;
             $outgoing[$from][] = [
                 'to' => $to,
@@ -97,16 +102,17 @@ class WorkflowExecutionEngine {
 
         // Global execution context
         $context = [
-            'input' => $initialPayload,
-            'form' => $initialPayload,
+            'input' => $cleanPayload,
+            'trigger' => $cleanPayload,
+            'form' => $cleanPayload,
             'nodes' => [],
-            'last_output' => $initialPayload,
+            'last_output' => $cleanPayload,
         ];
 
         if ($triggerNode) {
             $queue[] = [
                 'node_id' => (string)$triggerNode['id'],
-                'input' => $initialPayload,
+                'input' => $cleanPayload,
                 'from_port' => 'in'
             ];
         }
@@ -124,25 +130,55 @@ class WorkflowExecutionEngine {
             $nodeInput = $item['input'];
             $nodeStartMs = (int)(microtime(true) * 1000);
 
+            // Disabled node bypass (n8n semantics)
+            if (!empty($node['disabled'])) {
+                $nodeResults[$nid] = [
+                    'status' => 'skipped',
+                    'duration_ms' => 0,
+                    'input' => $nodeInput,
+                    'output' => $nodeInput,
+                    'active_port' => 'out',
+                    'error' => null,
+                ];
+                $context['nodes'][$nid] = $nodeResults[$nid];
+                if ($soloNodeId && $nid === $soloNodeId) {
+                    break;
+                }
+                foreach ($outgoing[$nid] ?? [] as $outEdge) {
+                    $queue[] = [
+                        'node_id' => $outEdge['to'],
+                        'input' => $nodeInput,
+                        'from_port' => $outEdge['to_port']
+                    ];
+                }
+                continue;
+            }
+
             try {
                 $evalRes = $this->evaluateNode($node, $nodeInput, $context);
                 $nodeEndMs = (int)(microtime(true) * 1000);
                 $nodeDurMs = max(1, $nodeEndMs - $nodeStartMs);
+                $activePort = (string)($evalRes['active_port'] ?? 'out');
 
                 $nodeResults[$nid] = [
                     'status' => 'success',
                     'duration_ms' => $nodeDurMs,
                     'input' => $nodeInput,
                     'output' => $evalRes['output'] ?? [],
+                    'active_port' => $activePort,
                     'error' => null
                 ];
 
                 // Update context
                 $context['nodes'][$nid] = $nodeResults[$nid];
                 $context['last_output'] = $evalRes['output'] ?? [];
+                if ($triggerNode && $nid === (string)$triggerNode['id']) {
+                    $context['trigger'] = $evalRes['output'] ?? $cleanPayload;
+                }
 
-                // Determine active outgoing ports
-                $activePort = (string)($evalRes['active_port'] ?? 'out');
+                if ($soloNodeId && $nid === $soloNodeId) {
+                    break;
+                }
 
                 // Enqueue downstream nodes
                 if (isset($outgoing[$nid])) {
@@ -174,6 +210,34 @@ class WorkflowExecutionEngine {
                     'error' => $e->getMessage()
                 ];
                 break; // halt on unhandled error
+            }
+        }
+
+        // If solo_node_id was disconnected from trigger, run it standalone
+        if ($soloNodeId && isset($nodesById[$soloNodeId]) && !isset($nodeResults[$soloNodeId]) && $overallStatus === 'success') {
+            $node = $nodesById[$soloNodeId];
+            $nodeStartMs = (int)(microtime(true) * 1000);
+            try {
+                $evalRes = $this->evaluateNode($node, $cleanPayload, $context);
+                $nodeResults[$soloNodeId] = [
+                    'status' => 'success',
+                    'duration_ms' => max(1, (int)(microtime(true) * 1000) - $nodeStartMs),
+                    'input' => $cleanPayload,
+                    'output' => $evalRes['output'] ?? [],
+                    'active_port' => (string)($evalRes['active_port'] ?? 'out'),
+                    'error' => null,
+                ];
+                $context['last_output'] = $evalRes['output'] ?? [];
+            } catch (Throwable $e) {
+                $overallStatus = 'failed';
+                $errorMessage = "Node [{$soloNodeId}] failed: " . $e->getMessage();
+                $nodeResults[$soloNodeId] = [
+                    'status' => 'error',
+                    'duration_ms' => max(1, (int)(microtime(true) * 1000) - $nodeStartMs),
+                    'input' => $cleanPayload,
+                    'output' => null,
+                    'error' => $e->getMessage(),
+                ];
             }
         }
 
@@ -243,11 +307,33 @@ class WorkflowExecutionEngine {
             case 'webhook_trigger':
             case 'manual_trigger':
             case 'schedule_trigger':
+            case 'scheduled_cron':
             case 'event_trigger':
+            case 'student_admitted':
+            case 'fee_receipt_minted':
+            case 'paystack_webhook_verified':
+            case 'student_marked_absent':
+            case 'term_results_locked':
+                if ($type === 'manual_trigger' && empty($input) && !empty($config['mock_payload'])) {
+                    $decodedMock = is_string($config['mock_payload']) ? json_decode($config['mock_payload'], true) : $config['mock_payload'];
+                    if (is_array($decodedMock)) {
+                        $output = $decodedMock;
+                        break;
+                    }
+                }
                 $output = !empty($input) ? $input : [
                     'source' => 'trigger',
                     'timestamp' => time(),
-                    'event' => 'workflow.start',
+                    'event' => $type,
+                    'student' => [
+                        'full_name' => 'Tunde Adebayo',
+                        'admission_number' => 'SCH/2026/042',
+                        'guardian_email' => 'parent@example.com'
+                    ],
+                    'receipt' => [
+                        'amount' => 75000,
+                        'receipt_number' => 'REC-2026-0814'
+                    ],
                     'meta' => $config
                 ];
                 break;
@@ -270,6 +356,7 @@ class WorkflowExecutionEngine {
                 break;
 
             case 'http_request':
+            case 'call_external_webhook':
                 $output = $this->evaluateHttpRequest($config, $input, $context);
                 break;
 
@@ -282,10 +369,12 @@ class WorkflowExecutionEngine {
                 break;
 
             case 'ai_prompt':
+            case 'run_gemini_ai':
                 $output = $this->evaluateAiPrompt($config, $input, $context);
                 break;
 
             case 'condition':
+            case 'if_else_condition':
                 $condRes = $this->evaluateCondition($config, $input, $context);
                 $activePort = $condRes ? 'true' : 'false';
                 $output = [
@@ -296,14 +385,66 @@ class WorkflowExecutionEngine {
                 ];
                 break;
 
+            case 'filter_records':
+                $filterField = (string)($config['filter_field'] ?? 'status');
+                $matchVal = (string)($config['match_value'] ?? 'active');
+                $rows = is_array($input['rows'] ?? null) ? $input['rows'] : [$input];
+                $matched = array_values(array_filter($rows, function ($row) use ($filterField, $matchVal) {
+                    if (!is_array($row)) return false;
+                    $v = $this->resolvePath($row, $filterField);
+                    return $v === null ? true : strtolower((string)$v) === strtolower($matchVal);
+                }));
+                $output = array_merge($input, ['filtered_count' => count($matched), 'rows' => $matched]);
+                break;
+
+            case 'send_school_email':
+                $output = array_merge($input, [
+                    '_email_dispatched' => [
+                        'to' => $this->interpolateString((string)($config['to_email'] ?? 'parent@example.com'), $input, $context),
+                        'subject' => $this->interpolateString((string)($config['subject'] ?? 'School Notification'), $input, $context),
+                        'body' => $this->interpolateString((string)($config['body'] ?? ''), $input, $context),
+                        'status' => 'simulated'
+                    ]
+                ]);
+                break;
+
+            case 'mint_official_receipt_pdf':
+                $output = array_merge($input, [
+                    'receipt_no' => 'REC-' . strtoupper(substr(md5(uniqid('', true)), 0, 8)),
+                    'receipt_format' => (string)($config['receipt_format'] ?? 'A4_duplex'),
+                    'pdf_status' => 'minted',
+                    'minted_at' => date('Y-m-d H:i:s')
+                ]);
+                break;
+
+            case 'assign_student_class_arm':
+                $output = array_merge($input, [
+                    '_assigned_class_arm' => $this->interpolateString((string)($config['class_arm_id'] ?? ''), $input, $context),
+                    '_student_id' => $this->interpolateString((string)($config['student_id'] ?? ''), $input, $context),
+                ]);
+                break;
+
+            case 'post_ledger_adjustment':
+                $output = array_merge($input, [
+                    '_ledger_adjustment' => [
+                        'student_id' => $this->interpolateString((string)($config['student_id'] ?? ''), $input, $context),
+                        'entry_type' => (string)($config['entry_type'] ?? 'credit'),
+                        'amount' => (float)($config['amount'] ?? 0),
+                        'description' => $this->interpolateString((string)($config['description'] ?? ''), $input, $context),
+                        'status' => 'posted'
+                    ]
+                ]);
+                break;
+
             case 'notification':
                 $output = $this->evaluateNotification($config, $input, $context);
                 break;
 
             case 'delay':
-                $seconds = min(2, max(0, (int)($config['seconds'] ?? 1)));
+            case 'delay_wait':
+                $seconds = min(2, max(0, (int)($config['delay_seconds'] ?? $config['seconds'] ?? 1)));
                 if ($seconds > 0) {
-                    usleep($seconds * 500000); // 0.5s per simulated delay
+                    usleep($seconds * 250000); // 0.25s per simulated delay
                 }
                 $output = [
                     'delayed_seconds' => $seconds,
@@ -340,6 +481,12 @@ class WorkflowExecutionEngine {
     private function interpolateString(string $template, array $input, array $context): string {
         return preg_replace_callback('/\{\{\s*(.*?)\s*\}\}/', function ($matches) use ($input, $context) {
             $expr = trim($matches[1]);
+
+            // {{$trigger.key}}
+            if (str_starts_with($expr, '$trigger.')) {
+                $path = substr($expr, 9);
+                return (string)($this->resolvePath($context['trigger'] ?? $context['input'] ?? [], $path) ?? $this->resolvePath($input, $path) ?? '');
+            }
 
             // {{$json.key}}
             if (str_starts_with($expr, '$json.')) {

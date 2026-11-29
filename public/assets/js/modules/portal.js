@@ -90,7 +90,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
             db.subjects.where('tenant_id').equals(tenant.id).toArray(),
             db.assessments.where('tenant_id').equals(tenant.id).toArray(),
             db.attendance_logs.where('tenant_id').equals(tenant.id).toArray(),
-            db.bursary_ledger_entries.where('tenant_id').equals(tenant.id).toArray(),
+            db.bursary_ledger_entries.toArray(),
             db.report_card_remarks.where('tenant_id').equals(tenant.id).toArray()
         ]);
         const linkedIds = new Set(operator.linked_student_ids || []);

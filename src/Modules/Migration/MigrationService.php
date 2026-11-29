@@ -92,6 +92,7 @@ class MigrationService {
         $pdo = $this->tenantDb->getPdo();
         $tid = $this->tenantDb->getTenantId();
         Phase11Migrator::ensure($pdo);
+        \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
 
         if (empty($datasets)) {
             throw new RuntimeException('No migration datasets provided.', 422);
@@ -287,6 +288,7 @@ class MigrationService {
         $reverted = [];
 
         $softDeleteTables = ['assessments', 'students', 'fee_structures', 'subjects', 'class_arms', 'users'];
+        \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
 
         $pdo->beginTransaction();
         try {
@@ -296,10 +298,18 @@ class MigrationService {
                     continue;
                 }
                 $count = 0;
-                $upd = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id AND tenant_id = :tid");
-                foreach ($ids as $id) {
-                    $upd->execute([':now' => $nowMs, ':id' => $id, ':tid' => $tid]);
-                    $count += $upd->rowCount();
+                if (\Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id')) {
+                    $upd = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id AND tenant_id = :tid");
+                    foreach ($ids as $id) {
+                        $upd->execute([':now' => $nowMs, ':id' => $id, ':tid' => $tid]);
+                        $count += $upd->rowCount();
+                    }
+                } else {
+                    $upd = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id");
+                    foreach ($ids as $id) {
+                        $upd->execute([':now' => $nowMs, ':id' => $id]);
+                        $count += $upd->rowCount();
+                    }
                 }
                 if ($count > 0) {
                     $reverted[$table] = $count;
@@ -309,17 +319,18 @@ class MigrationService {
             // Bursary ledger is append-only; insert offsetting reversal entries for imported debits/credits
             $ledgerIds = is_array($manifest['bursary_ledger_entries'] ?? null) ? $manifest['bursary_ledger_entries'] : [];
             if (!empty($ledgerIds)) {
+                \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
                 $revCount = 0;
-                $sel = $pdo->prepare("SELECT * FROM bursary_ledger_entries WHERE id = :id AND tenant_id = :tid LIMIT 1");
+                $sel = $pdo->prepare("SELECT * FROM bursary_ledger_entries WHERE id = :id LIMIT 1");
                 $ins = $pdo->prepare("
                     INSERT INTO bursary_ledger_entries
-                        (id, tenant_id, student_id, entry_type, amount, academic_year, term_label, title,
+                        (id, student_id, entry_type, amount, academic_year, term_label, title,
                          receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
                     VALUES
-                        (:id, :tid, :sid, :etype, :amt, :ay, :tl, :title, NULL, 'reversal', :ext, :rec, :cms, :now)
+                        (:id, :sid, :etype, :amt, :ay, :tl, :title, NULL, 'reversal', :ext, :rec, :cms, :now)
                 ");
                 foreach ($ledgerIds as $lid) {
-                    $sel->execute([':id' => $lid, ':tid' => $tid]);
+                    $sel->execute([':id' => $lid]);
                     $orig = $sel->fetch(PDO::FETCH_ASSOC);
                     if (!$orig) {
                         continue;
@@ -327,7 +338,6 @@ class MigrationService {
                     $opposite = ((string)$orig['entry_type'] === 'debit') ? 'credit' : 'debit';
                     $ins->execute([
                         ':id'    => TenantExportService::uuidV4(),
-                        ':tid'   => $tid,
                         ':sid'   => $orig['student_id'],
                         ':etype' => $opposite,
                         ':amt'   => $orig['amount'],
@@ -583,12 +593,13 @@ class MigrationService {
                 status = :st, is_deleted = 0, updated_at = :now
             WHERE id = :id AND tenant_id = :tid
         ");
+        \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
         $insLed = $pdo->prepare("
             INSERT INTO bursary_ledger_entries
-                (id, tenant_id, student_id, entry_type, amount, academic_year, term_label, title,
+                (id, student_id, entry_type, amount, academic_year, term_label, title,
                  receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
             VALUES
-                (:id, :tid, :sid, 'debit', :amt, :ay, 'Opening Balance',
+                (:id, :sid, 'debit', :amt, :ay, 'Opening Balance',
                  'Historical Brought-Forward Balance (Migration Import)', NULL, 'invoice', :ext, :rec, :cms, :now)
         ");
 
@@ -735,9 +746,8 @@ class MigrationService {
                 $ledId = TenantExportService::uuidV4();
                 $insLed->execute([
                     ':id'  => $ledId,
-                    ':tid' => $tid,
                     ':sid' => $stuId,
-                    ':amt' => round($openBal, 2),
+                    ':amt' => \Lobey\Modules\Bursary\BursaryController::normalizeCurrency($openBal),
                     ':ay'  => $academicYear,
                     ':ext' => 'MIG-OPEN-' . $adm,
                     ':rec' => $actorId ?: 'system',
@@ -752,12 +762,13 @@ class MigrationService {
     }
 
     private function importFeeStructures(PDO $pdo, string $tid, array $rows, int $nowMs, string $defaultYear, string $defaultTerm, array $armLookup, array &$manifest): array {
+        \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
         $imported = 0;
         $skipped = 0;
 
         $ins = $pdo->prepare("
-            INSERT INTO fee_structures (id, tenant_id, class_arm_id, academic_year, term_label, title, amount, updated_at, is_deleted)
-            VALUES (:id, :tid, :arm_id, :ay, :tl, :title, :amt, :now, 0)
+            INSERT INTO fee_structures (id, class_arm_id, academic_year, term_label, title, amount, updated_at, is_deleted)
+            VALUES (:id, :arm_id, :ay, :tl, :title, :amt, :now, 0)
         ");
 
         foreach ($rows as $row) {
@@ -781,12 +792,11 @@ class MigrationService {
             $id = TenantExportService::uuidV4();
             $ins->execute([
                 ':id'     => $id,
-                ':tid'    => $tid,
                 ':arm_id' => $armId,
                 ':ay'     => $ay,
                 ':tl'     => $tl,
                 ':title'  => $title,
-                ':amt'    => round($amt, 2),
+                ':amt'    => \Lobey\Modules\Bursary\BursaryController::normalizeCurrency($amt),
                 ':now'    => $nowMs,
             ]);
             $manifest['fee_structures'][] = $id;
@@ -1014,15 +1024,16 @@ class MigrationService {
         array $stuLookup,
         array &$manifest
     ): array {
+        \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
         $imported = 0;
         $skipped = 0;
 
         $ins = $pdo->prepare("
             INSERT INTO bursary_ledger_entries
-                (id, tenant_id, student_id, entry_type, amount, academic_year, term_label, title,
+                (id, student_id, entry_type, amount, academic_year, term_label, title,
                  receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
             VALUES
-                (:id, :tid, :sid, :etype, :amt, :ay, :tl, :title, :rno, :chan, :ext, :rec, :cms, :now)
+                (:id, :sid, :etype, :amt, :ay, :tl, :title, :rno, :chan, :ext, :rec, :cms, :now)
         ");
 
         foreach ($rows as $row) {
@@ -1047,10 +1058,9 @@ class MigrationService {
             $id = TenantExportService::uuidV4();
             $ins->execute([
                 ':id'    => $id,
-                ':tid'   => $tid,
                 ':sid'   => $stu['id'],
                 ':etype' => $entryType,
-                ':amt'   => round($amt, 2),
+                ':amt'   => \Lobey\Modules\Bursary\BursaryController::normalizeCurrency($amt),
                 ':ay'    => $ay,
                 ':tl'    => $tl,
                 ':title' => $title,

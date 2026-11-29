@@ -5,12 +5,13 @@ import { renderIcon } from './icons.js';
 import { toast } from './notifications.js';
 
 const THEMES = [
-    { id: 'default',  label: 'Obsidian', swatch: '#0B0C0E' },
-    { id: 'midnight', label: 'Midnight', swatch: '#0d1117' },
-    { id: 'ocean',    label: 'Slate',    swatch: '#0a1423' },
-    { id: 'forest',   label: 'Pine',     swatch: '#0b160d' },
-    { id: 'sunset',   label: 'Umber',    swatch: '#160e0b' },
-    { id: 'rose',     label: 'Plum',     swatch: '#150b11' }
+    { id: 'default',  label: 'Obsidian', swatch: 'linear-gradient(135deg, #F3F2EE 0%, #272B33 55%, #0B0C0E 100%)', meta: '#0B0C0E' },
+    { id: 'midnight', label: 'Midnight', swatch: 'linear-gradient(135deg, #6EA0FF 0%, #1E293B 58%, #0d1117 100%)', meta: '#0d1117' },
+    { id: 'ocean',    label: 'Ocean',    swatch: 'linear-gradient(135deg, #38BDF8 0%, #0F294A 58%, #0a1423 100%)', meta: '#0a1423' },
+    { id: 'forest',   label: 'Forest',   swatch: 'linear-gradient(135deg, #34D399 0%, #143320 58%, #0b160d 100%)', meta: '#0b160d' },
+    { id: 'sunset',   label: 'Sunset',   swatch: 'linear-gradient(135deg, #FB923C 0%, #3B1D12 58%, #160e0b 100%)', meta: '#160e0b' },
+    { id: 'rose',     label: 'Rose',     swatch: 'linear-gradient(135deg, #FB7185 0%, #381526 58%, #150b11 100%)', meta: '#150b11' },
+    { id: 'light',    label: 'Daylight', swatch: 'linear-gradient(135deg, #FFFFFF 0%, #E7E4DC 62%, #14161B 100%)', meta: '#F6F5F1' }
 ];
 
 /**
@@ -78,7 +79,7 @@ export class SystemNavigator {
             const [rawStudents, rawArms, rawLedger, pending] = await Promise.all([
                 db.students.where('tenant_id').equals(this.tenant.id).toArray(),
                 db.class_arms.where('tenant_id').equals(this.tenant.id).toArray(),
-                db.bursary_ledger_entries.where('tenant_id').equals(this.tenant.id).toArray(),
+                db.bursary_ledger_entries.toArray(),
                 getPendingOutboxCount(this.tenant.id)
             ]);
 
@@ -469,9 +470,10 @@ export class SystemNavigator {
                 const theme = btn.dataset.navTheme;
                 const found = THEMES.find((t) => t.id === theme) || THEMES[0];
                 document.documentElement.setAttribute('data-theme', found.id);
+                document.documentElement.setAttribute('data-bs-theme', found.id === 'light' ? 'light' : 'dark');
                 localStorage.setItem('lobey-theme', found.id);
                 const metaTheme = document.querySelector('meta[name="theme-color"]');
-                if (metaTheme) metaTheme.setAttribute('content', found.swatch);
+                if (metaTheme) metaTheme.setAttribute('content', found.meta || '#0B0C0E');
                 this.rootEl.querySelectorAll('[data-nav-theme]').forEach((b) => b.classList.toggle('active', b === btn));
                 document.querySelectorAll('.theme-option').forEach((b) => {
                     const act = b.dataset.theme === found.id;

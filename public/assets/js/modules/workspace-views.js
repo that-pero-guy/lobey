@@ -103,7 +103,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         db.students.where('tenant_id').equals(tenant.id).toArray(),
         db.assessments.where('tenant_id').equals(tenant.id).toArray(),
         db.attendance_logs.where('tenant_id').equals(tenant.id).toArray(),
-        db.bursary_ledger_entries.where('tenant_id').equals(tenant.id).toArray(),
+        db.bursary_ledger_entries.toArray(),
         getFirstRunSetupStatus(tenant.id),
         loadAcademicStructure(tenant)
     ]);

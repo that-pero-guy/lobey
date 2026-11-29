@@ -135,22 +135,31 @@ foreach ($tenants as $t) {
     $tid = $t['id'];
     $sub = $t['subdomain'];
 
-    // Fee structure check
-    $fee = $pdo->query("SELECT * FROM fee_structures WHERE tenant_id = '{$tid}' AND academic_year = '2025/2026' AND term_label = 'First Term' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    // Fee structure check (single-tenant fee_structures joined via class_arms or global schedule)
+    $feeStmt = $pdo->prepare("
+        SELECT f.* FROM fee_structures f
+        LEFT JOIN class_arms ca ON ca.id = f.class_arm_id
+        WHERE (ca.tenant_id = :tid OR f.class_arm_id IS NULL)
+          AND f.academic_year = '2025/2026'
+          AND f.term_label = 'First Term'
+        LIMIT 1
+    ");
+    $feeStmt->execute([':tid' => $tid]);
+    $fee = $feeStmt->fetch(PDO::FETCH_ASSOC);
     assertTest(!empty($fee), "Tenant {$sub}: fee_structure exists for 2025/2026 First Term");
     assertTest((float)$fee['amount'] === 75000.00, "Tenant {$sub}: tuition fee amount is ₦75,000.00");
 
     // Debits check (100% of students billed)
-    $debitCount = $pdo->query("SELECT COUNT(*) FROM bursary_ledger_entries WHERE tenant_id = '{$tid}' AND entry_type = 'debit'")->fetchColumn();
+    $debitCount = $pdo->query("SELECT COUNT(*) FROM bursary_ledger_entries b INNER JOIN students s ON s.id = b.student_id WHERE s.tenant_id = '{$tid}' AND b.entry_type = 'debit'")->fetchColumn();
     assertTest((int)$debitCount === 160, "Tenant {$sub}: 160 debit entries (100% of students billed)");
 
     // Credits check (~70% paid)
-    $creditCount = $pdo->query("SELECT COUNT(*) FROM bursary_ledger_entries WHERE tenant_id = '{$tid}' AND entry_type = 'credit'")->fetchColumn();
+    $creditCount = $pdo->query("SELECT COUNT(*) FROM bursary_ledger_entries b INNER JOIN students s ON s.id = b.student_id WHERE s.tenant_id = '{$tid}' AND b.entry_type = 'credit'")->fetchColumn();
     $creditRatio = (int)$creditCount / 160.0;
     assertTest($creditRatio >= 0.60 && $creditRatio <= 0.80, "Tenant {$sub}: credit entries within 70% ± 10% tolerance (count: {$creditCount}, ratio: " . round($creditRatio * 100) . "%)");
 
     // Receipt numbers check
-    $rctSamples = $pdo->query("SELECT receipt_no, payment_channel FROM bursary_ledger_entries WHERE tenant_id = '{$tid}' AND entry_type = 'credit' LIMIT 3")->fetchAll(PDO::FETCH_ASSOC);
+    $rctSamples = $pdo->query("SELECT b.receipt_no, b.payment_channel FROM bursary_ledger_entries b INNER JOIN students s ON s.id = b.student_id WHERE s.tenant_id = '{$tid}' AND b.entry_type = 'credit' LIMIT 3")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($rctSamples as $r) {
         assertTest(str_starts_with($r['receipt_no'], 'RCT-'), "Credit entry has formatted receipt_no {$r['receipt_no']}");
         assertTest(in_array($r['payment_channel'], ['cash', 'bank_transfer', 'paystack']), "Payment channel valid ({$r['payment_channel']})");

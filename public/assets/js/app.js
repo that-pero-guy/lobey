@@ -137,22 +137,23 @@ if ('serviceWorker' in navigator) {
 // GLOBAL THEME SELECTOR (Synced across Floating FAB, OS Topbar & Command Palette)
 // ============================================================================
 const LOBEY_THEMES = [
-    { id: 'default',  label: 'Obsidian', icon: 'contrast', swatch: '#0B0C0E' },
-    { id: 'midnight', label: 'Midnight', icon: 'moon',     swatch: '#0d1117' },
-    { id: 'ocean',    label: 'Slate',    icon: 'waves',    swatch: '#0a1423' },
-    { id: 'forest',   label: 'Pine',     icon: 'trees',    swatch: '#0b160d' },
-    { id: 'sunset',   label: 'Umber',    icon: 'sun',      swatch: '#160e0b' },
-    { id: 'rose',     label: 'Plum',     icon: 'heart',    swatch: '#150b11' },
+    { id: 'default',  label: 'Obsidian', icon: 'contrast', swatch: 'linear-gradient(135deg, #F3F2EE 0%, #272B33 55%, #0B0C0E 100%)', meta: '#0B0C0E' },
+    { id: 'midnight', label: 'Midnight', icon: 'moon',     swatch: 'linear-gradient(135deg, #6EA0FF 0%, #1E293B 58%, #0d1117 100%)', meta: '#0d1117' },
+    { id: 'ocean',    label: 'Ocean',    icon: 'waves',    swatch: 'linear-gradient(135deg, #38BDF8 0%, #0F294A 58%, #0a1423 100%)', meta: '#0a1423' },
+    { id: 'forest',   label: 'Forest',   icon: 'trees',    swatch: 'linear-gradient(135deg, #34D399 0%, #143320 58%, #0b160d 100%)', meta: '#0b160d' },
+    { id: 'sunset',   label: 'Sunset',   icon: 'sun',      swatch: 'linear-gradient(135deg, #FB923C 0%, #3B1D12 58%, #160e0b 100%)', meta: '#160e0b' },
+    { id: 'rose',     label: 'Rose',     icon: 'heart',    swatch: 'linear-gradient(135deg, #FB7185 0%, #381526 58%, #150b11 100%)', meta: '#150b11' },
+    { id: 'light',    label: 'Daylight', icon: 'sparkles', swatch: 'linear-gradient(135deg, #FFFFFF 0%, #E7E4DC 62%, #14161B 100%)', meta: '#F6F5F1' },
 ];
 
 function applyLobeyTheme(themeId) {
     const valid = LOBEY_THEMES.find((t) => t.id === themeId) || LOBEY_THEMES[0];
     document.documentElement.setAttribute('data-theme', valid.id);
-    document.documentElement.setAttribute('data-bs-theme', 'dark');
+    document.documentElement.setAttribute('data-bs-theme', valid.id === 'light' ? 'light' : 'dark');
     localStorage.setItem('lobey-theme', valid.id);
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', valid.swatch);
+    if (metaTheme) metaTheme.setAttribute('content', valid.meta || '#0B0C0E');
 
     document.querySelectorAll('.theme-option[data-theme]').forEach((b) => {
         const isAct = b.dataset.theme === valid.id;
@@ -1343,8 +1344,7 @@ async function renderTenantShell(tenant) {
                                 }
                             });
                             if (updatedUser.profile?.preferences?.theme) {
-                                document.documentElement.setAttribute('data-theme', updatedUser.profile.preferences.theme);
-                                localStorage.setItem('lobey-theme', updatedUser.profile.preferences.theme);
+                                applyLobeyTheme(updatedUser.profile.preferences.theme);
                             }
                             broadcastSessionEvent('login', { mode: 'tenant', tenantId: tenant.id, operatorId: updatedUser.id, sessionId: sid });
                             toast.success('Security setup complete', `Welcome to your workspace, ${updatedUser.full_name}.`);
@@ -1385,8 +1385,7 @@ async function renderTenantShell(tenant) {
                     }
                 });
                 if (result.user.profile?.preferences?.theme) {
-                    document.documentElement.setAttribute('data-theme', result.user.profile.preferences.theme);
-                    localStorage.setItem('lobey-theme', result.user.profile.preferences.theme);
+                    applyLobeyTheme(result.user.profile.preferences.theme);
                 }
                 broadcastSessionEvent('login', { mode: 'tenant', tenantId: tenant.id, operatorId: result.user.id, sessionId: sid });
                 toast.success('Signed in', `Welcome, ${result.user.full_name}.`);

@@ -103,8 +103,8 @@ class Phase14Migrator {
                         'category' => 'trigger',
                         'icon' => 'zap',
                         'color' => '#10b981',
-                        'x' => 80,
-                        'y' => 180,
+                        'x' => 100,
+                        'y' => 220,
                         'config' => [
                             'path' => 'school-onboarding-automation',
                             'method' => 'POST',
@@ -118,8 +118,8 @@ class Phase14Migrator {
                         'category' => 'logic',
                         'icon' => 'code',
                         'color' => '#f59e0b',
-                        'x' => 380,
-                        'y' => 180,
+                        'x' => 360,
+                        'y' => 220,
                         'config' => [
                             'code' => '// Clean and normalize input parameters' . "\n" . 'return {' . "\n" . '  school_name: $input.school_name || \'Apex Model Academy\',' . "\n" . '  slug: ($input.slug || \'apex-model\').toLowerCase(),' . "\n" . '  admin_email: $input.admin_email || \'principal@apex.edu\',' . "\n" . '  plan: $input.plan || \'growth\',' . "\n" . '  region: $input.region || \'West Africa\',' . "\n" . '  timestamp: Date.now()' . "\n" . '};'
                         ]
@@ -131,8 +131,8 @@ class Phase14Migrator {
                         'category' => 'ai',
                         'icon' => 'sparkles',
                         'color' => '#8b5cf6',
-                        'x' => 680,
-                        'y' => 180,
+                        'x' => 620,
+                        'y' => 220,
                         'config' => [
                             'prompt' => 'Generate recommended 3-term academic dates, examination windows, and CA assessment weightings for school: {{$json.school_name}} in region: {{$json.region}} with plan {{$json.plan}}.',
                             'temperature' => 0.4,
@@ -146,8 +146,8 @@ class Phase14Migrator {
                         'category' => 'database',
                         'icon' => 'data-tools',
                         'color' => '#06b6d4',
-                        'x' => 980,
-                        'y' => 180,
+                        'x' => 880,
+                        'y' => 220,
                         'config' => [
                             'action' => 'create_audit_log',
                             'table' => 'platform_audit_logs',
@@ -162,8 +162,8 @@ class Phase14Migrator {
                         'category' => 'action',
                         'icon' => 'megaphone',
                         'color' => '#ec4899',
-                        'x' => 1280,
-                        'y' => 180,
+                        'x' => 1140,
+                        'y' => 220,
                         'config' => [
                             'channel' => 'banner',
                             'severity' => 'success',
@@ -177,8 +177,8 @@ class Phase14Migrator {
                         'category' => 'ui',
                         'icon' => 'check',
                         'color' => '#14b8a6',
-                        'x' => 1580,
-                        'y' => 180,
+                        'x' => 1400,
+                        'y' => 220,
                         'config' => [
                             'kicker' => 'ONBOARDING STATUS',
                             'title' => 'School Workspace Ready',
@@ -216,8 +216,8 @@ class Phase14Migrator {
                         'category' => 'trigger',
                         'icon' => 'clock',
                         'color' => '#10b981',
-                        'x' => 80,
-                        'y' => 200,
+                        'x' => 100,
+                        'y' => 220,
                         'config' => [
                             'cron_expression' => '0 7 * * *',
                             'preset' => 'daily_morning'
@@ -230,8 +230,8 @@ class Phase14Migrator {
                         'category' => 'database',
                         'icon' => 'data-tools',
                         'color' => '#06b6d4',
-                        'x' => 380,
-                        'y' => 200,
+                        'x' => 360,
+                        'y' => 220,
                         'config' => [
                             'entity' => 'invoices',
                             'query' => 'SELECT tenant_id, COUNT(*) as overdue_count, SUM(balance) as total_debt FROM invoices WHERE status = "overdue" GROUP BY tenant_id HAVING total_debt > 0 LIMIT 20'
@@ -244,8 +244,8 @@ class Phase14Migrator {
                         'category' => 'logic',
                         'icon' => 'filter',
                         'color' => '#f59e0b',
-                        'x' => 680,
-                        'y' => 200,
+                        'x' => 620,
+                        'y' => 220,
                         'config' => [
                             'field' => '{{$json.total_debt}}',
                             'operator' => 'greater_than',
@@ -259,8 +259,8 @@ class Phase14Migrator {
                         'category' => 'action',
                         'icon' => 'megaphone',
                         'color' => '#ef4444',
-                        'x' => 1000,
-                        'y' => 100,
+                        'x' => 880,
+                        'y' => 120,
                         'config' => [
                             'channel' => 'broadcast',
                             'severity' => 'urgent',
@@ -274,8 +274,8 @@ class Phase14Migrator {
                         'category' => 'action',
                         'icon' => 'megaphone',
                         'color' => '#3b82f6',
-                        'x' => 1000,
-                        'y' => 300,
+                        'x' => 880,
+                        'y' => 320,
                         'config' => [
                             'channel' => 'broadcast',
                             'severity' => 'info',

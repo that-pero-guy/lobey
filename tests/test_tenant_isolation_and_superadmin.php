@@ -232,7 +232,7 @@ $authHeaderB = ['Authorization' => "Bearer {$tokenB}"];
 
 // Fetch direct sample records from Tenant B to attempt cross-tenant retrieval
 $dbStudentB = $pdo->query("SELECT id, admission_no, first_name, last_name FROM students WHERE tenant_id = '{$tenantB['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-$dbLedgerB = $pdo->query("SELECT id, receipt_no, amount FROM bursary_ledger_entries WHERE tenant_id = '{$tenantB['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$dbLedgerB = $pdo->query("SELECT b.id, b.receipt_no, b.amount FROM bursary_ledger_entries b INNER JOIN students st ON st.id = b.student_id WHERE st.tenant_id = '{$tenantB['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $dbStaffB = $pdo->query("SELECT id, email, staff_or_student_code FROM users WHERE tenant_id = '{$tenantB['id']}' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 
 assertCondition(!empty($dbStudentB), "Test student verified in Tenant B DB");

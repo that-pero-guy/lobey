@@ -1,15 +1,45 @@
 /**
  * ============================================================================
- * LOBEY OS — N8N WORKFLOW APP STUDIO MODULE
- * Visual Node-Based Workflow Automation Canvas, Component Palette,
- * Bezier Connection Wires, Live Execution Runner & Interactive Mini-Apps.
+ * LOBEY OS — AUTHENTIC N8N WORKFLOW STUDIO MODULE
+ * Visual Node-Based Automation Canvas:
+ *  - Uniform 96x96 n8n node tiles (D-shaped triggers w/ bolt, centered icons)
+ *  - Mathematical port coordinates & adaptive Bezier/loop SVG connectors
+ *  - Magnetic snap-to-port wiring, trailing '+' connector stubs, midpoint
+ *    insert/delete controls, drop-on-canvas auto-create & live flow animation
+ *  - Deterministic topological DAG Tidy Up auto-layout + 20px grid snapping
+ *  - Docked right-side Node Creator, 3-column Input|Parameters|Output NDV,
+ *    collapsible Execution Output Dock, Executions tab, Minimap & Undo/Redo
  * ============================================================================
  */
 
-import { escapeHtml, setButtonLoading, renderEmptyState } from '../ui/components.js';
+import { escapeHtml, setButtonLoading } from '../ui/components.js';
 import { renderIcon } from '../ui/icons.js';
 import { toast, confirmDialog } from '../ui/notifications.js';
 import { openSlideOver, openMenu, closeAllSlideOvers } from '../ui/overlays.js';
+
+// ============================================================================
+// 0. CANVAS GEOMETRY & LAYOUT CONSTANTS (Even n8n Proportions)
+// ============================================================================
+const NODE_W = 96;
+const NODE_H = 96;
+const GRID_SIZE = 20;
+const COL_STRIDE = 260; // 96px tile + 164px crisp connector wire span
+const ROW_STRIDE = 180; // 96px tile + caption + clean vertical breathing room
+const SNAP_RADIUS = 44; // World-space magnetic snap radius for wire dragging
+
+function snapToGrid(val) {
+    return Math.round(val / GRID_SIZE) * GRID_SIZE;
+}
+
+// Inline crisp micro-icons not in icons.js (power, redo, magic tidy-up)
+const MICRO_SVG = {
+    power: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>`,
+    redo: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>`,
+    tidy: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="6" rx="1.5"/><rect x="15" y="4" width="6" height="6" rx="1.5"/><rect x="15" y="14" width="6" height="6" rx="1.5"/><path d="M9 7h6"/><path d="M12 7v10h3"/></svg>`,
+    map: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="4" height="4" rx="1"/><rect x="14" y="12" width="4" height="4" rx="1"/><path d="M10 10h4v4"/></svg>`,
+    minus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+    bolt: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/></svg>`
+};
 
 // ============================================================================
 // 1. COMPONENT SPECIFICATIONS & REGISTRY
@@ -17,99 +47,58 @@ import { openSlideOver, openMenu, closeAllSlideOvers } from '../ui/overlays.js';
 export const COMPONENT_TYPES = [
     // TRIGGERS
     {
-        type: 'student_admitted',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Student Admitted',
-        subtitle: 'Fires when new student is registered or enrolled',
-        icon: 'user-plus',
-        color: '#10b981',
-        defaultConfig: { target_status: 'active' },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'fee_receipt_minted',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Fee Receipt Minted',
-        subtitle: 'Fires when official tuition fee receipt is minted',
-        icon: 'receipt',
-        color: '#10b981',
-        defaultConfig: { min_amount: 0 },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'paystack_webhook_verified',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Paystack Webhook Verified',
-        subtitle: 'Fires on verified Paystack charge.success webhook',
-        icon: 'zap',
-        color: '#10b981',
-        defaultConfig: { event_type: 'charge.success' },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'student_marked_absent',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Student Marked Absent',
-        subtitle: 'Fires on roll-call absence recorded in morning register',
-        icon: 'alert-triangle',
-        color: '#10b981',
-        defaultConfig: { consecutive_days: 1 },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'term_results_locked',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Term Results Locked',
-        subtitle: 'Fires when term grades and result sheets are approved',
-        icon: 'lock',
-        color: '#10b981',
-        defaultConfig: { term: 'current' },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'scheduled_cron',
-        category: 'trigger',
-        categoryLabel: 'Trigger',
-        label: 'Scheduled Cron',
-        subtitle: 'Cron schedule (daily morning, weekly roll call, term end)',
-        icon: 'clock',
-        color: '#10b981',
-        defaultConfig: { cron_expression: '0 8 * * 1-5', preset: 'daily_morning' },
-        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
         type: 'manual_trigger',
         category: 'trigger',
         categoryLabel: 'Trigger',
         label: 'Manual Trigger',
-        subtitle: 'Run manually via button or API test payload',
+        subtitle: 'Start workflow manually or with custom test JSON',
         icon: 'play',
-        color: '#10b981',
-        defaultConfig: { mock_payload: '{\n  "student": {\n    "full_name": "Tunde Adebayo",\n    "admission_number": "BCA/2026/042",\n    "guardian_email": "parent@example.com"\n  }\n}' },
+        color: '#ff6d5a',
+        defaultConfig: {
+            mock_payload: '{\n  "student": {\n    "full_name": "Tunde Adebayo",\n    "admission_number": "BCA/2026/042",\n    "guardian_email": "parent@example.com"\n  },\n  "receipt": {\n    "amount": 75000,\n    "receipt_number": "REC-2026-0814"\n  }\n}'
+        },
         ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
     },
     {
         type: 'webhook_trigger',
         category: 'trigger',
         categoryLabel: 'Trigger',
-        label: 'Inbound Webhook',
-        subtitle: 'Listen for external inbound HTTP requests',
+        label: 'Webhook',
+        subtitle: 'Trigger via inbound HTTP POST / GET request',
         icon: 'zap',
         color: '#10b981',
         defaultConfig: { path: '', method: 'POST', auth_required: true },
         ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
     },
     {
+        type: 'scheduled_cron',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Schedule Trigger',
+        subtitle: 'Run on a recurring cron schedule (daily, weekly)',
+        icon: 'clock',
+        color: '#10b981',
+        defaultConfig: { cron_expression: '0 8 * * 1-5', preset: 'daily_morning' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'schedule_trigger',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Cron Schedule (Platform)',
+        subtitle: 'Recurring cron trigger for platform automation jobs',
+        icon: 'clock',
+        color: '#10b981',
+        hiddenInPalette: true,
+        defaultConfig: { cron_expression: '0 7 * * *', preset: 'daily_morning' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
         type: 'form_trigger',
         category: 'trigger',
         categoryLabel: 'Trigger',
-        label: 'Interactive App Form',
-        subtitle: 'User input form to build standalone apps',
+        label: 'App Form Trigger',
+        subtitle: 'Interactive user input form for runnable mini-apps',
         icon: 'file-text',
         color: '#10b981',
         defaultConfig: {
@@ -119,14 +108,69 @@ export const COMPONENT_TYPES = [
         },
         ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
     },
+    {
+        type: 'student_admitted',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Student Admitted',
+        subtitle: 'Fires when a new student is enrolled in school',
+        icon: 'user-plus',
+        color: '#10b981',
+        defaultConfig: { target_status: 'active', class_arm_id: '' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'fee_receipt_minted',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Fee Receipt Minted',
+        subtitle: 'Fires when an official tuition receipt is issued',
+        icon: 'receipt',
+        color: '#10b981',
+        defaultConfig: { min_amount: 0 },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'paystack_webhook_verified',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Paystack Verified',
+        subtitle: 'Fires on verified Paystack charge.success event',
+        icon: 'zap',
+        color: '#06b6d4',
+        defaultConfig: { event_type: 'charge.success' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'student_marked_absent',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Student Marked Absent',
+        subtitle: 'Fires when morning roll-call records an absence',
+        icon: 'alert-triangle',
+        color: '#f59e0b',
+        defaultConfig: { consecutive_days: 1 },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'term_results_locked',
+        category: 'trigger',
+        categoryLabel: 'Trigger',
+        label: 'Term Results Locked',
+        subtitle: 'Fires when term grades and broadsheets finalize',
+        icon: 'lock',
+        color: '#10b981',
+        defaultConfig: { term: 'current' },
+        ports: { in: false, out: [{ id: 'out', label: 'Output' }] }
+    },
 
     // LOGIC & FLOW CONTROL
     {
         type: 'if_else_condition',
         category: 'logic',
-        categoryLabel: 'Logic & Flow',
-        label: 'If / Else Condition',
-        subtitle: 'Branch flow based on field comparisons',
+        categoryLabel: 'Flow',
+        label: 'IF',
+        subtitle: 'Route items to True or False branch by condition',
         icon: 'filter',
         color: '#f59e0b',
         defaultConfig: { field: '{{ $trigger.receipt.amount }}', operator: '>=', value: '50000' },
@@ -135,42 +179,21 @@ export const COMPONENT_TYPES = [
     {
         type: 'condition',
         category: 'logic',
-        categoryLabel: 'Logic & Flow',
-        label: 'IF Condition (Legacy)',
-        subtitle: 'Branch flow based on field comparisons',
+        categoryLabel: 'Flow',
+        label: 'IF Condition',
+        subtitle: 'Branch execution flow on comparison expression',
         icon: 'filter',
         color: '#f59e0b',
-        defaultConfig: { field: '{{$json.count}}', operator: 'greater_than', value: 0 },
+        hiddenInPalette: true,
+        defaultConfig: { field: '{{$json.total_debt}}', operator: 'greater_than', value: 50000 },
         ports: { in: true, out: [{ id: 'true', label: 'True' }, { id: 'false', label: 'False' }] }
-    },
-    {
-        type: 'delay_wait',
-        category: 'logic',
-        categoryLabel: 'Logic & Flow',
-        label: 'Delay / Wait',
-        subtitle: 'Pause execution before next action step',
-        icon: 'clock',
-        color: '#f59e0b',
-        defaultConfig: { delay_seconds: 2 },
-        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
-    },
-    {
-        type: 'delay',
-        category: 'logic',
-        categoryLabel: 'Logic & Flow',
-        label: 'Wait / Delay (Legacy)',
-        subtitle: 'Pause execution for specified duration',
-        icon: 'clock',
-        color: '#f59e0b',
-        defaultConfig: { seconds: 1 },
-        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
     {
         type: 'filter_records',
         category: 'logic',
-        categoryLabel: 'Logic & Flow',
-        label: 'Filter Records',
-        subtitle: 'Filter student or ledger arrays against criteria',
+        categoryLabel: 'Flow',
+        label: 'Filter',
+        subtitle: 'Keep only records matching field criteria',
         icon: 'sliders',
         color: '#f59e0b',
         defaultConfig: { filter_field: 'status', match_value: 'active' },
@@ -179,33 +202,94 @@ export const COMPONENT_TYPES = [
     {
         type: 'transform_code',
         category: 'logic',
-        categoryLabel: 'Logic & Flow',
-        label: 'Code / Transform',
-        subtitle: 'JavaScript data mapping and calculations',
+        categoryLabel: 'Data Transform',
+        label: 'Code',
+        subtitle: 'Run custom JavaScript mapping & enrichment',
         icon: 'code',
         color: '#f59e0b',
-        defaultConfig: { code: "// Transform data\nreturn {\n  ...$input,\n  processed_at: Date.now()\n};" },
+        defaultConfig: { code: '// Transform $input\nreturn {\n  ...$input,\n  processed_at: Date.now()\n};' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'delay_wait',
+        category: 'logic',
+        categoryLabel: 'Flow',
+        label: 'Wait',
+        subtitle: 'Pause execution for a configured delay window',
+        icon: 'clock',
+        color: '#f59e0b',
+        defaultConfig: { delay_seconds: 2 },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'delay',
+        category: 'logic',
+        categoryLabel: 'Flow',
+        label: 'Wait / Delay',
+        subtitle: 'Pause execution before continuing',
+        icon: 'clock',
+        color: '#f59e0b',
+        hiddenInPalette: true,
+        defaultConfig: { seconds: 1 },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
 
     // ACTIONS & INTEGRATIONS
     {
+        type: 'call_external_webhook',
+        category: 'action',
+        categoryLabel: 'Core Action',
+        label: 'HTTP Request',
+        subtitle: 'Call external REST API or outbound webhook',
+        icon: 'globe',
+        color: '#3b82f6',
+        defaultConfig: { url: 'https://httpbin.org/post', method: 'POST', body: '{\n  "event": "lobey_workflow",\n  "data": {{ $json }}\n}' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'http_request',
+        category: 'action',
+        categoryLabel: 'Core Action',
+        label: 'HTTP Request',
+        subtitle: 'Send HTTP request to external endpoint',
+        icon: 'globe',
+        color: '#3b82f6',
+        hiddenInPalette: true,
+        defaultConfig: { url: 'https://httpbin.org/post', method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '' },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
         type: 'send_school_email',
         category: 'action',
-        categoryLabel: 'Actions & Integrations',
-        label: 'Send School SMTP Email',
-        subtitle: 'Dispatch custom branded email via school SMTP',
+        categoryLabel: 'Communication',
+        label: 'Send Email (SMTP)',
+        subtitle: 'Dispatch branded email via school SMTP mailer',
         icon: 'mail',
         color: '#3b82f6',
-        defaultConfig: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Notification from School', body: 'Dear Parent,\n\nPlease note: {{ $trigger.student.full_name }} was admitted.' },
+        defaultConfig: {
+            to_email: '{{ $trigger.student.guardian_email }}',
+            subject: 'Notification from School',
+            body: 'Dear Parent,\n\nPlease note: {{ $trigger.student.full_name }} has a new school update.'
+        },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    },
+    {
+        type: 'notification',
+        category: 'action',
+        categoryLabel: 'Communication',
+        label: 'Send Alert Banner',
+        subtitle: 'Broadcast notification banner or operator notice',
+        icon: 'megaphone',
+        color: '#ec4899',
+        defaultConfig: { channel: 'banner', severity: 'info', message: 'Automated notification dispatched' },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
     {
         type: 'mint_official_receipt_pdf',
         category: 'action',
-        categoryLabel: 'Actions & Integrations',
-        label: 'Mint Official Receipt PDF',
-        subtitle: 'Generate authenticated fee receipt document',
+        categoryLabel: 'School Action',
+        label: 'Mint Receipt PDF',
+        subtitle: 'Generate digitally sealed fee receipt document',
         icon: 'file-text',
         color: '#3b82f6',
         defaultConfig: { receipt_format: 'A4_duplex' },
@@ -214,9 +298,9 @@ export const COMPONENT_TYPES = [
     {
         type: 'assign_student_class_arm',
         category: 'action',
-        categoryLabel: 'Actions & Integrations',
-        label: 'Assign Student to Class Arm',
-        subtitle: 'Update student classroom or arm placement',
+        categoryLabel: 'School Action',
+        label: 'Assign Class Arm',
+        subtitle: 'Place student into a target classroom / arm',
         icon: 'users',
         color: '#3b82f6',
         defaultConfig: { student_id: '{{ $trigger.student.id }}', class_arm_id: '' },
@@ -225,89 +309,366 @@ export const COMPONENT_TYPES = [
     {
         type: 'post_ledger_adjustment',
         category: 'action',
-        categoryLabel: 'Actions & Integrations',
-        label: 'Post Ledger Adjustment',
-        subtitle: 'Post debit or credit to student billing ledger',
+        categoryLabel: 'School Action',
+        label: 'Ledger Adjustment',
+        subtitle: 'Post credit or debit to student billing ledger',
         icon: 'bursary',
         color: '#3b82f6',
         defaultConfig: { student_id: '{{ $trigger.student.id }}', entry_type: 'credit', amount: 0, description: 'Tuition adjustment' },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
-    {
-        type: 'call_external_webhook',
-        category: 'action',
-        categoryLabel: 'Actions & Integrations',
-        label: 'Call External Webhook',
-        subtitle: 'POST/GET JSON payload to external webhook or REST API',
-        icon: 'globe',
-        color: '#06b6d4',
-        defaultConfig: { url: 'https://httpbin.org/post', method: 'POST', body: '{\n  "payload": {{ $json }}\n}' },
-        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
-    },
+
+    // AI
     {
         type: 'run_gemini_ai',
         category: 'ai',
-        categoryLabel: 'AI Copilot',
-        label: 'Run Gemini AI Summary',
-        subtitle: 'Generate AI summary, recommendation or report draft',
+        categoryLabel: 'AI Agent',
+        label: 'Gemini AI',
+        subtitle: 'Generate summaries, diagnostics & insights with AI',
         icon: 'sparkles',
         color: '#8b5cf6',
-        defaultConfig: { prompt: 'Summarize {{ $trigger.student.full_name }}\'s attendance and academic standing.', output_key: 'ai_summary' },
+        defaultConfig: { prompt: 'Summarize {{ $trigger.student.full_name }}\'s attendance and academic standing.', output_key: 'ai_summary', temperature: 0.4 },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
     {
-        type: 'http_request',
-        category: 'action',
-        categoryLabel: 'Actions & Integrations',
-        label: 'HTTP Request (Legacy)',
-        subtitle: 'Call external REST API or webhook',
-        icon: 'globe',
-        color: '#3b82f6',
-        defaultConfig: { url: 'https://httpbin.org/post', method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '' },
+        type: 'ai_prompt',
+        category: 'ai',
+        categoryLabel: 'AI Agent',
+        label: 'Gemini AI Prompt',
+        subtitle: 'Prompt Gemini AI with interpolated workflow data',
+        icon: 'sparkles',
+        color: '#8b5cf6',
+        hiddenInPalette: true,
+        defaultConfig: { prompt: 'Analyze {{$json.data}} and summarize recommendations.', temperature: 0.4 },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
+
+    // DATABASE
     {
         type: 'db_query',
         category: 'database',
         categoryLabel: 'Database',
         label: 'Lobey DB Query',
-        subtitle: 'Read schools, students, ledgers or grades',
+        subtitle: 'Query schools, students, invoices or grade records',
         icon: 'data-tools',
         color: '#06b6d4',
         defaultConfig: { entity: 'tenants', query: 'SELECT * FROM tenants LIMIT 20' },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
     {
-        type: 'notification',
-        category: 'action',
-        categoryLabel: 'Actions & Integrations',
-        label: 'Send Alert / Banner',
-        subtitle: 'Push broadcast banner or operator alert',
-        icon: 'megaphone',
-        color: '#ec4899',
-        defaultConfig: { channel: 'banner', severity: 'info', message: 'Automated notification' },
+        type: 'db_action',
+        category: 'database',
+        categoryLabel: 'Database',
+        label: 'Record Audit Log',
+        subtitle: 'Write an audit trail record or DB mutation',
+        icon: 'data-tools',
+        color: '#06b6d4',
+        defaultConfig: { action: 'create_audit_log', event: 'workflow_action_executed', notes: 'Executed via Workflow Studio' },
         ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
     },
+
+    // UI / OUTPUT
     {
         type: 'response_view',
         category: 'ui',
-        categoryLabel: 'UI / View',
-        label: 'Return App Card',
-        subtitle: 'Render structured result in mini-app runner',
+        categoryLabel: 'Output',
+        label: 'Respond to App',
+        subtitle: 'Return structured result card to mini-app runner',
         icon: 'check',
         color: '#14b8a6',
-        defaultConfig: { kicker: 'EXECUTION RESULT', title: 'Task Completed', badge: 'Finished', format: 'card' },
+        defaultConfig: { kicker: 'EXECUTION RESULT', title: 'Workflow Completed', badge: 'Finished', format: 'card' },
         ports: { in: true, out: [] }
     }
 ];
 
 const COMPONENT_BY_TYPE = new Map(COMPONENT_TYPES.map((c) => [c.type, c]));
 
+function getComponentSpec(node) {
+    const known = COMPONENT_BY_TYPE.get(node.type);
+    if (known) return known;
+    const isTrig = node.category === 'trigger' || String(node.type || '').endsWith('_trigger');
+    return {
+        type: node.type || 'custom',
+        category: isTrig ? 'trigger' : (node.category || 'action'),
+        categoryLabel: isTrig ? 'Trigger' : 'Action',
+        label: node.label || 'Node',
+        subtitle: 'Custom workflow component',
+        icon: node.icon || 'zap',
+        color: node.color || '#6366f1',
+        ports: { in: !isTrig, out: [{ id: 'out', label: 'Output' }] }
+    };
+}
+
+function isTriggerNode(node) {
+    const spec = getComponentSpec(node);
+    return spec.category === 'trigger' || !spec.ports?.in;
+}
+
 // ============================================================================
-// 2. MAIN WORKFLOW STUDIO CONTROLLER
+// 2. DETERMINISTIC PORT COORDINATES & SMOOTH BEZIER / LOOP ROUTING
+// ============================================================================
+function getOutputPorts(node) {
+    const spec = getComponentSpec(node);
+    return Array.isArray(spec.ports?.out) ? spec.ports.out : [];
+}
+
+function getOutputPortLocalY(node, portId) {
+    const outs = getOutputPorts(node);
+    if (outs.length <= 1) return NODE_H / 2;
+    const idx = Math.max(0, outs.findIndex((p) => p.id === portId));
+    if (outs.length === 2) return idx === 0 ? 30 : 66;
+    const span = NODE_H - 40;
+    return 20 + (span * idx) / (outs.length - 1);
+}
+
+function getInputPortWorld(node) {
+    return { x: node.x, y: node.y + NODE_H / 2 };
+}
+
+function getOutputPortWorld(node, portId = 'out') {
+    return { x: node.x + NODE_W, y: node.y + getOutputPortLocalY(node, portId) };
+}
+
+/**
+ * Computes an authentic n8n SVG connector path:
+ * - Forward connections: crisp smooth horizontal cubic Bezier
+ * - Backward / loop connections: clean rounded bypass routed under nodes
+ * Returns { d, midX, midY }
+ */
+function computeConnectorGeometry(x1, y1, x2, y2) {
+    const dxRaw = x2 - x1;
+    const dyRaw = y2 - y1;
+
+    if (dxRaw >= 28) {
+        const handle = Math.min(180, Math.max(54, dxRaw * 0.46));
+        const d = `M ${x1} ${y1} C ${x1 + handle} ${y1}, ${x2 - handle} ${y2}, ${x2} ${y2}`;
+        return {
+            d,
+            midX: (x1 + x2) / 2,
+            midY: (y1 + y2) / 2
+        };
+    }
+
+    // Backward or tightly stacked connection: smooth rounded bottom/top loop
+    const outStub = 44;
+    const r = 18;
+    const goBelow = dyRaw >= -40;
+    const loopY = goBelow
+        ? Math.max(y1, y2) + 126
+        : Math.min(y1, y2) - 96;
+    const dirY = loopY > y1 ? 1 : -1;
+    const endDirY = y2 > loopY ? 1 : -1;
+
+    const rightX = x1 + outStub;
+    const leftX = x2 - outStub;
+
+    const d = [
+        `M ${x1} ${y1}`,
+        `L ${rightX - r} ${y1}`,
+        `Q ${rightX} ${y1}, ${rightX} ${y1 + dirY * r}`,
+        `L ${rightX} ${loopY - dirY * r}`,
+        `Q ${rightX} ${loopY}, ${rightX - r} ${loopY}`,
+        `L ${leftX + r} ${loopY}`,
+        `Q ${leftX} ${loopY}, ${leftX} ${loopY + endDirY * r}`,
+        `L ${leftX} ${y2 - endDirY * r}`,
+        `Q ${leftX} ${y2}, ${leftX + r} ${y2}`,
+        `L ${x2} ${y2}`
+    ].join(' ');
+
+    return {
+        d,
+        midX: (rightX + leftX) / 2,
+        midY: loopY
+    };
+}
+
+// ============================================================================
+// 3. NORMALIZATION & DETERMINISTIC DAG AUTO-LAYOUT ("TIDY UP")
+// ============================================================================
+function normalizeEdges(rawEdges, validNodeIds = null) {
+    const seen = new Set();
+    const out = [];
+    (Array.isArray(rawEdges) ? rawEdges : []).forEach((e, idx) => {
+        if (!e || typeof e !== 'object') return;
+        const from_node = String(e.from_node || e.from || e.source || e.source_node || '');
+        const to_node = String(e.to_node || e.to || e.target || e.target_node || '');
+        if (!from_node || !to_node || from_node === to_node) return;
+        if (validNodeIds && (!validNodeIds.has(from_node) || !validNodeIds.has(to_node))) return;
+        const from_port = String(e.from_port || e.fromPort || e.sourceHandle || e.source_port || 'out');
+        const to_port = String(e.to_port || e.toPort || e.targetHandle || e.target_port || 'in');
+        const key = `${from_node}:${from_port}->${to_node}:${to_port}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({
+            id: e.id ? String(e.id) : `edge_${idx}_${from_node}_${to_node}`,
+            from_node,
+            from_port,
+            to_node,
+            to_port
+        });
+    });
+    return out;
+}
+
+function normalizeNodes(rawNodes) {
+    return (Array.isArray(rawNodes) ? rawNodes : []).map((n, idx) => {
+        const spec = getComponentSpec(n);
+        return {
+            ...n,
+            id: String(n.id || `node_${idx}_${Date.now().toString(36)}`),
+            type: String(n.type || spec.type),
+            label: n.label || spec.label,
+            category: n.category || spec.category,
+            icon: n.icon || spec.icon,
+            color: n.color || spec.color,
+            x: typeof n.x === 'number' && !Number.isNaN(n.x) ? n.x : (100 + idx * COL_STRIDE),
+            y: typeof n.y === 'number' && !Number.isNaN(n.y) ? n.y : 220,
+            disabled: Boolean(n.disabled),
+            notes: n.notes || '',
+            config: (n.config && typeof n.config === 'object') ? n.config : {}
+        };
+    });
+}
+
+/**
+ * Deterministic Sugiyama-style topological layered DAG layout.
+ * Guarantees crisp, even horizontal & vertical spacing and branch symmetry.
+ */
+function computeTidyLayout(nodes, edges) {
+    if (!nodes.length) return;
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    const outMap = new Map(nodes.map((n) => [n.id, []]));
+    const inMap = new Map(nodes.map((n) => [n.id, []]));
+
+    edges.forEach((e) => {
+        if (nodeById.has(e.from_node) && nodeById.has(e.to_node)) {
+            outMap.get(e.from_node).push(e);
+            inMap.get(e.to_node).push(e);
+        }
+    });
+
+    // 1. Assign topological layers via longest path from roots (cycle-safe)
+    const layer = new Map();
+    const roots = nodes.filter((n) => inMap.get(n.id).length === 0 || isTriggerNode(n));
+    const seeds = roots.length ? roots : [nodes[0]];
+    seeds.forEach((r) => layer.set(r.id, 0));
+
+    const queue = seeds.map((r) => r.id);
+    let relaxGuard = nodes.length * nodes.length + 32;
+    while (queue.length && relaxGuard-- > 0) {
+        const uid = queue.shift();
+        const uLayer = layer.get(uid) ?? 0;
+        for (const e of outMap.get(uid) || []) {
+            const vid = e.to_node;
+            const candidate = uLayer + 1;
+            const prev = layer.get(vid);
+            if (prev === undefined || (candidate > prev && candidate < nodes.length)) {
+                layer.set(vid, candidate);
+                queue.push(vid);
+            }
+        }
+    }
+
+    // Place any disconnected cycles / unvisited nodes at col 0
+    nodes.forEach((n) => {
+        if (!layer.has(n.id)) layer.set(n.id, 0);
+    });
+
+    // 2. Group nodes by layer column
+    const cols = new Map();
+    nodes.forEach((n) => {
+        const c = layer.get(n.id) ?? 0;
+        if (!cols.has(c)) cols.set(c, []);
+        cols.get(c).push(n);
+    });
+
+    const sortedCols = Array.from(cols.keys()).sort((a, b) => a - b);
+    const rankY = new Map();
+
+    // 3. Order nodes inside each column by parent barycenter (true above false!)
+    sortedCols.forEach((c) => {
+        const colNodes = cols.get(c);
+        if (c === 0) {
+            colNodes.sort((a, b) => {
+                const ta = isTriggerNode(a) ? 0 : 1;
+                const tb = isTriggerNode(b) ? 0 : 1;
+                if (ta !== tb) return ta - tb;
+                return a.y - b.y;
+            });
+        } else {
+            colNodes.sort((a, b) => {
+                const score = (node) => {
+                    const parents = inMap.get(node.id) || [];
+                    if (!parents.length) return node.y;
+                    let sum = 0;
+                    parents.forEach((pe) => {
+                        const py = rankY.get(pe.from_node) ?? (nodeById.get(pe.from_node)?.y ?? 0);
+                        const portBias = pe.from_port === 'true' ? -45 : (pe.from_port === 'false' ? 45 : 0);
+                        sum += py + portBias;
+                    });
+                    return sum / parents.length;
+                };
+                return score(a) - score(b);
+            });
+        }
+
+        // Vertically center this column around CENTER_Y = 240 with uniform ROW_STRIDE
+        const centerY = 240;
+        const count = colNodes.length;
+        const startY = centerY - ((count - 1) * ROW_STRIDE) / 2;
+        colNodes.forEach((n, idx) => {
+            const yPos = snapToGrid(startY + idx * ROW_STRIDE);
+            rankY.set(n.id, yPos);
+            n.x = snapToGrid(100 + c * COL_STRIDE);
+            n.y = yPos;
+        });
+    });
+
+    // 4. Second pass: if a single-child column follows a single parent, align it straight horizontally!
+    for (let i = 1; i < sortedCols.length; i++) {
+        const colNodes = cols.get(sortedCols[i]);
+        if (colNodes.length === 1) {
+            const n = colNodes[0];
+            const parents = inMap.get(n.id) || [];
+            if (parents.length === 1) {
+                const pNode = nodeById.get(parents[0].from_node);
+                if (pNode && (outMap.get(pNode.id) || []).length === 1) {
+                    n.y = pNode.y;
+                }
+            }
+        }
+    }
+}
+
+function hasCrampedOrOverlappingNodes(nodes) {
+    for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+            const dx = Math.abs(nodes[i].x - nodes[j].x);
+            const dy = Math.abs(nodes[i].y - nodes[j].y);
+            if (dx < 120 && dy < 120) return true;
+        }
+    }
+    return false;
+}
+
+function findNonOverlappingSlot(nodes, desiredX, desiredY) {
+    let x = snapToGrid(desiredX);
+    let y = snapToGrid(desiredY);
+    const isTaken = (cx, cy) => nodes.some((n) => Math.abs(n.x - cx) < 120 && Math.abs(n.y - cy) < 120);
+    let attempts = 0;
+    while (isTaken(x, y) && attempts < 24) {
+        y += ROW_STRIDE;
+        attempts++;
+    }
+    return { x, y };
+}
+
+// ============================================================================
+// 4. MAIN WORKFLOW STUDIO CONTROLLER
 // ============================================================================
 export function renderWorkflowStudio(container, { tenant, operator, navigateTo, officeFetch } = {}) {
     let activeView = 'catalog'; // 'catalog' | 'canvas'
+    let editorSubTab = 'editor'; // 'editor' | 'executions'
     let apps = [];
     let kpis = { total_apps: 0, active_apps: 0, draft_apps: 0, total_runs: 0, success_rate: 100 };
     let currentApp = null;
@@ -315,6 +676,125 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
     let searchQuery = '';
 
     const isTenantWorkspace = Boolean(tenant?.id || !officeFetch);
+
+    // Canvas Viewport & Interaction State
+    let canvasPan = { x: 80, y: 60 };
+    let canvasZoom = 1;
+    let isPanning = false;
+    let spacePressed = false;
+    let panStart = { x: 0, y: 0 };
+
+    // Node Selection & Dragging State
+    let selectedNodeIds = new Set();
+    let selectedEdgeId = null;
+    let hoveredEdgeId = null;
+    let isDraggingNodes = false;
+    let dragMoved = false;
+    let dragOriginClient = { x: 0, y: 0 };
+    let dragStartPositions = new Map(); // nid -> { x, y }
+
+    // Marquee Selection State
+    let marqueeStart = null; // { clientX, clientY, x, y }
+
+    // Real Connector Wire Drag State
+    // { direction: 'out'|'in', fromNode, fromPort, startX, startY, currentX, currentY, snapTarget: { nodeId, portId, x, y } | null }
+    let activeWireDrag = null;
+
+    // Docked Node Creator Drawer State
+    let creatorOpen = false;
+    let creatorFilter = '';
+    let creatorCategory = 'all';
+    let pendingConnection = null; // { fromNode, fromPort, dropX?, dropY? } | { insertEdgeId } | null
+
+    // NDV Modal Inspector State
+    let inspectorNodeId = null;
+    let inspectorSection = 'params'; // 'params' | 'settings'
+
+    // Execution & Bottom Output Dock State
+    let lastExecutionResult = null;
+    let isExecuting = false;
+    let execDockOpen = false;
+    let execDockSelectedNodeId = null;
+
+    // Executions History Tab State
+    let runsCache = [];
+    let selectedRunId = null;
+    let selectedRunDetail = null;
+
+    // Minimap & Dirty / Undo-Redo Stack
+    let showMinimap = true;
+    let isDirty = false;
+    let undoStack = [];
+    let redoStack = [];
+
+    // Lifecycle AbortController so global window listeners NEVER leak
+    let canvasAbortController = null;
+
+    function cleanupCanvasListeners() {
+        if (canvasAbortController) {
+            canvasAbortController.abort();
+            canvasAbortController = null;
+        }
+    }
+
+    function pushUndoSnapshot() {
+        if (!currentApp) return;
+        undoStack.push({
+            nodes: JSON.parse(JSON.stringify(currentApp.nodes)),
+            edges: JSON.parse(JSON.stringify(currentApp.edges))
+        });
+        if (undoStack.length > 40) undoStack.shift();
+        redoStack = [];
+        updateUndoRedoButtons();
+    }
+
+    function performUndo() {
+        if (!currentApp || !undoStack.length) return;
+        redoStack.push({
+            nodes: JSON.parse(JSON.stringify(currentApp.nodes)),
+            edges: JSON.parse(JSON.stringify(currentApp.edges))
+        });
+        const prev = undoStack.pop();
+        currentApp.nodes = prev.nodes;
+        currentApp.edges = prev.edges;
+        markDirty();
+        renderCanvasElements();
+        updateUndoRedoButtons();
+        toast.info('Undone', 'Reverted last canvas change.');
+    }
+
+    function performRedo() {
+        if (!currentApp || !redoStack.length) return;
+        undoStack.push({
+            nodes: JSON.parse(JSON.stringify(currentApp.nodes)),
+            edges: JSON.parse(JSON.stringify(currentApp.edges))
+        });
+        const next = redoStack.pop();
+        currentApp.nodes = next.nodes;
+        currentApp.edges = next.edges;
+        markDirty();
+        renderCanvasElements();
+        updateUndoRedoButtons();
+        toast.info('Redone', 'Re-applied canvas change.');
+    }
+
+    function updateUndoRedoButtons() {
+        const undoBtn = container.querySelector('#wf-undo-btn');
+        const redoBtn = container.querySelector('#wf-redo-btn');
+        if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+        if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+    }
+
+    function markDirty(flag = true) {
+        isDirty = flag;
+        const saveBtn = container.querySelector('#wf-save-app-btn');
+        if (saveBtn) {
+            saveBtn.classList.toggle('is-dirty', isDirty);
+            saveBtn.innerHTML = isDirty
+                ? `<span class="wf-save-dot"></span><span>Save</span>`
+                : `${renderIcon('check', { size: 13 })}<span>Saved</span>`;
+        }
+    }
 
     async function apiCall(endpoint, opts = {}) {
         if (typeof officeFetch === 'function' && endpoint.includes('/superadmin/')) {
@@ -336,48 +816,168 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         return data;
     }
 
-    // Canvas Engine State
-    let canvasPan = { x: 0, y: 0 };
-    let canvasZoom = 1;
-    let isPanning = false;
-    let panStart = { x: 0, y: 0 };
-    let isDraggingNode = false;
-    let dragNodeId = null;
-    let dragStartPos = { x: 0, y: 0 };
-    let selectedNodeId = null;
-    let activeWireDrag = null; // { fromNode, fromPort, startX, startY, currentX, currentY }
-    let lastExecutionResult = null;
-    let isDirty = false;
+    function hydrateAppRecord(raw) {
+        const app = { ...raw };
+        let parsedDef = null;
+        if (typeof app.definition_json === 'string' && app.definition_json.trim().startsWith('{')) {
+            try { parsedDef = JSON.parse(app.definition_json); } catch {}
+        } else if (app.definition && typeof app.definition === 'object') {
+            parsedDef = app.definition;
+        }
 
-    // Load Initial Data
+        const rawNodes = Array.isArray(app.nodes)
+            ? app.nodes
+            : (Array.isArray(app.nodes_json)
+                ? app.nodes_json
+                : (typeof app.nodes_json === 'string'
+                    ? (JSON.parse(app.nodes_json || '[]'))
+                    : (parsedDef?.nodes || parsedDef?.nodes_json || [])));
+
+        const rawEdges = Array.isArray(app.edges)
+            ? app.edges
+            : (Array.isArray(app.edges_json)
+                ? app.edges_json
+                : (typeof app.edges_json === 'string'
+                    ? (JSON.parse(app.edges_json || '[]'))
+                    : (parsedDef?.edges || parsedDef?.edges_json || [])));
+
+        const nodes = normalizeNodes(rawNodes);
+        const validIds = new Set(nodes.map((n) => n.id));
+        const edges = normalizeEdges(rawEdges, validIds);
+
+        let settings = {};
+        if (app.settings && typeof app.settings === 'object' && !Array.isArray(app.settings)) {
+            settings = app.settings;
+        } else if (typeof app.settings_json === 'string') {
+            try { settings = JSON.parse(app.settings_json) || {}; } catch {}
+        } else if (parsedDef?.settings && typeof parsedDef.settings === 'object') {
+            settings = parsedDef.settings;
+        }
+
+        return {
+            id: app.id,
+            name: app.name || parsedDef?.name || 'Untitled Workflow',
+            slug: app.slug || '',
+            description: app.description ?? parsedDef?.description ?? '',
+            category: app.category || parsedDef?.category || 'automation',
+            icon: app.icon || parsedDef?.icon || 'workflow',
+            color: app.color || parsedDef?.color || '#ff6d5a',
+            status: app.status || 'draft',
+            trigger_event: app.trigger_event || parsedDef?.trigger_event || '',
+            total_runs: Number(app.total_runs ?? app.run_count ?? 0),
+            last_run_status: app.last_run_status || null,
+            last_run_at: app.last_run_at || null,
+            updated_at: app.updated_at || Date.now(),
+            nodes,
+            edges,
+            settings
+        };
+    }
+
+    function buildSaveBody(app, { isNew = false } = {}) {
+        const cleanNodes = app.nodes.map((n) => ({
+            id: n.id,
+            type: n.type,
+            label: n.label,
+            category: n.category,
+            icon: n.icon,
+            color: n.color,
+            x: Math.round(n.x),
+            y: Math.round(n.y),
+            disabled: Boolean(n.disabled),
+            notes: n.notes || '',
+            config: n.config || {}
+        }));
+        const cleanEdges = normalizeEdges(app.edges, new Set(cleanNodes.map((n) => n.id)));
+        const trigNode = cleanNodes.find((n) => isTriggerNode(n));
+        const triggerEvent = app.trigger_event || trigNode?.type || 'manual_trigger';
+
+        if (isTenantWorkspace) {
+            const cleanDef = {
+                nodes: cleanNodes,
+                edges: cleanEdges,
+                settings: app.settings || {},
+                icon: app.icon || 'workflow',
+                color: app.color || '#ff6d5a',
+                trigger_event: triggerEvent
+            };
+            return {
+                id: isNew ? '' : (app.id || ''),
+                name: app.name,
+                slug: app.slug || '',
+                description: app.description || '',
+                category: app.category || 'automation',
+                icon: app.icon || 'workflow',
+                color: app.color || '#ff6d5a',
+                status: app.status === 'active' ? 'active' : 'draft',
+                trigger_event: triggerEvent,
+                nodes: cleanNodes,
+                edges: cleanEdges,
+                settings: app.settings || {},
+                definition: cleanDef,
+                definition_json: JSON.stringify(cleanDef)
+            };
+        }
+
+        return {
+            id: isNew ? '' : (app.id || ''),
+            name: app.name,
+            slug: app.slug || '',
+            description: app.description || '',
+            category: app.category || 'automation',
+            icon: app.icon || 'workflow',
+            color: app.color || '#ff6d5a',
+            status: ['active', 'draft', 'paused'].includes(app.status) ? app.status : 'draft',
+            nodes_json: cleanNodes,
+            edges_json: cleanEdges,
+            settings_json: app.settings || {}
+        };
+    }
+
+    function recomputeKpis(serverKpis = null) {
+        if (serverKpis && typeof serverKpis === 'object') {
+            kpis = {
+                total_apps: Number(serverKpis.total_apps ?? apps.length),
+                active_apps: Number(serverKpis.active_apps ?? apps.filter((a) => a.status === 'active').length),
+                draft_apps: Number(serverKpis.draft_apps ?? apps.filter((a) => a.status !== 'active').length),
+                total_runs: Number(serverKpis.total_runs ?? 0),
+                success_rate: Number(serverKpis.success_rate ?? 100)
+            };
+            return;
+        }
+        kpis = {
+            total_apps: apps.length,
+            active_apps: apps.filter((a) => a.status === 'active').length,
+            draft_apps: apps.filter((a) => a.status !== 'active').length,
+            total_runs: apps.reduce((acc, a) => acc + Number(a.total_runs || 0), 0),
+            success_rate: 100
+        };
+    }
+
+    // ========================================================================
+    // 5. INITIALIZATION & VIEW ROUTER
+    // ========================================================================
     async function init() {
-        container.innerHTML = `<div class="p-5 text-center text-muted"><div class="spinner-border spinner-border-sm text-primary mb-2"></div><div>Loading Workflow Studio...</div></div>`;
+        cleanupCanvasListeners();
+        container.innerHTML = `
+            <div class="p-5 text-center" style="color:var(--ink-secondary);">
+                <div class="spinner-border spinner-border-sm mb-2" style="color:#ff6d5a;"></div>
+                <div class="small">Loading Workflow Studio...</div>
+            </div>
+        `;
         try {
             const endpoint = isTenantWorkspace ? '/api/v1/workflows/list' : '/api/v1/superadmin/workflows';
             const res = await apiCall(endpoint);
-            apps = (res.workflows || res.apps || []).map((w) => {
-                if (typeof w.definition_json === 'string') {
-                    try {
-                        const parsed = JSON.parse(w.definition_json);
-                        return { ...w, ...parsed };
-                    } catch {}
-                }
-                return w;
-            });
-            kpis = {
-                total_apps: apps.length,
-                active_apps: apps.filter((a) => a.status === 'active').length,
-                draft_apps: apps.filter((a) => a.status === 'draft').length,
-                total_runs: apps.reduce((acc, a) => acc + (a.run_count || 0), 0),
-                success_rate: 100
-            };
+            apps = (res.workflows || res.apps || []).map(hydrateAppRecord);
+            recomputeKpis(res.kpis || null);
             renderView();
         } catch (err) {
-            container.innerHTML = `<div class="p-5 text-center text-danger">Failed to load apps: ${escapeHtml(err.message)}</div>`;
+            container.innerHTML = `<div class="p-5 text-center text-danger">Failed to load workflows: ${escapeHtml(err.message)}</div>`;
         }
     }
 
     function renderView() {
+        cleanupCanvasListeners();
         if (activeView === 'catalog') {
             renderCatalogView();
         } else if (activeView === 'canvas' && currentApp) {
@@ -386,489 +986,600 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
     }
 
     // ========================================================================
-    // 3. CATALOG VIEW (APP STORE & AUTOMATION DASHBOARD)
+    // 6. CATALOG VIEW (WORKFLOWS DASHBOARD)
     // ========================================================================
-    function renderCatalogView() {
-        const filtered = apps.filter((app) => {
+    function getFilteredApps() {
+        const q = searchQuery.toLowerCase();
+        return apps.filter((app) => {
             const matchesCat = selectedCategory === 'all' || app.category === selectedCategory;
-            const matchesQ = !searchQuery || app.name.toLowerCase().includes(searchQuery.toLowerCase()) || (app.description || '').toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesQ = !q
+                || (app.name || '').toLowerCase().includes(q)
+                || (app.description || '').toLowerCase().includes(q)
+                || (app.slug || '').toLowerCase().includes(q);
             return matchesCat && matchesQ;
         });
+    }
 
-        container.innerHTML = `
-            <div class="wf-catalog-wrap">
-                <!-- Top Header -->
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-                    <div>
-                        <div class="d-flex align-items-center gap-2 mb-1">
-                            <span class="badge bg-primary bg-opacity-20 text-primary border border-primary border-opacity-25 px-2.5 py-1 font-mono-subtle" style="font-size:0.7rem;">N8N WORKSPACE</span>
-                            <span class="text-subtle-ink small">· Visual Component Builder</span>
-                        </div>
-                        <h3 class="fw-bold text-white mb-1">Workflow App Studio</h3>
-                        <p class="text-subtle-ink small mb-0">Build automated apps, AI agents, multi-step triggers, and integrations using modular visual components.</p>
-                    </div>
-
-                    <div class="d-flex align-items-center gap-2">
-                        <button type="button" id="wf-btn-templates" class="btn btn-ghost-minimal btn-sm px-3 d-flex align-items-center gap-2">
-                            ${renderIcon('sparkles', { size: 15 })}
+    function renderCatalogGridHtml() {
+        const filtered = getFilteredApps();
+        if (filtered.length === 0) {
+            return `
+                <div class="p-5 text-center rounded-4" style="background:var(--n8n-chrome-bg); border:1px dashed var(--n8n-border-strong);">
+                    <div class="mb-3" style="color:var(--n8n-brand);">${renderIcon('workflow', { size: 38 })}</div>
+                    <h5 class="fw-bold mb-1" style="color:var(--n8n-ink);">No Workflows Found</h5>
+                    <p class="small mb-3" style="color:var(--n8n-ink-muted);">Create a blank visual workflow or clone one of the starter n8n blueprints.</p>
+                    <div class="d-flex align-items-center justify-content-center gap-2">
+                        <button type="button" class="wf-btn-ghost" id="wf-empty-templates-btn">
+                            ${renderIcon('sparkles', { size: 14 })}
                             <span>Starter Blueprints</span>
                         </button>
-                        <button type="button" id="wf-btn-create-app" class="btn btn-primary-minimal btn-sm px-3.5 d-flex align-items-center gap-2">
-                            ${renderIcon('plus', { size: 15 })}
-                            <span>New Workflow App</span>
+                        <button type="button" class="wf-btn-n8n" id="wf-empty-create-btn">
+                            ${renderIcon('plus', { size: 14 })}
+                            <span>Create Workflow</span>
                         </button>
                     </div>
                 </div>
+            `;
+        }
 
-                <!-- KPI Metrics Bar -->
-                <div class="row g-3 mb-4">
-                    <div class="col-6 col-md-3">
-                        <div class="wf-kpi-card">
-                            <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="text-subtle-ink small">Total Apps</span>
-                                <span class="text-primary">${renderIcon('zap', { size: 16 })}</span>
-                            </div>
-                            <div class="fs-4 fw-bold text-white">${apps.length}</div>
-                            <div class="text-subtle-ink font-mono-subtle" style="font-size:0.72rem;">${kpis.active_apps} Active · ${kpis.draft_apps} Draft</div>
-                        </div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="wf-kpi-card">
-                            <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="text-subtle-ink small">Active Automations</span>
-                                <span class="text-success">${renderIcon('check', { size: 16 })}</span>
-                            </div>
-                            <div class="fs-4 fw-bold text-success">${kpis.active_apps}</div>
-                            <div class="text-subtle-ink font-mono-subtle" style="font-size:0.72rem;">Live in background</div>
-                        </div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="wf-kpi-card">
-                            <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="text-subtle-ink small">Total Executions</span>
-                                <span class="text-warning">${renderIcon('play', { size: 16 })}</span>
-                            </div>
-                            <div class="fs-4 fw-bold text-white">${kpis.total_runs}</div>
-                            <div class="text-subtle-ink font-mono-subtle" style="font-size:0.72rem;">All-time workflow runs</div>
-                        </div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="wf-kpi-card">
-                            <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="text-subtle-ink small">Success Rate</span>
-                                <span class="text-info">${renderIcon('analytics', { size: 16 })}</span>
-                            </div>
-                            <div class="fs-4 fw-bold text-info">${kpis.success_rate}%</div>
-                            <div class="text-subtle-ink font-mono-subtle" style="font-size:0.72rem;">Zero execution faults</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Filter & Search Bar -->
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-                    <div class="d-flex align-items-center gap-1.5 p-1 bg-surface-2 rounded-3 border border-secondary border-opacity-15">
-                        ${['all', 'automation', 'integration', 'ai_assistant'].map((cat) => `
-                            <button type="button" class="btn btn-sm ${selectedCategory === cat ? 'btn-primary-minimal' : 'btn-ghost-minimal'} px-3 py-1 text-capitalize" data-cat="${cat}">
-                                ${cat === 'all' ? 'All Apps' : cat.replace('_', ' ')}
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="position-relative" style="width:260px;">
-                            <input type="text" id="wf-search-input" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white ps-4" placeholder="Search workflow apps..." value="${escapeHtml(searchQuery)}" />
-                            <span class="position-absolute start-0 top-50 translate-middle-y ps-2 text-subtle-ink" style="pointer-events:none;">${renderIcon('search', { size: 13 })}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- App Cards Grid -->
-                ${filtered.length === 0 ? `
-                    <div class="p-5 text-center bg-surface-1 rounded-4 border border-secondary border-opacity-15">
-                        <div class="mb-3 text-subtle-ink">${renderIcon('zap', { size: 40 })}</div>
-                        <h5 class="text-white">No Workflow Apps Found</h5>
-                        <p class="text-subtle-ink small mb-3">Create your first modular visual app or load a starter template.</p>
-                        <button type="button" class="btn btn-primary-minimal btn-sm px-4" id="wf-empty-create-btn">Create Workflow App</button>
-                    </div>
-                ` : `
-                    <div class="row g-3">
-                        ${filtered.map((app) => {
-                            const nodes = Array.isArray(app.nodes_json) ? app.nodes_json : (JSON.parse(app.nodes_json || '[]'));
-                            const edges = Array.isArray(app.edges_json) ? app.edges_json : (JSON.parse(app.edges_json || '[]'));
-                            const isActive = app.status === 'active';
-                            return `
-                                <div class="col-12 col-md-6 col-lg-4">
-                                    <div class="wf-app-card" data-app-id="${app.id}">
-                                        <div>
-                                            <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
-                                                <div class="d-flex align-items-center gap-2.5">
-                                                    <div class="wf-app-icon-badge" style="background:${app.color || '#6366f1'}; color:#fff;">
-                                                        ${renderIcon(app.icon || 'zap', { size: 20 })}
-                                                    </div>
-                                                    <div>
-                                                        <h6 class="fw-bold text-white mb-0 text-truncate" style="max-width:200px;">${escapeHtml(app.name)}</h6>
-                                                        <span class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">/${escapeHtml(app.slug)}</span>
-                                                    </div>
-                                                </div>
-
-                                                <div class="d-flex align-items-center gap-1.5">
-                                                    <span class="badge ${isActive ? 'bg-success bg-opacity-20 text-success border border-success border-opacity-25' : 'bg-secondary bg-opacity-20 text-muted border border-secondary border-opacity-25'} px-2 py-0.5 font-mono-subtle" style="font-size:0.65rem;">
-                                                        ${isActive ? 'Active' : 'Draft'}
-                                                    </span>
-                                                    <button type="button" class="btn btn-ghost-minimal btn-sm p-1 wf-card-menu-btn" data-aid="${app.id}">
-                                                        ${renderIcon('more-vertical', { size: 14 })}
-                                                    </button>
-                                                </div>
+        return `
+            <div class="row g-3">
+                ${filtered.map((app) => {
+                    const isActive = app.status === 'active';
+                    const previewNodes = (app.nodes || []).slice(0, 5);
+                    return `
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <div class="wf-app-card" data-open-aid="${escapeHtml(app.id)}">
+                                <div>
+                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                        <div class="d-flex align-items-center gap-2.5 min-w-0">
+                                            <div class="wf-app-icon-badge" style="background:${escapeHtml(app.color || '#ff6d5a')};">
+                                                ${renderIcon(app.icon || 'workflow', { size: 19 })}
                                             </div>
-
-                                            <p class="text-subtle-ink small mb-3 text-clamp-2" style="font-size:0.78rem; min-height:2.4em;">
-                                                ${escapeHtml(app.description || 'Custom multi-component automation.')}
-                                            </p>
+                                            <div class="min-w-0">
+                                                <h6 class="fw-bold mb-0 text-truncate" style="color:var(--n8n-ink); max-width:210px;">${escapeHtml(app.name)}</h6>
+                                                <span class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-faint);">/${escapeHtml(app.slug || 'workflow')}</span>
+                                            </div>
                                         </div>
 
-                                        <div>
-                                            <div class="d-flex align-items-center justify-content-between py-2 border-top border-secondary border-opacity-15 mb-3" style="font-size:0.72rem;">
-                                                <span class="text-subtle-ink font-mono-subtle">${nodes.length} Components · ${edges.length} Connections</span>
-                                                <span class="text-subtle-ink font-mono-subtle">${app.total_runs || 0} runs</span>
-                                            </div>
-
-                                            <div class="d-flex align-items-center gap-2">
-                                                <button type="button" class="btn btn-primary-minimal btn-sm flex-grow-1 d-flex align-items-center justify-content-center gap-1.5 wf-open-canvas-btn" data-aid="${app.id}">
-                                                    ${renderIcon('workflow', { size: 14 })}
-                                                    <span>Open Canvas</span>
-                                                </button>
-                                                <button type="button" class="btn btn-ghost-minimal btn-sm px-2.5 wf-run-app-btn" data-aid="${app.id}" data-tooltip="Run App" data-tooltip-pos="top">
-                                                    ${renderIcon('play', { size: 14, className: 'text-warning' })}
-                                                </button>
-                                            </div>
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <span class="badge ${isActive ? 'bg-success bg-opacity-20 text-success border border-success border-opacity-25' : 'bg-secondary bg-opacity-20 border border-secondary border-opacity-25'} px-2 py-1 wf-mono" style="font-size:0.64rem; ${isActive ? '' : 'color:var(--n8n-ink-muted);'}">
+                                                ${isActive ? 'Active' : 'Draft'}
+                                            </span>
+                                            <button type="button" class="wf-canvas-btn wf-card-menu-btn" data-aid="${escapeHtml(app.id)}" aria-label="Workflow options">
+                                                ${renderIcon('more-vertical', { size: 14 })}
+                                            </button>
                                         </div>
                                     </div>
+
+                                    <p class="small mb-3" style="color:var(--n8n-ink-muted); font-size:0.78rem; min-height:2.4em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+                                        ${escapeHtml(app.description || 'Visual node-based automation workflow.')}
+                                    </p>
+
+                                    ${previewNodes.length ? `
+                                        <div class="wf-mini-flow-preview">
+                                            ${previewNodes.map((n, i) => {
+                                                const sp = getComponentSpec(n);
+                                                return `
+                                                    ${i > 0 ? `<span class="wf-mini-wire-seg"></span>` : ''}
+                                                    <span class="wf-mini-node-dot ${isTriggerNode(n) ? 'is-trigger' : ''}" style="background:${escapeHtml(sp.color)};" title="${escapeHtml(n.label || sp.label)}">
+                                                        ${renderIcon(sp.icon, { size: 12 })}
+                                                    </span>
+                                                `;
+                                            }).join('')}
+                                            ${app.nodes.length > 5 ? `<span class="wf-mono ms-1" style="font-size:0.66rem; color:var(--n8n-ink-faint);">+${app.nodes.length - 5}</span>` : ''}
+                                        </div>
+                                    ` : ''}
                                 </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `}
+
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between py-2 mb-2.5 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.7rem; color:var(--n8n-ink-muted);">
+                                        <span>${app.nodes.length} nodes · ${app.edges.length} connectors</span>
+                                        <span>${app.total_runs || 0} runs</span>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" class="wf-btn-n8n flex-grow-1 wf-open-canvas-btn" data-aid="${escapeHtml(app.id)}" style="padding:0.4rem 0.75rem;">
+                                            ${renderIcon('workflow', { size: 14 })}
+                                            <span>Open Editor</span>
+                                        </button>
+                                        <button type="button" class="wf-btn-ghost wf-run-app-btn" data-aid="${escapeHtml(app.id)}" data-tooltip="Run Mini-App" data-tooltip-pos="top" style="padding:0.4rem 0.65rem;">
+                                            ${renderIcon('play', { size: 14 })}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
             </div>
         `;
+    }
 
-        // Bind Catalog Events
-        container.querySelectorAll('[data-cat]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                selectedCategory = btn.dataset.cat;
-                renderCatalogView();
+    function bindCatalogGridEvents() {
+        container.querySelector('#wf-empty-create-btn')?.addEventListener('click', openCreateAppModal);
+        container.querySelector('#wf-empty-templates-btn')?.addEventListener('click', openTemplatesDrawer);
+
+        container.querySelectorAll('.wf-app-card').forEach((card) => {
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                openAppCanvas(card.dataset.openAid);
             });
         });
 
-        const searchInput = container.querySelector('#wf-search-input');
-        if (searchInput) {
-            searchInput.addEventListener('input', (e) => {
-                searchQuery = e.target.value.trim();
-                renderCatalogView();
-            });
-        }
-
-        container.querySelector('#wf-btn-create-app')?.addEventListener('click', openCreateAppModal);
-        container.querySelector('#wf-empty-create-btn')?.addEventListener('click', openCreateAppModal);
-        container.querySelector('#wf-btn-templates')?.addEventListener('click', openTemplatesDrawer);
-
         container.querySelectorAll('.wf-open-canvas-btn').forEach((btn) => {
-            btn.addEventListener('click', () => openAppCanvas(btn.dataset.aid));
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openAppCanvas(btn.dataset.aid);
+            });
         });
 
         container.querySelectorAll('.wf-run-app-btn').forEach((btn) => {
-            btn.addEventListener('click', () => openInteractiveAppRunner(btn.dataset.aid));
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openInteractiveAppRunner(btn.dataset.aid);
+            });
         });
 
         container.querySelectorAll('.wf-card-menu-btn').forEach((btn) => {
             btn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 const aid = btn.dataset.aid;
                 const targetApp = apps.find((a) => a.id === aid);
                 if (!targetApp) return;
 
                 openMenu({
                     trigger: e.currentTarget,
-                    width: 200,
+                    width: 205,
                     items: [
-                        { label: 'Open in Canvas', icon: 'workflow', onSelect: () => openAppCanvas(aid) },
+                        { label: 'Open in Editor', icon: 'workflow', onSelect: () => openAppCanvas(aid) },
                         { label: 'Run Mini-App', icon: 'play', onSelect: () => openInteractiveAppRunner(aid) },
-                        { label: 'Duplicate App', icon: 'copy', onSelect: () => duplicateApp(aid) },
+                        { label: 'Duplicate Workflow', icon: 'copy', onSelect: () => duplicateApp(aid) },
                         { label: 'Export JSON', icon: 'download', onSelect: () => exportAppJson(targetApp) },
                         { type: 'divider' },
                         {
-                            label: targetApp.status === 'active' ? 'Set as Draft' : 'Activate Workflow',
+                            label: targetApp.status === 'active' ? 'Deactivate (Draft)' : 'Activate Workflow',
                             icon: targetApp.status === 'active' ? 'pause' : 'check',
                             onSelect: () => toggleAppStatus(targetApp)
                         },
-                        { label: 'Delete App', icon: 'trash', danger: true, onSelect: () => deleteApp(aid) }
+                        { label: 'Delete Workflow', icon: 'trash', danger: true, onSelect: () => deleteApp(aid) }
                     ]
                 });
             });
         });
     }
 
+    function renderCatalogView() {
+        recomputeKpis();
+        container.innerHTML = `
+            <div class="wf-catalog-wrap">
+                <div class="wf-catalog-header">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="wf-brand-pill">${MICRO_SVG.bolt}<span>N8N WORKFLOW ENGINE</span></span>
+                            <span class="small" style="color:var(--n8n-ink-muted);">Visual Node Automation Studio</span>
+                        </div>
+                        <h3 class="fw-bold mb-1" style="color:var(--n8n-ink);">Workflows</h3>
+                        <p class="small mb-0" style="color:var(--n8n-ink-muted);">Design event-driven school automations, AI pipelines, webhooks, and runnable apps with real visual connectors.</p>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" id="wf-btn-import" class="wf-btn-ghost">
+                            ${renderIcon('upload', { size: 14 })}
+                            <span>Import JSON</span>
+                        </button>
+                        <button type="button" id="wf-btn-templates" class="wf-btn-ghost">
+                            ${renderIcon('sparkles', { size: 14 })}
+                            <span>Starter Blueprints</span>
+                        </button>
+                        <button type="button" id="wf-btn-create-app" class="wf-btn-n8n">
+                            ${renderIcon('plus', { size: 15 })}
+                            <span>Add workflow</span>
+                        </button>
+                        <input type="file" id="wf-import-file-input" accept=".json,application/json" class="d-none" />
+                    </div>
+                </div>
+
+                <!-- KPI Strip -->
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-3">
+                        <div class="wf-kpi-card">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="small" style="color:var(--n8n-ink-muted);">Total Workflows</span>
+                                <span style="color:var(--n8n-brand);">${renderIcon('workflow', { size: 15 })}</span>
+                            </div>
+                            <div class="wf-kpi-value">${kpis.total_apps}</div>
+                            <div class="wf-kpi-sub">${kpis.active_apps} active · ${kpis.draft_apps} draft</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="wf-kpi-card">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="small" style="color:var(--n8n-ink-muted);">Active Pipelines</span>
+                                <span style="color:var(--n8n-success);">${renderIcon('check-circle', { size: 15 })}</span>
+                            </div>
+                            <div class="wf-kpi-value" style="color:var(--n8n-success);">${kpis.active_apps}</div>
+                            <div class="wf-kpi-sub">Listening for triggers</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="wf-kpi-card">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="small" style="color:var(--n8n-ink-muted);">Total Executions</span>
+                                <span style="color:var(--n8n-warning);">${renderIcon('play', { size: 15 })}</span>
+                            </div>
+                            <div class="wf-kpi-value">${kpis.total_runs}</div>
+                            <div class="wf-kpi-sub">Recorded workflow runs</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="wf-kpi-card">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="small" style="color:var(--n8n-ink-muted);">Success Rate</span>
+                                <span style="color:#38bdf8;">${renderIcon('analytics', { size: 15 })}</span>
+                            </div>
+                            <div class="wf-kpi-value" style="color:#38bdf8;">${kpis.success_rate}%</div>
+                            <div class="wf-kpi-sub">Execution reliability</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter & Search -->
+                <div class="wf-filter-bar">
+                    <div class="wf-filter-pills">
+                        ${['all', 'automation', 'integration', 'ai_assistant'].map((cat) => `
+                            <button type="button" class="wf-filter-pill ${selectedCategory === cat ? 'is-active' : ''}" data-cat="${cat}">
+                                ${cat === 'all' ? 'All Workflows' : cat.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="wf-search-box">
+                        <span class="wf-search-ico">${renderIcon('search', { size: 14 })}</span>
+                        <input type="text" id="wf-search-input" placeholder="Search workflows..." value="${escapeHtml(searchQuery)}" />
+                    </div>
+                </div>
+
+                <!-- Grid Mount (patched independently so search NEVER loses focus!) -->
+                <div id="wf-catalog-grid">${renderCatalogGridHtml()}</div>
+            </div>
+        `;
+
+        container.querySelectorAll('.wf-filter-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                selectedCategory = btn.dataset.cat;
+                container.querySelectorAll('.wf-filter-pill').forEach((b) => b.classList.toggle('is-active', b.dataset.cat === selectedCategory));
+                const grid = container.querySelector('#wf-catalog-grid');
+                if (grid) {
+                    grid.innerHTML = renderCatalogGridHtml();
+                    bindCatalogGridEvents();
+                }
+            });
+        });
+
+        const searchInput = container.querySelector('#wf-search-input');
+        searchInput?.addEventListener('input', (e) => {
+            searchQuery = e.target.value.trim();
+            const grid = container.querySelector('#wf-catalog-grid');
+            if (grid) {
+                grid.innerHTML = renderCatalogGridHtml();
+                bindCatalogGridEvents();
+            }
+        });
+
+        container.querySelector('#wf-btn-create-app')?.addEventListener('click', openCreateAppModal);
+        container.querySelector('#wf-btn-templates')?.addEventListener('click', openTemplatesDrawer);
+
+        const importInput = container.querySelector('#wf-import-file-input');
+        container.querySelector('#wf-btn-import')?.addEventListener('click', () => importInput?.click());
+        importInput?.addEventListener('change', handleImportWorkflowJson);
+
+        bindCatalogGridEvents();
+    }
+
+    async function handleImportWorkflowJson(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            const imported = hydrateAppRecord({
+                ...parsed,
+                id: '',
+                name: parsed.name ? `${parsed.name} (Imported)` : 'Imported Workflow',
+                status: 'draft'
+            });
+            if (hasCrampedOrOverlappingNodes(imported.nodes)) {
+                computeTidyLayout(imported.nodes, imported.edges);
+            }
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
+            const res = await apiCall(endpoint, {
+                method: 'POST',
+                body: buildSaveBody(imported, { isNew: true })
+            });
+            const created = hydrateAppRecord(res.workflow || res.app || imported);
+            apps.unshift(created);
+            toast.success('Workflow Imported', `${created.name} is ready on canvas.`);
+            openAppCanvas(created.id);
+        } catch (err) {
+            toast.error('Import Failed', err.message || 'Invalid workflow JSON file.');
+        } finally {
+            e.target.value = '';
+        }
+    }
+
     // ========================================================================
-    // 4. CANVAS VIEW (N8N INFINITE GRAPH WORKSPACE)
+    // 7. AUTHENTIC N8N CANVAS VIEW
     // ========================================================================
     function renderCanvasView() {
         if (!currentApp) return;
-        const nodes = currentApp.nodes || [];
-        const edges = currentApp.edges || [];
         const isActive = currentApp.status === 'active';
-
-        // Check if there's a webhook trigger to show webhook URL pill
-        const webhookNode = nodes.find((n) => n.type === 'webhook_trigger');
-        const webhookUrl = webhookNode ? `${window.location.origin}/api/v1/webhook/app/${currentApp.slug}` : null;
+        const webhookNode = currentApp.nodes.find((n) => n.type === 'webhook_trigger');
+        const webhookSlug = webhookNode?.config?.path || currentApp.slug || 'hook';
 
         container.innerHTML = `
-            <div class="workflow-studio-root">
-                <!-- Top Floating Workspace Chrome -->
-                <header class="wf-canvas-topbar">
-                    <!-- Left: Navigation & App Metadata -->
-                    <div class="wf-glass-pill d-flex align-items-center gap-2.5">
-                        <button type="button" id="wf-canvas-back-btn" class="wf-canvas-btn" data-tooltip="Back to Catalog" data-tooltip-pos="bottom">
+            <div class="workflow-studio-root" id="wf-studio-root">
+                <!-- Docked Top n8n Editor Header -->
+                <header class="wf-editor-header">
+                    <div class="wf-header-left">
+                        <button type="button" id="wf-canvas-back-btn" class="wf-canvas-btn" data-tooltip="Back to Workflows" data-tooltip-pos="bottom">
                             ${renderIcon('arrow-left', { size: 16 })}
                         </button>
-                        <span class="text-subtle-ink">/</span>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="wf-app-icon-badge" style="width:28px;height:28px;background:${currentApp.color || '#6366f1'};font-size:0.9rem;">
-                                ${renderIcon(currentApp.icon || 'zap', { size: 14 })}
-                            </span>
-                            <span class="fw-bold text-white small" id="wf-canvas-title">${escapeHtml(currentApp.name)}</span>
-                        </div>
-                        <button type="button" id="wf-canvas-settings-btn" class="wf-canvas-btn" data-tooltip="App Settings" data-tooltip-pos="bottom">
-                            ${renderIcon('sliders', { size: 14 })}
-                        </button>
-                        <div class="form-check form-switch m-0 d-flex align-items-center gap-1.5 ms-1">
-                            <input class="form-check-input" type="checkbox" id="wf-canvas-active-switch" ${isActive ? 'checked' : ''} style="cursor:pointer;">
-                            <label class="form-check-label small font-mono-subtle" for="wf-canvas-active-switch" style="cursor:pointer; color: ${isActive ? '#10b981' : 'var(--ink-secondary)'}; font-size: 0.72rem;">${isActive ? 'Active' : 'Draft'}</label>
-                        </div>
-                        ${isDirty ? `<span class="badge badge-warning font-mono-subtle" style="font-size:0.65rem;">Unsaved</span>` : ''}
+                        <span class="wf-app-icon-badge" style="width:28px;height:28px;border-radius:7px;background:${escapeHtml(currentApp.color || '#ff6d5a')};">
+                            ${renderIcon(currentApp.icon || 'workflow', { size: 14 })}
+                        </span>
+                        <input type="text" id="wf-canvas-title-input" class="wf-title-input" value="${escapeHtml(currentApp.name)}" aria-label="Workflow name" />
                     </div>
 
-                    <!-- Center: Inbound Webhook Link (if active) -->
-                    ${webhookUrl ? `
-                        <div class="wf-glass-pill d-none d-lg-flex align-items-center gap-2" style="font-size:0.75rem;">
-                            <span class="status-dot ${isActive ? 'online' : 'offline'}"></span>
-                            <span class="text-subtle-ink font-mono-subtle">Webhook:</span>
-                            <code class="text-info font-mono-subtle" style="font-size:0.7rem;">/api/v1/webhook/app/${escapeHtml(currentApp.slug)}</code>
-                            <button type="button" id="wf-copy-webhook-btn" class="btn btn-ghost-minimal btn-sm p-1" data-tooltip="Copy Full URL" data-tooltip-pos="bottom">
-                                ${renderIcon('copy', { size: 13 })}
+                    <div class="wf-header-center">
+                        <div class="wf-mode-tabs" role="tablist">
+                            <button type="button" class="wf-mode-tab ${editorSubTab === 'editor' ? 'is-active' : ''}" data-subtab="editor">
+                                ${renderIcon('workflow', { size: 13 })}
+                                <span>Editor</span>
+                            </button>
+                            <button type="button" class="wf-mode-tab ${editorSubTab === 'executions' ? 'is-active' : ''}" data-subtab="executions">
+                                ${renderIcon('clock', { size: 13 })}
+                                <span>Executions</span>
                             </button>
                         </div>
-                    ` : '<div></div>'}
+                    </div>
 
-                    <!-- Right: Actions & Execution Button -->
-                    <div class="wf-glass-pill d-flex align-items-center gap-2">
-                        <button type="button" id="wf-add-component-btn" class="btn btn-ghost-minimal btn-sm px-3 d-flex align-items-center gap-1.5">
-                            ${renderIcon('plus', { size: 14 })}
-                            <span>Add Node</span>
+                    <div class="wf-header-right">
+                        ${webhookNode ? `
+                            <div class="wf-webhook-chip d-none d-xl-inline-flex" title="${escapeHtml(`${window.location.origin}/api/v1/webhook/app/${webhookSlug}`)}">
+                                <span>POST</span>
+                                <code>/webhook/${escapeHtml(webhookSlug)}</code>
+                                <button type="button" id="wf-copy-webhook-btn" class="wf-canvas-btn" style="width:22px;height:22px;" data-tooltip="Copy Webhook URL" data-tooltip-pos="bottom">
+                                    ${renderIcon('copy', { size: 12 })}
+                                </button>
+                            </div>
+                        ` : ''}
+
+                        <button type="button" id="wf-canvas-active-toggle" class="wf-active-toggle ${isActive ? 'is-active' : ''}" aria-pressed="${isActive}">
+                            <span id="wf-active-label">${isActive ? 'Active' : 'Inactive'}</span>
+                            <span class="wf-switch-track"><span class="wf-switch-thumb"></span></span>
                         </button>
 
-                        <button type="button" id="wf-save-app-btn" class="btn btn-ghost-minimal btn-sm px-3 d-flex align-items-center gap-1.5 ${isDirty ? 'text-warning' : ''}">
-                            ${renderIcon('save', { size: 14 })}
-                            <span>Save</span>
+                        <button type="button" id="wf-save-app-btn" class="wf-save-btn ${isDirty ? 'is-dirty' : ''}">
+                            ${isDirty ? `<span class="wf-save-dot"></span><span>Save</span>` : `${renderIcon('check', { size: 13 })}<span>Saved</span>`}
                         </button>
 
-                        <button type="button" id="wf-history-btn" class="btn btn-ghost-minimal btn-sm px-2.5" data-tooltip="Execution Logs" data-tooltip-pos="bottom">
-                            ${renderIcon('clock', { size: 15 })}
-                        </button>
-
-                        <button type="button" id="wf-execute-btn" class="btn btn-sm px-3.5 d-flex align-items-center gap-1.5 shadow-sm text-white border-0" style="background:#ff6d5a;font-weight:600;border-radius:8px;">
-                            ${renderIcon('play', { size: 13 })}
-                            <span>Test workflow</span>
-                            <span class="sys-nav-kbd d-none d-xl-inline ms-1" style="font-size:0.65rem;background:rgba(0,0,0,0.25);color:#fff;border-color:rgba(255,255,255,0.2);">Ctrl ↵</span>
+                        <button type="button" id="wf-header-more-btn" class="wf-canvas-btn" data-tooltip="More Options" data-tooltip-pos="bottom">
+                            ${renderIcon('more-vertical', { size: 15 })}
                         </button>
                     </div>
                 </header>
 
-                <!-- Zoom & Viewport Controls -->
-                <nav class="wf-canvas-nav-controls">
-                    <button type="button" id="wf-zoom-in" class="wf-canvas-btn" data-tooltip="Zoom In" data-tooltip-pos="top">${renderIcon('plus', { size: 14 })}</button>
-                    <button type="button" id="wf-zoom-out" class="wf-canvas-btn" data-tooltip="Zoom Out" data-tooltip-pos="top">${renderIcon('minus', { size: 14 })}</button>
-                    <button type="button" id="wf-zoom-reset" class="wf-canvas-btn font-mono-subtle" style="font-size:0.7rem;width:40px;" data-tooltip="Reset Zoom" data-tooltip-pos="top">100%</button>
-                    <button type="button" id="wf-zoom-fit" class="wf-canvas-btn" data-tooltip="Fit to Screen" data-tooltip-pos="top">${renderIcon('maximize', { size: 14 })}</button>
-                </nav>
-
-                <!-- Infinite Canvas Container -->
-                <div class="wf-canvas-container" id="wf-canvas">
-                    <div class="wf-canvas-world" id="wf-world">
-                        <!-- SVG Wire Layer -->
-                        <svg class="wf-svg-layer" id="wf-svg-layer"></svg>
-
-                        <!-- Nodes Layer -->
-                        <div id="wf-nodes-layer"></div>
-                    </div>
+                <!-- Editor Body -->
+                <div class="wf-editor-body">
+                    ${editorSubTab === 'editor' ? renderEditorStageHtml() : renderExecutionsViewShellHtml()}
                 </div>
+
+                <!-- NDV Modal Mount (3-column Input | Parameters | Output) -->
+                <div id="wf-ndv-mount"></div>
             </div>
         `;
 
-        setupCanvasInteraction();
-        renderCanvasElements();
+        bindHeaderEvents();
+
+        if (editorSubTab === 'editor') {
+            setupCanvasInteraction();
+            renderCanvasElements();
+            renderCreatorDrawer();
+            renderExecDock();
+            updateUndoRedoButtons();
+            if (inspectorNodeId) {
+                renderNdvModal();
+            }
+        } else {
+            loadAndRenderExecutionsTab();
+        }
     }
 
-    // ========================================================================
-    // 5. CANVAS INTERACTIVITY (PAN, ZOOM, DRAG & WIRE)
-    // ========================================================================
-    function setupCanvasInteraction() {
-        const canvasEl = container.querySelector('#wf-canvas');
-        const worldEl = container.querySelector('#wf-world');
-        if (!canvasEl || !worldEl) return;
+    function renderEditorStageHtml() {
+        return `
+            <div class="wf-stage-wrap">
+                <!-- Infinite Dotted Canvas -->
+                <div class="wf-canvas-container" id="wf-canvas">
+                    <div class="wf-canvas-world" id="wf-world">
+                        <svg class="wf-svg-layer" id="wf-svg-layer"></svg>
+                        <div id="wf-nodes-layer"></div>
+                        <div class="wf-edges-overlay" id="wf-edges-overlay"></div>
+                    </div>
 
-        // Panning Canvas via Background Drag
-        canvasEl.addEventListener('mousedown', (e) => {
-            // Only pan if clicking on canvas background or SVG
-            if (e.target === canvasEl || e.target.tagName === 'svg' || e.target.classList.contains('wf-canvas-world')) {
-                isPanning = true;
-                panStart = { x: e.clientX - canvasPan.x, y: e.clientY - canvasPan.y };
-                canvasEl.classList.add('panning');
-            }
-        });
+                    <!-- Empty Canvas Trigger Placeholder -->
+                    <div class="wf-empty-first-step ${currentApp.nodes.length ? 'd-none' : ''}" id="wf-empty-step">
+                        <button type="button" class="wf-empty-step-box" id="wf-empty-add-trigger">
+                            ${renderIcon('plus', { size: 30 })}
+                        </button>
+                        <div class="fw-semibold small" style="color:var(--n8n-ink);">Add first step...</div>
+                        <div class="wf-mono" style="font-size:0.7rem; color:var(--n8n-ink-muted);">Click + or press Tab to pick a trigger</div>
+                    </div>
 
-        window.addEventListener('mousemove', (e) => {
-            if (isPanning) {
-                canvasPan.x = e.clientX - panStart.x;
-                canvasPan.y = e.clientY - panStart.y;
-                applyWorldTransform();
-            } else if (isDraggingNode && dragNodeId) {
-                const node = currentApp.nodes.find((n) => n.id === dragNodeId);
-                if (node) {
-                    const dx = (e.clientX - dragStartPos.x) / canvasZoom;
-                    const dy = (e.clientY - dragStartPos.y) / canvasZoom;
-                    node.x = Math.round(dragStartPos.nodeX + dx);
-                    node.y = Math.round(dragStartPos.nodeY + dy);
-                    isDirty = true;
-                    updateNodePosition(node);
-                    renderWires();
-                }
-            } else if (activeWireDrag) {
-                const rect = canvasEl.getBoundingClientRect();
-                activeWireDrag.currentX = (e.clientX - rect.left - canvasPan.x) / canvasZoom;
-                activeWireDrag.currentY = (e.clientY - rect.top - canvasPan.y) / canvasZoom;
-                renderActiveWire();
-            }
-        });
+                    <!-- Top-Right Floating '+' Add Node FAB (Exact n8n Position) -->
+                    <button type="button" id="wf-fab-add-node" class="wf-fab-add ${creatorOpen ? 'is-open' : ''}" data-tooltip="Add Node (Tab)" data-tooltip-pos="left">
+                        ${renderIcon('plus', { size: 18 })}
+                    </button>
 
-        window.addEventListener('mouseup', (e) => {
-            if (isPanning) {
-                isPanning = false;
-                canvasEl.classList.remove('panning');
-            }
-            if (isDraggingNode) {
-                isDraggingNode = false;
-                dragNodeId = null;
-            }
-            if (activeWireDrag) {
-                finishWireDrag(e);
-            }
-        });
+                    <!-- Bottom-Center Iconic Coral 'Test workflow' CTA -->
+                    <div class="wf-execute-bar">
+                        <button type="button" id="wf-execute-btn" class="wf-execute-cta" ${isExecuting ? 'disabled' : ''}>
+                            ${renderIcon('play', { size: 14 })}
+                            <span>${isExecuting ? 'Executing...' : 'Test workflow'}</span>
+                            <span class="wf-kbd-chip d-none d-md-inline">Ctrl ↵</span>
+                        </button>
+                        ${lastExecutionResult ? `
+                            <button type="button" id="wf-toggle-dock-btn" class="wf-btn-ghost" style="background:var(--n8n-chrome-bg); box-shadow:0 6px 18px rgba(0,0,0,0.35);">
+                                ${renderIcon('file-text', { size: 14 })}
+                                <span>${execDockOpen ? 'Hide Output' : 'Output'}</span>
+                            </button>
+                        ` : ''}
+                    </div>
 
-        // Zooming via Wheel
-        canvasEl.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-            const newZoom = Math.min(2.5, Math.max(0.3, canvasZoom * zoomFactor));
+                    <!-- Bottom-Left Canvas Controls (Fit, Zoom, Tidy Up, Undo/Redo, Minimap) -->
+                    <nav class="wf-canvas-nav-controls" aria-label="Canvas controls">
+                        <button type="button" id="wf-zoom-fit" class="wf-canvas-btn" data-tooltip="Fit to Screen (1)" data-tooltip-pos="top">${renderIcon('expand', { size: 14 })}</button>
+                        <button type="button" id="wf-zoom-in" class="wf-canvas-btn" data-tooltip="Zoom In (+)" data-tooltip-pos="top">${renderIcon('plus', { size: 14 })}</button>
+                        <button type="button" id="wf-zoom-reset" class="wf-canvas-btn wf-zoom-readout" data-tooltip="Reset Zoom (0)" data-tooltip-pos="top">${Math.round(canvasZoom * 100)}%</button>
+                        <button type="button" id="wf-zoom-out" class="wf-canvas-btn" data-tooltip="Zoom Out (-)" data-tooltip-pos="top">${MICRO_SVG.minus}</button>
+                        <span class="wf-nav-divider"></span>
+                        <button type="button" id="wf-tidy-btn" class="wf-canvas-btn" data-tooltip="Tidy Up Workflow (Shift+Alt+F)" data-tooltip-pos="top">${MICRO_SVG.tidy}</button>
+                        <button type="button" id="wf-undo-btn" class="wf-canvas-btn" data-tooltip="Undo (Ctrl+Z)" data-tooltip-pos="top">${renderIcon('undo', { size: 14 })}</button>
+                        <button type="button" id="wf-redo-btn" class="wf-canvas-btn" data-tooltip="Redo (Ctrl+Y)" data-tooltip-pos="top">${MICRO_SVG.redo}</button>
+                        <span class="wf-nav-divider"></span>
+                        <button type="button" id="wf-minimap-toggle" class="wf-canvas-btn ${showMinimap ? 'is-active' : ''}" data-tooltip="Toggle Minimap" data-tooltip-pos="top">${MICRO_SVG.map}</button>
+                    </nav>
 
-            const rect = canvasEl.getBoundingClientRect();
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
+                    <!-- Bottom-Right Minimap -->
+                    <div class="wf-minimap ${showMinimap ? '' : 'is-hidden'}" id="wf-minimap" title="Click to pan canvas"></div>
+                </div>
 
-            canvasPan.x = mouseX - (mouseX - canvasPan.x) * (newZoom / canvasZoom);
-            canvasPan.y = mouseY - (mouseY - canvasPan.y) * (newZoom / canvasZoom);
-            canvasZoom = newZoom;
+                <!-- Docked Right-Side n8n Node Creator Drawer -->
+                <aside class="wf-creator-drawer ${creatorOpen ? 'is-open' : ''}" id="wf-creator-drawer" aria-label="Node Creator"></aside>
+            </div>
 
-            applyWorldTransform();
-            updateZoomLabel();
-        }, { passive: false });
+            <!-- Collapsible Bottom Execution Output Dock -->
+            <section class="wf-exec-dock ${execDockOpen && lastExecutionResult ? '' : 'is-collapsed'}" id="wf-exec-dock"></section>
+        `;
+    }
 
-        // Controls Toolbar
-        container.querySelector('#wf-zoom-in')?.addEventListener('click', () => {
-            canvasZoom = Math.min(2.5, canvasZoom * 1.2);
-            applyWorldTransform();
-            updateZoomLabel();
-        });
-        container.querySelector('#wf-zoom-out')?.addEventListener('click', () => {
-            canvasZoom = Math.max(0.3, canvasZoom / 1.2);
-            applyWorldTransform();
-            updateZoomLabel();
-        });
-        container.querySelector('#wf-zoom-reset')?.addEventListener('click', () => {
-            canvasZoom = 1;
-            canvasPan = { x: 40, y: 40 };
-            applyWorldTransform();
-            updateZoomLabel();
-        });
-        container.querySelector('#wf-zoom-fit')?.addEventListener('click', fitViewToNodes);
-
-        // Header Buttons
+    function bindHeaderEvents() {
         container.querySelector('#wf-canvas-back-btn')?.addEventListener('click', () => {
             if (isDirty) {
                 confirmDialog({
                     title: 'Unsaved Changes',
-                    message: 'You have unsaved changes in this workflow. Do you want to save before leaving?',
+                    message: 'Save changes to this workflow before returning to the list?',
                     confirmText: 'Save & Exit',
                     cancelText: 'Discard',
                     onConfirm: async () => {
                         await saveCurrentApp();
                         activeView = 'catalog';
+                        creatorOpen = false;
+                        inspectorNodeId = null;
                         renderView();
                     },
                     onCancel: () => {
                         isDirty = false;
                         activeView = 'catalog';
+                        creatorOpen = false;
+                        inspectorNodeId = null;
                         renderView();
                     }
                 });
             } else {
                 activeView = 'catalog';
+                creatorOpen = false;
+                inspectorNodeId = null;
                 renderView();
             }
         });
 
-        container.querySelector('#wf-add-component-btn')?.addEventListener('click', openComponentPalette);
-        container.querySelector('#wf-save-app-btn')?.addEventListener('click', saveCurrentApp);
-        container.querySelector('#wf-history-btn')?.addEventListener('click', openExecutionHistoryDrawer);
-        container.querySelector('#wf-execute-btn')?.addEventListener('click', runWorkflowExecution);
-        container.querySelector('#wf-canvas-settings-btn')?.addEventListener('click', openAppSettingsModal);
-
-        container.querySelector('#wf-canvas-active-switch')?.addEventListener('change', async (e) => {
-            const nextStatus = e.target.checked ? 'active' : 'draft';
-            currentApp.status = nextStatus;
-            isDirty = true;
-            await saveCurrentApp({ silent: true });
-            toast.success('Status Changed', `Workflow is now ${nextStatus}.`);
-            const lbl = container.querySelector('label[for="wf-canvas-active-switch"]');
-            if (lbl) {
-                lbl.textContent = nextStatus === 'active' ? 'Active' : 'Inactive';
-                lbl.style.color = nextStatus === 'active' ? '#10b981' : 'var(--ink-secondary)';
+        const titleInput = container.querySelector('#wf-canvas-title-input');
+        titleInput?.addEventListener('input', (e) => {
+            currentApp.name = e.target.value;
+            markDirty(true);
+        });
+        titleInput?.addEventListener('blur', () => {
+            if (!currentApp.name.trim()) {
+                currentApp.name = 'Untitled Workflow';
+                titleInput.value = currentApp.name;
             }
         });
 
-        const copyWhBtn = container.querySelector('#wf-copy-webhook-btn');
-        if (copyWhBtn) {
-            copyWhBtn.addEventListener('click', () => {
-                const url = `${window.location.origin}/api/v1/webhook/app/${currentApp.slug}`;
-                navigator.clipboard?.writeText(url);
-                toast.success('Webhook Copied', 'Full inbound webhook URL copied to clipboard.');
+        container.querySelectorAll('.wf-mode-tab').forEach((tab) => {
+            tab.addEventListener('click', () => {
+                const next = tab.dataset.subtab;
+                if (next === editorSubTab) return;
+                editorSubTab = next;
+                renderCanvasView();
             });
-        }
+        });
 
-        // Global Keyboard Shortcut: Ctrl + Enter to Execute
-        const keyHandler = (e) => {
-            if (activeView === 'canvas' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                e.preventDefault();
-                runWorkflowExecution();
-            }
+        container.querySelector('#wf-canvas-active-toggle')?.addEventListener('click', async () => {
+            const nextStatus = currentApp.status === 'active' ? 'draft' : 'active';
+            currentApp.status = nextStatus;
+            const btn = container.querySelector('#wf-canvas-active-toggle');
+            const lbl = container.querySelector('#wf-active-label');
+            btn?.classList.toggle('is-active', nextStatus === 'active');
+            btn?.setAttribute('aria-pressed', String(nextStatus === 'active'));
+            if (lbl) lbl.textContent = nextStatus === 'active' ? 'Active' : 'Inactive';
+            await saveCurrentApp({ silent: true });
+            toast.success('Workflow Status', nextStatus === 'active' ? 'Workflow activated.' : 'Workflow set to inactive draft.');
+        });
+
+        container.querySelector('#wf-save-app-btn')?.addEventListener('click', () => saveCurrentApp());
+
+        container.querySelector('#wf-copy-webhook-btn')?.addEventListener('click', () => {
+            const wh = currentApp.nodes.find((n) => n.type === 'webhook_trigger');
+            const slug = wh?.config?.path || currentApp.slug;
+            const url = `${window.location.origin}/api/v1/webhook/app/${slug}`;
+            navigator.clipboard?.writeText(url);
+            toast.success('Webhook Copied', url);
+        });
+
+        container.querySelector('#wf-header-more-btn')?.addEventListener('click', (e) => {
+            openMenu({
+                trigger: e.currentTarget,
+                width: 210,
+                items: [
+                    { label: 'Workflow Settings', icon: 'sliders', onSelect: openAppSettingsModal },
+                    { label: 'Tidy Up Layout', icon: 'layers', onSelect: tidyUpWorkflow },
+                    { label: 'Run as Mini-App', icon: 'play', onSelect: () => openInteractiveAppRunner(currentApp.id) },
+                    { label: 'Duplicate Workflow', icon: 'copy', onSelect: () => duplicateApp(currentApp.id) },
+                    { label: 'Export JSON', icon: 'download', onSelect: () => exportAppJson(currentApp) },
+                    { type: 'divider' },
+                    { label: 'Delete Workflow', icon: 'trash', danger: true, onSelect: () => deleteApp(currentApp.id) }
+                ]
+            });
+        });
+    }
+
+    // ========================================================================
+    // 8. CANVAS INTERACTION ENGINE (PAN, ZOOM, MULTI-DRAG, MARQUEE, REAL WIRES)
+    // ========================================================================
+    function clientToWorld(clientX, clientY) {
+        const canvasEl = container.querySelector('#wf-canvas');
+        if (!canvasEl) return { x: 0, y: 0 };
+        const rect = canvasEl.getBoundingClientRect();
+        return {
+            x: (clientX - rect.left - canvasPan.x) / canvasZoom,
+            y: (clientY - rect.top - canvasPan.y) / canvasZoom
         };
-        window.addEventListener('keydown', keyHandler);
-
-        applyWorldTransform();
     }
 
     function applyWorldTransform() {
         const worldEl = container.querySelector('#wf-world');
+        const canvasEl = container.querySelector('#wf-canvas');
         if (worldEl) {
             worldEl.style.transform = `translate3d(${canvasPan.x}px, ${canvasPan.y}px, 0) scale(${canvasZoom})`;
         }
+        if (canvasEl) {
+            const scaledGrid = Math.max(10, GRID_SIZE * canvasZoom);
+            canvasEl.style.setProperty('--wf-grid-size', `${scaledGrid}px`);
+            canvasEl.style.setProperty('--wf-grid-x', `${canvasPan.x}px`);
+            canvasEl.style.setProperty('--wf-grid-y', `${canvasPan.y}px`);
+        }
+        renderMinimap();
     }
 
     function updateZoomLabel() {
@@ -876,312 +1587,1005 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         if (lbl) lbl.textContent = `${Math.round(canvasZoom * 100)}%`;
     }
 
-    function fitViewToNodes() {
-        if (!currentApp?.nodes?.length) return;
-        const xs = currentApp.nodes.map((n) => n.x);
-        const ys = currentApp.nodes.map((n) => n.y);
-        const minX = Math.min(...xs);
-        const maxX = Math.max(...xs) + 260;
-        const minY = Math.min(...ys);
-        const maxY = Math.max(...ys) + 160;
-
+    function zoomAroundPoint(newZoom, clientX, clientY) {
         const canvasEl = container.querySelector('#wf-canvas');
         if (!canvasEl) return;
+        const clamped = Math.min(2.2, Math.max(0.28, newZoom));
         const rect = canvasEl.getBoundingClientRect();
+        const mx = clientX !== undefined ? (clientX - rect.left) : rect.width / 2;
+        const my = clientY !== undefined ? (clientY - rect.top) : rect.height / 2;
 
-        const graphW = maxX - minX;
-        const graphH = maxY - minY;
+        canvasPan.x = mx - (mx - canvasPan.x) * (clamped / canvasZoom);
+        canvasPan.y = my - (my - canvasPan.y) * (clamped / canvasZoom);
+        canvasZoom = clamped;
+        applyWorldTransform();
+        updateZoomLabel();
+    }
 
-        const zoomX = (rect.width - 160) / graphW;
-        const zoomY = (rect.height - 160) / graphH;
-        canvasZoom = Math.min(1.5, Math.max(0.4, Math.min(zoomX, zoomY)));
+    function fitViewToNodes() {
+        const canvasEl = container.querySelector('#wf-canvas');
+        if (!canvasEl || !currentApp?.nodes?.length) {
+            canvasZoom = 1;
+            canvasPan = { x: 80, y: 60 };
+            applyWorldTransform();
+            updateZoomLabel();
+            return;
+        }
 
-        canvasPan.x = (rect.width - graphW * canvasZoom) / 2 - minX * canvasZoom;
-        canvasPan.y = (rect.height - graphH * canvasZoom) / 2 - minY * canvasZoom;
+        const rect = canvasEl.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return;
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        currentApp.nodes.forEach((n) => {
+            minX = Math.min(minX, n.x - 36);
+            minY = Math.min(minY, n.y - 44);
+            maxX = Math.max(maxX, n.x + NODE_W + 76);
+            maxY = Math.max(maxY, n.y + NODE_H + 62);
+        });
+
+        const graphW = Math.max(200, maxX - minX);
+        const graphH = Math.max(180, maxY - minY);
+
+        const padX = creatorOpen ? 420 : 120;
+        const availW = Math.max(260, rect.width - padX);
+        const availH = Math.max(220, rect.height - 140);
+
+        canvasZoom = Math.min(1.15, Math.max(0.35, Math.min(availW / graphW, availH / graphH)));
+        const usableCenterX = creatorOpen ? (rect.width - 360) / 2 : rect.width / 2;
+        const usableCenterY = rect.height / 2 - 12;
+
+        canvasPan.x = usableCenterX - ((minX + maxX) / 2) * canvasZoom;
+        canvasPan.y = usableCenterY - ((minY + maxY) / 2) * canvasZoom;
 
         applyWorldTransform();
         updateZoomLabel();
     }
 
+    function tidyUpWorkflow() {
+        if (!currentApp?.nodes?.length) return;
+        pushUndoSnapshot();
+        computeTidyLayout(currentApp.nodes, currentApp.edges);
+        markDirty(true);
+        renderCanvasElements();
+        requestAnimationFrame(() => fitViewToNodes());
+        toast.success('Workflow Tidied', 'Nodes aligned with uniform n8n spacing.');
+    }
+
+    function setupCanvasInteraction() {
+        cleanupCanvasListeners();
+        canvasAbortController = new AbortController();
+        const { signal } = canvasAbortController;
+
+        const canvasEl = container.querySelector('#wf-canvas');
+        if (!canvasEl) return;
+
+        // Canvas background mousedown -> Pan (or Shift+drag Marquee Select)
+        canvasEl.addEventListener('mousedown', (e) => {
+            const isBg = e.target === canvasEl
+                || e.target.id === 'wf-world'
+                || e.target.id === 'wf-svg-layer'
+                || e.target.id === 'wf-nodes-layer';
+            if (!isBg && e.button !== 1) return;
+
+            // Deselect active selections on empty click
+            if (!e.shiftKey) {
+                selectedNodeIds.clear();
+                selectedEdgeId = null;
+                syncSelectionClasses();
+            }
+
+            if (e.shiftKey && e.button === 0 && !spacePressed) {
+                const rect = canvasEl.getBoundingClientRect();
+                marqueeStart = {
+                    clientX: e.clientX,
+                    clientY: e.clientY,
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top
+                };
+                return;
+            }
+
+            if (e.button === 0 || e.button === 1) {
+                if (e.button === 1) e.preventDefault();
+                isPanning = true;
+                panStart = { x: e.clientX - canvasPan.x, y: e.clientY - canvasPan.y };
+                canvasEl.classList.add('panning');
+            }
+        });
+
+        // Wheel -> Smooth zoom at cursor (pinch/scroll)
+        canvasEl.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.09 : 0.91;
+            zoomAroundPoint(canvasZoom * factor, e.clientX, e.clientY);
+        }, { passive: false });
+
+        // Drag-and-drop from Node Creator directly onto canvas
+        canvasEl.addEventListener('dragover', (e) => {
+            if (e.dataTransfer?.types?.includes('application/x-lobey-node-type')) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+            }
+        });
+
+        canvasEl.addEventListener('drop', (e) => {
+            const nodeType = e.dataTransfer?.getData('application/x-lobey-node-type');
+            if (!nodeType) return;
+            e.preventDefault();
+            const worldPt = clientToWorld(e.clientX, e.clientY);
+            addComponentToCanvas(nodeType, {
+                atX: snapToGrid(worldPt.x - NODE_W / 2),
+                atY: snapToGrid(worldPt.y - NODE_H / 2),
+                autoConnect: false
+            });
+        });
+
+        // Window MouseMove
+        window.addEventListener('mousemove', (e) => {
+            if (!container.isConnected) {
+                cleanupCanvasListeners();
+                return;
+            }
+
+            if (isPanning) {
+                canvasPan.x = e.clientX - panStart.x;
+                canvasPan.y = e.clientY - panStart.y;
+                applyWorldTransform();
+                return;
+            }
+
+            if (marqueeStart) {
+                updateMarqueeSelection(e, canvasEl);
+                return;
+            }
+
+            if (isDraggingNodes && dragStartPositions.size > 0) {
+                const rawDx = e.clientX - dragOriginClient.x;
+                const rawDy = e.clientY - dragOriginClient.y;
+                if (!dragMoved && Math.hypot(rawDx, rawDy) > 4) {
+                    dragMoved = true;
+                    pushUndoSnapshot();
+                    dragStartPositions.forEach((_, nid) => {
+                        container.querySelector(`#node-${CSS.escape(nid)}`)?.classList.add('is-dragging');
+                    });
+                }
+                if (dragMoved) {
+                    const dx = rawDx / canvasZoom;
+                    const dy = rawDy / canvasZoom;
+                    const freeDrag = e.altKey;
+                    dragStartPositions.forEach((orig, nid) => {
+                        const node = currentApp.nodes.find((n) => n.id === nid);
+                        if (!node) return;
+                        node.x = freeDrag ? Math.round(orig.x + dx) : snapToGrid(orig.x + dx);
+                        node.y = freeDrag ? Math.round(orig.y + dy) : snapToGrid(orig.y + dy);
+                        const el = container.querySelector(`#node-${CSS.escape(nid)}`);
+                        if (el) {
+                            el.style.left = `${node.x}px`;
+                            el.style.top = `${node.y}px`;
+                        }
+                    });
+                    markDirty(true);
+                    renderWires();
+                    renderMinimap();
+                }
+                return;
+            }
+
+            if (activeWireDrag) {
+                const worldPt = clientToWorld(e.clientX, e.clientY);
+                activeWireDrag.currentX = worldPt.x;
+                activeWireDrag.currentY = worldPt.y;
+                activeWireDrag.snapTarget = findSnapPort(worldPt.x, worldPt.y, activeWireDrag, e.clientX, e.clientY);
+                highlightSnapTarget(activeWireDrag.snapTarget);
+                renderActiveWire();
+            }
+        }, { signal });
+
+        // Window MouseUp
+        window.addEventListener('mouseup', (e) => {
+            if (isPanning) {
+                isPanning = false;
+                canvasEl.classList.remove('panning');
+            }
+            if (marqueeStart) {
+                finishMarqueeSelection(canvasEl);
+            }
+            if (isDraggingNodes) {
+                dragStartPositions.forEach((_, nid) => {
+                    container.querySelector(`#node-${CSS.escape(nid)}`)?.classList.remove('is-dragging');
+                });
+                isDraggingNodes = false;
+                dragStartPositions.clear();
+            }
+            if (activeWireDrag) {
+                finishWireDrag(e);
+            }
+        }, { signal });
+
+        // Global Keyboard Shortcuts (scoped to canvas, disabled while typing in inputs)
+        window.addEventListener('keydown', (e) => {
+            if (!container.isConnected) {
+                cleanupCanvasListeners();
+                return;
+            }
+            if (activeView !== 'canvas' || editorSubTab !== 'editor') return;
+
+            const tag = document.activeElement?.tagName;
+            const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable;
+
+            if (e.key === 'Escape') {
+                if (activeWireDrag) {
+                    cancelWireDrag();
+                    return;
+                }
+                if (inspectorNodeId) {
+                    closeNdvModal();
+                    return;
+                }
+                if (creatorOpen) {
+                    closeCreatorDrawer();
+                    return;
+                }
+                selectedNodeIds.clear();
+                selectedEdgeId = null;
+                syncSelectionClasses();
+                return;
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                saveCurrentApp();
+                return;
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                runWorkflowExecution();
+                return;
+            }
+
+            if (isTyping || inspectorNodeId) return;
+
+            if (e.code === 'Space') {
+                spacePressed = true;
+                canvasEl.style.cursor = 'grab';
+                return;
+            }
+
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                toggleCreatorDrawer();
+                return;
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) performRedo();
+                else performUndo();
+                return;
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                e.preventDefault();
+                performRedo();
+                return;
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                if (selectedNodeIds.size === 1) {
+                    e.preventDefault();
+                    duplicateNode(Array.from(selectedNodeIds)[0]);
+                }
+                return;
+            }
+
+            if (e.shiftKey && e.altKey && e.key.toLowerCase() === 'f') {
+                e.preventDefault();
+                tidyUpWorkflow();
+                return;
+            }
+
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                if (selectedEdgeId) {
+                    e.preventDefault();
+                    deleteEdge(selectedEdgeId);
+                } else if (selectedNodeIds.size > 0) {
+                    e.preventDefault();
+                    deleteNodes(Array.from(selectedNodeIds));
+                }
+                return;
+            }
+
+            if (e.key === 'Enter' && selectedNodeIds.size === 1) {
+                e.preventDefault();
+                openNodeInspector(Array.from(selectedNodeIds)[0]);
+                return;
+            }
+
+            if (e.key === '1') {
+                fitViewToNodes();
+            } else if (e.key === '0') {
+                canvasZoom = 1;
+                applyWorldTransform();
+                updateZoomLabel();
+            } else if (e.key === '+' || e.key === '=') {
+                zoomAroundPoint(canvasZoom * 1.18);
+            } else if (e.key === '-') {
+                zoomAroundPoint(canvasZoom / 1.18);
+            }
+        }, { signal });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                spacePressed = false;
+                if (!isPanning) canvasEl.style.cursor = '';
+            }
+        }, { signal });
+
+        // Floating Canvas Toolbar Buttons
+        container.querySelector('#wf-fab-add-node')?.addEventListener('click', () => {
+            if (creatorOpen) closeCreatorDrawer();
+            else openCreatorDrawer(null);
+        });
+        container.querySelector('#wf-empty-add-trigger')?.addEventListener('click', () => {
+            creatorCategory = 'trigger';
+            openCreatorDrawer(null);
+        });
+        container.querySelector('#wf-execute-btn')?.addEventListener('click', runWorkflowExecution);
+        container.querySelector('#wf-toggle-dock-btn')?.addEventListener('click', () => {
+            execDockOpen = !execDockOpen;
+            renderExecDock();
+            const btn = container.querySelector('#wf-toggle-dock-btn span');
+            if (btn) btn.textContent = execDockOpen ? 'Hide Output' : 'Output';
+        });
+        container.querySelector('#wf-zoom-in')?.addEventListener('click', () => zoomAroundPoint(canvasZoom * 1.18));
+        container.querySelector('#wf-zoom-out')?.addEventListener('click', () => zoomAroundPoint(canvasZoom / 1.18));
+        container.querySelector('#wf-zoom-reset')?.addEventListener('click', () => {
+            canvasZoom = 1;
+            applyWorldTransform();
+            updateZoomLabel();
+        });
+        container.querySelector('#wf-zoom-fit')?.addEventListener('click', fitViewToNodes);
+        container.querySelector('#wf-tidy-btn')?.addEventListener('click', tidyUpWorkflow);
+        container.querySelector('#wf-undo-btn')?.addEventListener('click', performUndo);
+        container.querySelector('#wf-redo-btn')?.addEventListener('click', performRedo);
+        container.querySelector('#wf-minimap-toggle')?.addEventListener('click', () => {
+            showMinimap = !showMinimap;
+            container.querySelector('#wf-minimap')?.classList.toggle('is-hidden', !showMinimap);
+            container.querySelector('#wf-minimap-toggle')?.classList.toggle('is-active', showMinimap);
+            if (showMinimap) renderMinimap();
+        });
+
+        applyWorldTransform();
+    }
+
+    function updateMarqueeSelection(e, canvasEl) {
+        const rect = canvasEl.getBoundingClientRect();
+        const curX = e.clientX - rect.left;
+        const curY = e.clientY - rect.top;
+        const left = Math.min(marqueeStart.x, curX);
+        const top = Math.min(marqueeStart.y, curY);
+        const width = Math.abs(curX - marqueeStart.x);
+        const height = Math.abs(curY - marqueeStart.y);
+
+        let box = canvasEl.querySelector('.wf-marquee-box');
+        if (!box) {
+            box = document.createElement('div');
+            box.className = 'wf-marquee-box';
+            canvasEl.appendChild(box);
+        }
+        box.style.left = `${left}px`;
+        box.style.top = `${top}px`;
+        box.style.width = `${width}px`;
+        box.style.height = `${height}px`;
+
+        const wLeft = (left - canvasPan.x) / canvasZoom;
+        const wTop = (top - canvasPan.y) / canvasZoom;
+        const wRight = (left + width - canvasPan.x) / canvasZoom;
+        const wBottom = (top + height - canvasPan.y) / canvasZoom;
+
+        selectedNodeIds.clear();
+        currentApp.nodes.forEach((n) => {
+            if (n.x + NODE_W >= wLeft && n.x <= wRight && n.y + NODE_H >= wTop && n.y <= wBottom) {
+                selectedNodeIds.add(n.id);
+            }
+        });
+        syncSelectionClasses();
+    }
+
+    function finishMarqueeSelection(canvasEl) {
+        canvasEl.querySelector('.wf-marquee-box')?.remove();
+        marqueeStart = null;
+    }
+
+    function syncSelectionClasses() {
+        container.querySelectorAll('.wf-node').forEach((el) => {
+            el.classList.toggle('selected', selectedNodeIds.has(el.dataset.nid));
+        });
+        container.querySelectorAll('.wf-wire-group').forEach((g) => {
+            g.classList.toggle('is-selected', g.dataset.edgeId === selectedEdgeId);
+        });
+    }
+
     // ========================================================================
-    // 6. NODE CARDS & CONNECTOR WIRES RENDERING
+    // 9. AUTHENTIC N8N NODE TILES & TRAILING '+' STUBS RENDERING
     // ========================================================================
     function renderCanvasElements() {
         const nodesLayer = container.querySelector('#wf-nodes-layer');
+        const emptyStep = container.querySelector('#wf-empty-step');
         if (!nodesLayer || !currentApp) return;
 
-        nodesLayer.innerHTML = currentApp.nodes.map((node) => {
-            const spec = COMPONENT_BY_TYPE.get(node.type) || {
-                label: node.label || 'Component',
-                categoryLabel: 'Custom',
-                icon: node.icon || 'zap',
-                color: node.color || '#6366f1',
-                ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
-            };
+        emptyStep?.classList.toggle('d-none', currentApp.nodes.length > 0);
 
-            const isSelected = selectedNodeId === node.id;
+        // Track which output ports already have outgoing connections
+        const connectedPorts = new Set();
+        currentApp.edges.forEach((e) => {
+            connectedPorts.add(`${e.from_node}:${e.from_port || 'out'}`);
+        });
+
+        nodesLayer.innerHTML = currentApp.nodes.map((node) => {
+            const spec = getComponentSpec(node);
+            const trigger = isTriggerNode(node);
+            const isSelected = selectedNodeIds.has(node.id);
             const nodeResult = lastExecutionResult?.node_results?.[node.id];
 
-            let statusBadge = '';
             let statusClass = '';
-            if (nodeResult) {
+            let cornerBadge = '';
+            let timingPill = '';
+
+            if (isExecuting) {
+                statusClass = 'node-running';
+            } else if (nodeResult) {
                 if (nodeResult.status === 'success') {
                     statusClass = 'node-success';
-                    const itemsText = Array.isArray(nodeResult.output) ? `${nodeResult.output.length} items` : '1 item';
-                    statusBadge = `
-                        <div class="wf-node-exec-badge is-success">
-                            <span>✓</span>
-                            <span>${itemsText}</span>
-                            <span>(${nodeResult.duration_ms}ms)</span>
-                        </div>
-                    `;
+                    cornerBadge = `<span class="wf-tile-status-badge is-success" title="Succeeded in ${nodeResult.duration_ms || 1}ms">✓</span>`;
+                    const outData = nodeResult.output ?? nodeResult.output_payload;
+                    const count = Array.isArray(outData?.rows) ? outData.rows.length : (Array.isArray(outData) ? outData.length : 1);
+                    timingPill = `<div class="wf-node-timing is-success">${count} ${count === 1 ? 'item' : 'items'} · ${nodeResult.duration_ms || 1}ms</div>`;
                 } else if (nodeResult.status === 'error') {
                     statusClass = 'node-error';
-                    statusBadge = `
-                        <div class="wf-node-exec-badge is-error">
-                            <span>✕</span>
-                            <span>Error (${nodeResult.duration_ms}ms)</span>
-                        </div>
-                    `;
+                    cornerBadge = `<span class="wf-tile-status-badge is-error" title="${escapeHtml(nodeResult.error || 'Error')}">!</span>`;
+                    timingPill = `<div class="wf-node-timing is-error">Error</div>`;
+                } else if (nodeResult.status === 'skipped') {
+                    cornerBadge = `<span class="wf-tile-status-badge is-skipped" title="Deactivated — skipped">–</span>`;
                 }
             }
 
-            // Port configuration
-            const hasInput = spec.ports.in;
-            const outPorts = spec.ports.out || [];
-            const isCondition = node.type === 'condition' || node.type === 'if_else_condition';
+            const hasInput = !trigger;
+            const outPorts = getOutputPorts(node);
+            const isMultiOut = outPorts.length > 1;
+
+            const outputPortsHtml = outPorts.map((p) => {
+                const py = getOutputPortLocalY(node, p.id);
+                const portClass = p.id === 'true' ? 'port-true' : (p.id === 'false' ? 'port-false' : '');
+                const isConnected = connectedPorts.has(`${node.id}:${p.id}`);
+
+                return `
+                    <div class="wf-port output-port ${portClass}"
+                         style="top:${py}px;"
+                         data-nid="${escapeHtml(node.id)}"
+                         data-port="${escapeHtml(p.id)}"
+                         data-tooltip="Drag to connect (${escapeHtml(p.label)})"
+                         data-tooltip-pos="top"></div>
+                    ${isMultiOut ? `
+                        <span class="wf-out-port-tag ${p.id === 'true' ? 'is-true' : 'is-false'}" style="top:${py - 12}px;">
+                            ${escapeHtml(p.id)}
+                        </span>
+                    ` : ''}
+                    ${!isConnected ? `
+                        <div class="wf-port-stub ${isMultiOut ? 'is-branch' : ''}" style="top:${py}px;">
+                            <span class="wf-port-stub-line"></span>
+                            <button type="button" class="wf-port-stub-btn" data-from-nid="${escapeHtml(node.id)}" data-from-port="${escapeHtml(p.id)}" title="Add next node">
+                                ${renderIcon('plus', { size: 12 })}
+                            </button>
+                        </div>
+                    ` : ''}
+                `;
+            }).join('');
 
             return `
-                <div class="wf-node-card ${isSelected ? 'selected' : ''} ${statusClass}"
-                     id="node-${node.id}"
-                     data-nid="${node.id}"
+                <div class="wf-node ${trigger ? 'is-trigger' : ''} ${isSelected ? 'selected' : ''} ${statusClass} ${node.disabled ? 'is-disabled' : ''}"
+                     id="node-${escapeHtml(node.id)}"
+                     data-nid="${escapeHtml(node.id)}"
                      style="left:${node.x}px; top:${node.y}px;">
-                    ${statusBadge}
 
-                    <!-- Input Port -->
-                    ${hasInput ? `
-                        <div class="wf-port input-port" data-nid="${node.id}" data-port="in" data-tooltip="Input" data-tooltip-pos="left"></div>
-                    ` : ''}
+                    <!-- Iconic Trigger Bolt -->
+                    ${trigger ? `<span class="wf-trigger-bolt" title="Trigger Node">${MICRO_SVG.bolt}</span>` : ''}
 
-                    <!-- Node Header -->
-                    <div class="wf-node-header" data-drag-handle="true">
-                        <div class="d-flex align-items-center min-w-0 flex-grow-1">
-                            <div class="wf-node-icon" style="background:${spec.color};">
-                                ${renderIcon(spec.icon, { size: 14 })}
-                            </div>
-                            <span class="wf-node-title">${escapeHtml(node.label || spec.label)}</span>
-                        </div>
-                        <button type="button" class="btn btn-ghost-minimal btn-sm p-1 wf-node-menu-btn" data-nid="${node.id}">
-                            ${renderIcon('more-vertical', { size: 13 })}
+                    <!-- Floating Hover Action Bar Above Node -->
+                    <div class="wf-node-actions">
+                        <button type="button" class="wf-node-act-btn is-play wf-act-run" data-nid="${escapeHtml(node.id)}" title="Test step">
+                            ${renderIcon('play', { size: 12 })}
+                        </button>
+                        <button type="button" class="wf-node-act-btn wf-act-toggle" data-nid="${escapeHtml(node.id)}" title="${node.disabled ? 'Activate node' : 'Deactivate node'}">
+                            ${MICRO_SVG.power}
+                        </button>
+                        <button type="button" class="wf-node-act-btn wf-act-edit" data-nid="${escapeHtml(node.id)}" title="Configure node (Double-click)">
+                            ${renderIcon('sliders', { size: 12 })}
+                        </button>
+                        <button type="button" class="wf-node-act-btn is-danger wf-act-del" data-nid="${escapeHtml(node.id)}" title="Delete node">
+                            ${renderIcon('trash', { size: 12 })}
+                        </button>
+                        <button type="button" class="wf-node-act-btn wf-node-menu-btn" data-nid="${escapeHtml(node.id)}" title="More actions">
+                            ${renderIcon('more-vertical', { size: 12 })}
                         </button>
                     </div>
 
-                    <!-- Node Body (Config summary) -->
-                    <div class="wf-node-body">
-                        ${getNodeSummaryHtml(node, spec)}
+                    <!-- Uniform 96x96 Square / D-Shape Tile -->
+                    <div class="wf-node-tile" data-nid="${escapeHtml(node.id)}">
+                        <div class="wf-node-icon-wrap" style="background:${escapeHtml(spec.color)}22; color:${escapeHtml(spec.color)}; border:1px solid ${escapeHtml(spec.color)}44;">
+                            ${renderIcon(spec.icon, { size: 26 })}
+                        </div>
+                        ${node.disabled ? `<span class="wf-node-disabled-tag">OFF</span>` : ''}
+                        ${cornerBadge}
                     </div>
 
-                    <!-- Output Ports -->
-                    ${isCondition ? `
-                        <div class="wf-port output-port port-true" data-nid="${node.id}" data-port="true" data-tooltip="True Branch" data-tooltip-pos="right"></div>
-                        <span class="wf-port-label wf-label-true">True</span>
-                        <div class="wf-port output-port port-false" data-nid="${node.id}" data-port="false" data-tooltip="False Branch" data-tooltip-pos="right"></div>
-                        <span class="wf-port-label wf-label-false">False</span>
-                    ` : outPorts.map((p) => `
-                        <div class="wf-port output-port" data-nid="${node.id}" data-port="${p.id}" data-tooltip="${escapeHtml(p.label)}" data-tooltip-pos="right"></div>
-                    `).join('')}
+                    <!-- Input Handle (Vertical n8n Capsule Bar) -->
+                    ${hasInput ? `
+                        <div class="wf-port input-port"
+                             data-nid="${escapeHtml(node.id)}"
+                             data-port="in"
+                             data-tooltip="Input"
+                             data-tooltip-pos="left"></div>
+                    ` : ''}
 
-                    <!-- Quick Add '+' Button (N8N Style) -->
-                    <button type="button" class="wf-quick-add-btn" data-from-nid="${node.id}" data-tooltip="Add Next Step" data-tooltip-pos="right">
-                        ${renderIcon('plus', { size: 11 })}
-                    </button>
+                    <!-- Output Sockets & Trailing '+' Stubs -->
+                    ${outputPortsHtml}
+
+                    <!-- Centered Caption Below Tile -->
+                    <div class="wf-node-caption" data-nid="${escapeHtml(node.id)}">
+                        <div class="wf-node-name">${escapeHtml(node.label || spec.label)}</div>
+                        <div class="wf-node-sub">${escapeHtml(getNodeCompactSummary(node, spec))}</div>
+                        ${timingPill}
+                    </div>
                 </div>
             `;
         }).join('');
 
         bindNodeEvents();
         renderWires();
+        renderMinimap();
     }
 
-    function getNodeSummaryHtml(node, spec) {
+    function getNodeCompactSummary(node, spec) {
         const c = node.config || {};
-        if (node.type === 'webhook_trigger') {
-            return `Method: <strong class="text-white">${c.method || 'POST'}</strong> · /${escapeHtml(c.path || currentApp.slug)}`;
-        }
-        if (node.type === 'schedule_trigger') {
-            return `Cron: <code class="text-warning font-mono-subtle">${c.cron_expression || '0 8 * * *'}</code>`;
-        }
-        if (node.type === 'http_request') {
-            return `<span class="badge bg-primary bg-opacity-25 text-primary py-0 px-1 font-mono-subtle">${c.method || 'GET'}</span> <span class="text-truncate d-inline-block align-middle" style="max-width:160px;">${escapeHtml(c.url || 'https://...')}</span>`;
-        }
-        if (node.type === 'condition') {
-            return `Test: <code class="text-info font-mono-subtle">${escapeHtml(c.field || '$json')}</code> ${escapeHtml(c.operator || '>')} ${escapeHtml(String(c.value ?? ''))}`;
-        }
-        if (node.type === 'ai_prompt') {
-            return `Model: <span class="text-white">Gemini</span> · Prompt template configured`;
-        }
-        if (node.type === 'db_query') {
-            return `Query entity: <strong class="text-white">${escapeHtml(c.entity || 'records')}</strong>`;
-        }
-        if (node.type === 'notification') {
-            return `Dispatch: <span class="text-white">${c.severity || 'info'}</span> alert notice`;
-        }
-        if (node.type === 'form_trigger') {
-            const count = (c.fields || []).length;
-            return `Form fields: <strong class="text-white">${count} input parameters</strong>`;
-        }
-        return escapeHtml(spec.subtitle || 'Configured step');
-    }
-
-    function updateNodePosition(node) {
-        const el = container.querySelector(`#node-${node.id}`);
-        if (el) {
-            el.style.left = `${node.x}px`;
-            el.style.top = `${node.y}px`;
+        switch (node.type) {
+            case 'webhook_trigger':
+                return `${c.method || 'POST'} /${c.path || currentApp?.slug || 'hook'}`;
+            case 'scheduled_cron':
+            case 'schedule_trigger':
+                return `cron: ${c.cron_expression || '0 8 * * 1-5'}`;
+            case 'manual_trigger':
+                return 'Click Test workflow';
+            case 'form_trigger':
+                return `${(c.fields || []).length} form field(s)`;
+            case 'student_admitted':
+                return `status: ${c.target_status || 'active'}`;
+            case 'fee_receipt_minted':
+                return Number(c.min_amount) > 0 ? `min ₦${Number(c.min_amount).toLocaleString()}` : 'any receipt';
+            case 'paystack_webhook_verified':
+                return c.event_type || 'charge.success';
+            case 'student_marked_absent':
+                return `${c.consecutive_days || 1}+ absent day(s)`;
+            case 'term_results_locked':
+                return `term: ${c.term || 'current'}`;
+            case 'if_else_condition':
+            case 'condition':
+                return `${c.operator || '>='} ${c.value ?? ''}`;
+            case 'filter_records':
+                return `${c.filter_field || 'status'} = ${c.match_value || 'active'}`;
+            case 'delay_wait':
+            case 'delay':
+                return `wait ${c.delay_seconds ?? c.seconds ?? 1}s`;
+            case 'transform_code':
+                return 'JavaScript';
+            case 'send_school_email':
+                return c.subject || 'SMTP email';
+            case 'call_external_webhook':
+            case 'http_request': {
+                const urlShort = String(c.url || '').replace(/^https?:\/\//, '');
+                return `${c.method || 'POST'} ${urlShort || 'endpoint'}`;
+            }
+            case 'run_gemini_ai':
+            case 'ai_prompt':
+                return 'Gemini AI';
+            case 'db_query':
+                return `SELECT ${c.entity || 'records'}`;
+            case 'db_action':
+                return c.action || 'audit log';
+            case 'notification':
+                return `${c.severity || 'info'} · ${c.channel || 'banner'}`;
+            case 'mint_official_receipt_pdf':
+                return c.receipt_format || 'A4_duplex';
+            case 'post_ledger_adjustment':
+                return `${c.entry_type || 'credit'} ₦${c.amount || 0}`;
+            case 'response_view':
+                return c.title || 'App card';
+            default:
+                return spec.categoryLabel || 'Step';
         }
     }
 
     function bindNodeEvents() {
-        // Node selection & dragging
-        container.querySelectorAll('.wf-node-card').forEach((card) => {
-            const nid = card.dataset.nid;
+        container.querySelectorAll('.wf-node').forEach((nodeEl) => {
+            const nid = nodeEl.dataset.nid;
+            const tile = nodeEl.querySelector('.wf-node-tile');
+            const caption = nodeEl.querySelector('.wf-node-caption');
 
-            // Header drag handle
-            const handle = card.querySelector('[data-drag-handle="true"]');
-            handle?.addEventListener('mousedown', (e) => {
-                if (e.target.closest('.wf-node-menu-btn')) return;
+            // Dragging anywhere on tile
+            tile?.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 || spacePressed) return;
                 e.stopPropagation();
-                isDraggingNode = true;
-                dragNodeId = nid;
-                const node = currentApp.nodes.find((n) => n.id === nid);
-                dragStartPos = {
-                    x: e.clientX,
-                    y: e.clientY,
-                    nodeX: node.x,
-                    nodeY: node.y
-                };
-                selectNode(nid);
+
+                selectedEdgeId = null;
+                if (e.shiftKey || e.ctrlKey || e.metaKey) {
+                    if (selectedNodeIds.has(nid)) selectedNodeIds.delete(nid);
+                    else selectedNodeIds.add(nid);
+                } else if (!selectedNodeIds.has(nid)) {
+                    selectedNodeIds.clear();
+                    selectedNodeIds.add(nid);
+                }
+                syncSelectionClasses();
+
+                isDraggingNodes = true;
+                dragMoved = false;
+                dragOriginClient = { x: e.clientX, y: e.clientY };
+                dragStartPositions.clear();
+                selectedNodeIds.forEach((id) => {
+                    const n = currentApp.nodes.find((item) => item.id === id);
+                    if (n) dragStartPositions.set(id, { x: n.x, y: n.y });
+                });
             });
 
-            // Card click to select & inspect
-            card.addEventListener('click', (e) => {
-                if (e.target.closest('.wf-node-menu-btn') || e.target.closest('.wf-port')) return;
-                selectNode(nid);
+            // Double-click tile OR caption opens authentic 3-column NDV inspector
+            tile?.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                openNodeInspector(nid);
+            });
+            caption?.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                openNodeInspector(nid);
+            });
+            caption?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectedNodeIds.clear();
+                selectedNodeIds.add(nid);
+                syncSelectionClasses();
+            });
+
+            // Hover Action Bar Buttons
+            nodeEl.querySelector('.wf-act-run')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                testNodeSolo(nid);
+            });
+
+            nodeEl.querySelector('.wf-act-toggle')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleNodeDisabled(nid);
+            });
+
+            nodeEl.querySelector('.wf-act-edit')?.addEventListener('click', (e) => {
+                e.stopPropagation();
                 openNodeInspector(nid);
             });
 
-            // Card three-dots context menu
-            card.querySelector('.wf-node-menu-btn')?.addEventListener('click', (e) => {
+            nodeEl.querySelector('.wf-act-del')?.addEventListener('click', (e) => {
                 e.stopPropagation();
+                deleteNodes([nid]);
+            });
+
+            nodeEl.querySelector('.wf-node-menu-btn')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const node = currentApp.nodes.find((n) => n.id === nid);
                 openMenu({
                     trigger: e.currentTarget,
-                    width: 180,
+                    width: 195,
                     items: [
-                        { label: 'Configure Node', icon: 'sliders', onSelect: () => openNodeInspector(nid) },
-                        { label: 'Test Step Solo', icon: 'play', onSelect: () => testNodeSolo(nid) },
+                        { label: 'Open Parameters', icon: 'sliders', onSelect: () => openNodeInspector(nid) },
+                        { label: 'Test Step', icon: 'play', onSelect: () => testNodeSolo(nid) },
+                        { label: node?.disabled ? 'Activate Node' : 'Deactivate Node', icon: node?.disabled ? 'eye' : 'eye-off', onSelect: () => toggleNodeDisabled(nid) },
                         { label: 'Duplicate Node', icon: 'copy', onSelect: () => duplicateNode(nid) },
+                        { label: 'Disconnect Wires', icon: 'x', onSelect: () => disconnectNodeWires(nid) },
                         { type: 'divider' },
-                        { label: 'Delete Node', icon: 'trash', danger: true, onSelect: () => deleteNode(nid) }
+                        { label: 'Delete Node', icon: 'trash', danger: true, onSelect: () => deleteNodes([nid]) }
                     ]
                 });
             });
         });
 
-        // Quick Add '+' Button Click
-        container.querySelectorAll('.wf-quick-add-btn').forEach((btn) => {
+        // Trailing '+' Stub Buttons -> Open Creator pre-wired to exact output port!
+        container.querySelectorAll('.wf-port-stub-btn').forEach((btn) => {
+            btn.addEventListener('mousedown', (e) => e.stopPropagation());
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                selectNode(btn.dataset.fromNid);
-                openComponentPalette();
+                openCreatorDrawer({
+                    fromNode: btn.dataset.fromNid,
+                    fromPort: btn.dataset.fromPort || 'out'
+                });
             });
         });
 
-        // Port Wire Dragging
+        // Real Connector Drag: Start from Output Port
         container.querySelectorAll('.wf-port.output-port').forEach((portEl) => {
             portEl.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
                 e.stopPropagation();
                 const fromNode = portEl.dataset.nid;
-                const fromPort = portEl.dataset.port;
-                const portRect = portEl.getBoundingClientRect();
-                const canvasRect = container.querySelector('#wf-canvas').getBoundingClientRect();
+                const fromPort = portEl.dataset.port || 'out';
+                const node = currentApp.nodes.find((n) => n.id === fromNode);
+                if (!node) return;
+                const pos = getOutputPortWorld(node, fromPort);
+                startWireDrag({ direction: 'out', fromNode, fromPort, startX: pos.x, startY: pos.y });
+            });
+        });
 
-                const startX = (portRect.left + portRect.width / 2 - canvasRect.left - canvasPan.x) / canvasZoom;
-                const startY = (portRect.top + portRect.height / 2 - canvasRect.top - canvasPan.y) / canvasZoom;
-
-                activeWireDrag = {
-                    fromNode,
-                    fromPort,
-                    startX,
-                    startY,
-                    currentX: startX,
-                    currentY: startY
-                };
+        // Real Connector Drag: Reverse Start from Input Port
+        container.querySelectorAll('.wf-port.input-port').forEach((portEl) => {
+            portEl.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                e.stopPropagation();
+                const toNode = portEl.dataset.nid;
+                const toPort = portEl.dataset.port || 'in';
+                const node = currentApp.nodes.find((n) => n.id === toNode);
+                if (!node) return;
+                const pos = getInputPortWorld(node);
+                startWireDrag({ direction: 'in', fromNode: toNode, fromPort: toPort, startX: pos.x, startY: pos.y });
             });
         });
     }
 
-    function selectNode(nid) {
-        selectedNodeId = nid;
-        container.querySelectorAll('.wf-node-card').forEach((c) => {
-            c.classList.toggle('selected', c.dataset.nid === nid);
-        });
+    // ========================================================================
+    // 10. REAL SVG CONNECTOR WIRES, ARROWHEADS, MAGNETIC SNAP & EDGE CONTROLS
+    // ========================================================================
+    function getEdgeExecutionMeta(edge) {
+        if (!lastExecutionResult?.node_results) return { executed: false, count: 0 };
+        const srcRes = lastExecutionResult.node_results[edge.from_node];
+        const dstRes = lastExecutionResult.node_results[edge.to_node];
+        if (!srcRes || srcRes.status !== 'success' || !dstRes) return { executed: false, count: 0 };
+
+        const activePort = srcRes.active_port || 'out';
+        const edgePort = edge.from_port || 'out';
+        if (activePort !== 'out' && edgePort !== 'out' && activePort !== edgePort) {
+            return { executed: false, count: 0 };
+        }
+        const outData = srcRes.output ?? srcRes.output_payload;
+        const count = Array.isArray(outData?.rows) ? outData.rows.length : (Array.isArray(outData) ? outData.length : 1);
+        return { executed: true, count };
     }
 
-    // ========================================================================
-    // 7. BEZIER CONNECTOR WIRES (SVG CALCULATIONS & RENDERING)
-    // ========================================================================
     function renderWires() {
         const svgLayer = container.querySelector('#wf-svg-layer');
-        if (!svgLayer || !currentApp) return;
+        const overlayLayer = container.querySelector('#wf-edges-overlay');
+        if (!svgLayer || !overlayLayer || !currentApp) return;
 
-        const canvasEl = container.querySelector('#wf-canvas');
-        if (!canvasEl) return;
-        const canvasRect = canvasEl.getBoundingClientRect();
+        const nodeMap = new Map(currentApp.nodes.map((n) => [n.id, n]));
 
-        const pathsHtml = (currentApp.edges || []).map((edge) => {
-            const fromId = edge.from_node || edge.from;
-            const toId = edge.to_node || edge.to;
-            const fromCard = container.querySelector(`#node-${fromId}`);
-            const toCard = container.querySelector(`#node-${toId}`);
-            if (!fromCard || !toCard) return '';
+        const defsHtml = `
+            <defs>
+                <marker id="wf-arrow-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--n8n-wire)" />
+                </marker>
+                <marker id="wf-arrow-hover" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--n8n-brand)" />
+                </marker>
+                <marker id="wf-arrow-success" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--n8n-success)" />
+                </marker>
+                <marker id="wf-arrow-true" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#3f9c67" />
+                </marker>
+                <marker id="wf-arrow-false" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#b98331" />
+                </marker>
+            </defs>
+        `;
 
-            const fromPort = edge.from_port || edge.fromPort || 'out';
-            const toPort = edge.to_port || edge.toPort || 'in';
-            const outPortEl = fromCard.querySelector(`.wf-port.output-port[data-port="${fromPort}"]`) || fromCard.querySelector('.wf-port.output-port');
-            const inPortEl = toCard.querySelector(`.wf-port.input-port[data-port="${toPort}"]`) || toCard.querySelector('.wf-port.input-port');
-            if (!outPortEl || !inPortEl) return '';
+        const svgGroups = [];
+        const overlayControls = [];
 
-            const p1 = getPortCenter(outPortEl, canvasRect);
-            const p2 = getPortCenter(inPortEl, canvasRect);
+        currentApp.edges.forEach((edge) => {
+            const fromNode = nodeMap.get(edge.from_node);
+            const toNode = nodeMap.get(edge.to_node);
+            if (!fromNode || !toNode) return;
 
-            if (isNaN(p1.x) || isNaN(p1.y) || isNaN(p2.x) || isNaN(p2.y)) return '';
+            const p1 = getOutputPortWorld(fromNode, edge.from_port || 'out');
+            const p2 = getInputPortWorld(toNode);
+            // Pull endpoint back by 4px so arrowhead kisses the input handle crisply
+            const geom = computeConnectorGeometry(p1.x, p1.y, p2.x - 4, p2.y);
 
-            const d = computeBezierPath(p1.x, p1.y, p2.x, p2.y);
-            const isBranchTrue = fromPort === 'true';
-            const isBranchFalse = fromPort === 'false';
-            const branchClass = isBranchTrue ? 'wire-branch-true' : (isBranchFalse ? 'wire-branch-false' : '');
+            const execMeta = getEdgeExecutionMeta(edge);
+            const isTrue = edge.from_port === 'true';
+            const isFalse = edge.from_port === 'false';
+            const isSelected = selectedEdgeId === edge.id;
+            const isHovered = hoveredEdgeId === edge.id;
 
-            return `
-                <path d="${d}"
-                      class="wf-wire-path ${branchClass}"
-                      data-edge-id="${edge.id || `${fromId}_${toId}`}"
-                      data-tooltip="Click to remove connection" />
-            `;
-        }).join('');
+            let pathClass = 'wf-wire-path';
+            let markerUrl = 'url(#wf-arrow-default)';
 
-        svgLayer.innerHTML = pathsHtml;
+            if (isExecuting) {
+                pathClass += ' wire-active';
+                markerUrl = 'url(#wf-arrow-hover)';
+            } else if (execMeta.executed) {
+                pathClass += ' wire-executed';
+                markerUrl = 'url(#wf-arrow-success)';
+            } else if (isTrue) {
+                pathClass += ' wire-branch-true';
+                markerUrl = 'url(#wf-arrow-true)';
+            } else if (isFalse) {
+                pathClass += ' wire-branch-false';
+                markerUrl = 'url(#wf-arrow-false)';
+            }
 
-        // Click wire to remove
-        svgLayer.querySelectorAll('.wf-wire-path').forEach((wire) => {
-            wire.addEventListener('click', (e) => {
+            if (isHovered || isSelected) {
+                markerUrl = 'url(#wf-arrow-hover)';
+            }
+
+            svgGroups.push(`
+                <g class="wf-wire-group ${isSelected ? 'is-selected' : ''} ${isHovered ? 'is-hovered' : ''}" data-edge-id="${escapeHtml(edge.id)}">
+                    <path d="${geom.d}" class="wf-wire-hit" />
+                    <path d="${geom.d}" class="${pathClass}" marker-end="${markerUrl}" />
+                </g>
+            `);
+
+            overlayControls.push(`
+                <div class="wf-edge-midpoint ${isHovered || isSelected ? 'is-visible' : ''}"
+                     data-edge-mid="${escapeHtml(edge.id)}"
+                     style="left:${geom.midX}px; top:${geom.midY}px;">
+                    <div class="wf-edge-actions">
+                        <button type="button" class="wf-edge-btn is-insert" data-insert-edge="${escapeHtml(edge.id)}" title="Insert node here">
+                            ${renderIcon('plus', { size: 12 })}
+                        </button>
+                        <button type="button" class="wf-edge-btn is-delete" data-del-edge="${escapeHtml(edge.id)}" title="Disconnect wire">
+                            ${renderIcon('trash', { size: 11 })}
+                        </button>
+                    </div>
+                    ${execMeta.executed ? `
+                        <span class="wf-edge-item-pill">${execMeta.count} ${execMeta.count === 1 ? 'item' : 'items'}</span>
+                    ` : ''}
+                </div>
+            `);
+        });
+
+        svgLayer.innerHTML = defsHtml + svgGroups.join('');
+        overlayLayer.innerHTML = overlayControls.join('');
+
+        // Wire hover/select bindings (synchronized between SVG wire & midpoint toolbar)
+        svgLayer.querySelectorAll('.wf-wire-group').forEach((g) => {
+            const eid = g.dataset.edgeId;
+            g.addEventListener('mouseenter', () => setHoveredEdge(eid));
+            g.addEventListener('mouseleave', () => {
+                if (hoveredEdgeId === eid) setHoveredEdge(null);
+            });
+            g.addEventListener('click', (e) => {
                 e.stopPropagation();
-                const edgeId = wire.dataset.edgeId;
-                currentApp.edges = currentApp.edges.filter((ed) => ed.id !== edgeId);
-                isDirty = true;
+                selectedNodeIds.clear();
+                selectedEdgeId = selectedEdgeId === eid ? null : eid;
+                syncSelectionClasses();
                 renderWires();
-                toast.info('Connection Removed', 'Wire disconnected.');
             });
         });
+
+        overlayLayer.querySelectorAll('.wf-edge-midpoint').forEach((mid) => {
+            const eid = mid.dataset.edgeMid;
+            mid.addEventListener('mouseenter', () => setHoveredEdge(eid));
+            mid.addEventListener('mouseleave', () => {
+                if (hoveredEdgeId === eid) setHoveredEdge(null);
+            });
+        });
+
+        overlayLayer.querySelectorAll('[data-insert-edge]').forEach((btn) => {
+            btn.addEventListener('mousedown', (e) => e.stopPropagation());
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openCreatorDrawer({ insertEdgeId: btn.dataset.insertEdge });
+            });
+        });
+
+        overlayLayer.querySelectorAll('[data-del-edge]').forEach((btn) => {
+            btn.addEventListener('mousedown', (e) => e.stopPropagation());
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteEdge(btn.dataset.delEdge);
+            });
+        });
+
+        if (activeWireDrag) {
+            renderActiveWire();
+        }
+    }
+
+    function setHoveredEdge(eid) {
+        hoveredEdgeId = eid;
+        container.querySelectorAll('.wf-wire-group').forEach((g) => {
+            const match = g.dataset.edgeId === eid;
+            g.classList.toggle('is-hovered', match);
+            const path = g.querySelector('.wf-wire-path');
+            if (path && match) path.setAttribute('marker-end', 'url(#wf-arrow-hover)');
+        });
+        container.querySelectorAll('.wf-edge-midpoint').forEach((m) => {
+            const id = m.dataset.edgeMid;
+            m.classList.toggle('is-visible', id === eid || id === selectedEdgeId);
+        });
+    }
+
+    function startWireDrag(dragInit) {
+        activeWireDrag = {
+            ...dragInit,
+            currentX: dragInit.startX,
+            currentY: dragInit.startY,
+            snapTarget: null
+        };
+        const canvasEl = container.querySelector('#wf-canvas');
+        canvasEl?.classList.add('wiring');
+
+        // Highlight all valid drop candidate ports
+        if (dragInit.direction === 'out') {
+            container.querySelectorAll('.wf-port.input-port').forEach((p) => {
+                if (p.dataset.nid !== dragInit.fromNode) {
+                    p.classList.add('is-drop-candidate');
+                }
+            });
+        } else {
+            container.querySelectorAll('.wf-port.output-port').forEach((p) => {
+                if (p.dataset.nid !== dragInit.fromNode) {
+                    p.classList.add('is-drop-candidate');
+                }
+            });
+        }
+        renderActiveWire();
+    }
+
+    function findSnapPort(worldX, worldY, drag, clientX, clientY) {
+        let best = null;
+        let bestDist = SNAP_RADIUS;
+
+        if (drag.direction === 'out') {
+            // 1. Magnetic snap to nearest input port
+            currentApp.nodes.forEach((n) => {
+                if (n.id === drag.fromNode || isTriggerNode(n)) return;
+                const pos = getInputPortWorld(n);
+                const d = Math.hypot(worldX - pos.x, worldY - pos.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = { nodeId: n.id, portId: 'in', x: pos.x, y: pos.y };
+                }
+            });
+            // 2. Also snap if cursor is directly over any valid non-trigger node tile!
+            if (!best) {
+                const overTile = document.elementFromPoint(clientX, clientY)?.closest('.wf-node-tile');
+                const targetId = overTile?.dataset.nid;
+                if (targetId && targetId !== drag.fromNode) {
+                    const targetNode = currentApp.nodes.find((n) => n.id === targetId);
+                    if (targetNode && !isTriggerNode(targetNode)) {
+                        const pos = getInputPortWorld(targetNode);
+                        best = { nodeId: targetNode.id, portId: 'in', x: pos.x, y: pos.y };
+                    }
+                }
+            }
+        } else {
+            // Reverse drag: snap to nearest output port
+            currentApp.nodes.forEach((n) => {
+                if (n.id === drag.fromNode) return;
+                getOutputPorts(n).forEach((p) => {
+                    const pos = getOutputPortWorld(n, p.id);
+                    const d = Math.hypot(worldX - pos.x, worldY - pos.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = { nodeId: n.id, portId: p.id, x: pos.x, y: pos.y };
+                    }
+                });
+            });
+        }
+        return best;
+    }
+
+    function highlightSnapTarget(snap) {
+        container.querySelectorAll('.wf-port.is-snap-target').forEach((p) => p.classList.remove('is-snap-target'));
+        if (!snap) return;
+        const selector = activeWireDrag?.direction === 'out'
+            ? `.wf-port.input-port[data-nid="${CSS.escape(snap.nodeId)}"]`
+            : `.wf-port.output-port[data-nid="${CSS.escape(snap.nodeId)}"][data-port="${CSS.escape(snap.portId)}"]`;
+        container.querySelector(selector)?.classList.add('is-snap-target');
     }
 
     function renderActiveWire() {
@@ -1192,383 +2596,831 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         if (!activePath) {
             activePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             activePath.setAttribute('id', 'wf-dragging-wire');
-            activePath.setAttribute('class', 'wf-wire-path wire-dragging');
             svgLayer.appendChild(activePath);
         }
 
-        const d = computeBezierPath(activeWireDrag.startX, activeWireDrag.startY, activeWireDrag.currentX, activeWireDrag.currentY);
-        activePath.setAttribute('d', d);
+        const snapped = Boolean(activeWireDrag.snapTarget);
+        activePath.setAttribute('class', `wf-wire-path wire-dragging ${snapped ? 'is-snapped' : ''}`);
+        activePath.setAttribute('marker-end', snapped ? 'url(#wf-arrow-success)' : 'url(#wf-arrow-hover)');
+
+        const endX = snapped ? activeWireDrag.snapTarget.x : activeWireDrag.currentX;
+        const endY = snapped ? activeWireDrag.snapTarget.y : activeWireDrag.currentY;
+
+        const geom = activeWireDrag.direction === 'out'
+            ? computeConnectorGeometry(activeWireDrag.startX, activeWireDrag.startY, endX, endY)
+            : computeConnectorGeometry(endX, endY, activeWireDrag.startX, activeWireDrag.startY);
+
+        activePath.setAttribute('d', geom.d);
     }
 
-    function finishWireDrag(e) {
-        const svgLayer = container.querySelector('#wf-svg-layer');
-        svgLayer?.querySelector('#wf-dragging-wire')?.remove();
-
-        // Check if released over an input port
-        const targetPort = document.elementFromPoint(e.clientX, e.clientY)?.closest('.wf-port.input-port');
-        if (targetPort && activeWireDrag) {
-            const toNode = targetPort.dataset.nid;
-            const toPort = targetPort.dataset.port || 'in';
-
-            if (toNode !== activeWireDrag.fromNode) {
-                // Ensure edge does not already exist
-                const exists = currentApp.edges.some((ed) => ed.from_node === activeWireDrag.fromNode && ed.from_port === activeWireDrag.fromPort && ed.to_node === toNode);
-                if (!exists) {
-                    const edgeId = `edge_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-                    currentApp.edges.push({
-                        id: edgeId,
-                        from_node: activeWireDrag.fromNode,
-                        from_port: activeWireDrag.fromPort,
-                        to_node: toNode,
-                        to_port: toPort
-                    });
-                    isDirty = true;
-                    renderWires();
-                    toast.success('Connected', 'Component nodes connected successfully.');
-                }
-            }
-        }
+    function cancelWireDrag() {
+        container.querySelector('#wf-svg-layer #wf-dragging-wire')?.remove();
+        container.querySelector('#wf-canvas')?.classList.remove('wiring');
+        container.querySelectorAll('.wf-port.is-drop-candidate, .wf-port.is-snap-target').forEach((p) => {
+            p.classList.remove('is-drop-candidate', 'is-snap-target');
+        });
         activeWireDrag = null;
     }
 
-    function getPortCenter(portEl, canvasRect) {
-        const rect = portEl.getBoundingClientRect();
-        return {
-            x: (rect.left + rect.width / 2 - canvasRect.left - canvasPan.x) / canvasZoom,
-            y: (rect.top + rect.height / 2 - canvasRect.top - canvasPan.y) / canvasZoom
+    function finishWireDrag(e) {
+        const drag = activeWireDrag;
+        cancelWireDrag();
+        if (!drag || !currentApp) return;
+
+        if (drag.snapTarget) {
+            const from_node = drag.direction === 'out' ? drag.fromNode : drag.snapTarget.nodeId;
+            const from_port = drag.direction === 'out' ? drag.fromPort : drag.snapTarget.portId;
+            const to_node = drag.direction === 'out' ? drag.snapTarget.nodeId : drag.fromNode;
+            const to_port = drag.direction === 'out' ? drag.snapTarget.portId : drag.fromPort;
+
+            if (from_node !== to_node) {
+                const exists = currentApp.edges.some(
+                    (ed) => ed.from_node === from_node && ed.from_port === from_port && ed.to_node === to_node && ed.to_port === to_port
+                );
+                if (!exists) {
+                    pushUndoSnapshot();
+                    currentApp.edges.push({
+                        id: `edge_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                        from_node,
+                        from_port,
+                        to_node,
+                        to_port
+                    });
+                    markDirty(true);
+                    renderCanvasElements();
+                    toast.success('Connected', 'Nodes linked with a live connector.');
+                }
+            }
+            return;
+        }
+
+        // Signature n8n drop-on-empty-canvas: open Node Creator to create & auto-connect right at drop point!
+        const dragDist = Math.hypot(drag.currentX - drag.startX, drag.currentY - drag.startY);
+        if (drag.direction === 'out' && dragDist > 34) {
+            const worldPt = clientToWorld(e.clientX, e.clientY);
+            openCreatorDrawer({
+                fromNode: drag.fromNode,
+                fromPort: drag.fromPort,
+                dropX: snapToGrid(worldPt.x),
+                dropY: snapToGrid(worldPt.y - NODE_H / 2)
+            });
+        }
+    }
+
+    function deleteEdge(edgeId) {
+        if (!currentApp) return;
+        const before = currentApp.edges.length;
+        pushUndoSnapshot();
+        currentApp.edges = currentApp.edges.filter((e) => e.id !== edgeId);
+        if (currentApp.edges.length !== before) {
+            if (selectedEdgeId === edgeId) selectedEdgeId = null;
+            if (hoveredEdgeId === edgeId) hoveredEdgeId = null;
+            markDirty(true);
+            renderCanvasElements();
+            toast.info('Disconnected', 'Connector removed.');
+        }
+    }
+
+    function disconnectNodeWires(nid) {
+        pushUndoSnapshot();
+        currentApp.edges = currentApp.edges.filter((e) => e.from_node !== nid && e.to_node !== nid);
+        markDirty(true);
+        renderCanvasElements();
+        toast.info('Disconnected', 'Removed all connectors on this node.');
+    }
+
+    function toggleNodeDisabled(nid) {
+        const node = currentApp.nodes.find((n) => n.id === nid);
+        if (!node) return;
+        pushUndoSnapshot();
+        node.disabled = !node.disabled;
+        markDirty(true);
+        renderCanvasElements();
+        toast.info(node.disabled ? 'Node Deactivated' : 'Node Activated', `${node.label} is now ${node.disabled ? 'disabled' : 'active'}.`);
+    }
+
+    function duplicateNode(nid) {
+        const node = currentApp.nodes.find((n) => n.id === nid);
+        if (!node) return;
+        pushUndoSnapshot();
+        const cloneId = `node_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+        const slot = findNonOverlappingSlot(currentApp.nodes, node.x + 40, node.y + ROW_STRIDE);
+        const clone = JSON.parse(JSON.stringify(node));
+        clone.id = cloneId;
+        clone.label = `${node.label} (Copy)`;
+        clone.x = slot.x;
+        clone.y = slot.y;
+        currentApp.nodes.push(clone);
+        selectedNodeIds.clear();
+        selectedNodeIds.add(cloneId);
+        markDirty(true);
+        renderCanvasElements();
+        toast.info('Node Duplicated', `${clone.label} added.`);
+    }
+
+    function deleteNodes(nids) {
+        if (!nids.length) return;
+        const set = new Set(nids);
+        pushUndoSnapshot();
+        currentApp.nodes = currentApp.nodes.filter((n) => !set.has(n.id));
+        currentApp.edges = currentApp.edges.filter((e) => !set.has(e.from_node) && !set.has(e.to_node));
+        nids.forEach((id) => selectedNodeIds.delete(id));
+        if (set.has(inspectorNodeId)) closeNdvModal();
+        markDirty(true);
+        renderCanvasElements();
+        toast.info('Removed', `${nids.length} node${nids.length === 1 ? '' : 's'} deleted.`);
+    }
+
+    // ========================================================================
+    // 11. INTERACTIVE MINIMAP
+    // ========================================================================
+    function renderMinimap() {
+        const mm = container.querySelector('#wf-minimap');
+        const canvasEl = container.querySelector('#wf-canvas');
+        if (!mm || !showMinimap || !canvasEl || !currentApp) return;
+
+        const nodes = currentApp.nodes;
+        const rect = canvasEl.getBoundingClientRect();
+        if (!nodes.length || rect.width < 10) {
+            mm.innerHTML = `<div class="d-flex align-items-center justify-content-center h-100 wf-mono" style="font-size:0.65rem;color:var(--n8n-ink-faint);">Empty canvas</div>`;
+            return;
+        }
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        nodes.forEach((n) => {
+            minX = Math.min(minX, n.x - 100);
+            minY = Math.min(minY, n.y - 100);
+            maxX = Math.max(maxX, n.x + NODE_W + 140);
+            maxY = Math.max(maxY, n.y + NODE_H + 140);
+        });
+
+        // Also include viewport rect in bounds
+        const vpX = -canvasPan.x / canvasZoom;
+        const vpY = -canvasPan.y / canvasZoom;
+        const vpW = rect.width / canvasZoom;
+        const vpH = rect.height / canvasZoom;
+
+        minX = Math.min(minX, vpX);
+        minY = Math.min(minY, vpY);
+        maxX = Math.max(maxX, vpX + vpW);
+        maxY = Math.max(maxY, vpY + vpH);
+
+        const vbW = Math.max(400, maxX - minX);
+        const vbH = Math.max(260, maxY - minY);
+        const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+
+        const wireLines = currentApp.edges.map((e) => {
+            const a = nodeMap.get(e.from_node);
+            const b = nodeMap.get(e.to_node);
+            if (!a || !b) return '';
+            const p1 = getOutputPortWorld(a, e.from_port);
+            const p2 = getInputPortWorld(b);
+            return `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="var(--n8n-wire)" stroke-width="${Math.max(4, vbW * 0.004)}" opacity="0.65" />`;
+        }).join('');
+
+        const nodeRects = nodes.map((n) => {
+            const sp = getComponentSpec(n);
+            const isSel = selectedNodeIds.has(n.id);
+            return `<rect x="${n.x}" y="${n.y}" width="${NODE_W}" height="${NODE_H}" rx="${isTriggerNode(n) ? 32 : 16}" fill="${isSel ? '#ff6d5a' : escapeHtml(sp.color)}" opacity="${n.disabled ? 0.35 : 0.9}" />`;
+        }).join('');
+
+        mm.innerHTML = `
+            <svg viewBox="${minX} ${minY} ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet">
+                ${wireLines}
+                ${nodeRects}
+                <rect x="${vpX}" y="${vpY}" width="${vpW}" height="${vpH}" fill="rgba(255,109,90,0.08)" stroke="#ff6d5a" stroke-width="${Math.max(6, vbW * 0.008)}" rx="12" />
+            </svg>
+        `;
+
+        mm.onclick = (e) => {
+            const mmRect = mm.getBoundingClientRect();
+            const nx = (e.clientX - mmRect.left) / mmRect.width;
+            const ny = (e.clientY - mmRect.top) / mmRect.height;
+            const worldTargetX = minX + nx * vbW;
+            const worldTargetY = minY + ny * vbH;
+            canvasPan.x = rect.width / 2 - worldTargetX * canvasZoom;
+            canvasPan.y = rect.height / 2 - worldTargetY * canvasZoom;
+            applyWorldTransform();
         };
     }
 
-    function computeBezierPath(x1, y1, x2, y2) {
-        const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
-        return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    // ========================================================================
+    // 12. DOCKED RIGHT-SIDE N8N NODE CREATOR ("WHAT HAPPENS NEXT?")
+    // ========================================================================
+    function toggleCreatorDrawer() {
+        if (creatorOpen) closeCreatorDrawer();
+        else openCreatorDrawer(null);
     }
 
-    // ========================================================================
-    // 8. COMPONENT PALETTE DRAWER ("+ ADD NODE")
-    // ========================================================================
-    function openComponentPalette() {
-        const categories = [
-            { key: 'trigger', label: '1. Triggers (Entry Points)' },
-            { key: 'action', label: '2. Actions & Webhooks' },
-            { key: 'ai', label: '3. AI & Educational Intelligence' },
-            { key: 'database', label: '4. Lobey OS Database' },
-            { key: 'logic', label: '5. Logic & Control Flow' },
-            { key: 'ui', label: '6. Output & Response Cards' }
+    function openCreatorDrawer(connectionCtx = null) {
+        pendingConnection = connectionCtx;
+        creatorOpen = true;
+        creatorFilter = '';
+        if (connectionCtx && (connectionCtx.fromNode || connectionCtx.insertEdgeId)) {
+            if (creatorCategory === 'trigger') creatorCategory = 'all';
+        }
+        renderCreatorDrawer();
+        container.querySelector('#wf-creator-drawer')?.classList.add('is-open');
+        container.querySelector('#wf-fab-add-node')?.classList.add('is-open');
+        setTimeout(() => container.querySelector('#wf-creator-search')?.focus(), 40);
+    }
+
+    function closeCreatorDrawer() {
+        creatorOpen = false;
+        pendingConnection = null;
+        container.querySelector('#wf-creator-drawer')?.classList.remove('is-open');
+        container.querySelector('#wf-fab-add-node')?.classList.remove('is-open');
+    }
+
+    function renderCreatorDrawer() {
+        const drawer = container.querySelector('#wf-creator-drawer');
+        if (!drawer) return;
+
+        const isInserting = Boolean(pendingConnection?.insertEdgeId);
+        const isAppending = Boolean(pendingConnection?.fromNode);
+        const isFirstStep = !currentApp?.nodes?.length;
+
+        const heading = isFirstStep
+            ? 'What triggers this workflow?'
+            : (isInserting ? 'Insert node on connector' : (isAppending ? 'What happens next?' : 'Add a node'));
+
+        const cats = [
+            { key: 'all', label: 'All' },
+            { key: 'trigger', label: 'Triggers' },
+            { key: 'action', label: 'Actions' },
+            { key: 'logic', label: 'Flow' },
+            { key: 'ai', label: 'AI' },
+            { key: 'database', label: 'Database' },
+            { key: 'ui', label: 'Output' }
         ];
 
-        let paletteFilter = '';
-
-        openSlideOver({
-            title: 'Add Component',
-            subtitle: 'Choose a component to append to your workflow',
-            kicker: 'COMPONENT PALETTE',
-            icon: 'plus',
-            size: 'md',
-            bodyHtml: `
-                <div class="mb-3">
-                    <input type="text" id="wf-palette-search" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" placeholder="Search components (e.g. webhook, AI, if, query)..." autofocus />
+        drawer.innerHTML = `
+            <div class="wf-creator-header">
+                <div class="wf-creator-title-row">
+                    <div>
+                        <div class="fw-bold small" style="color:var(--n8n-ink);">${escapeHtml(heading)}</div>
+                        <div style="font-size:0.7rem; color:var(--n8n-ink-muted);">Click to add or drag directly onto canvas</div>
+                    </div>
+                    <button type="button" id="wf-creator-close" class="wf-canvas-btn" aria-label="Close Node Creator">
+                        ${renderIcon('x', { size: 15 })}
+                    </button>
                 </div>
-                <div id="wf-palette-list"></div>
-            `,
-            onMount: ({ bodyEl }) => {
-                const listEl = bodyEl.querySelector('#wf-palette-list');
-                const searchEl = bodyEl.querySelector('#wf-palette-search');
 
-                function renderList() {
-                    const q = paletteFilter.toLowerCase();
-                    const filtered = COMPONENT_TYPES.filter((c) => !q || c.label.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q));
+                <div class="wf-search-box" style="width:100%;">
+                    <span class="wf-search-ico">${renderIcon('search', { size: 13 })}</span>
+                    <input type="text" id="wf-creator-search" placeholder="Search nodes (HTTP, IF, Email, Gemini...)" value="${escapeHtml(creatorFilter)}" />
+                </div>
 
-                    listEl.innerHTML = categories.map((cat) => {
-                        const items = filtered.filter((i) => i.category === cat.key);
-                        if (!items.length) return '';
-                        return `
-                            <div class="wf-palette-category">${escapeHtml(cat.label)}</div>
-                            <div class="d-flex flex-column gap-1">
-                                ${items.map((item) => `
-                                    <div class="wf-palette-item" data-type="${item.type}">
-                                        <div class="wf-node-icon" style="background:${item.color};">
-                                            ${renderIcon(item.icon, { size: 16 })}
-                                        </div>
-                                        <div class="min-w-0 flex-grow-1">
-                                            <div class="small fw-semibold text-white">${escapeHtml(item.label)}</div>
-                                            <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(item.subtitle)}</div>
-                                        </div>
-                                        <span class="text-subtle-ink">${renderIcon('plus', { size: 14 })}</span>
-                                    </div>
-                                `).join('')}
-                            </div>
-                        `;
-                    }).join('');
+                <div class="wf-creator-cats">
+                    ${cats.map((c) => `
+                        <button type="button" class="wf-creator-cat-btn ${creatorCategory === c.key ? 'is-active' : ''}" data-ccat="${c.key}">
+                            ${escapeHtml(c.label)}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+            <div class="wf-creator-list" id="wf-creator-list"></div>
+        `;
 
-                    listEl.querySelectorAll('.wf-palette-item').forEach((item) => {
-                        item.addEventListener('click', () => {
-                            addComponentToCanvas(item.dataset.type);
-                            closeAllSlideOvers();
-                        });
-                    });
-                }
+        drawer.querySelector('#wf-creator-close')?.addEventListener('click', closeCreatorDrawer);
+        drawer.querySelector('#wf-creator-search')?.addEventListener('input', (e) => {
+            creatorFilter = e.target.value.trim();
+            renderCreatorItems();
+        });
+        drawer.querySelectorAll('.wf-creator-cat-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                creatorCategory = btn.dataset.ccat;
+                drawer.querySelectorAll('.wf-creator-cat-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.ccat === creatorCategory));
+                renderCreatorItems();
+            });
+        });
 
-                renderList();
-                searchEl?.addEventListener('input', (e) => {
-                    paletteFilter = e.target.value.trim();
-                    renderList();
-                });
-            }
+        renderCreatorItems();
+    }
+
+    function renderCreatorItems() {
+        const listEl = container.querySelector('#wf-creator-list');
+        if (!listEl) return;
+
+        const q = creatorFilter.toLowerCase();
+        const needsInput = Boolean(pendingConnection?.fromNode || pendingConnection?.insertEdgeId);
+
+        const groups = [
+            { key: 'trigger', label: 'Triggers' },
+            { key: 'logic', label: 'Flow & Data Transform' },
+            { key: 'action', label: 'Core Actions & School Integrations' },
+            { key: 'ai', label: 'AI Copilot' },
+            { key: 'database', label: 'Database & Audit' },
+            { key: 'ui', label: 'App Output' }
+        ];
+
+        const visibleSpecs = COMPONENT_TYPES.filter((c) => {
+            if (c.hiddenInPalette) return false;
+            if (needsInput && !c.ports?.in) return false;
+            if (creatorCategory !== 'all' && c.category !== creatorCategory) return false;
+            if (!q) return true;
+            return c.label.toLowerCase().includes(q)
+                || c.subtitle.toLowerCase().includes(q)
+                || c.categoryLabel.toLowerCase().includes(q)
+                || c.type.toLowerCase().includes(q);
+        });
+
+        if (!visibleSpecs.length) {
+            listEl.innerHTML = `<div class="p-4 text-center small" style="color:var(--n8n-ink-muted);">No matching nodes found.</div>`;
+            return;
+        }
+
+        listEl.innerHTML = groups.map((g) => {
+            const items = visibleSpecs.filter((i) => i.category === g.key);
+            if (!items.length) return '';
+            return `
+                <div class="wf-palette-category">${escapeHtml(g.label)}</div>
+                ${items.map((item) => `
+                    <div class="wf-palette-item" draggable="true" data-type="${escapeHtml(item.type)}">
+                        <div class="wf-palette-ico ${item.category === 'trigger' ? 'is-trigger' : ''}" style="background:${escapeHtml(item.color)}22; color:${escapeHtml(item.color)}; border:1px solid ${escapeHtml(item.color)}44;">
+                            ${renderIcon(item.icon, { size: 17 })}
+                        </div>
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="small fw-semibold" style="color:var(--n8n-ink);">${escapeHtml(item.label)}</div>
+                            <div style="font-size:0.71rem; color:var(--n8n-ink-muted); line-height:1.3;">${escapeHtml(item.subtitle)}</div>
+                        </div>
+                        <span style="color:var(--n8n-ink-faint);">${renderIcon('chevron-right', { size: 14 })}</span>
+                    </div>
+                `).join('')}
+            `;
+        }).join('');
+
+        listEl.querySelectorAll('.wf-palette-item').forEach((el) => {
+            el.addEventListener('click', () => {
+                addComponentToCanvas(el.dataset.type);
+                closeCreatorDrawer();
+            });
+            el.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('application/x-lobey-node-type', el.dataset.type);
+                e.dataTransfer.effectAllowed = 'copy';
+            });
         });
     }
 
-    function addComponentToCanvas(type) {
+    function addComponentToCanvas(type, { atX = null, atY = null, autoConnect = true } = {}) {
         const spec = COMPONENT_BY_TYPE.get(type);
         if (!spec || !currentApp) return;
 
-        // Position in viewport center
-        const canvasEl = container.querySelector('#wf-canvas');
-        const rect = canvasEl ? canvasEl.getBoundingClientRect() : { width: 800, height: 600 };
+        pushUndoSnapshot();
+        const newNodeId = `node_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
 
-        const centerX = Math.round((rect.width / 2 - canvasPan.x) / canvasZoom) - 120;
-        const centerY = Math.round((rect.height / 2 - canvasPan.y) / canvasZoom) - 40;
+        // Case A: Inserting node directly in the middle of an existing connector wire!
+        if (autoConnect && pendingConnection?.insertEdgeId) {
+            const edgeIdx = currentApp.edges.findIndex((e) => e.id === pendingConnection.insertEdgeId);
+            if (edgeIdx >= 0) {
+                const oldEdge = currentApp.edges[edgeIdx];
+                const srcNode = currentApp.nodes.find((n) => n.id === oldEdge.from_node);
+                const dstNode = currentApp.nodes.find((n) => n.id === oldEdge.to_node);
 
-        const newNodeId = `node_${Date.now().toString(36)}_${Math.random().toString(36).substr(2, 3)}`;
-        const newNode = {
-            id: newNodeId,
+                const newX = srcNode ? snapToGrid(srcNode.x + COL_STRIDE) : 360;
+                const newY = srcNode ? srcNode.y : 220;
+
+                // Push destination & its downstream nodes right by COL_STRIDE if they'd collide
+                if (dstNode && dstNode.x < newX + COL_STRIDE - 40) {
+                    const shiftDelta = newX + COL_STRIDE - dstNode.x;
+                    shiftSubgraphRight(dstNode.id, shiftDelta);
+                }
+
+                const newNode = createNodeObj(newNodeId, spec, newX, newY);
+                currentApp.nodes.push(newNode);
+                currentApp.edges.splice(edgeIdx, 1);
+
+                const outPort = spec.ports?.out?.[0]?.id || 'out';
+                currentApp.edges.push(
+                    {
+                        id: `edge_${Date.now().toString(36)}_a`,
+                        from_node: oldEdge.from_node,
+                        from_port: oldEdge.from_port,
+                        to_node: newNodeId,
+                        to_port: 'in'
+                    },
+                    ...(spec.ports?.out?.length ? [{
+                        id: `edge_${Date.now().toString(36)}_b`,
+                        from_node: newNodeId,
+                        from_port: outPort,
+                        to_node: oldEdge.to_node,
+                        to_port: oldEdge.to_port
+                    }] : [])
+                );
+
+                selectedNodeIds.clear();
+                selectedNodeIds.add(newNodeId);
+                markDirty(true);
+                renderCanvasElements();
+                toast.success('Node Inserted', `${spec.label} spliced into connector.`);
+                return;
+            }
+        }
+
+        // Case B: Appending from '+' stub, dropped wire, or currently selected node
+        let srcNode = null;
+        let srcPort = 'out';
+        if (autoConnect && pendingConnection?.fromNode) {
+            srcNode = currentApp.nodes.find((n) => n.id === pendingConnection.fromNode) || null;
+            srcPort = pendingConnection.fromPort || 'out';
+        } else if (autoConnect && selectedNodeIds.size === 1 && spec.ports?.in) {
+            const candidate = currentApp.nodes.find((n) => n.id === Array.from(selectedNodeIds)[0]);
+            if (candidate && getOutputPorts(candidate).length > 0) {
+                srcNode = candidate;
+                srcPort = getOutputPorts(candidate)[0].id;
+            }
+        }
+
+        let targetX, targetY;
+        if (typeof atX === 'number' && typeof atY === 'number') {
+            targetX = atX;
+            targetY = atY;
+        } else if (typeof pendingConnection?.dropX === 'number' && typeof pendingConnection?.dropY === 'number') {
+            targetX = pendingConnection.dropX;
+            targetY = pendingConnection.dropY;
+        } else if (srcNode) {
+            const branchOffset = srcPort === 'true' ? -Math.round(ROW_STRIDE / 2) : (srcPort === 'false' ? Math.round(ROW_STRIDE / 2) : 0);
+            const slot = findNonOverlappingSlot(currentApp.nodes, srcNode.x + COL_STRIDE, srcNode.y + branchOffset);
+            targetX = slot.x;
+            targetY = slot.y;
+        } else if (currentApp.nodes.length === 0) {
+            targetX = 100;
+            targetY = 220;
+        } else {
+            const rightmost = Math.max(...currentApp.nodes.map((n) => n.x));
+            const avgY = currentApp.nodes.reduce((s, n) => s + n.y, 0) / currentApp.nodes.length;
+            const slot = findNonOverlappingSlot(currentApp.nodes, rightmost + COL_STRIDE, avgY);
+            targetX = slot.x;
+            targetY = slot.y;
+        }
+
+        const newNode = createNodeObj(newNodeId, spec, targetX, targetY);
+        currentApp.nodes.push(newNode);
+
+        if (srcNode && spec.ports?.in) {
+            currentApp.edges.push({
+                id: `edge_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                from_node: srcNode.id,
+                from_port: srcPort,
+                to_node: newNodeId,
+                to_port: 'in'
+            });
+        }
+
+        selectedNodeIds.clear();
+        selectedNodeIds.add(newNodeId);
+        markDirty(true);
+        renderCanvasElements();
+        toast.success('Node Added', `${spec.label} placed on canvas.`);
+    }
+
+    function createNodeObj(id, spec, x, y) {
+        return {
+            id,
             type: spec.type,
             label: spec.label,
             category: spec.category,
             icon: spec.icon,
             color: spec.color,
-            x: centerX,
-            y: centerY,
-            config: JSON.parse(JSON.stringify(spec.defaultConfig))
+            x: snapToGrid(x),
+            y: snapToGrid(y),
+            disabled: false,
+            notes: '',
+            config: JSON.parse(JSON.stringify(spec.defaultConfig || {}))
         };
+    }
 
-        // If another node is currently selected, auto-connect to it
-        if (selectedNodeId) {
-            const prevNode = currentApp.nodes.find((n) => n.id === selectedNodeId);
-            if (prevNode && spec.ports.in) {
-                const prevSpec = COMPONENT_BY_TYPE.get(prevNode.type);
-                const outPort = prevSpec?.ports?.out?.[0]?.id || 'out';
-                currentApp.edges.push({
-                    id: `edge_${Date.now()}`,
-                    from_node: prevNode.id,
-                    from_port: outPort,
-                    to_node: newNodeId,
-                    to_port: 'in'
-                });
-            }
+    function shiftSubgraphRight(startNodeId, deltaX) {
+        const visited = new Set();
+        const queue = [startNodeId];
+        while (queue.length) {
+            const curr = queue.shift();
+            if (visited.has(curr)) continue;
+            visited.add(curr);
+            const node = currentApp.nodes.find((n) => n.id === curr);
+            if (node) node.x = snapToGrid(node.x + deltaX);
+            currentApp.edges.forEach((e) => {
+                if (e.from_node === curr && !visited.has(e.to_node)) {
+                    queue.push(e.to_node);
+                }
+            });
         }
-
-        currentApp.nodes.push(newNode);
-        isDirty = true;
-        renderCanvasElements();
-        selectNode(newNodeId);
-        openNodeInspector(newNodeId);
-        toast.success('Component Added', `${spec.label} placed on canvas.`);
     }
 
     // ========================================================================
-    // 9. NODE CONFIGURATION INSPECTOR (SLIDE-OVER DRAWER)
+    // 13. AUTHENTIC 3-COLUMN N8N NODE DETAIL VIEW (INPUT | PARAMETERS | OUTPUT)
     // ========================================================================
-    function openNodeInspector(nid, { activeTab = 'params' } = {}) {
-        const node = currentApp.nodes.find((n) => n.id === nid);
-        if (!node) return;
+    function openNodeInspector(nid) {
+        inspectorNodeId = nid;
+        inspectorSection = 'params';
+        renderNdvModal();
+    }
 
-        const spec = COMPONENT_BY_TYPE.get(node.type) || { label: 'Node', subtitle: '', color: '#6366f1', icon: 'zap' };
+    function closeNdvModal() {
+        inspectorNodeId = null;
+        const mount = container.querySelector('#wf-ndv-mount');
+        if (mount) mount.innerHTML = '';
+        renderCanvasElements();
+    }
+
+    function renderNdvModal() {
+        const mount = container.querySelector('#wf-ndv-mount');
+        if (!mount || !inspectorNodeId || !currentApp) return;
+
+        const node = currentApp.nodes.find((n) => n.id === inspectorNodeId);
+        if (!node) {
+            closeNdvModal();
+            return;
+        }
+
+        const spec = getComponentSpec(node);
         const config = node.config || {};
-        const nodeResult = lastExecutionResult?.node_results?.[nid];
+        const nodeResult = lastExecutionResult?.node_results?.[node.id];
 
-        // Find available variables from preceding nodes
-        const variables = getAvailableVariables(nid);
+        // Resolve input payload (from nodeResult or directly from an executed predecessor)
+        let inputData = nodeResult?.input ?? nodeResult?.input_payload ?? null;
+        if (inputData === null && lastExecutionResult?.node_results) {
+            const incomingEdge = currentApp.edges.find((e) => e.to_node === node.id);
+            if (incomingEdge) {
+                const pred = lastExecutionResult.node_results[incomingEdge.from_node];
+                inputData = pred?.output ?? pred?.output_payload ?? null;
+            }
+        }
+        const outputData = nodeResult?.output ?? nodeResult?.output_payload ?? null;
+        const variables = getAvailableVariables(node.id, inputData);
 
-        openSlideOver({
-            title: node.label || spec.label,
-            subtitle: spec.subtitle,
-            kicker: spec.categoryLabel.toUpperCase(),
-            icon: spec.icon,
-            size: 'md',
-            bodyHtml: `
-                <!-- N8N Dual Inspector Tab Bar -->
-                <div class="d-flex align-items-center gap-1.5 p-1 bg-surface-1 rounded-3 border border-secondary border-opacity-15 mb-3" id="wf-inspector-tabs">
-                    <button type="button" class="btn btn-sm ${activeTab === 'params' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} px-3 py-1 flex-grow-1 wf-insp-tab" data-tab="params">
-                        ${renderIcon('sliders', { size: 13 })} <span class="ms-1">Parameters</span>
-                    </button>
-                    <button type="button" class="btn btn-sm ${activeTab === 'data' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} px-3 py-1 flex-grow-1 wf-insp-tab" data-tab="data">
-                        ${renderIcon('file-text', { size: 13 })} <span class="ms-1">Input &amp; Output</span>
-                        ${nodeResult ? `<span class="badge bg-success bg-opacity-20 text-success ms-1" style="font-size:0.6rem;">${nodeResult.duration_ms}ms</span>` : ''}
-                    </button>
-                </div>
-
-                <!-- Pane 1: Parameters -->
-                <div id="wf-pane-params" class="${activeTab === 'params' ? '' : 'd-none'}">
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Node Title</label>
-                        <input type="text" id="wf-node-label-input" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" value="${escapeHtml(node.label || spec.label)}" />
-                    </div>
-
-                    <!-- Dynamic Config Fields Specific to Component Type -->
-                    <div id="wf-node-config-mount" class="mb-4">
-                        ${renderNodeConfigFields(node, config)}
-                    </div>
-
-                    <!-- Available Variable Chips from Preceding Nodes -->
-                    ${variables.length > 0 ? `
-                        <div class="mb-4">
-                            <div class="lobey-label mb-1.5 d-flex align-items-center justify-content-between">
-                                <span>Available Dynamic Variables</span>
-                                <span class="text-subtle-ink font-mono-subtle" style="font-size:0.65rem;">Click to insert</span>
-                            </div>
-                            <div class="d-flex flex-wrap gap-1.5">
-                                ${variables.map((v) => `
-                                    <span class="wf-var-chip" data-var-token="${escapeHtml(v.token)}" data-tooltip="${escapeHtml(v.desc)}">
-                                        ${escapeHtml(v.token)}
-                                    </span>
-                                `).join('')}
+        mount.innerHTML = `
+            <div class="wf-ndv-backdrop" id="wf-ndv-backdrop">
+                <div class="wf-ndv-shell" role="dialog" aria-modal="true" aria-label="${escapeHtml(node.label || spec.label)}">
+                    <!-- Top Bar -->
+                    <div class="wf-ndv-topbar">
+                        <div class="d-flex align-items-center gap-2.5 min-w-0">
+                            <span class="wf-palette-ico ${isTriggerNode(node) ? 'is-trigger' : ''}" style="background:${escapeHtml(spec.color)}22; color:${escapeHtml(spec.color)}; border:1px solid ${escapeHtml(spec.color)}44;">
+                                ${renderIcon(spec.icon, { size: 17 })}
+                            </span>
+                            <div class="min-w-0">
+                                <input type="text" id="wf-ndv-title" class="wf-title-input p-0" style="font-size:0.95rem;" value="${escapeHtml(node.label || spec.label)}" />
+                                <div style="font-size:0.7rem; color:var(--n8n-ink-muted);">${escapeHtml(spec.categoryLabel)} · ${escapeHtml(spec.subtitle)}</div>
                             </div>
                         </div>
-                    ` : ''}
-                </div>
 
-                <!-- Pane 2: Input / Output Data (N8N Style) -->
-                <div id="wf-pane-data" class="${activeTab === 'data' ? '' : 'd-none'}">
-                    ${nodeResult ? `
-                        <div class="mb-3">
-                            <div class="d-flex align-items-center justify-content-between mb-1.5">
-                                <span class="lobey-label mb-0">Step Output Data</span>
-                                <span class="badge ${nodeResult.status === 'success' ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} font-mono-subtle" style="font-size:0.65rem;">
-                                    ${nodeResult.status === 'success' ? `✓ Executed in ${nodeResult.duration_ms}ms` : `✕ Error`}
-                                </span>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="wf-mode-tabs">
+                                <button type="button" class="wf-mode-tab ${inspectorSection === 'params' ? 'is-active' : ''}" data-ndv-sec="params">Parameters</button>
+                                <button type="button" class="wf-mode-tab ${inspectorSection === 'settings' ? 'is-active' : ''}" data-ndv-sec="settings">Settings</button>
                             </div>
-                            <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(nodeResult.output, null, 2))}</pre>
-                        </div>
-
-                        <div class="mb-3">
-                            <div class="d-flex align-items-center justify-content-between mb-1.5">
-                                <span class="lobey-label mb-0">Step Input Data</span>
-                                <span class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">Received from predecessor</span>
-                            </div>
-                            <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(nodeResult.input, null, 2))}</pre>
-                        </div>
-                    ` : `
-                        <div class="p-4 text-center bg-surface-1 rounded-3 border border-secondary border-opacity-15 mb-3">
-                            <div class="text-subtle-ink mb-2">${renderIcon('play', { size: 28 })}</div>
-                            <div class="small fw-semibold text-white mb-1">Step Not Executed Yet</div>
-                            <div class="text-subtle-ink small mb-3">Run "Test This Step" below to view live input and output payloads.</div>
-                            <button type="button" class="btn btn-primary-minimal btn-sm px-3" id="wf-tab-run-step-btn">
-                                Test This Step Solo
+                            <button type="button" id="wf-ndv-test-btn" class="wf-btn-n8n" style="padding:0.38rem 0.85rem;">
+                                ${renderIcon('play', { size: 13 })}
+                                <span>Test step</span>
+                            </button>
+                            <button type="button" id="wf-ndv-close-btn" class="wf-canvas-btn" aria-label="Back to canvas">
+                                ${renderIcon('x', { size: 16 })}
                             </button>
                         </div>
-                    `}
+                    </div>
+
+                    <!-- 3-Column n8n Layout: INPUT | PARAMETERS | OUTPUT -->
+                    <div class="wf-ndv-grid">
+                        <!-- Column 1: INPUT & VARIABLES -->
+                        <div class="wf-ndv-col">
+                            <div class="wf-ndv-col-head">
+                                <span>Input</span>
+                                <span class="wf-mono" style="font-size:0.66rem; color:var(--n8n-ink-faint);">${inputData ? 'Live payload' : 'Variables'}</span>
+                            </div>
+                            <div class="wf-ndv-col-body">
+                                ${inputData !== null ? `
+                                    <div class="mb-3">
+                                        <div class="d-flex align-items-center justify-content-between mb-1">
+                                            <span class="wf-field-label mb-0">Upstream JSON</span>
+                                            <button type="button" class="wf-canvas-btn wf-copy-json-btn" data-copy-target="input" style="width:24px;height:24px;" title="Copy Input JSON">${renderIcon('copy', { size: 12 })}</button>
+                                        </div>
+                                        <pre class="wf-json-viewer" style="max-height:220px;">${escapeHtml(JSON.stringify(inputData, null, 2))}</pre>
+                                    </div>
+                                ` : `
+                                    <div class="p-3 rounded-3 mb-3 small" style="background:var(--n8n-panel-inset); border:1px dashed var(--n8n-border-strong); color:var(--n8n-ink-muted);">
+                                        No live input captured yet. Run <strong>Test step</strong> or <strong>Test workflow</strong> to see real data flow here.
+                                    </div>
+                                `}
+
+                                <div class="wf-field-label d-flex align-items-center justify-content-between">
+                                    <span>Expression Tokens</span>
+                                    <span class="wf-mono" style="font-size:0.65rem; color:var(--n8n-ink-faint);">Click to insert</span>
+                                </div>
+                                <div class="d-flex flex-wrap gap-1.5">
+                                    ${variables.map((v) => `
+                                        <button type="button" class="wf-var-chip" data-var-token="${escapeHtml(v.token)}" title="${escapeHtml(v.desc)}">
+                                            ${escapeHtml(v.token)}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Column 2: PARAMETERS / SETTINGS -->
+                        <div class="wf-ndv-col is-params">
+                            <div class="wf-ndv-col-head">
+                                <span>${inspectorSection === 'params' ? 'Parameters' : 'Node Settings'}</span>
+                                <span class="wf-mono" style="font-size:0.66rem; color:var(--n8n-ink-faint);">${escapeHtml(node.type)}</span>
+                            </div>
+                            <div class="wf-ndv-col-body" id="wf-ndv-params-body">
+                                ${inspectorSection === 'params' ? renderNodeConfigFields(node, config) : `
+                                    <div class="wf-field-group">
+                                        <label class="wf-field-label">Node ID</label>
+                                        <input type="text" class="wf-input wf-mono" value="${escapeHtml(node.id)}" readonly />
+                                    </div>
+                                    <div class="wf-field-group">
+                                        <label class="d-flex align-items-center gap-2 small" style="cursor:pointer; color:var(--n8n-ink);">
+                                            <input type="checkbox" id="wf-ndv-disabled-chk" ${node.disabled ? 'checked' : ''} />
+                                            <span>Deactivate node (bypass cleanly during workflow execution)</span>
+                                        </label>
+                                    </div>
+                                    <div class="wf-field-group">
+                                        <label class="wf-field-label">Notes</label>
+                                        <textarea id="wf-ndv-notes" class="wf-textarea" rows="4" placeholder="Add documentation notes for this step...">${escapeHtml(node.notes || '')}</textarea>
+                                    </div>
+                                    <div class="pt-3" style="border-top:1px solid var(--n8n-border);">
+                                        <button type="button" id="wf-ndv-delete-node" class="wf-btn-ghost text-danger" style="border-color:rgba(239,68,68,0.35);">
+                                            ${renderIcon('trash', { size: 13 })}
+                                            <span>Delete This Node</span>
+                                        </button>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+
+                        <!-- Column 3: OUTPUT -->
+                        <div class="wf-ndv-col">
+                            <div class="wf-ndv-col-head">
+                                <span>Output</span>
+                                ${nodeResult ? `
+                                    <span class="badge ${nodeResult.status === 'success' ? 'bg-success bg-opacity-20 text-success' : (nodeResult.status === 'skipped' ? 'bg-secondary bg-opacity-25 text-muted' : 'bg-danger bg-opacity-20 text-danger')} wf-mono" style="font-size:0.64rem;">
+                                        ${nodeResult.status === 'success' ? `✓ ${nodeResult.duration_ms || 1}ms` : nodeResult.status}
+                                    </span>
+                                ` : `<span class="wf-mono" style="font-size:0.66rem; color:var(--n8n-ink-faint);">Not executed</span>`}
+                            </div>
+                            <div class="wf-ndv-col-body">
+                                ${nodeResult ? `
+                                    ${nodeResult.error ? `
+                                        <div class="p-2.5 rounded-3 mb-3 small text-danger" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3);">
+                                            <strong>Execution Error:</strong> ${escapeHtml(nodeResult.error)}
+                                        </div>
+                                    ` : ''}
+                                    ${nodeResult.notes ? `
+                                        <div class="small mb-2" style="color:var(--n8n-ink-muted);">${escapeHtml(nodeResult.notes)}</div>
+                                    ` : ''}
+                                    <div class="d-flex align-items-center justify-content-between mb-1">
+                                        <span class="wf-field-label mb-0">Output JSON</span>
+                                        <button type="button" class="wf-canvas-btn wf-copy-json-btn" data-copy-target="output" style="width:24px;height:24px;" title="Copy Output JSON">${renderIcon('copy', { size: 12 })}</button>
+                                    </div>
+                                    <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(outputData ?? {}, null, 2))}</pre>
+                                ` : `
+                                    <div class="p-4 text-center rounded-3" style="background:var(--n8n-panel-inset); border:1px dashed var(--n8n-border-strong);">
+                                        <div class="mb-2" style="color:var(--n8n-brand);">${renderIcon('play', { size: 24 })}</div>
+                                        <div class="small fw-semibold mb-1" style="color:var(--n8n-ink);">No Output Data Yet</div>
+                                        <div class="small mb-3" style="color:var(--n8n-ink-muted);">Click <strong>Test step</strong> to execute this node and inspect its live JSON output.</div>
+                                        <button type="button" id="wf-ndv-empty-test-btn" class="wf-btn-n8n" style="padding:0.38rem 0.85rem;">
+                                            ${renderIcon('play', { size: 13 })}
+                                            <span>Test step</span>
+                                        </button>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            `,
-            footerHtml: `
-                <button type="button" id="wf-solo-test-btn" class="btn btn-ghost-minimal btn-sm px-3 d-flex align-items-center gap-1.5">
-                    ${renderIcon('play', { size: 13, className: 'text-warning' })}
-                    <span>Test This Step</span>
-                </button>
-                <button type="button" class="btn btn-primary-minimal btn-sm px-4" data-drawer-close>Done</button>
-            `,
-            onMount: ({ bodyEl, footerEl }) => {
-                // Tab Switching
-                bodyEl.querySelectorAll('.wf-insp-tab').forEach((tabBtn) => {
-                    tabBtn.addEventListener('click', () => {
-                        const targetTab = tabBtn.dataset.tab;
-                        bodyEl.querySelectorAll('.wf-insp-tab').forEach((b) => {
-                            b.classList.toggle('btn-primary-minimal', b.dataset.tab === targetTab);
-                            b.classList.toggle('btn-ghost-minimal', b.dataset.tab !== targetTab);
-                        });
-                        bodyEl.querySelector('#wf-pane-params')?.classList.toggle('d-none', targetTab !== 'params');
-                        bodyEl.querySelector('#wf-pane-data')?.classList.toggle('d-none', targetTab !== 'data');
-                    });
-                });
+            </div>
+        `;
 
-                bodyEl.querySelector('#wf-tab-run-step-btn')?.addEventListener('click', () => testNodeSolo(nid));
-
-                // Update Node Label
-                bodyEl.querySelector('#wf-node-label-input')?.addEventListener('input', (e) => {
-                    node.label = e.target.value.trim();
-                    isDirty = true;
-                    const cardTitle = container.querySelector(`#node-${node.id} .wf-node-title`);
-                    if (cardTitle) cardTitle.textContent = node.label || spec.label;
-                });
-
-                // Bind Config Fields Change
-                bindNodeConfigFields(node, bodyEl);
-
-                // Insert variable token into last focused input
-                let lastFocusedInput = null;
-                bodyEl.querySelectorAll('input, textarea').forEach((input) => {
-                    input.addEventListener('focus', () => { lastFocusedInput = input; });
-                });
-
-                bodyEl.querySelectorAll('.wf-var-chip').forEach((chip) => {
-                    chip.addEventListener('click', () => {
-                        const token = chip.dataset.varToken;
-                        if (lastFocusedInput) {
-                            const start = lastFocusedInput.selectionStart || 0;
-                            const end = lastFocusedInput.selectionEnd || 0;
-                            const val = lastFocusedInput.value;
-                            lastFocusedInput.value = val.substring(0, start) + token + val.substring(end);
-                            lastFocusedInput.dispatchEvent(new Event('input', { bubbles: true }));
-                            lastFocusedInput.focus();
-                        } else {
-                            navigator.clipboard?.writeText(token);
-                            toast.info('Copied Variable', `${token} copied to clipboard.`);
-                        }
-                    });
-                });
-
-                // Solo Test Button
-                footerEl.querySelector('#wf-solo-test-btn')?.addEventListener('click', () => testNodeSolo(nid));
-            }
+        // Bind NDV events
+        mount.querySelector('#wf-ndv-backdrop')?.addEventListener('click', (e) => {
+            if (e.target.id === 'wf-ndv-backdrop') closeNdvModal();
         });
+        mount.querySelector('#wf-ndv-close-btn')?.addEventListener('click', closeNdvModal);
+
+        mount.querySelectorAll('[data-ndv-sec]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                inspectorSection = btn.dataset.ndvSec;
+                renderNdvModal();
+            });
+        });
+
+        mount.querySelector('#wf-ndv-title')?.addEventListener('input', (e) => {
+            node.label = e.target.value;
+            markDirty(true);
+            const nameEl = container.querySelector(`#node-${CSS.escape(node.id)} .wf-node-name`);
+            if (nameEl) nameEl.textContent = node.label || spec.label;
+        });
+
+        mount.querySelector('#wf-ndv-test-btn')?.addEventListener('click', () => testNodeSolo(node.id));
+        mount.querySelector('#wf-ndv-empty-test-btn')?.addEventListener('click', () => testNodeSolo(node.id));
+
+        mount.querySelector('#wf-ndv-disabled-chk')?.addEventListener('change', (e) => {
+            pushUndoSnapshot();
+            node.disabled = e.target.checked;
+            markDirty(true);
+            renderCanvasElements();
+        });
+
+        mount.querySelector('#wf-ndv-notes')?.addEventListener('input', (e) => {
+            node.notes = e.target.value;
+            markDirty(true);
+        });
+
+        mount.querySelector('#wf-ndv-delete-node')?.addEventListener('click', () => {
+            deleteNodes([node.id]);
+        });
+
+        mount.querySelectorAll('.wf-copy-json-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const payload = btn.dataset.copyTarget === 'input' ? inputData : outputData;
+                navigator.clipboard?.writeText(JSON.stringify(payload ?? {}, null, 2));
+                toast.success('Copied JSON', 'Payload copied to clipboard.');
+            });
+        });
+
+        const paramsBody = mount.querySelector('#wf-ndv-params-body');
+        if (inspectorSection === 'params' && paramsBody) {
+            bindNodeConfigFields(node, paramsBody);
+
+            let lastFocusedInput = null;
+            paramsBody.querySelectorAll('input, textarea').forEach((inp) => {
+                inp.addEventListener('focus', () => { lastFocusedInput = inp; });
+            });
+
+            mount.querySelectorAll('.wf-var-chip').forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    const token = chip.dataset.varToken;
+                    if (lastFocusedInput && !lastFocusedInput.readOnly) {
+                        const start = lastFocusedInput.selectionStart ?? lastFocusedInput.value.length;
+                        const end = lastFocusedInput.selectionEnd ?? lastFocusedInput.value.length;
+                        lastFocusedInput.value = lastFocusedInput.value.slice(0, start) + token + lastFocusedInput.value.slice(end);
+                        lastFocusedInput.dispatchEvent(new Event('input', { bubbles: true }));
+                        lastFocusedInput.focus();
+                        lastFocusedInput.setSelectionRange(start + token.length, start + token.length);
+                    } else {
+                        navigator.clipboard?.writeText(token);
+                        toast.info('Token Copied', `${token} copied — focus any parameter field to insert directly.`);
+                    }
+                });
+            });
+        }
     }
 
     function renderNodeConfigFields(node, config) {
         switch (node.type) {
+            case 'manual_trigger':
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Mock Test Payload (JSON)</label>
+                        <textarea class="wf-textarea wf-mono" data-config-key="mock_payload" rows="8">${escapeHtml(typeof config.mock_payload === 'object' ? JSON.stringify(config.mock_payload, null, 2) : (config.mock_payload || '{\n  "event": "manual_test"\n}'))}</textarea>
+                        <div class="mt-1" style="font-size:0.7rem; color:var(--n8n-ink-muted);">Emitted as trigger input when you click <strong>Test workflow</strong>.</div>
+                    </div>
+                `;
+
             case 'student_admitted':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Target Student Status</label>
-                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="target_status">
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Target Student Status</label>
+                        <select class="wf-select" data-config-key="target_status">
                             <option value="active" ${config.target_status === 'active' ? 'selected' : ''}>Active (Enrolled)</option>
                             <option value="admitted" ${config.target_status === 'admitted' ? 'selected' : ''}>Admitted (Provisional)</option>
                         </select>
                     </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Class Arm Filter (Optional)</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="class_arm_id" placeholder="Leave blank for all classes" value="${escapeHtml(config.class_arm_id || '')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Class Arm Filter (Optional)</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="class_arm_id" placeholder="Leave blank for all classes" value="${escapeHtml(config.class_arm_id || '')}" />
                     </div>
                 `;
 
             case 'fee_receipt_minted':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Minimum Receipt Amount (₦)</label>
-                        <input type="number" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white tabular-nums font-mono-subtle" data-config-key="min_amount" placeholder="0" value="${config.min_amount ?? 0}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Minimum Receipt Amount (₦)</label>
+                        <input type="number" class="wf-input wf-mono" data-config-key="min_amount" value="${config.min_amount ?? 0}" />
                     </div>
                 `;
 
             case 'paystack_webhook_verified':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Paystack Event Type</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="event_type" value="${escapeHtml(config.event_type || 'charge.success')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Paystack Event Type</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="event_type" value="${escapeHtml(config.event_type || 'charge.success')}" />
                     </div>
                 `;
 
             case 'student_marked_absent':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Consecutive Absent Days Threshold</label>
-                        <input type="number" min="1" max="30" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white tabular-nums font-mono-subtle" data-config-key="consecutive_days" value="${config.consecutive_days ?? 1}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Consecutive Absent Days Threshold</label>
+                        <input type="number" min="1" max="30" class="wf-input wf-mono" data-config-key="consecutive_days" value="${config.consecutive_days ?? 1}" />
                     </div>
                 `;
 
             case 'term_results_locked':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Target Term</label>
-                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="term">
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Target Term</label>
+                        <select class="wf-select" data-config-key="term">
                             <option value="current" ${config.term === 'current' ? 'selected' : ''}>Active Current Term</option>
                             <option value="all" ${config.term === 'all' ? 'selected' : ''}>Any Term Finalization</option>
                         </select>
@@ -1576,91 +3428,266 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 `;
 
             case 'scheduled_cron':
+            case 'schedule_trigger':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Interval Preset</label>
-                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" id="wf-cfg-cron-preset">
-                            <option value="0 8 * * 1-5" ${config.cron_expression === '0 8 * * 1-5' ? 'selected' : ''}>Monday to Friday at 08:00 AM</option>
-                            <option value="0 8 * * *" ${config.cron_expression === '0 8 * * *' ? 'selected' : ''}>Every morning at 08:00 AM</option>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Schedule Preset</label>
+                        <select class="wf-select" id="wf-cfg-cron-preset">
+                            <option value="0 8 * * 1-5" ${config.cron_expression === '0 8 * * 1-5' ? 'selected' : ''}>Weekdays at 08:00 AM</option>
+                            <option value="0 7 * * *" ${config.cron_expression === '0 7 * * *' ? 'selected' : ''}>Daily at 07:00 AM</option>
+                            <option value="0 8 * * *" ${config.cron_expression === '0 8 * * *' ? 'selected' : ''}>Daily at 08:00 AM</option>
+                            <option value="0 * * * *" ${config.cron_expression === '0 * * * *' ? 'selected' : ''}>Every Hour (:00)</option>
                             <option value="0 14 * * 5" ${config.cron_expression === '0 14 * * 5' ? 'selected' : ''}>Every Friday at 02:00 PM</option>
-                            <option value="custom" ${!['0 8 * * 1-5', '0 8 * * *', '0 14 * * 5'].includes(config.cron_expression) ? 'selected' : ''}>Custom Cron</option>
+                            <option value="custom" ${!['0 8 * * 1-5', '0 7 * * *', '0 8 * * *', '0 * * * *', '0 14 * * 5'].includes(config.cron_expression) ? 'selected' : ''}>Custom Cron Expression</option>
                         </select>
                     </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Cron Expression</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="cron_expression" value="${escapeHtml(config.cron_expression || '0 8 * * 1-5')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Cron Expression</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="cron_expression" value="${escapeHtml(config.cron_expression || '0 8 * * 1-5')}" />
                     </div>
                 `;
+
+            case 'webhook_trigger':
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">HTTP Method</label>
+                        <select class="wf-select wf-mono" data-config-key="method">
+                            <option value="POST" ${config.method === 'POST' ? 'selected' : ''}>POST</option>
+                            <option value="GET" ${config.method === 'GET' ? 'selected' : ''}>GET</option>
+                            <option value="PUT" ${config.method === 'PUT' ? 'selected' : ''}>PUT</option>
+                        </select>
+                    </div>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Webhook Path Slug</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="path" placeholder="${escapeHtml(currentApp?.slug || 'my-webhook')}" value="${escapeHtml(config.path || currentApp?.slug || '')}" />
+                        <div class="mt-1 wf-mono" style="font-size:0.68rem; color:#38bdf8;">${escapeHtml(`${window.location.origin}/api/v1/webhook/app/${config.path || currentApp?.slug || ''}`)}</div>
+                    </div>
+                `;
+
+            case 'form_trigger': {
+                const fields = Array.isArray(config.fields) ? config.fields : [];
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Form Input Fields</label>
+                        <div class="d-flex flex-column gap-2" id="wf-cfg-fields-wrap">
+                            ${fields.map((f, idx) => `
+                                <div class="p-2 rounded-3 d-flex align-items-center gap-1.5" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border);">
+                                    <input type="text" class="wf-input wf-mono wf-f-key" value="${escapeHtml(f.key)}" placeholder="key" style="width:95px;" data-fidx="${idx}" />
+                                    <input type="text" class="wf-input wf-f-lbl" value="${escapeHtml(f.label)}" placeholder="Label" data-fidx="${idx}" />
+                                    <input type="text" class="wf-input wf-f-def" value="${escapeHtml(String(f.default ?? ''))}" placeholder="Default" style="width:95px;" data-fidx="${idx}" />
+                                    <button type="button" class="wf-canvas-btn text-danger wf-del-field-btn" data-fidx="${idx}">${renderIcon('trash', { size: 13 })}</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <button type="button" id="wf-add-form-field-btn" class="wf-btn-ghost mt-2" style="padding:0.32rem 0.65rem; font-size:0.75rem;">
+                            ${renderIcon('plus', { size: 13 })}
+                            <span>Add Form Field</span>
+                        </button>
+                    </div>
+                `;
+            }
 
             case 'if_else_condition':
+            case 'condition':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Field Expression</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="field" placeholder="{{ $trigger.receipt.amount }}" value="${escapeHtml(config.field || '{{ $trigger.receipt.amount }}')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Value 1 (Expression)</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="field" placeholder="{{ $trigger.receipt.amount }}" value="${escapeHtml(config.field || '{{ $trigger.receipt.amount }}')}" />
                     </div>
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2">
                         <div class="col-6">
-                            <label class="lobey-label mb-1">Operator</label>
-                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="operator">
-                                <option value=">=" ${config.operator === '>=' ? 'selected' : ''}>&gt;= Greater or Equal</option>
-                                <option value=">" ${config.operator === '>' ? 'selected' : ''}>&gt; Greater Than</option>
-                                <option value="==" ${config.operator === '==' ? 'selected' : ''}>== Equal</option>
-                                <option value="!=" ${config.operator === '!=' ? 'selected' : ''}>!= Not Equal</option>
-                                <option value="<=" ${config.operator === '<=' ? 'selected' : ''}>&lt;= Less or Equal</option>
-                                <option value="<" ${config.operator === '<' ? 'selected' : ''}>&lt; Less Than</option>
-                                <option value="contains" ${config.operator === 'contains' ? 'selected' : ''}>Contains</option>
-                            </select>
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Operation</label>
+                                <select class="wf-select wf-mono" data-config-key="operator">
+                                    <option value=">=" ${['>=', 'greater_than_or_equal'].includes(config.operator) ? 'selected' : ''}>&gt;= Greater or Equal</option>
+                                    <option value=">" ${['>', 'greater_than'].includes(config.operator) ? 'selected' : ''}>&gt; Greater Than</option>
+                                    <option value="==" ${['==', 'equals'].includes(config.operator) ? 'selected' : ''}>== Equal</option>
+                                    <option value="!=" ${['!=', 'not_equals'].includes(config.operator) ? 'selected' : ''}>!= Not Equal</option>
+                                    <option value="<=" ${['<=', 'less_than_or_equal'].includes(config.operator) ? 'selected' : ''}>&lt;= Less or Equal</option>
+                                    <option value="<" ${['<', 'less_than'].includes(config.operator) ? 'selected' : ''}>&lt; Less Than</option>
+                                    <option value="contains" ${config.operator === 'contains' ? 'selected' : ''}>Contains</option>
+                                    <option value="is_not_empty" ${config.operator === 'is_not_empty' ? 'selected' : ''}>Is Not Empty</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="col-6">
-                            <label class="lobey-label mb-1">Comparison Value</label>
-                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="value" value="${escapeHtml(String(config.value ?? '50000'))}" />
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Value 2</label>
+                                <input type="text" class="wf-input wf-mono" data-config-key="value" value="${escapeHtml(String(config.value ?? ''))}" />
+                            </div>
                         </div>
-                    </div>
-                `;
-
-            case 'delay_wait':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Delay Duration (Seconds)</label>
-                        <input type="number" min="0" max="600" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white tabular-nums font-mono-subtle" data-config-key="delay_seconds" value="${config.delay_seconds ?? 2}" />
                     </div>
                 `;
 
             case 'filter_records':
                 return `
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2">
                         <div class="col-6">
-                            <label class="lobey-label mb-1">Match Field</label>
-                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="filter_field" value="${escapeHtml(config.filter_field || 'status')}" />
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Field Name</label>
+                                <input type="text" class="wf-input wf-mono" data-config-key="filter_field" value="${escapeHtml(config.filter_field || 'status')}" />
+                            </div>
                         </div>
                         <div class="col-6">
-                            <label class="lobey-label mb-1">Expected Value</label>
-                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="match_value" value="${escapeHtml(config.match_value || 'active')}" />
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Match Value</label>
+                                <input type="text" class="wf-input wf-mono" data-config-key="match_value" value="${escapeHtml(config.match_value || 'active')}" />
+                            </div>
                         </div>
+                    </div>
+                `;
+
+            case 'delay_wait':
+            case 'delay':
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Wait Duration (Seconds)</label>
+                        <input type="number" min="0" max="600" class="wf-input wf-mono" data-config-key="${node.type === 'delay' ? 'seconds' : 'delay_seconds'}" value="${config.delay_seconds ?? config.seconds ?? 2}" />
+                    </div>
+                `;
+
+            case 'transform_code':
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">JavaScript Function Body</label>
+                        <textarea class="wf-textarea wf-mono" data-config-key="code" rows="9">${escapeHtml(config.code || '// Transform $input\nreturn { ...$input };')}</textarea>
                     </div>
                 `;
 
             case 'send_school_email':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Recipient Email Expression</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="to_email" placeholder="{{ $trigger.student.guardian_email }}" value="${escapeHtml(config.to_email || '{{ $trigger.student.guardian_email }}')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">To Email</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="to_email" value="${escapeHtml(config.to_email || '{{ $trigger.student.guardian_email }}')}" />
                     </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Email Subject</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="subject" placeholder="Important School Notice" value="${escapeHtml(config.subject || 'Notice from Bethany Christian Academy')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Subject</label>
+                        <input type="text" class="wf-input" data-config-key="subject" value="${escapeHtml(config.subject || 'Notification from School')}" />
                     </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Email Body Template</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="body" rows="4">${escapeHtml(config.body || 'Dear Parent,\n\nPlease be informed that {{ $trigger.student.full_name }} has a school notification.')}</textarea>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Body Template</label>
+                        <textarea class="wf-textarea" data-config-key="body" rows="5">${escapeHtml(config.body || '')}</textarea>
+                    </div>
+                `;
+
+            case 'call_external_webhook':
+            case 'http_request':
+                return `
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Method</label>
+                                <select class="wf-select wf-mono" data-config-key="method">
+                                    ${['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => `<option value="${m}" ${config.method === m ? 'selected' : ''}>${m}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-8">
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">URL</label>
+                                <input type="text" class="wf-input wf-mono" data-config-key="url" placeholder="https://api.example.com/hook" value="${escapeHtml(config.url || '')}" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">JSON Body</label>
+                        <textarea class="wf-textarea wf-mono" data-config-key="body" rows="5">${escapeHtml(typeof config.body === 'object' ? JSON.stringify(config.body, null, 2) : (config.body || ''))}</textarea>
+                    </div>
+                `;
+
+            case 'run_gemini_ai':
+            case 'ai_prompt':
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Gemini AI Prompt</label>
+                        <textarea class="wf-textarea" data-config-key="prompt" rows="6">${escapeHtml(config.prompt || '')}</textarea>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Output Key</label>
+                                <input type="text" class="wf-input wf-mono" data-config-key="output_key" value="${escapeHtml(config.output_key || 'ai_summary')}" />
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Temperature (<span id="wf-temp-val">${config.temperature ?? 0.4}</span>)</label>
+                                <input type="range" class="form-range mt-1" min="0" max="1" step="0.1" data-config-key="temperature" value="${config.temperature ?? 0.4}" />
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+            case 'db_query':
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Entity Model</label>
+                        <select class="wf-select" data-config-key="entity">
+                            <option value="tenants" ${config.entity === 'tenants' ? 'selected' : ''}>Tenants & Schools</option>
+                            <option value="invoices" ${config.entity === 'invoices' ? 'selected' : ''}>Bursary Invoices & Arrears</option>
+                            <option value="grades" ${config.entity === 'grades' ? 'selected' : ''}>Academic Broadsheet Grades</option>
+                            <option value="students" ${config.entity === 'students' ? 'selected' : ''}>Students Directory</option>
+                        </select>
+                    </div>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">SQL Query / Filter</label>
+                        <textarea class="wf-textarea wf-mono" data-config-key="query" rows="4">${escapeHtml(config.query || 'SELECT * FROM tenants LIMIT 20')}</textarea>
+                    </div>
+                `;
+
+            case 'db_action':
+                return `
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Database Action</label>
+                        <select class="wf-select" data-config-key="action">
+                            <option value="create_audit_log" ${config.action === 'create_audit_log' ? 'selected' : ''}>Create Audit Log Entry</option>
+                            <option value="sync_record" ${config.action === 'sync_record' ? 'selected' : ''}>Sync Entity State</option>
+                        </select>
+                    </div>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Event Identifier</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="event" value="${escapeHtml(config.event || 'workflow_action_executed')}" />
+                    </div>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Audit Notes</label>
+                        <textarea class="wf-textarea" data-config-key="notes" rows="3">${escapeHtml(config.notes || '')}</textarea>
+                    </div>
+                `;
+
+            case 'notification':
+                return `
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Channel</label>
+                                <select class="wf-select" data-config-key="channel">
+                                    <option value="banner" ${config.channel === 'banner' ? 'selected' : ''}>Banner Notice</option>
+                                    <option value="broadcast" ${config.channel === 'broadcast' ? 'selected' : ''}>School Broadcast</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Severity</label>
+                                <select class="wf-select" data-config-key="severity">
+                                    <option value="info" ${config.severity === 'info' ? 'selected' : ''}>Info</option>
+                                    <option value="success" ${config.severity === 'success' ? 'selected' : ''}>Success</option>
+                                    <option value="urgent" ${config.severity === 'urgent' ? 'selected' : ''}>Urgent</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Message</label>
+                        <textarea class="wf-textarea" data-config-key="message" rows="4">${escapeHtml(config.message || '')}</textarea>
                     </div>
                 `;
 
             case 'mint_official_receipt_pdf':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Receipt Paper Format</label>
-                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="receipt_format">
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Receipt Format</label>
+                        <select class="wf-select" data-config-key="receipt_format">
                             <option value="A4_duplex" ${config.receipt_format === 'A4_duplex' ? 'selected' : ''}>A4 Official Duplex (Digital Seal)</option>
                             <option value="pos_thermal" ${config.receipt_format === 'pos_thermal' ? 'selected' : ''}>80mm POS Thermal Slip</option>
                         </select>
@@ -1669,421 +3696,223 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
             case 'assign_student_class_arm':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Student ID Expression</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="student_id" placeholder="{{ $trigger.student.id }}" value="${escapeHtml(config.student_id || '{{ $trigger.student.id }}')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Student ID Expression</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="student_id" value="${escapeHtml(config.student_id || '{{ $trigger.student.id }}')}" />
                     </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Target Class Arm ID</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="class_arm_id" placeholder="arm_id or {{ $trigger.class_arm_id }}" value="${escapeHtml(config.class_arm_id || '')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Target Class Arm ID</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="class_arm_id" value="${escapeHtml(config.class_arm_id || '')}" />
                     </div>
                 `;
 
             case 'post_ledger_adjustment':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Student ID Expression</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="student_id" placeholder="{{ $trigger.student.id }}" value="${escapeHtml(config.student_id || '{{ $trigger.student.id }}')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Student ID Expression</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="student_id" value="${escapeHtml(config.student_id || '{{ $trigger.student.id }}')}" />
                     </div>
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2">
                         <div class="col-6">
-                            <label class="lobey-label mb-1">Adjustment Type</label>
-                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="entry_type">
-                                <option value="credit" ${config.entry_type === 'credit' ? 'selected' : ''}>Credit (Reduce Debt)</option>
-                                <option value="debit" ${config.entry_type === 'debit' ? 'selected' : ''}>Debit (Bill Fee)</option>
-                            </select>
-                        </div>
-                        <div class="col-6">
-                            <label class="lobey-label mb-1">Amount (₦)</label>
-                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle tabular-nums" data-config-key="amount" placeholder="5000" value="${escapeHtml(String(config.amount ?? 0))}" />
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Adjustment Description</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="description" placeholder="Scholarship / Waiver" value="${escapeHtml(config.description || '')}" />
-                    </div>
-                `;
-
-            case 'call_external_webhook':
-                return `
-                    <div class="row g-2 mb-3">
-                        <div class="col-4">
-                            <label class="lobey-label mb-1">Method</label>
-                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="method">
-                                <option value="POST" ${config.method === 'POST' ? 'selected' : ''}>POST</option>
-                                <option value="GET" ${config.method === 'GET' ? 'selected' : ''}>GET</option>
-                                <option value="PUT" ${config.method === 'PUT' ? 'selected' : ''}>PUT</option>
-                            </select>
-                        </div>
-                        <div class="col-8">
-                            <label class="lobey-label mb-1">Webhook URL</label>
-                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="url" placeholder="https://webhook.site/endpoint" value="${escapeHtml(config.url || '')}" />
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Payload JSON</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="body" rows="4">${escapeHtml(typeof config.body === 'object' ? JSON.stringify(config.body, null, 2) : (config.body || '{\n  "event": "lobey_workflow",\n  "data": {{ $json }}\n}'))}</textarea>
-                    </div>
-                `;
-
-            case 'run_gemini_ai':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Gemini AI Prompt Template</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="prompt" rows="4">${escapeHtml(config.prompt || 'Draft a warm commendation message for {{ $trigger.student.full_name }} who achieved high honors.')}</textarea>
-                        <div class="text-subtle-ink mt-1" style="font-size:0.68rem;">Insert dynamic data pills like {{ $trigger.student.full_name }} or {{ $json.data }}</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Output Key</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="output_key" value="${escapeHtml(config.output_key || 'ai_summary')}" />
-                    </div>
-                `;
-
-            case 'webhook_trigger':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">HTTP Method</label>
-                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="method">
-                            <option value="POST" ${config.method === 'POST' ? 'selected' : ''}>POST (Standard Webhook)</option>
-                            <option value="GET" ${config.method === 'GET' ? 'selected' : ''}>GET</option>
-                            <option value="PUT" ${config.method === 'PUT' ? 'selected' : ''}>PUT</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Webhook Path</label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-surface-2 border-secondary border-opacity-25 text-subtle-ink font-mono-subtle" style="font-size:0.75rem;">/api/v1/webhook/app/</span>
-                            <input type="text" class="form-control bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="path" value="${escapeHtml(config.path || currentApp.slug)}" />
-                        </div>
-                    </div>
-                `;
-
-            case 'schedule_trigger':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Interval Preset</label>
-                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" id="wf-cfg-cron-preset">
-                            <option value="0 8 * * *" ${config.cron_expression === '0 8 * * *' ? 'selected' : ''}>Every morning at 08:00 AM</option>
-                            <option value="0 * * * *" ${config.cron_expression === '0 * * * *' ? 'selected' : ''}>Every hour at :00</option>
-                            <option value="*/15 * * * *" ${config.cron_expression === '*/15 * * * *' ? 'selected' : ''}>Every 15 minutes</option>
-                            <option value="0 7 * * 1" ${config.cron_expression === '0 7 * * 1' ? 'selected' : ''}>Every Monday at 07:00 AM</option>
-                            <option value="custom" ${!['0 8 * * *', '0 * * * *', '*/15 * * * *', '0 7 * * 1'].includes(config.cron_expression) ? 'selected' : ''}>Custom Cron Expression</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Cron Expression</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="cron_expression" value="${escapeHtml(config.cron_expression || '0 8 * * *')}" />
-                    </div>
-                `;
-
-            case 'condition':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Field to Compare</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="field" placeholder="{{$json.amount}}" value="${escapeHtml(config.field || '{{$json.count}}')}" />
-                    </div>
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="lobey-label mb-1">Operator</label>
-                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="operator">
-                                <option value="greater_than" ${config.operator === 'greater_than' ? 'selected' : ''}>&gt; Greater Than</option>
-                                <option value="less_than" ${config.operator === 'less_than' ? 'selected' : ''}>&lt; Less Than</option>
-                                <option value="equals" ${config.operator === 'equals' ? 'selected' : ''}>== Equals</option>
-                                <option value="not_equals" ${config.operator === 'not_equals' ? 'selected' : ''}>!= Not Equals</option>
-                                <option value="contains" ${config.operator === 'contains' ? 'selected' : ''}>Contains String</option>
-                                <option value="is_not_empty" ${config.operator === 'is_not_empty' ? 'selected' : ''}>Is Not Empty</option>
-                            </select>
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Entry Type</label>
+                                <select class="wf-select" data-config-key="entry_type">
+                                    <option value="credit" ${config.entry_type === 'credit' ? 'selected' : ''}>Credit (Waiver/Payment)</option>
+                                    <option value="debit" ${config.entry_type === 'debit' ? 'selected' : ''}>Debit (Fee Charge)</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="col-6">
-                            <label class="lobey-label mb-1">Compare Value</label>
-                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="value" value="${escapeHtml(String(config.value ?? ''))}" />
+                            <div class="wf-field-group">
+                                <label class="wf-field-label">Amount (₦)</label>
+                                <input type="text" class="wf-input wf-mono" data-config-key="amount" value="${escapeHtml(String(config.amount ?? 0))}" />
+                            </div>
                         </div>
                     </div>
-                `;
-
-            case 'http_request':
-                return `
-                    <div class="row g-2 mb-3">
-                        <div class="col-4">
-                            <label class="lobey-label mb-1">Method</label>
-                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="method">
-                                <option value="GET" ${config.method === 'GET' ? 'selected' : ''}>GET</option>
-                                <option value="POST" ${config.method === 'POST' ? 'selected' : ''}>POST</option>
-                                <option value="PUT" ${config.method === 'PUT' ? 'selected' : ''}>PUT</option>
-                                <option value="DELETE" ${config.method === 'DELETE' ? 'selected' : ''}>DELETE</option>
-                            </select>
-                        </div>
-                        <div class="col-8">
-                            <label class="lobey-label mb-1">Endpoint URL</label>
-                            <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="url" placeholder="https://api.external.com/endpoint" value="${escapeHtml(config.url || '')}" />
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Request Body (JSON)</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="body" rows="4" placeholder='{"school": "{{$json.school_name}}"}'>${escapeHtml(typeof config.body === 'object' ? JSON.stringify(config.body, null, 2) : (config.body || ''))}</textarea>
-                    </div>
-                `;
-
-            case 'ai_prompt':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Gemini AI Prompt Template</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="prompt" rows="5" placeholder="Analyze {{$json.data}} and determine academic interventions...">${escapeHtml(config.prompt || '')}</textarea>
-                        <div class="text-subtle-ink mt-1" style="font-size:0.68rem;">Insert variables like {{$json.field}} or {{$form.param}} to interpolate dynamically.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Temperature (${config.temperature || 0.4})</label>
-                        <input type="range" class="form-range" min="0" max="1" step="0.1" data-config-key="temperature" value="${config.temperature || 0.4}" />
-                    </div>
-                `;
-
-            case 'db_query':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Target Entity Model</label>
-                        <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="entity">
-                            <option value="tenants" ${config.entity === 'tenants' ? 'selected' : ''}>Tenants & Schools Directory</option>
-                            <option value="invoices" ${config.entity === 'invoices' ? 'selected' : ''}>Bursary Invoices & Arrears</option>
-                            <option value="grades" ${config.entity === 'grades' ? 'selected' : ''}>Academic Grades & Broadsheets</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Custom SQL Filter / Query</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="query" rows="3">${escapeHtml(config.query || 'SELECT * FROM tenants LIMIT 20')}</textarea>
-                    </div>
-                `;
-
-            case 'transform_code':
-                return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">JavaScript Code Function</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" data-config-key="code" rows="8">${escapeHtml(config.code || '// Transform $input\nreturn { ...$input };')}</textarea>
-                        <div class="text-subtle-ink mt-1" style="font-size:0.68rem;">Receives <code class="text-white">$input</code> and returns transformed JSON object.</div>
-                    </div>
-                `;
-
-            case 'notification':
-                return `
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="lobey-label mb-1">Channel</label>
-                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="channel">
-                                <option value="banner" ${config.channel === 'banner' ? 'selected' : ''}>Superadmin Broadcast Banner</option>
-                                <option value="broadcast" ${config.channel === 'broadcast' ? 'selected' : ''}>School Alert Notice</option>
-                            </select>
-                        </div>
-                        <div class="col-6">
-                            <label class="lobey-label mb-1">Severity</label>
-                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="severity">
-                                <option value="info" ${config.severity === 'info' ? 'selected' : ''}>Info (Blue)</option>
-                                <option value="success" ${config.severity === 'success' ? 'selected' : ''}>Success (Green)</option>
-                                <option value="urgent" ${config.severity === 'urgent' ? 'selected' : ''}>Urgent (Red)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Notice Template</label>
-                        <textarea class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="message" rows="3">${escapeHtml(config.message || '')}</textarea>
-                    </div>
-                `;
-
-            case 'form_trigger':
-                const fields = config.fields || [];
-                return `
-                    <div class="mb-3">
-                        <div class="lobey-label mb-1.5">Interactive App Form Fields</div>
-                        <div class="d-flex flex-column gap-2" id="wf-cfg-fields-wrap">
-                            ${fields.map((f, idx) => `
-                                <div class="p-2.5 bg-surface-1 rounded-3 border border-secondary border-opacity-15 d-flex align-items-center gap-2">
-                                    <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle wf-f-key" value="${escapeHtml(f.key)}" placeholder="Key" style="width:110px;" data-fidx="${idx}" />
-                                    <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white wf-f-lbl" value="${escapeHtml(f.label)}" placeholder="Label" data-fidx="${idx}" />
-                                    <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white wf-f-def" value="${escapeHtml(String(f.default ?? ''))}" placeholder="Default" style="width:110px;" data-fidx="${idx}" />
-                                    <button type="button" class="btn btn-ghost-minimal btn-sm p-1 text-danger wf-del-field-btn" data-fidx="${idx}">${renderIcon('trash', { size: 13 })}</button>
-                                </div>
-                            `).join('')}
-                        </div>
-                        <button type="button" id="wf-add-form-field-btn" class="btn btn-ghost-minimal btn-sm px-2.5 mt-2 d-flex align-items-center gap-1">
-                            ${renderIcon('plus', { size: 13 })}
-                            <span>Add Input Field</span>
-                        </button>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Description</label>
+                        <input type="text" class="wf-input" data-config-key="description" value="${escapeHtml(config.description || '')}" />
                     </div>
                 `;
 
             case 'response_view':
                 return `
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Kicker Header</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="kicker" value="${escapeHtml(config.kicker || 'APP OUTPUT')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Kicker</label>
+                        <input type="text" class="wf-input wf-mono" data-config-key="kicker" value="${escapeHtml(config.kicker || 'EXECUTION RESULT')}" />
                     </div>
-                    <div class="mb-3">
-                        <label class="lobey-label mb-1">Result Card Title</label>
-                        <input type="text" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" data-config-key="title" value="${escapeHtml(config.title || 'Workflow Completed')}" />
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Card Title</label>
+                        <input type="text" class="wf-input" data-config-key="title" value="${escapeHtml(config.title || 'Workflow Completed')}" />
+                    </div>
+                    <div class="wf-field-group">
+                        <label class="wf-field-label">Status Badge</label>
+                        <input type="text" class="wf-input" data-config-key="badge" value="${escapeHtml(config.badge || 'Finished')}" />
                     </div>
                 `;
 
             default:
-                return `<div class="text-subtle-ink small">No additional parameters required.</div>`;
+                return `<div class="small" style="color:var(--n8n-ink-muted);">No extra parameters required for this component.</div>`;
         }
     }
 
     function bindNodeConfigFields(node, bodyEl) {
         node.config = node.config || {};
+        const spec = getComponentSpec(node);
 
         bodyEl.querySelectorAll('[data-config-key]').forEach((input) => {
             const key = input.dataset.configKey;
-            input.addEventListener('input', () => {
+            const evt = input.tagName === 'SELECT' ? 'change' : 'input';
+            input.addEventListener(evt, () => {
                 node.config[key] = input.value;
-                isDirty = true;
-                const bodyPreview = container.querySelector(`#node-${node.id} .wf-node-body`);
-                if (bodyPreview) {
-                    const spec = COMPONENT_BY_TYPE.get(node.type);
-                    bodyPreview.innerHTML = getNodeSummaryHtml(node, spec);
+                markDirty(true);
+                if (key === 'temperature') {
+                    const tVal = bodyEl.querySelector('#wf-temp-val');
+                    if (tVal) tVal.textContent = input.value;
                 }
+                const subEl = container.querySelector(`#node-${CSS.escape(node.id)} .wf-node-sub`);
+                if (subEl) subEl.textContent = getNodeCompactSummary(node, spec);
             });
         });
 
-        // Cron preset
         const cronPreset = bodyEl.querySelector('#wf-cfg-cron-preset');
-        if (cronPreset) {
-            cronPreset.addEventListener('change', () => {
-                if (cronPreset.value !== 'custom') {
-                    const cronInput = bodyEl.querySelector('[data-config-key="cron_expression"]');
-                    if (cronInput) {
-                        cronInput.value = cronPreset.value;
-                        cronInput.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
+        cronPreset?.addEventListener('change', () => {
+            if (cronPreset.value !== 'custom') {
+                const cronInput = bodyEl.querySelector('[data-config-key="cron_expression"]');
+                if (cronInput) {
+                    cronInput.value = cronPreset.value;
+                    cronInput.dispatchEvent(new Event('input', { bubbles: true }));
                 }
-            });
-        }
+            }
+        });
 
-        // Form Fields Builder
-        const addFBtn = bodyEl.querySelector('#wf-add-form-field-btn');
-        if (addFBtn) {
-            addFBtn.addEventListener('click', () => {
-                node.config.fields = node.config.fields || [];
-                node.config.fields.push({
-                    key: `field_${node.config.fields.length + 1}`,
-                    label: `Field ${node.config.fields.length + 1}`,
-                    type: 'text',
-                    default: ''
-                });
-                isDirty = true;
-                openNodeInspector(node.id);
+        bodyEl.querySelector('#wf-add-form-field-btn')?.addEventListener('click', () => {
+            node.config.fields = Array.isArray(node.config.fields) ? node.config.fields : [];
+            node.config.fields.push({
+                key: `field_${node.config.fields.length + 1}`,
+                label: `Field ${node.config.fields.length + 1}`,
+                type: 'text',
+                default: ''
             });
-        }
+            markDirty(true);
+            renderNdvModal();
+        });
 
-        bodyEl.querySelectorAll('.wf-f-key').forEach((input) => {
-            input.addEventListener('input', () => {
-                node.config.fields[Number(input.dataset.fidx)].key = input.value.trim();
-                isDirty = true;
+        bodyEl.querySelectorAll('.wf-f-key').forEach((inp) => {
+            inp.addEventListener('input', () => {
+                node.config.fields[Number(inp.dataset.fidx)].key = inp.value.trim();
+                markDirty(true);
             });
         });
-        bodyEl.querySelectorAll('.wf-f-lbl').forEach((input) => {
-            input.addEventListener('input', () => {
-                node.config.fields[Number(input.dataset.fidx)].label = input.value;
-                isDirty = true;
+        bodyEl.querySelectorAll('.wf-f-lbl').forEach((inp) => {
+            inp.addEventListener('input', () => {
+                node.config.fields[Number(inp.dataset.fidx)].label = inp.value;
+                markDirty(true);
             });
         });
-        bodyEl.querySelectorAll('.wf-f-def').forEach((input) => {
-            input.addEventListener('input', () => {
-                node.config.fields[Number(input.dataset.fidx)].default = input.value;
-                isDirty = true;
+        bodyEl.querySelectorAll('.wf-f-def').forEach((inp) => {
+            inp.addEventListener('input', () => {
+                node.config.fields[Number(inp.dataset.fidx)].default = inp.value;
+                markDirty(true);
             });
         });
         bodyEl.querySelectorAll('.wf-del-field-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 node.config.fields.splice(Number(btn.dataset.fidx), 1);
-                isDirty = true;
-                openNodeInspector(node.id);
+                markDirty(true);
+                renderNdvModal();
             });
         });
     }
 
-    function getAvailableVariables(targetNid) {
-        if (!currentApp) return [];
-        const vars = [
-            { token: '{{ $trigger.student.full_name }}', desc: 'Full Name of student' },
-            { token: '{{ $trigger.student.admission_number }}', desc: 'Student admission number' },
-            { token: '{{ $trigger.student.guardian_email }}', desc: 'Guardian contact email' },
-            { token: '{{ $trigger.student.guardian_phone }}', desc: 'Guardian mobile number' },
-            { token: '{{ $trigger.receipt.amount }}', desc: 'Fee receipt payment amount (₦)' },
-            { token: '{{ $trigger.receipt.receipt_number }}', desc: 'Official receipt voucher code' },
-            { token: '{{ $trigger.attendance.date }}', desc: 'Roll-call date' },
-            { token: '{{ $json.data }}', desc: 'Preceding step output data' },
-            { token: '{{ $json.result }}', desc: 'Output of preceding action' }
-        ];
-
-        // Check if there is a form trigger in the workflow
-        const formTrigger = currentApp.nodes.find((n) => n.type === 'form_trigger');
-        if (formTrigger?.config?.fields) {
-            formTrigger.config.fields.forEach((f) => {
-                vars.push({ token: `{{$form.${f.key}}}`, desc: `Form input: ${f.label}` });
+    function getAvailableVariables(targetNid, liveInput = null) {
+        const vars = [];
+        // Dynamic keys from actual live input data first!
+        if (liveInput && typeof liveInput === 'object' && !Array.isArray(liveInput)) {
+            Object.keys(liveInput).slice(0, 8).forEach((k) => {
+                vars.push({ token: `{{ $json.${k} }}`, desc: `Live input field: ${k}` });
             });
         }
+        vars.push(
+            { token: '{{ $trigger.student.full_name }}', desc: 'Student full name' },
+            { token: '{{ $trigger.student.admission_number }}', desc: 'Admission number' },
+            { token: '{{ $trigger.student.guardian_email }}', desc: 'Guardian email' },
+            { token: '{{ $trigger.receipt.amount }}', desc: 'Fee receipt amount' },
+            { token: '{{ $json.total_debt }}', desc: 'Upstream total debt' }
+        );
 
-        // Add tokens from all other nodes
-        currentApp.nodes.forEach((n) => {
-            if (n.id !== targetNid) {
-                vars.push({ token: `{{$node['${n.id}'].output}}`, desc: `Full output of ${n.label || n.type}` });
-            }
+        const formTrigger = currentApp?.nodes?.find((n) => n.type === 'form_trigger');
+        (formTrigger?.config?.fields || []).forEach((f) => {
+            if (f.key) vars.push({ token: `{{$form.${f.key}}}`, desc: `Form field: ${f.label}` });
         });
 
         return vars;
     }
 
     // ========================================================================
-    // 10. LIVE EXECUTION ENGINE & STEP INSPECTOR
+    // 14. LIVE EXECUTION ENGINE & BOTTOM OUTPUT DOCK
     // ========================================================================
-    async function runWorkflowExecution() {
-        if (!currentApp) return;
-
-        // Check if app has form_trigger: if so, prompt for test form values
-        const formTrigger = currentApp.nodes.find((n) => n.type === 'form_trigger');
-        let executionPayload = {};
-
-        if (formTrigger?.config?.fields?.length) {
-            promptFormInputs(formTrigger, (submittedPayload) => {
-                executeWorkflowPayload(submittedPayload);
-            });
+    function runWorkflowExecution() {
+        if (!currentApp || isExecuting) return;
+        if (!currentApp.nodes.length) {
+            toast.info('Empty Canvas', 'Add at least one trigger node before testing.');
             return;
         }
 
-        executeWorkflowPayload(executionPayload);
+        const formTrigger = currentApp.nodes.find((n) => n.type === 'form_trigger');
+        if (formTrigger?.config?.fields?.length) {
+            promptFormInputs(formTrigger, (submitted) => executeWorkflowPayload(submitted));
+            return;
+        }
+
+        // Parse manual_trigger mock_payload if present
+        let payload = {};
+        const manualTrig = currentApp.nodes.find((n) => n.type === 'manual_trigger');
+        if (manualTrig?.config?.mock_payload) {
+            try {
+                payload = typeof manualTrig.config.mock_payload === 'string'
+                    ? JSON.parse(manualTrig.config.mock_payload)
+                    : manualTrig.config.mock_payload;
+            } catch {
+                payload = {};
+            }
+        }
+        executeWorkflowPayload(payload);
     }
 
     function promptFormInputs(formTrigger, onProceed) {
         const fields = formTrigger.config.fields || [];
         openSlideOver({
-            title: 'Run Test Workflow',
-            subtitle: 'Provide input parameters for the form trigger',
+            title: 'Test Workflow Parameters',
+            subtitle: 'Supply form inputs for the App Form Trigger',
             kicker: 'TEST EXECUTION',
             icon: 'play',
             size: 'sm',
             bodyHtml: `
-                <div class="mb-3">
+                <div>
                     ${fields.map((f) => `
-                        <div class="mb-3">
-                            <label class="lobey-label mb-1">${escapeHtml(f.label)}</label>
-                            ${f.options ? `
-                                <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white wf-form-run-val" data-fkey="${f.key}">
+                        <div class="wf-field-group">
+                            <label class="wf-field-label">${escapeHtml(f.label)}</label>
+                            ${Array.isArray(f.options) && f.options.length ? `
+                                <select class="wf-select wf-form-run-val" data-fkey="${escapeHtml(f.key)}">
                                     ${f.options.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === f.default ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
                                 </select>
                             ` : `
-                                <input type="${f.type === 'number' ? 'number' : 'text'}" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white wf-form-run-val" data-fkey="${f.key}" value="${escapeHtml(String(f.default ?? ''))}" />
+                                <input type="${f.type === 'number' ? 'number' : 'text'}" class="wf-input wf-form-run-val" data-fkey="${escapeHtml(f.key)}" value="${escapeHtml(String(f.default ?? ''))}" />
                             `}
                         </div>
                     `).join('')}
                 </div>
             `,
             footerHtml: `
-                <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Cancel</button>
-                <button type="button" id="wf-confirm-run-btn" class="btn btn-primary-minimal btn-sm px-4">Execute Now</button>
+                <button type="button" class="wf-btn-ghost" data-drawer-close>Cancel</button>
+                <button type="button" id="wf-confirm-run-btn" class="wf-btn-n8n">Execute Workflow</button>
             `,
             onMount: ({ bodyEl, footerEl }) => {
                 footerEl.querySelector('#wf-confirm-run-btn')?.addEventListener('click', () => {
                     const payload = {};
-                    bodyEl.querySelectorAll('.wf-form-run-val').forEach((input) => {
-                        payload[input.dataset.fkey] = input.value;
+                    bodyEl.querySelectorAll('.wf-form-run-val').forEach((inp) => {
+                        payload[inp.dataset.fkey] = inp.value;
                     });
                     closeAllSlideOvers();
                     onProceed(payload);
@@ -2092,170 +3921,406 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         });
     }
 
-    async function executeWorkflowPayload(payload) {
+    async function executeWorkflowPayload(payload, { soloNodeId = null } = {}) {
+        isExecuting = true;
+        renderCanvasElements();
         const execBtn = container.querySelector('#wf-execute-btn');
-        if (execBtn) setButtonLoading(execBtn, true);
-
-        // Animate nodes to running state
-        container.querySelectorAll('.wf-node-card').forEach((card) => {
-            card.classList.remove('node-success', 'node-error');
-            card.classList.add('node-running');
-        });
-        container.querySelectorAll('.wf-wire-path').forEach((wire) => {
-            wire.classList.add('wire-active');
-        });
+        if (execBtn) {
+            execBtn.disabled = true;
+            const span = execBtn.querySelector('span');
+            if (span) span.textContent = 'Executing...';
+        }
 
         try {
-            // First save any pending changes if dirty
             if (isDirty) {
                 await saveCurrentApp({ silent: true });
             }
 
+            const runPayload = soloNodeId ? { ...payload, solo_node_id: soloNodeId } : payload;
             const endpoint = isTenantWorkspace ? '/api/v1/workflows/dry-run' : '/api/v1/superadmin/workflows/execute';
             const res = await apiCall(endpoint, {
                 method: 'POST',
                 body: isTenantWorkspace ? {
                     workflow: currentApp,
-                    mock_payload: payload
+                    mock_payload: runPayload
                 } : {
                     id: currentApp.id,
-                    payload,
-                    trigger_type: 'test_run'
+                    payload: runPayload,
+                    trigger_type: soloNodeId ? 'solo_step' : 'test_run'
                 }
             });
 
-            lastExecutionResult = res.result || res;
+            const result = res.result || res;
+            lastExecutionResult = result;
+            isExecuting = false;
 
-            // Apply results to nodes
-            container.querySelectorAll('.wf-node-card').forEach((card) => {
-                card.classList.remove('node-running');
-                const nid = card.dataset.nid;
-                const nodeRes = (res.result?.node_results || res.node_results)?.[nid];
-                if (nodeRes) {
-                    if (nodeRes.status === 'success') {
-                        card.classList.add('node-success');
-                    } else {
-                        card.classList.add('node-error');
-                    }
-                }
-            });
+            const executedIds = Object.keys(result.node_results || {});
+            execDockSelectedNodeId = soloNodeId || executedIds[executedIds.length - 1] || null;
+            execDockOpen = !inspectorNodeId;
 
-            container.querySelectorAll('.wf-wire-path').forEach((wire) => {
-                wire.classList.remove('wire-active');
-            });
+            const execStatus = result.status || res.status;
+            const isOk = ['success', 'ok', 'dry_run', 'executed'].includes(execStatus) && !result.error;
+            const stepsCount = result.steps_executed ?? executedIds.length;
+            const durMs = result.duration_ms || 1;
 
-            renderCanvasElements();
-
-            const execStatus = res.result?.status || res.status;
-            const stepsCount = res.result?.steps_executed || res.steps_executed || 0;
-            const durMs = res.result?.duration_ms || res.duration_ms || 1;
-
-            if (execStatus === 'success' || execStatus === 'ok') {
-                toast.success('Execution Finished', `Workflow executed ${stepsCount} steps in ${durMs}ms.`);
+            if (isOk) {
+                toast.success('Workflow Executed', `${stepsCount} step${stepsCount === 1 ? '' : 's'} completed in ${durMs}ms.`);
             } else {
-                toast.error('Execution Failed', res.error || res.result?.error || 'One or more nodes returned an error.');
+                toast.error('Execution Error', result.error || res.error || 'A node returned an error.');
+            }
+
+            // Refresh UI cleanly
+            renderCanvasElements();
+            renderExecDock();
+            ensureOutputToggleBtn();
+            if (inspectorNodeId) {
+                renderNdvModal();
             }
         } catch (err) {
-            container.querySelectorAll('.wf-node-card').forEach((card) => {
-                card.classList.remove('node-running');
-            });
-            container.querySelectorAll('.wf-wire-path').forEach((wire) => {
-                wire.classList.remove('wire-active');
-            });
+            isExecuting = false;
+            renderCanvasElements();
             toast.error('Execution Failed', err.message);
         } finally {
-            if (execBtn) setButtonLoading(execBtn, false);
+            const btn = container.querySelector('#wf-execute-btn');
+            if (btn) {
+                btn.disabled = false;
+                const span = btn.querySelector('span');
+                if (span) span.textContent = 'Test workflow';
+            }
+        }
+    }
+
+    function ensureOutputToggleBtn() {
+        const bar = container.querySelector('.wf-execute-bar');
+        if (!bar || !lastExecutionResult) return;
+        let btn = bar.querySelector('#wf-toggle-dock-btn');
+        if (!btn) {
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'wf-toggle-dock-btn';
+            btn.className = 'wf-btn-ghost';
+            btn.style.cssText = 'background:var(--n8n-chrome-bg); box-shadow:0 6px 18px rgba(0,0,0,0.35);';
+            btn.innerHTML = `${renderIcon('file-text', { size: 14 })}<span>${execDockOpen ? 'Hide Output' : 'Output'}</span>`;
+            btn.addEventListener('click', () => {
+                execDockOpen = !execDockOpen;
+                renderExecDock();
+                const s = btn.querySelector('span');
+                if (s) s.textContent = execDockOpen ? 'Hide Output' : 'Output';
+            });
+            bar.appendChild(btn);
+        } else {
+            const s = btn.querySelector('span');
+            if (s) s.textContent = execDockOpen ? 'Hide Output' : 'Output';
         }
     }
 
     async function testNodeSolo(nid) {
-        if (!currentApp) return;
-        toast.info('Testing Step', `Executing step [${nid}]...`);
-        try {
-            if (isDirty) await saveCurrentApp({ silent: true });
-            const endpoint = isTenantWorkspace ? '/api/v1/workflows/dry-run' : '/api/v1/superadmin/workflows/execute';
-            const res = await apiCall(endpoint, {
-                method: 'POST',
-                body: isTenantWorkspace ? {
-                    workflow: currentApp,
-                    mock_payload: { solo_node_id: nid }
-                } : {
-                    id: currentApp.id,
-                    payload: {},
-                    trigger_type: 'solo_step'
-                }
-            });
-            lastExecutionResult = res.result || res;
+        if (!currentApp || isExecuting) return;
+        let payload = {};
+        const manualTrig = currentApp.nodes.find((n) => n.type === 'manual_trigger');
+        if (manualTrig?.config?.mock_payload) {
+            try {
+                payload = typeof manualTrig.config.mock_payload === 'string'
+                    ? JSON.parse(manualTrig.config.mock_payload)
+                    : manualTrig.config.mock_payload;
+            } catch {}
+        }
+        await executeWorkflowPayload(payload, { soloNodeId: nid });
+    }
+
+    function renderExecDock() {
+        const dock = container.querySelector('#wf-exec-dock');
+        if (!dock) return;
+
+        if (!execDockOpen || !lastExecutionResult) {
+            dock.classList.add('is-collapsed');
+            dock.innerHTML = '';
+            return;
+        }
+
+        dock.classList.remove('is-collapsed');
+        const resultsMap = lastExecutionResult.node_results || {};
+        const executedNids = Object.keys(resultsMap);
+        if (!execDockSelectedNodeId || !resultsMap[execDockSelectedNodeId]) {
+            execDockSelectedNodeId = executedNids[executedNids.length - 1] || null;
+        }
+
+        const activeRes = execDockSelectedNodeId ? resultsMap[execDockSelectedNodeId] : null;
+        const ok = ['success', 'ok', 'dry_run', 'executed'].includes(lastExecutionResult.status) && !lastExecutionResult.error;
+
+        dock.innerHTML = `
+            <div class="wf-exec-dock-head">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono" style="font-size:0.66rem;">
+                        ${ok ? '✓ SUCCEEDED' : '✕ FAILED'}
+                    </span>
+                    <span class="fw-semibold" style="color:var(--n8n-ink);">${executedNids.length} steps executed</span>
+                    <span class="wf-mono" style="color:var(--n8n-ink-muted); font-size:0.7rem;">${lastExecutionResult.duration_ms || 1}ms</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <button type="button" id="wf-dock-clear-btn" class="wf-canvas-btn" title="Clear execution state">${renderIcon('trash', { size: 13 })}</button>
+                    <button type="button" id="wf-dock-close-btn" class="wf-canvas-btn" title="Close output panel">${renderIcon('x', { size: 14 })}</button>
+                </div>
+            </div>
+            <div class="wf-exec-dock-body">
+                <div class="wf-exec-steps-list">
+                    ${executedNids.map((nid) => {
+                        const r = resultsMap[nid];
+                        const node = currentApp.nodes.find((n) => n.id === nid);
+                        const label = node?.label || r.node_label || nid;
+                        const badgeColor = r.status === 'success' ? '#22c55e' : (r.status === 'skipped' ? '#64748b' : '#ef4444');
+                        return `
+                            <button type="button" class="wf-exec-step-row ${execDockSelectedNodeId === nid ? 'is-active' : ''}" data-dock-nid="${escapeHtml(nid)}">
+                                <span class="d-flex align-items-center gap-2 min-w-0">
+                                    <span style="width:7px;height:7px;border-radius:50%;background:${badgeColor};flex-shrink:0;"></span>
+                                    <span class="text-truncate">${escapeHtml(label)}</span>
+                                </span>
+                                <span class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-muted);">${r.duration_ms || 1}ms</span>
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+                <div class="wf-exec-step-detail">
+                    ${activeRes ? `
+                        <pre class="wf-json-viewer" style="max-height:150px;">${escapeHtml(JSON.stringify(activeRes.output ?? activeRes.output_payload ?? activeRes, null, 2))}</pre>
+                    ` : `<div class="small" style="color:var(--n8n-ink-muted);">Select a step on the left to inspect its JSON output.</div>`}
+                </div>
+            </div>
+        `;
+
+        dock.querySelector('#wf-dock-close-btn')?.addEventListener('click', () => {
+            execDockOpen = false;
+            renderExecDock();
+            ensureOutputToggleBtn();
+        });
+        dock.querySelector('#wf-dock-clear-btn')?.addEventListener('click', () => {
+            lastExecutionResult = null;
+            execDockOpen = false;
+            container.querySelector('#wf-toggle-dock-btn')?.remove();
+            renderExecDock();
             renderCanvasElements();
-            selectNode(nid);
-            openNodeInspector(nid, { activeTab: 'data' });
-            toast.success('Step Completed', `Node executed successfully (${(res.result || res).duration_ms || 1}ms).`);
+        });
+        dock.querySelectorAll('[data-dock-nid]').forEach((row) => {
+            row.addEventListener('click', () => {
+                execDockSelectedNodeId = row.dataset.dockNid;
+                selectedNodeIds.clear();
+                selectedNodeIds.add(execDockSelectedNodeId);
+                syncSelectionClasses();
+                renderExecDock();
+            });
+        });
+    }
+
+    // ========================================================================
+    // 15. FULL EXECUTIONS HISTORY TAB (N8N TWO-PANE RUN EXPLORER)
+    // ========================================================================
+    function renderExecutionsViewShellHtml() {
+        return `
+            <div class="wf-executions-view" id="wf-executions-view">
+                <div class="wf-executions-sidebar" id="wf-runs-sidebar">
+                    <div class="p-4 text-center small" style="color:var(--n8n-ink-muted);">
+                        <div class="spinner-border spinner-border-sm mb-2" style="color:#ff6d5a;"></div>
+                        <div>Loading executions...</div>
+                    </div>
+                </div>
+                <div class="wf-executions-detail" id="wf-runs-detail">
+                    <div class="p-4 small" style="color:var(--n8n-ink-muted);">Select an execution run to inspect node-by-node traces.</div>
+                </div>
+            </div>
+        `;
+    }
+
+    async function loadAndRenderExecutionsTab() {
+        const sidebar = container.querySelector('#wf-runs-sidebar');
+        const detail = container.querySelector('#wf-runs-detail');
+        if (!sidebar || !detail || !currentApp) return;
+
+        try {
+            const endpoint = isTenantWorkspace
+                ? `/api/v1/workflows/logs?workflow_id=${encodeURIComponent(currentApp.id)}`
+                : `/api/v1/superadmin/workflows/runs?app_id=${encodeURIComponent(currentApp.id)}`;
+            const res = await apiCall(endpoint);
+            runsCache = res.logs || res.runs || [];
+
+            if (!runsCache.length) {
+                sidebar.innerHTML = `<div class="p-4 text-center small" style="color:var(--n8n-ink-muted);">No executions recorded yet. Run <strong>Test workflow</strong> from the Editor tab.</div>`;
+                detail.innerHTML = `<div class="p-5 text-center small" style="color:var(--n8n-ink-muted);">Execution traces will appear here after your first run.</div>`;
+                return;
+            }
+
+            if (!selectedRunId || !runsCache.some((r) => r.id === selectedRunId)) {
+                selectedRunId = runsCache[0].id;
+            }
+
+            renderRunsSidebar();
+            await selectRunForInspection(selectedRunId);
         } catch (err) {
-            toast.error('Test Failed', err.message);
+            sidebar.innerHTML = `<div class="p-4 text-danger small">${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    function renderRunsSidebar() {
+        const sidebar = container.querySelector('#wf-runs-sidebar');
+        if (!sidebar) return;
+
+        sidebar.innerHTML = `
+            <div class="d-flex align-items-center justify-content-between px-1 pb-2" style="border-bottom:1px solid var(--n8n-border);">
+                <span class="small fw-bold" style="color:var(--n8n-ink);">Recent Runs (${runsCache.length})</span>
+                <button type="button" id="wf-refresh-runs-btn" class="wf-canvas-btn" title="Refresh runs">${renderIcon('refresh', { size: 13 })}</button>
+            </div>
+            ${runsCache.map((r) => {
+                const ok = ['success', 'ok', 'dry_run'].includes(r.status);
+                const ts = r.started_at ? new Date(Number(r.started_at)) : new Date(r.created_at || Date.now());
+                return `
+                    <div class="wf-run-list-item ${r.id === selectedRunId ? 'is-selected' : ''}" data-rid="${escapeHtml(r.id)}">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="small fw-semibold" style="color:var(--n8n-ink);">${escapeHtml((r.trigger_event || r.trigger_type || 'manual').toUpperCase())}</span>
+                            <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono" style="font-size:0.64rem;">${escapeHtml(r.status)}</span>
+                        </div>
+                        <div class="wf-mono" style="font-size:0.69rem; color:var(--n8n-ink-muted);">${ts.toLocaleString()} · ${r.duration_ms || 1}ms</div>
+                    </div>
+                `;
+            }).join('')}
+        `;
+
+        sidebar.querySelector('#wf-refresh-runs-btn')?.addEventListener('click', loadAndRenderExecutionsTab);
+        sidebar.querySelectorAll('.wf-run-list-item').forEach((item) => {
+            item.addEventListener('click', () => {
+                selectedRunId = item.dataset.rid;
+                renderRunsSidebar();
+                selectRunForInspection(selectedRunId);
+            });
+        });
+    }
+
+    async function selectRunForInspection(runId) {
+        const detail = container.querySelector('#wf-runs-detail');
+        if (!detail) return;
+        detail.innerHTML = `<div class="p-4 small" style="color:var(--n8n-ink-muted);">Loading trace...</div>`;
+
+        try {
+            let run = runsCache.find((r) => r.id === runId);
+            if (!isTenantWorkspace) {
+                const res = await apiCall(`/api/v1/superadmin/workflows/run-detail?run_id=${encodeURIComponent(runId)}`);
+                run = res.run || run;
+            }
+            selectedRunDetail = run;
+            if (!run) return;
+
+            let trace = run.node_results || run.node_trace;
+            if (!trace && typeof run.node_results_json === 'string') {
+                try { trace = JSON.parse(run.node_results_json); } catch {}
+            }
+            if (!trace && typeof run.node_trace_json === 'string') {
+                try { trace = JSON.parse(run.node_trace_json); } catch {}
+            }
+
+            const ok = ['success', 'ok', 'dry_run'].includes(run.status);
+
+            detail.innerHTML = `
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--n8n-border);">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono">${escapeHtml(run.status)}</span>
+                            <span class="fw-bold" style="color:var(--n8n-ink);">Run ${escapeHtml(String(run.id || '').slice(0, 8))}</span>
+                        </div>
+                        <div class="wf-mono small" style="color:var(--n8n-ink-muted);">Trigger: ${escapeHtml(run.trigger_event || run.trigger_type || 'manual')} · Duration: ${run.duration_ms || 1}ms</div>
+                    </div>
+                    <button type="button" id="wf-replay-run-canvas" class="wf-btn-n8n">
+                        ${renderIcon('workflow', { size: 14 })}
+                        <span>Inspect on Canvas</span>
+                    </button>
+                </div>
+
+                ${run.error_message ? `
+                    <div class="p-3 rounded-3 mb-3 small text-danger" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3);">
+                        ${escapeHtml(run.error_message)}
+                    </div>
+                ` : ''}
+
+                <div class="wf-field-label">Step-by-Step Node Traces</div>
+                <pre class="wf-json-viewer" style="max-height:520px;">${escapeHtml(JSON.stringify(trace || {}, null, 2))}</pre>
+            `;
+
+            detail.querySelector('#wf-replay-run-canvas')?.addEventListener('click', () => {
+                // Normalize trace into node_results map so canvas displays exact badges & green wires
+                const map = {};
+                if (Array.isArray(trace)) {
+                    trace.forEach((t) => { if (t?.node_id) map[t.node_id] = t; });
+                } else if (trace && typeof trace === 'object') {
+                    Object.assign(map, trace);
+                }
+                lastExecutionResult = {
+                    status: run.status,
+                    duration_ms: run.duration_ms || 1,
+                    node_results: map,
+                    error: run.error_message || null
+                };
+                execDockOpen = true;
+                editorSubTab = 'editor';
+                renderCanvasView();
+            });
+        } catch (err) {
+            detail.innerHTML = `<div class="p-4 text-danger small">${escapeHtml(err.message)}</div>`;
         }
     }
 
     // ========================================================================
-    // 11. INTERACTIVE MINI-APP RUNNER MODAL
+    // 16. INTERACTIVE MINI-APP RUNNER & STARTER BLUEPRINTS
     // ========================================================================
     async function openInteractiveAppRunner(aid) {
         let app = apps.find((a) => a.id === aid);
         if (!app) {
             try {
-                const endpoint = isTenantWorkspace ? `/api/v1/workflows/get?id=${encodeURIComponent(aid)}` : `/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`;
+                const endpoint = isTenantWorkspace
+                    ? `/api/v1/workflows/get?id=${encodeURIComponent(aid)}`
+                    : `/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`;
                 const res = await apiCall(endpoint);
-                app = res.workflow || res.app;
+                app = hydrateAppRecord(res.workflow || res.app);
             } catch (err) {
-                toast.error('App Load Error', err.message);
+                toast.error('Load Error', err.message);
                 return;
             }
         }
 
-        const nodes = Array.isArray(app.nodes_json) ? app.nodes_json : (JSON.parse(app.nodes_json || '[]'));
-        const formTrigger = nodes.find((n) => n.type === 'form_trigger');
+        const formTrigger = app.nodes.find((n) => n.type === 'form_trigger');
         const fields = formTrigger?.config?.fields || [];
 
         openSlideOver({
             title: app.name,
-            subtitle: app.description || 'Interactive Superadmin Mini-App',
+            subtitle: app.description || 'Interactive Workflow Mini-App',
             kicker: 'MINI-APP RUNNER',
             icon: app.icon || 'zap',
             size: 'md',
             bodyHtml: `
-                <div id="wf-runner-body">
-                    <!-- Form Controls -->
-                    ${fields.length > 0 ? `
-                        <div class="mb-4">
-                            <div class="lobey-label mb-2">Input Parameters</div>
-                            <div class="d-flex flex-column gap-3">
-                                ${fields.map((f) => `
-                                    <div>
-                                        <label class="form-label small text-white mb-1">${escapeHtml(f.label)}</label>
-                                        ${f.options ? `
-                                            <select class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white wf-runner-field" data-fkey="${f.key}">
-                                                ${f.options.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === f.default ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
-                                            </select>
-                                        ` : `
-                                            <input type="${f.type === 'number' ? 'number' : 'text'}" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white wf-runner-field" data-fkey="${f.key}" value="${escapeHtml(String(f.default ?? ''))}" />
-                                        `}
-                                    </div>
-                                `).join('')}
-                            </div>
+                <div>
+                    ${fields.length ? `
+                        <div class="mb-3">
+                            ${fields.map((f) => `
+                                <div class="wf-field-group">
+                                    <label class="wf-field-label">${escapeHtml(f.label)}</label>
+                                    ${Array.isArray(f.options) && f.options.length ? `
+                                        <select class="wf-select wf-runner-field" data-fkey="${escapeHtml(f.key)}">
+                                            ${f.options.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === f.default ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+                                        </select>
+                                    ` : `
+                                        <input type="${f.type === 'number' ? 'number' : 'text'}" class="wf-input wf-runner-field" data-fkey="${escapeHtml(f.key)}" value="${escapeHtml(String(f.default ?? ''))}" />
+                                    `}
+                                </div>
+                            `).join('')}
                         </div>
                     ` : `
-                        <div class="p-3 bg-surface-1 rounded-3 border border-secondary border-opacity-15 text-subtle-ink small mb-4">
-                            This app executes automatically with platform defaults. Click "Run Now" below.
+                        <div class="p-3 rounded-3 small mb-3" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); color:var(--ink-secondary);">
+                            This workflow runs with its configured trigger defaults. Click <strong>Run Now</strong> below.
                         </div>
                     `}
-
-                    <!-- Live Result Mount -->
                     <div id="wf-runner-output-mount" class="d-none"></div>
                 </div>
             `,
             footerHtml: `
-                <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>
-                <button type="button" id="wf-runner-run-btn" class="btn btn-primary-minimal btn-sm px-4 d-flex align-items-center gap-1.5">
-                    ${renderIcon('play', { size: 14 })}
+                <button type="button" class="wf-btn-ghost" data-drawer-close>Close</button>
+                <button type="button" id="wf-runner-run-btn" class="wf-btn-n8n">
+                    ${renderIcon('play', { size: 13 })}
                     <span>Run Now</span>
                 </button>
             `,
@@ -2266,38 +4331,31 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 runBtn?.addEventListener('click', async () => {
                     setButtonLoading(runBtn, true);
                     const payload = {};
-                    bodyEl.querySelectorAll('.wf-runner-field').forEach((input) => {
-                        payload[input.dataset.fkey] = input.value;
+                    bodyEl.querySelectorAll('.wf-runner-field').forEach((inp) => {
+                        payload[inp.dataset.fkey] = inp.value;
                     });
 
                     try {
                         const endpoint = isTenantWorkspace ? '/api/v1/workflows/dry-run' : '/api/v1/superadmin/workflows/execute';
                         const res = await apiCall(endpoint, {
                             method: 'POST',
-                            body: isTenantWorkspace ? {
-                                workflow: app,
-                                mock_payload: payload
-                            } : {
-                                id: app.id,
-                                payload,
-                                trigger_type: 'app_runner'
-                            }
+                            body: isTenantWorkspace
+                                ? { workflow: app, mock_payload: payload }
+                                : { id: app.id, payload, trigger_type: 'app_runner' }
                         });
-
                         const runRes = res.result || res;
+                        const ok = ['success', 'ok', 'dry_run', 'executed'].includes(runRes.status) && !runRes.error;
                         outMount.classList.remove('d-none');
                         outMount.innerHTML = `
-                            <div class="mt-4 pt-3 border-top border-secondary border-opacity-25">
+                            <div class="mt-3 pt-3" style="border-top:1px solid var(--border-subtle);">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
-                                    <span class="lobey-label mb-0">Result (${runRes.duration_ms || 1}ms)</span>
-                                    <span class="badge ${runRes.status === 'success' || runRes.status === 'ok' ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} px-2 py-0.5 font-mono-subtle" style="font-size:0.65rem;">
-                                        ${runRes.status}
-                                    </span>
+                                    <span class="wf-field-label mb-0">Execution Result (${runRes.duration_ms || 1}ms)</span>
+                                    <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono" style="font-size:0.65rem;">${escapeHtml(runRes.status)}</span>
                                 </div>
-                                <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(runRes.final_payload || runRes.final_output || runRes.node_results || runRes, null, 2))}</pre>
+                                <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(runRes.final_output ?? runRes.node_results ?? runRes, null, 2))}</pre>
                             </div>
                         `;
-                        toast.success('App Finished', `Execution completed in ${runRes.duration_ms || 1}ms.`);
+                        toast.success('Run Finished', `Completed in ${runRes.duration_ms || 1}ms.`);
                     } catch (err) {
                         toast.error('Execution Failed', err.message);
                     } finally {
@@ -2308,192 +4366,87 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         });
     }
 
-    // ========================================================================
-    // 12. EXECUTION HISTORY DRAWER
-    // ========================================================================
-    async function openExecutionHistoryDrawer() {
-        if (!currentApp) return;
-
-        openSlideOver({
-            title: 'Execution Trace History',
-            subtitle: `Past automated runs for ${currentApp.name}`,
-            kicker: 'EXECUTION LOGS',
-            icon: 'clock',
-            size: 'md',
-            bodyHtml: `
-                <div class="p-4 text-center text-subtle-ink">
-                    <div class="spinner-border spinner-border-sm text-primary mb-2"></div>
-                    <div>Loading run traces...</div>
-                </div>
-            `,
-            onMount: async ({ bodyEl }) => {
-                try {
-                    const endpoint = isTenantWorkspace ? `/api/v1/workflows/logs?workflow_id=${encodeURIComponent(currentApp.id)}` : `/api/v1/superadmin/workflows/runs?app_id=${encodeURIComponent(currentApp.id)}`;
-                    const res = await apiCall(endpoint);
-                    const runs = res.logs || res.runs || [];
-
-                    if (runs.length === 0) {
-                        bodyEl.innerHTML = `<div class="p-4 text-center text-subtle-ink small">No past executions recorded for this app yet.</div>`;
-                        return;
-                    }
-
-                    bodyEl.innerHTML = `
-                        <div class="d-flex flex-column gap-2">
-                            ${runs.map((r) => {
-                                const isSuccess = r.status === 'success' || r.status === 'ok';
-                                const d = r.created_at ? new Date(r.created_at) : new Date(Number(r.started_at || Date.now()));
-                                return `
-                                    <div class="p-2.5 bg-surface-1 rounded-3 border border-secondary border-opacity-15 d-flex align-items-center justify-content-between gap-2 wf-run-row" data-rid="${r.id}" style="cursor:pointer;">
-                                        <div class="d-flex align-items-center gap-2.5 min-w-0">
-                                            <span class="status-dot ${isSuccess ? 'online' : 'offline'}"></span>
-                                            <div class="min-w-0">
-                                                <div class="small fw-semibold text-white">${escapeHtml((r.trigger_event || r.trigger_type || 'automated').toUpperCase())} Execution</div>
-                                                <div class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">${d.toLocaleDateString()} ${d.toLocaleTimeString()} · ${r.duration_ms || 1}ms</div>
-                                            </div>
-                                        </div>
-                                        <span class="badge ${isSuccess ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} px-2 py-0.5 font-mono-subtle" style="font-size:0.65rem;">
-                                            ${r.status}
-                                        </span>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    `;
-
-                    bodyEl.querySelectorAll('.wf-run-row').forEach((row) => {
-                        row.addEventListener('click', () => openRunDetailModal(row.dataset.rid, runs));
-                    });
-                } catch (err) {
-                    bodyEl.innerHTML = `<div class="p-4 text-center text-danger small">Failed to load runs: ${escapeHtml(err.message)}</div>`;
-                }
-            }
-        });
-    }
-
-    async function openRunDetailModal(runId, cachedRuns = []) {
-        try {
-            let run = cachedRuns.find((r) => r.id === runId);
-            if (!run) {
-                if (isTenantWorkspace) {
-                    const res = await apiCall(`/api/v1/workflows/logs?workflow_id=${encodeURIComponent(currentApp.id)}`);
-                    run = (res.logs || []).find((l) => l.id === runId);
-                } else {
-                    const res = await apiCall(`/api/v1/superadmin/workflows/run-detail?run_id=${encodeURIComponent(runId)}`);
-                    run = res.run;
-                }
-            }
-            if (!run) return;
-
-            let parsedTrace = run.node_trace || run.node_results;
-            if (!parsedTrace && typeof run.node_trace_json === 'string') {
-                try { parsedTrace = JSON.parse(run.node_trace_json); } catch {}
-            }
-
-            openSlideOver({
-                title: `Run ${(run.id || '').substring(0, 8)}...`,
-                subtitle: `Executed via ${run.trigger_event || run.trigger_type || 'run'} (${run.duration_ms || 1}ms)`,
-                kicker: 'RUN DETAILS',
-                icon: 'file-text',
-                size: 'lg',
-                bodyHtml: `
-                    <div class="mb-3">
-                        <div class="lobey-label mb-1">Status</div>
-                        <span class="badge ${run.status === 'success' || run.status === 'ok' ? 'bg-success' : 'bg-danger'} mb-3">${run.status}</span>
-
-                        <div class="lobey-label mb-1">Step-by-Step Node Traces</div>
-                        <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(parsedTrace || {}, null, 2))}</pre>
-                    </div>
-                `
-            });
-        } catch (err) {
-            toast.error('Error', err.message);
-        }
-    }
-
-    // ========================================================================
-    // 13. TEMPLATES & BLUEPRINTS DRAWER
-    // ========================================================================
     function openTemplatesDrawer() {
         const blueprints = [
             {
                 name: 'Student Admission & Guardian Welcome Dispatch',
                 category: 'automation',
-                description: 'Automatically triggers on student enrollment, dispatches customized welcome email via school SMTP, and mints an official provisional invoice.',
+                description: 'Triggers on student admission, sends a branded SMTP welcome email to the guardian, and mints the official admission slip PDF.',
                 icon: 'user-plus',
                 color: '#10b981',
                 trigger_event: 'student_admitted',
                 nodes: [
-                    { id: 'node_trigger', type: 'student_admitted', label: 'Student Admitted', category: 'trigger', icon: 'user-plus', color: '#10b981', x: 80, y: 180, config: { target_status: 'active' } },
-                    { id: 'node_email', type: 'send_school_email', label: 'Send Welcome Email', category: 'action', icon: 'mail', color: '#3b82f6', x: 380, y: 180, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Welcome to Bethany Christian Academy', body: 'Dear Parent,\n\nWe are delighted to welcome {{ $trigger.student.full_name }} to Bethany Christian Academy.\n\nYour child has been enrolled with Admission No: {{ $trigger.student.admission_number }}.' } },
-                    { id: 'node_pdf', type: 'mint_official_receipt_pdf', label: 'Mint Official Slip', category: 'action', icon: 'file-text', color: '#3b82f6', x: 680, y: 180, config: { receipt_format: 'A4_duplex' } }
+                    { id: 'node_trigger', type: 'student_admitted', label: 'Student Admitted', category: 'trigger', icon: 'user-plus', color: '#10b981', x: 100, y: 220, config: { target_status: 'active' } },
+                    { id: 'node_email', type: 'send_school_email', label: 'Welcome Email', category: 'action', icon: 'mail', color: '#3b82f6', x: 360, y: 220, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Welcome to Our School', body: 'Dear Parent,\n\nWe are delighted to welcome {{ $trigger.student.full_name }} (Admission No: {{ $trigger.student.admission_number }}).' } },
+                    { id: 'node_pdf', type: 'mint_official_receipt_pdf', label: 'Mint Admission Slip', category: 'action', icon: 'file-text', color: '#3b82f6', x: 620, y: 220, config: { receipt_format: 'A4_duplex' } }
                 ],
                 edges: [
-                    { from: 'node_trigger', fromPort: 'out', to: 'node_email', toPort: 'in' },
-                    { from: 'node_email', fromPort: 'out', to: 'node_pdf', toPort: 'in' }
+                    { id: 'bp_e1', from_node: 'node_trigger', from_port: 'out', to_node: 'node_email', to_port: 'in' },
+                    { id: 'bp_e2', from_node: 'node_email', from_port: 'out', to_node: 'node_pdf', to_port: 'in' }
                 ]
             },
             {
-                name: 'High-Value Tuition Fee Receipt & Alerts',
+                name: 'High-Value Tuition Receipt Router (IF Branch)',
                 category: 'automation',
-                description: 'Triggers on fee payment, checks if amount exceeds ₦50,000, generates official digital seal PDF, and emails the guardian.',
+                description: 'Fires on fee receipt minting, branches via IF (>= ₦50,000) to generate an official sealed PDF or send a standard guardian receipt email.',
                 icon: 'receipt',
                 color: '#f59e0b',
                 trigger_event: 'fee_receipt_minted',
                 nodes: [
-                    { id: 'node_trigger', type: 'fee_receipt_minted', label: 'Fee Receipt Minted', category: 'trigger', icon: 'receipt', color: '#10b981', x: 80, y: 180, config: { min_amount: 1000 } },
-                    { id: 'node_cond', type: 'if_else_condition', label: 'Is Amount >= ₦50k?', category: 'logic', icon: 'filter', color: '#f59e0b', x: 360, y: 180, config: { field: '{{ $trigger.receipt.amount }}', operator: '>=', value: 50000 } },
-                    { id: 'node_receipt', type: 'mint_official_receipt_pdf', label: 'Mint Official PDF', category: 'action', icon: 'file-text', color: '#3b82f6', x: 660, y: 120, config: { receipt_format: 'A4_duplex' } },
-                    { id: 'node_email', type: 'send_school_email', label: 'Email Payment Notice', category: 'action', icon: 'mail', color: '#3b82f6', x: 660, y: 260, config: { to_email: '{{ $trigger.receipt.guardian_email }}', subject: 'Official Payment Receipt', body: 'Tuition payment of ₦{{ $trigger.receipt.amount }} confirmed.' } }
+                    { id: 'node_trigger', type: 'fee_receipt_minted', label: 'Fee Receipt Minted', category: 'trigger', icon: 'receipt', color: '#10b981', x: 100, y: 220, config: { min_amount: 1000 } },
+                    { id: 'node_cond', type: 'if_else_condition', label: 'Amount >= ₦50k?', category: 'logic', icon: 'filter', color: '#f59e0b', x: 360, y: 220, config: { field: '{{ $trigger.receipt.amount }}', operator: '>=', value: '50000' } },
+                    { id: 'node_receipt', type: 'mint_official_receipt_pdf', label: 'Mint Sealed PDF', category: 'action', icon: 'file-text', color: '#3b82f6', x: 620, y: 120, config: { receipt_format: 'A4_duplex' } },
+                    { id: 'node_email', type: 'send_school_email', label: 'Email Confirmation', category: 'action', icon: 'mail', color: '#3b82f6', x: 620, y: 320, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Official Payment Receipt', body: 'Tuition payment of ₦{{ $trigger.receipt.amount }} confirmed.' } }
                 ],
                 edges: [
-                    { from: 'node_trigger', fromPort: 'out', to: 'node_cond', toPort: 'in' },
-                    { from: 'node_cond', fromPort: 'true', to: 'node_receipt', toPort: 'in' },
-                    { from: 'node_cond', fromPort: 'false', to: 'node_email', toPort: 'in' }
+                    { id: 'bp_f1', from_node: 'node_trigger', from_port: 'out', to_node: 'node_cond', to_port: 'in' },
+                    { id: 'bp_f2', from_node: 'node_cond', from_port: 'true', to_node: 'node_receipt', to_port: 'in' },
+                    { id: 'bp_f3', from_node: 'node_cond', from_port: 'false', to_node: 'node_email', to_port: 'in' }
                 ]
             },
             {
-                name: 'Morning Attendance Roll-Call Guardian Alert',
-                category: 'automation',
-                description: 'Fires when form teacher marks a student absent during roll-call register, waits 5s buffer, and alerts parent.',
-                icon: 'alert-triangle',
-                color: '#ec4899',
+                name: 'AI Attendance Absence Alert & Summary',
+                category: 'ai_assistant',
+                description: 'Monitors roll-call absences, pauses a brief verification buffer, drafts a caring Gemini AI parent note, and emails the guardian.',
+                icon: 'sparkles',
+                color: '#8b5cf6',
                 trigger_event: 'student_marked_absent',
                 nodes: [
-                    { id: 'node_trigger', type: 'student_marked_absent', label: 'Student Marked Absent', category: 'trigger', icon: 'alert-triangle', color: '#10b981', x: 80, y: 180, config: { consecutive_days: 1 } },
-                    { id: 'node_wait', type: 'delay_wait', label: 'Wait 5s Buffer', category: 'logic', icon: 'clock', color: '#f59e0b', x: 380, y: 180, config: { delay_seconds: 5 } },
-                    { id: 'node_email', type: 'send_school_email', label: 'Notify Guardian', category: 'action', icon: 'mail', color: '#3b82f6', x: 680, y: 180, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Morning Roll-Call Absence Alert', body: 'Dear Parent,\n\nPlease note {{ $trigger.student.full_name }} was recorded absent from morning assembly.' } }
+                    { id: 'node_trigger', type: 'student_marked_absent', label: 'Marked Absent', category: 'trigger', icon: 'alert-triangle', color: '#f59e0b', x: 100, y: 220, config: { consecutive_days: 1 } },
+                    { id: 'node_wait', type: 'delay_wait', label: 'Wait Buffer', category: 'logic', icon: 'clock', color: '#f59e0b', x: 360, y: 220, config: { delay_seconds: 2 } },
+                    { id: 'node_ai', type: 'run_gemini_ai', label: 'Draft AI Message', category: 'ai', icon: 'sparkles', color: '#8b5cf6', x: 620, y: 220, config: { prompt: 'Draft a polite attendance check-in for {{ $trigger.student.full_name }}.', output_key: 'ai_summary' } },
+                    { id: 'node_email', type: 'send_school_email', label: 'Notify Guardian', category: 'action', icon: 'mail', color: '#3b82f6', x: 880, y: 220, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Morning Attendance Check-In', body: 'Dear Parent,\n\n{{ $trigger.student.full_name }} was marked absent this morning.' } }
                 ],
                 edges: [
-                    { from: 'node_trigger', fromPort: 'out', to: 'node_wait', toPort: 'in' },
-                    { from: 'node_wait', fromPort: 'out', to: 'node_email', toPort: 'in' }
+                    { id: 'bp_a1', from_node: 'node_trigger', from_port: 'out', to_node: 'node_wait', to_port: 'in' },
+                    { id: 'bp_a2', from_node: 'node_wait', from_port: 'out', to_node: 'node_ai', to_port: 'in' },
+                    { id: 'bp_a3', from_node: 'node_ai', from_port: 'out', to_node: 'node_email', to_port: 'in' }
                 ]
             }
         ];
 
         openSlideOver({
-            title: 'Starter Workflow Blueprints',
-            subtitle: '1-click clone production school automations into your workspace',
-            kicker: 'LOBEY BLUEPRINTS',
+            title: 'Starter Blueprints',
+            subtitle: 'Clone a neatly spaced production workflow directly onto your canvas',
+            kicker: 'N8N BLUEPRINTS',
             icon: 'sparkles',
             size: 'md',
             bodyHtml: `
                 <div class="d-flex flex-column gap-3">
                     ${blueprints.map((bp, idx) => `
-                        <div class="p-3 bg-surface-1 rounded-3 border border-secondary border-opacity-15 d-flex flex-column justify-content-between gap-2">
+                        <div class="p-3 rounded-3 d-flex flex-column gap-2" style="background:var(--bg-elevated); border:1px solid var(--border-subtle);">
                             <div class="d-flex align-items-center gap-2.5">
-                                <span class="wf-app-icon-badge" style="width:36px;height:36px;background:${bp.color || '#6366f1'};font-size:1rem;">
-                                    ${renderIcon(bp.icon || 'zap', { size: 16 })}
+                                <span class="wf-app-icon-badge" style="width:36px;height:36px;background:${bp.color};">
+                                    ${renderIcon(bp.icon, { size: 16 })}
                                 </span>
                                 <div>
-                                    <div class="small fw-bold text-white">${escapeHtml(bp.name)}</div>
-                                    <div class="text-subtle-ink text-capitalize" style="font-size:0.72rem;">${escapeHtml(bp.category)}</div>
+                                    <div class="small fw-bold" style="color:var(--ink-primary);">${escapeHtml(bp.name)}</div>
+                                    <div class="wf-mono" style="font-size:0.68rem; color:var(--ink-secondary);">${bp.nodes.length} nodes · ${bp.edges.length} connectors</div>
                                 </div>
                             </div>
-                            <p class="text-subtle-ink small mb-2 text-clamp-2" style="font-size:0.75rem;">
-                                ${escapeHtml(bp.description || '')}
-                            </p>
-                            <button type="button" class="btn btn-primary-minimal btn-sm w-100 wf-clone-blueprint-btn" data-bpidx="${idx}">
-                                Clone Blueprint &amp; Open Canvas
+                            <p class="small mb-2" style="color:var(--ink-secondary); font-size:0.76rem;">${escapeHtml(bp.description)}</p>
+                            <button type="button" class="wf-btn-n8n w-100 wf-clone-blueprint-btn" data-bpidx="${idx}">
+                                Clone &amp; Open in Editor
                             </button>
                         </div>
                     `).join('')}
@@ -2505,58 +4458,17 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                         const bp = blueprints[Number(btn.dataset.bpidx)];
                         if (!bp) return;
                         closeAllSlideOvers();
-                        const normalizedNodes = (bp.nodes || []).map((n, nidx) => ({
-                            ...n,
-                            x: typeof n.x === 'number' ? n.x : (nidx * 300 + 80),
-                            y: typeof n.y === 'number' ? n.y : 180
-                        }));
-                        const normalizedEdges = (bp.edges || []).map((e, eidx) => ({
-                            id: e.id || `edge_${Date.now()}_${eidx}`,
-                            from_node: e.from_node || e.from,
-                            to_node: e.to_node || e.to,
-                            from_port: e.from_port || e.fromPort || 'out',
-                            to_port: e.to_port || e.toPort || 'in'
-                        }));
-                        const newAppObj = {
-                            id: crypto.randomUUID(),
-                            name: bp.name,
-                            category: bp.category,
-                            description: bp.description,
-                            status: 'draft',
-                            icon: bp.icon,
-                            color: bp.color,
-                            trigger_event: bp.trigger_event,
-                            nodes: normalizedNodes,
-                            edges: normalizedEdges,
-                            nodes_json: normalizedNodes,
-                            edges_json: normalizedEdges
-                        };
+                        const hydrated = hydrateAppRecord({ ...bp, id: '', status: 'draft' });
                         try {
                             const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
                             const res = await apiCall(endpoint, {
                                 method: 'POST',
-                                body: isTenantWorkspace ? {
-                                    id: newAppObj.id,
-                                    name: newAppObj.name,
-                                    category: newAppObj.category,
-                                    description: newAppObj.description,
-                                    status: newAppObj.status,
-                                    trigger_event: newAppObj.trigger_event,
-                                    nodes: normalizedNodes,
-                                    edges: normalizedEdges,
-                                    nodes_json: normalizedNodes,
-                                    edges_json: normalizedEdges,
-                                    definition_json: JSON.stringify(newAppObj)
-                                } : {
-                                    ...newAppObj,
-                                    nodes_json: newAppObj.nodes,
-                                    edges_json: newAppObj.edges
-                                }
+                                body: buildSaveBody(hydrated, { isNew: true })
                             });
-                            const created = res.workflow || res.app || newAppObj;
+                            const created = hydrateAppRecord(res.workflow || res.app || hydrated);
                             apps.unshift(created);
+                            toast.success('Blueprint Cloned', `${created.name} opened on canvas.`);
                             openAppCanvas(created.id);
-                            toast.success('Blueprint Cloned', `${bp.name} opened on canvas.`);
                         } catch (err) {
                             toast.error('Clone Failed', err.message);
                         }
@@ -2567,181 +4479,152 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
     }
 
     // ========================================================================
-    // 14. CRUD & APP LIFECYCLE CONTROLLERS
+    // 17. CRUD & APP LIFECYCLE CONTROLLERS
     // ========================================================================
     async function openAppCanvas(aid) {
         try {
-            const endpoint = isTenantWorkspace ? `/api/v1/workflows/get?id=${encodeURIComponent(aid)}` : `/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`;
+            const endpoint = isTenantWorkspace
+                ? `/api/v1/workflows/get?id=${encodeURIComponent(aid)}`
+                : `/api/v1/superadmin/workflows/get?id=${encodeURIComponent(aid)}`;
             const res = await apiCall(endpoint);
-            let app = res.workflow || res.app;
-            if (typeof app.definition_json === 'string') {
-                try {
-                    const parsed = JSON.parse(app.definition_json);
-                    app = { ...app, ...parsed };
-                } catch {}
+            currentApp = hydrateAppRecord(res.workflow || res.app);
+
+            // Auto-space legacy workflows ONLY if nodes actually overlap
+            if (hasCrampedOrOverlappingNodes(currentApp.nodes)) {
+                computeTidyLayout(currentApp.nodes, currentApp.edges);
             }
-            currentApp = app;
-            currentApp.nodes = Array.isArray(currentApp.nodes) ? currentApp.nodes : (Array.isArray(currentApp.nodes_json) ? currentApp.nodes_json : (JSON.parse(currentApp.nodes_json || '[]')));
-            currentApp.edges = Array.isArray(currentApp.edges) ? currentApp.edges : (Array.isArray(currentApp.edges_json) ? currentApp.edges_json : (JSON.parse(currentApp.edges_json || '[]')));
-            currentApp.settings = currentApp.settings || (Array.isArray(currentApp.settings_json) ? currentApp.settings_json : (JSON.parse(currentApp.settings_json || '{}')));
 
             isDirty = false;
             activeView = 'canvas';
-            canvasPan = { x: 40, y: 40 };
-            canvasZoom = 1;
-            selectedNodeId = null;
+            editorSubTab = 'editor';
+            creatorOpen = false;
+            inspectorNodeId = null;
+            selectedNodeIds.clear();
+            selectedEdgeId = null;
+            hoveredEdgeId = null;
             lastExecutionResult = null;
+            execDockOpen = false;
+            undoStack = [];
+            redoStack = [];
+
             renderView();
+            requestAnimationFrame(() => fitViewToNodes());
         } catch (err) {
-            toast.error('App Load Error', err.message);
+            toast.error('Load Error', err.message);
         }
     }
 
     async function saveCurrentApp({ silent = false } = {}) {
         if (!currentApp) return;
-
         const saveBtn = container.querySelector('#wf-save-app-btn');
-        if (saveBtn) setButtonLoading(saveBtn, true);
+        if (saveBtn) saveBtn.disabled = true;
 
         try {
-            const payload = {
-                id: currentApp.id,
-                name: currentApp.name,
-                slug: currentApp.slug,
-                description: currentApp.description,
-                category: currentApp.category,
-                icon: currentApp.icon,
-                color: currentApp.color,
-                status: currentApp.status,
-                nodes_json: currentApp.nodes,
-                edges_json: currentApp.edges,
-                settings_json: currentApp.settings
-            };
-
             const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
             const res = await apiCall(endpoint, {
                 method: 'POST',
-                body: isTenantWorkspace ? {
-                    id: currentApp.id,
-                    name: currentApp.name,
-                    slug: currentApp.slug,
-                    description: currentApp.description || '',
-                    category: currentApp.category || 'automation',
-                    status: currentApp.status || 'draft',
-                    trigger_event: currentApp.trigger_event || currentApp.nodes?.find(n => n.type?.includes('trigger') || n.type?.includes('admitted') || n.type?.includes('receipt'))?.type || 'manual_trigger',
-                    definition_json: JSON.stringify(currentApp)
-                } : payload
+                body: buildSaveBody(currentApp, { isNew: false })
             });
-
-            const saved = res.workflow || res.app || currentApp;
+            const saved = hydrateAppRecord(res.workflow || res.app || currentApp);
+            currentApp.id = saved.id;
+            currentApp.slug = saved.slug;
             currentApp.updated_at = saved.updated_at;
-            isDirty = false;
+            markDirty(false);
 
-            // Update app in catalog list
             const idx = apps.findIndex((a) => a.id === currentApp.id);
             if (idx >= 0) apps[idx] = saved;
             else apps.unshift(saved);
 
             if (!silent) {
-                toast.success('Workflow Saved', `${currentApp.name} updated successfully.`);
+                toast.success('Workflow Saved', `${currentApp.name} saved.`);
             }
-
-            renderCanvasElements();
         } catch (err) {
             toast.error('Save Failed', err.message);
         } finally {
-            if (saveBtn) setButtonLoading(saveBtn, false);
+            if (saveBtn) saveBtn.disabled = false;
         }
     }
 
     function openCreateAppModal() {
         openSlideOver({
-            title: 'Create Workflow App',
-            subtitle: 'Start with a blank canvas or from a template',
-            kicker: 'NEW APP',
+            title: 'New Workflow',
+            subtitle: 'Initialize an authentic n8n visual canvas',
+            kicker: 'CREATE WORKFLOW',
             icon: 'plus',
             size: 'sm',
             bodyHtml: `
-                <div class="mb-3">
-                    <label class="lobey-label mb-1">App Name</label>
-                    <input type="text" id="wf-create-name" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" placeholder="e.g. Student Registration Bot" autofocus />
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Workflow Name</label>
+                    <input type="text" id="wf-create-name" class="wf-input" placeholder="e.g. Fee Payment Notification Flow" autofocus />
                 </div>
-                <div class="mb-3">
-                    <label class="lobey-label mb-1">Category</label>
-                    <select id="wf-create-cat" class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white">
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Category</label>
+                    <select id="wf-create-cat" class="wf-select">
                         <option value="automation">Automation</option>
                         <option value="integration">Integration</option>
                         <option value="ai_assistant">AI Assistant</option>
-                        <option value="utility">Utility</option>
                     </select>
                 </div>
-                <div class="mb-3">
-                    <label class="lobey-label mb-1">Description</label>
-                    <textarea id="wf-create-desc" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" rows="2" placeholder="Briefly describe what this workflow accomplishes..."></textarea>
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Starter Trigger</label>
+                    <select id="wf-create-trigger" class="wf-select">
+                        <option value="manual_trigger">Manual Trigger (Test with JSON)</option>
+                        <option value="webhook_trigger">Inbound Webhook (HTTP POST)</option>
+                        <option value="scheduled_cron">Schedule Trigger (Cron)</option>
+                        <option value="student_admitted">Student Admitted</option>
+                        <option value="fee_receipt_minted">Fee Receipt Minted</option>
+                        <option value="empty">Blank Canvas (Add first step manually)</option>
+                    </select>
+                </div>
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Description</label>
+                    <textarea id="wf-create-desc" class="wf-textarea" rows="2" placeholder="Describe what this workflow automates..."></textarea>
                 </div>
             `,
             footerHtml: `
-                <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Cancel</button>
-                <button type="button" id="wf-confirm-create-btn" class="btn btn-primary-minimal btn-sm px-4">Create &amp; Open Canvas</button>
+                <button type="button" class="wf-btn-ghost" data-drawer-close>Cancel</button>
+                <button type="button" id="wf-confirm-create-btn" class="wf-btn-n8n">Create &amp; Open Editor</button>
             `,
             onMount: ({ bodyEl, footerEl }) => {
                 footerEl.querySelector('#wf-confirm-create-btn')?.addEventListener('click', async () => {
                     const name = bodyEl.querySelector('#wf-create-name')?.value.trim();
                     if (!name) {
-                        toast.error('Name Required', 'Please enter a workflow app name.');
+                        toast.error('Name Required', 'Enter a workflow name.');
                         return;
                     }
                     const category = bodyEl.querySelector('#wf-create-cat')?.value || 'automation';
                     const description = bodyEl.querySelector('#wf-create-desc')?.value.trim() || '';
+                    const trigType = bodyEl.querySelector('#wf-create-trigger')?.value || 'manual_trigger';
+
+                    const initNodes = [];
+                    if (trigType !== 'empty') {
+                        const spec = COMPONENT_BY_TYPE.get(trigType) || COMPONENT_TYPES[0];
+                        initNodes.push(createNodeObj('node_trigger', spec, 100, 220));
+                    }
+
+                    const draftApp = hydrateAppRecord({
+                        id: '',
+                        name,
+                        category,
+                        description,
+                        status: 'draft',
+                        icon: 'workflow',
+                        color: '#ff6d5a',
+                        nodes: initNodes,
+                        edges: []
+                    });
 
                     try {
-                        const newAppObj = {
-                            id: crypto.randomUUID(),
-                            name,
-                            category,
-                            description,
-                            status: 'draft',
-                            icon: 'workflow',
-                            color: '#6366f1',
-                            nodes: [
-                                {
-                                    id: 'node_trigger',
-                                    type: 'student_admitted',
-                                    label: 'Student Admitted',
-                                    category: 'trigger',
-                                    icon: 'user-plus',
-                                    color: '#10b981',
-                                    x: 100,
-                                    y: 200,
-                                    config: { target_status: 'active' }
-                                }
-                            ],
-                            edges: []
-                        };
-
                         const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
                         const res = await apiCall(endpoint, {
                             method: 'POST',
-                            body: isTenantWorkspace ? {
-                                id: newAppObj.id,
-                                name: newAppObj.name,
-                                category: newAppObj.category,
-                                description: newAppObj.description,
-                                status: newAppObj.status,
-                                trigger_event: 'student_admitted',
-                                definition_json: JSON.stringify(newAppObj)
-                            } : {
-                                ...newAppObj,
-                                nodes_json: newAppObj.nodes,
-                                edges_json: newAppObj.edges
-                            }
+                            body: buildSaveBody(draftApp, { isNew: true })
                         });
-
-                        const created = res.workflow || res.app || newAppObj;
+                        const created = hydrateAppRecord(res.workflow || res.app || draftApp);
                         apps.unshift(created);
                         closeAllSlideOvers();
+                        toast.success('Workflow Created', 'Canvas initialized.');
                         openAppCanvas(created.id);
-                        toast.success('App Created', 'Workflow canvas initialized.');
                     } catch (err) {
                         toast.error('Create Failed', err.message);
                     }
@@ -2752,47 +4635,44 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
     function openAppSettingsModal() {
         if (!currentApp) return;
-
         openSlideOver({
             title: 'Workflow Settings',
-            subtitle: 'Metadata, URL slugs & status',
+            subtitle: 'Name, webhook slug, category & description',
             kicker: 'SETTINGS',
             icon: 'sliders',
             size: 'sm',
             bodyHtml: `
-                <div class="mb-3">
-                    <label class="lobey-label mb-1">App Name</label>
-                    <input type="text" id="wf-set-name" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" value="${escapeHtml(currentApp.name)}" />
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Workflow Name</label>
+                    <input type="text" id="wf-set-name" class="wf-input" value="${escapeHtml(currentApp.name)}" />
                 </div>
-                <div class="mb-3">
-                    <label class="lobey-label mb-1">URL Webhook Slug</label>
-                    <input type="text" id="wf-set-slug" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white font-mono-subtle" value="${escapeHtml(currentApp.slug || '')}" />
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Webhook Slug</label>
+                    <input type="text" id="wf-set-slug" class="wf-input wf-mono" value="${escapeHtml(currentApp.slug || '')}" />
                 </div>
-                <div class="mb-3">
-                    <label class="lobey-label mb-1">Status</label>
-                    <select id="wf-set-status" class="form-select form-select-sm bg-surface-2 border-secondary border-opacity-25 text-white">
-                        <option value="active" ${currentApp.status === 'active' ? 'selected' : ''}>Active (Live &amp; Running)</option>
-                        <option value="draft" ${currentApp.status === 'draft' ? 'selected' : ''}>Draft (Editing)</option>
-                        <option value="paused" ${currentApp.status === 'paused' ? 'selected' : ''}>Paused</option>
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Category</label>
+                    <select id="wf-set-cat" class="wf-select">
+                        <option value="automation" ${currentApp.category === 'automation' ? 'selected' : ''}>Automation</option>
+                        <option value="integration" ${currentApp.category === 'integration' ? 'selected' : ''}>Integration</option>
+                        <option value="ai_assistant" ${currentApp.category === 'ai_assistant' ? 'selected' : ''}>AI Assistant</option>
                     </select>
                 </div>
-                <div class="mb-3">
-                    <label class="lobey-label mb-1">Description</label>
-                    <textarea id="wf-set-desc" class="form-control form-control-sm bg-surface-2 border-secondary border-opacity-25 text-white" rows="2">${escapeHtml(currentApp.description || '')}</textarea>
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Description</label>
+                    <textarea id="wf-set-desc" class="wf-textarea" rows="3">${escapeHtml(currentApp.description || '')}</textarea>
                 </div>
             `,
             footerHtml: `
-                <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Cancel</button>
-                <button type="button" id="wf-save-settings-btn" class="btn btn-primary-minimal btn-sm px-4">Apply Settings</button>
+                <button type="button" class="wf-btn-ghost" data-drawer-close>Cancel</button>
+                <button type="button" id="wf-save-settings-btn" class="wf-btn-n8n">Save Settings</button>
             `,
             onMount: ({ bodyEl, footerEl }) => {
                 footerEl.querySelector('#wf-save-settings-btn')?.addEventListener('click', async () => {
                     currentApp.name = bodyEl.querySelector('#wf-set-name')?.value.trim() || currentApp.name;
                     currentApp.slug = bodyEl.querySelector('#wf-set-slug')?.value.trim() || currentApp.slug;
-                    currentApp.status = bodyEl.querySelector('#wf-set-status')?.value || currentApp.status;
+                    currentApp.category = bodyEl.querySelector('#wf-set-cat')?.value || currentApp.category;
                     currentApp.description = bodyEl.querySelector('#wf-set-desc')?.value.trim() || '';
-
-                    isDirty = true;
                     closeAllSlideOvers();
                     await saveCurrentApp();
                     renderCanvasView();
@@ -2803,64 +4683,55 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
     async function duplicateApp(aid) {
         try {
-            const original = apps.find((a) => a.id === aid);
-            if (!original) throw new Error('Original workflow not found.');
-            const dupId = crypto.randomUUID();
-            const copy = JSON.parse(JSON.stringify(original));
-            copy.id = dupId;
-            copy.name = `${original.name} (Copy)`;
-            copy.status = 'draft';
-
-            const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/duplicate';
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/duplicate' : '/api/v1/superadmin/workflows/duplicate';
             const res = await apiCall(endpoint, {
                 method: 'POST',
-                body: isTenantWorkspace ? {
-                    id: copy.id,
-                    name: copy.name,
-                    category: copy.category || 'automation',
-                    description: copy.description || '',
-                    status: 'draft',
-                    trigger_event: copy.trigger_event || 'manual_trigger',
-                    definition_json: JSON.stringify(copy)
-                } : { id: aid }
+                body: { id: aid }
             });
-            const dupApp = res.workflow || res.app || copy;
-            apps.unshift(dupApp);
-            toast.success('App Duplicated', `Created copy: ${dupApp.name}`);
-            openAppCanvas(dupApp.id);
+            const dup = hydrateAppRecord(res.workflow || res.app);
+            apps.unshift(dup);
+            toast.success('Workflow Duplicated', `Created ${dup.name}.`);
+            openAppCanvas(dup.id);
         } catch (err) {
             toast.error('Duplicate Failed', err.message);
         }
     }
 
     function exportAppJson(app) {
-        const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(app, null, 2));
-        const dlAnchor = document.createElement('a');
-        dlAnchor.setAttribute('href', dataStr);
-        dlAnchor.setAttribute('download', `${app.slug || 'workflow-app'}.json`);
-        dlAnchor.click();
+        const cleanExport = {
+            name: app.name,
+            slug: app.slug,
+            description: app.description,
+            category: app.category,
+            icon: app.icon,
+            color: app.color,
+            nodes: app.nodes,
+            edges: app.edges,
+            settings: app.settings || {}
+        };
+        const blob = new Blob([JSON.stringify(cleanExport, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${app.slug || 'workflow'}.n8n.json`;
+        a.click();
+        URL.revokeObjectURL(url);
         toast.info('Exported', 'Workflow JSON downloaded.');
     }
 
     async function toggleAppStatus(app) {
         const nextStatus = app.status === 'active' ? 'draft' : 'active';
         try {
+            const updated = { ...app, status: nextStatus };
             const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
-            await apiCall(endpoint, {
+            const res = await apiCall(endpoint, {
                 method: 'POST',
-                body: isTenantWorkspace ? {
-                    id: app.id,
-                    name: app.name,
-                    status: nextStatus,
-                    definition_json: app.definition_json || JSON.stringify(app)
-                } : {
-                    id: app.id,
-                    name: app.name,
-                    status: nextStatus
-                }
+                body: buildSaveBody(updated, { isNew: false })
             });
-            app.status = nextStatus;
-            toast.success('Status Updated', `Workflow set to ${nextStatus}.`);
+            const saved = hydrateAppRecord(res.workflow || res.app || updated);
+            const idx = apps.findIndex((a) => a.id === app.id);
+            if (idx >= 0) apps[idx] = saved;
+            toast.success('Status Updated', `Workflow is now ${nextStatus}.`);
             renderCatalogView();
         } catch (err) {
             toast.error('Update Failed', err.message);
@@ -2869,20 +4740,18 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
     async function deleteApp(aid) {
         confirmDialog({
-            title: 'Delete Workflow App?',
-            message: 'Are you sure you want to delete this workflow app? All executions and connection graphs will be permanently erased.',
+            title: 'Delete Workflow?',
+            message: 'Are you sure you want to permanently delete this workflow and its execution history?',
             confirmText: 'Delete Permanently',
             danger: true,
             onConfirm: async () => {
                 try {
                     const endpoint = isTenantWorkspace ? '/api/v1/workflows/delete' : '/api/v1/superadmin/workflows/delete';
-                    await apiCall(endpoint, {
-                        method: 'POST',
-                        body: { id: aid }
-                    });
+                    await apiCall(endpoint, { method: 'POST', body: { id: aid } });
                     apps = apps.filter((a) => a.id !== aid);
-                    toast.success('App Deleted', 'Workflow app removed.');
+                    toast.success('Deleted', 'Workflow removed.');
                     activeView = 'catalog';
+                    currentApp = null;
                     renderView();
                 } catch (err) {
                     toast.error('Delete Failed', err.message);
@@ -2891,34 +4760,6 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         });
     }
 
-    function duplicateNode(nid) {
-        const node = currentApp.nodes.find((n) => n.id === nid);
-        if (!node) return;
-
-        const cloneId = `node_${Date.now().toString(36)}_${Math.random().toString(36).substr(2, 3)}`;
-        const clone = JSON.parse(JSON.stringify(node));
-        clone.id = cloneId;
-        clone.label = `${node.label} (Copy)`;
-        clone.x += 40;
-        clone.y += 40;
-
-        currentApp.nodes.push(clone);
-        isDirty = true;
-        renderCanvasElements();
-        selectNode(cloneId);
-        toast.info('Node Duplicated', 'Component copy placed on canvas.');
-    }
-
-    function deleteNode(nid) {
-        currentApp.nodes = currentApp.nodes.filter((n) => n.id !== nid);
-        currentApp.edges = currentApp.edges.filter((e) => e.from_node !== nid && e.to_node !== nid);
-        if (selectedNodeId === nid) selectedNodeId = null;
-        isDirty = true;
-        closeAllSlideOvers();
-        renderCanvasElements();
-        toast.info('Node Removed', 'Component removed from workflow.');
-    }
-
-    // Start Controller
+    // Start Studio
     init();
 }

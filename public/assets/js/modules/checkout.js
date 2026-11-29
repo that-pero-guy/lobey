@@ -87,8 +87,8 @@ export function renderOfficialReceiptHtml({ tenant, receipt, studentName, curren
  */
 export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo }) {
     const students = (await db.students.where('tenant_id').equals(tenant.id).toArray()).filter((s) => !s.is_deleted);
-    const feeStructures = (await db.fee_structures.where('tenant_id').equals(tenant.id).toArray()).filter((f) => !f.is_deleted);
-    const ledgerEntries = await db.bursary_ledger_entries.where('tenant_id').equals(tenant.id).toArray();
+    const feeStructures = (await db.fee_structures.toArray()).filter((f) => !f.is_deleted);
+    const ledgerEntries = await db.bursary_ledger_entries.toArray();
 
     const savedCurrency = (await getMeta(`bursary_currency_${tenant.id}`, null))
         || getModuleConfig(tenant, 'bursary_ledger')?.public_settings?.currency
@@ -149,7 +149,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
     const ledgerSlot = mountEl.querySelector('#checkout-ledger-slot');
 
     async function renderLedgerTable() {
-        const entries = (await db.bursary_ledger_entries.where('tenant_id').equals(tenant.id).toArray())
+        const entries = (await db.bursary_ledger_entries.toArray())
             .sort((a, b) => (Number(b.created_at_ms) || 0) - (Number(a.created_at_ms) || 0));
         const allStudents = await db.students.where('tenant_id').equals(tenant.id).toArray();
         const studentMap = new Map(allStudents.map((s) => [s.id, `${s.first_name} ${s.last_name}`]));

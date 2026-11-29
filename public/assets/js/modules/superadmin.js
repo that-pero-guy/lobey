@@ -33,12 +33,13 @@ const OFFICE_TOKEN_KEY = 'lobey_office_jwt';
 const OFFICE_PREFS_KEY = 'lobey-office-prefs';
 
 const LOBEY_THEMES = [
-    { id: 'default',  label: 'Obsidian', swatch: '#0B0C0E' },
-    { id: 'midnight', label: 'Midnight', swatch: '#0d1117' },
-    { id: 'ocean',    label: 'Slate',    swatch: '#0a1423' },
-    { id: 'forest',   label: 'Pine',     swatch: '#0b160d' },
-    { id: 'sunset',   label: 'Umber',    swatch: '#160e0b' },
-    { id: 'rose',     label: 'Plum',     swatch: '#150b11' }
+    { id: 'default',  label: 'Obsidian', swatch: 'linear-gradient(135deg, #F3F2EE 0%, #272B33 55%, #0B0C0E 100%)', meta: '#0B0C0E' },
+    { id: 'midnight', label: 'Midnight', swatch: 'linear-gradient(135deg, #6EA0FF 0%, #1E293B 58%, #0d1117 100%)', meta: '#0d1117' },
+    { id: 'ocean',    label: 'Ocean',    swatch: 'linear-gradient(135deg, #38BDF8 0%, #0F294A 58%, #0a1423 100%)', meta: '#0a1423' },
+    { id: 'forest',   label: 'Forest',   swatch: 'linear-gradient(135deg, #34D399 0%, #143320 58%, #0b160d 100%)', meta: '#0b160d' },
+    { id: 'sunset',   label: 'Sunset',   swatch: 'linear-gradient(135deg, #FB923C 0%, #3B1D12 58%, #160e0b 100%)', meta: '#160e0b' },
+    { id: 'rose',     label: 'Rose',     swatch: 'linear-gradient(135deg, #FB7185 0%, #381526 58%, #150b11 100%)', meta: '#150b11' },
+    { id: 'light',    label: 'Daylight', swatch: 'linear-gradient(135deg, #FFFFFF 0%, #E7E4DC 62%, #14161B 100%)', meta: '#F6F5F1' }
 ];
 
 const DEFAULT_OFFICE_PREFS = {
@@ -112,9 +113,10 @@ const MODULE_CATEGORIES = [
 function applyOfficeTheme(themeId) {
     const valid = LOBEY_THEMES.find((t) => t.id === themeId) || LOBEY_THEMES[0];
     document.documentElement.setAttribute('data-theme', valid.id);
+    document.documentElement.setAttribute('data-bs-theme', valid.id === 'light' ? 'light' : 'dark');
     localStorage.setItem('lobey-theme', valid.id);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', valid.swatch);
+    if (metaTheme) metaTheme.setAttribute('content', valid.meta || '#0B0C0E');
 }
 
 function getOfficeToken() {

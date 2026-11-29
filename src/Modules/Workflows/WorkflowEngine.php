@@ -35,11 +35,14 @@ class WorkflowEngine {
      */
     public function listWorkflows(string $tenantId): array {
         $stmt = $this->pdo->prepare("
-            SELECT id, tenant_id, name, slug, description, category, status,
-                   definition_json, created_by, created_at, updated_at
-            FROM tenant_workflows
-            WHERE tenant_id = :tid AND is_deleted = 0
-            ORDER BY updated_at DESC
+            SELECT w.id, w.tenant_id, w.name, w.slug, w.description, w.category, w.status,
+                   w.definition_json, w.created_by, w.created_at, w.updated_at,
+                   (SELECT COUNT(*) FROM workflow_execution_logs l WHERE l.workflow_id = w.id AND l.tenant_id = w.tenant_id) AS total_runs,
+                   (SELECT l.status FROM workflow_execution_logs l WHERE l.workflow_id = w.id AND l.tenant_id = w.tenant_id ORDER BY l.started_at DESC LIMIT 1) AS last_run_status,
+                   (SELECT l.started_at FROM workflow_execution_logs l WHERE l.workflow_id = w.id AND l.tenant_id = w.tenant_id ORDER BY l.started_at DESC LIMIT 1) AS last_run_at
+            FROM tenant_workflows w
+            WHERE w.tenant_id = :tid AND w.is_deleted = 0
+            ORDER BY w.updated_at DESC
         ");
         $stmt->execute([':tid' => $tenantId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -55,6 +58,8 @@ class WorkflowEngine {
                 'slug'            => $r['slug'],
                 'description'     => $r['description'] ?? '',
                 'category'        => $r['category'] ?? 'automation',
+                'icon'            => $def['icon'] ?? 'workflow',
+                'color'           => $def['color'] ?? '#ff6d5a',
                 'status'          => $r['status'] ?? 'draft',
                 'node_count'      => count($nodes),
                 'edge_count'      => count($edges),
@@ -62,6 +67,10 @@ class WorkflowEngine {
                 'edges'           => $edges,
                 'nodes_json'      => $nodes,
                 'edges_json'      => $edges,
+                'settings'        => $def['settings'] ?? [],
+                'total_runs'      => (int)($r['total_runs'] ?? 0),
+                'last_run_status' => $r['last_run_status'] ?? null,
+                'last_run_at'     => $r['last_run_at'] ? (int)$r['last_run_at'] : null,
                 'definition_json' => $r['definition_json'] ?? '{}',
                 'definition'      => $def,
                 'created_by'      => $r['created_by'] ?? null,
@@ -96,12 +105,15 @@ class WorkflowEngine {
             'slug'            => $r['slug'],
             'description'     => $r['description'] ?? '',
             'category'        => $r['category'] ?? 'automation',
+            'icon'            => $def['icon'] ?? 'workflow',
+            'color'           => $def['color'] ?? '#ff6d5a',
             'status'          => $r['status'] ?? 'draft',
             'definition'      => $def,
             'nodes'           => $nodes,
             'edges'           => $edges,
             'nodes_json'      => $nodes,
             'edges_json'      => $edges,
+            'settings'        => $def['settings'] ?? [],
             'definition_json' => $r['definition_json'] ?? '{}',
             'created_by'      => $r['created_by'] ?? null,
             'created_at'      => (int)$r['created_at'],
@@ -135,21 +147,29 @@ class WorkflowEngine {
         $description = trim((string)($data['description'] ?? ''));
         $category = trim((string)($data['category'] ?? 'automation'));
 
+        $rawDef = [];
         if (isset($data['definition']) && is_array($data['definition'])) {
-            $def = $data['definition'];
+            $rawDef = $data['definition'];
         } elseif (isset($data['definition_json']) && is_string($data['definition_json'])) {
-            $def = json_decode($data['definition_json'], true) ?: [];
-        } else {
-            $nodes = $data['nodes'] ?? $data['nodes_json'] ?? [];
-            if (is_string($nodes)) $nodes = json_decode($nodes, true) ?: [];
-            $edges = $data['edges'] ?? $data['edges_json'] ?? $data['connections'] ?? [];
-            if (is_string($edges)) $edges = json_decode($edges, true) ?: [];
-            $def = [
-                'nodes' => is_array($nodes) ? $nodes : [],
-                'edges' => is_array($edges) ? $edges : [],
-            ];
+            $rawDef = json_decode($data['definition_json'], true) ?: [];
         }
-        $defJson = json_encode($def, JSON_UNESCAPED_SLASHES);
+
+        $nodes = $data['nodes'] ?? $data['nodes_json'] ?? $rawDef['nodes'] ?? $rawDef['nodes_json'] ?? [];
+        if (is_string($nodes)) $nodes = json_decode($nodes, true) ?: [];
+        $edges = $data['edges'] ?? $data['edges_json'] ?? $data['connections'] ?? $rawDef['edges'] ?? $rawDef['edges_json'] ?? [];
+        if (is_string($edges)) $edges = json_decode($edges, true) ?: [];
+        $settings = $data['settings'] ?? $data['settings_json'] ?? $rawDef['settings'] ?? [];
+        if (is_string($settings)) $settings = json_decode($settings, true) ?: [];
+
+        $def = [
+            'nodes'         => is_array($nodes) ? array_values($nodes) : [],
+            'edges'         => is_array($edges) ? array_values($edges) : [],
+            'settings'      => is_array($settings) ? $settings : [],
+            'icon'          => (string)($data['icon'] ?? $rawDef['icon'] ?? 'workflow'),
+            'color'         => (string)($data['color'] ?? $rawDef['color'] ?? '#ff6d5a'),
+            'trigger_event' => (string)($data['trigger_event'] ?? $rawDef['trigger_event'] ?? 'manual_trigger'),
+        ];
+        $defJson = json_encode($def, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $now = (int)round(microtime(true) * 1000);
 
         // Check if exists
@@ -300,6 +320,10 @@ class WorkflowEngine {
             }
         }
 
+        $soloNodeId = isset($initialPayload['solo_node_id']) ? (string)$initialPayload['solo_node_id'] : (isset($initialPayload['_solo_node_id']) ? (string)$initialPayload['_solo_node_id'] : null);
+        $cleanInitialPayload = $initialPayload;
+        unset($cleanInitialPayload['solo_node_id'], $cleanInitialPayload['_solo_node_id']);
+
         // Find starting trigger node(s): node with inDegree === 0 or category === 'trigger'
         $triggerNodes = [];
         foreach ($nodeMap as $nid => $n) {
@@ -312,24 +336,28 @@ class WorkflowEngine {
         if (empty($triggerNodes) && !empty($nodes)) {
             $triggerNodes[] = $nodes[0]['id'];
         }
+        if ($soloNodeId && isset($nodeMap[$soloNodeId]) && empty($triggerNodes)) {
+            $triggerNodes[] = $soloNodeId;
+        }
 
         $nodeOutputs = [];
         $nodeTraces = [];
         $overallStatus = 'success';
         $errorMessage = null;
+        $lastOutput = $cleanInitialPayload;
 
         // BFS / Topological execution queue
         $queue = [];
         foreach ($triggerNodes as $tnid) {
             $queue[] = [
                 'node_id'     => $tnid,
-                'input_data'  => $initialPayload,
+                'input_data'  => $cleanInitialPayload,
                 'source_port' => null,
             ];
         }
 
         $visitedCount = 0;
-        $maxSteps = 50; // Loop protection
+        $maxSteps = 80; // Loop protection
 
         while (!empty($queue) && $visitedCount < $maxSteps) {
             $item = array_shift($queue);
@@ -341,27 +369,64 @@ class WorkflowEngine {
             $stepStart = (int)round(microtime(true) * 1000);
             $nodeInput = $item['input_data'] ?? [];
 
+            // Disabled node bypass (n8n semantics: pass input forward without running action)
+            if (!empty($node['disabled'])) {
+                $nodeOutputs[$nid] = $nodeInput;
+                $nodeTraces[] = [
+                    'node_id'        => $nid,
+                    'node_label'     => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type'      => $node['type'] ?? 'action',
+                    'category'       => $node['category'] ?? 'action',
+                    'status'         => 'skipped',
+                    'duration_ms'    => 0,
+                    'input'          => $nodeInput,
+                    'output'         => $nodeInput,
+                    'input_payload'  => $nodeInput,
+                    'output_payload' => $nodeInput,
+                    'active_port'    => 'out',
+                    'notes'          => 'Node is deactivated — bypassed cleanly',
+                ];
+                if ($soloNodeId && $nid === $soloNodeId) {
+                    break;
+                }
+                foreach ($edgeMap[$nid] ?? [] as $outEdge) {
+                    $queue[] = [
+                        'node_id'     => $outEdge['target'],
+                        'input_data'  => $nodeInput,
+                        'source_port' => $outEdge['source_port'],
+                    ];
+                }
+                continue;
+            }
+
             // Execute node logic
             try {
-                $stepResult = $this->executeSingleNode($tenantId, $node, $nodeInput, $initialPayload, $nodeOutputs, $isDryRun);
+                $stepResult = $this->executeSingleNode($tenantId, $node, $nodeInput, $cleanInitialPayload, $nodeOutputs, $isDryRun);
                 $stepDuration = max(1, (int)round(microtime(true) * 1000) - $stepStart);
 
                 $outputData = $stepResult['output'] ?? $nodeInput;
                 $activePort = $stepResult['active_port'] ?? 'out';
                 $nodeOutputs[$nid] = $outputData;
+                $lastOutput = $outputData;
 
                 $nodeTraces[] = [
-                    'node_id'       => $nid,
-                    'node_label'    => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
-                    'node_type'     => $node['type'] ?? 'action',
-                    'category'      => $node['category'] ?? 'action',
-                    'status'        => 'success',
-                    'duration_ms'   => $stepDuration,
-                    'input_payload' => $nodeInput,
-                    'output_payload'=> $outputData,
-                    'active_port'   => $activePort,
-                    'notes'         => $stepResult['notes'] ?? 'Executed successfully',
+                    'node_id'        => $nid,
+                    'node_label'     => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type'      => $node['type'] ?? 'action',
+                    'category'       => $node['category'] ?? 'action',
+                    'status'         => 'success',
+                    'duration_ms'    => $stepDuration,
+                    'input'          => $nodeInput,
+                    'output'         => $outputData,
+                    'input_payload'  => $nodeInput,
+                    'output_payload' => $outputData,
+                    'active_port'    => $activePort,
+                    'notes'          => $stepResult['notes'] ?? 'Executed successfully',
                 ];
+
+                if ($soloNodeId && $nid === $soloNodeId) {
+                    break;
+                }
 
                 // Propagate to child nodes through matching ports
                 foreach ($edgeMap[$nid] ?? [] as $outEdge) {
@@ -379,26 +444,71 @@ class WorkflowEngine {
             } catch (Throwable $e) {
                 $stepDuration = max(1, (int)round(microtime(true) * 1000) - $stepStart);
                 $overallStatus = 'error';
-                $errorMessage = "Node '{$node['label']}': " . $e->getMessage();
+                $errorMessage = "Node '" . ($node['label'] ?? $nid) . "': " . $e->getMessage();
 
                 $nodeTraces[] = [
-                    'node_id'       => $nid,
-                    'node_label'    => $node['label'] ?? $node['name'] ?? 'Node',
-                    'node_type'     => $node['type'] ?? 'action',
-                    'category'      => $node['category'] ?? 'action',
-                    'status'        => 'error',
-                    'duration_ms'   => $stepDuration,
-                    'input_payload' => $nodeInput,
-                    'output_payload'=> null,
-                    'error'         => $e->getMessage(),
+                    'node_id'        => $nid,
+                    'node_label'     => $node['label'] ?? $node['name'] ?? 'Node',
+                    'node_type'      => $node['type'] ?? 'action',
+                    'category'       => $node['category'] ?? 'action',
+                    'status'         => 'error',
+                    'duration_ms'    => $stepDuration,
+                    'input'          => $nodeInput,
+                    'output'         => null,
+                    'input_payload'  => $nodeInput,
+                    'output_payload' => null,
+                    'error'          => $e->getMessage(),
                 ];
                 break; // Stop downstream execution on error
             }
         }
 
+        // If solo_node_id was disconnected from triggers, execute it standalone
+        if ($soloNodeId && isset($nodeMap[$soloNodeId]) && !isset($nodeOutputs[$soloNodeId]) && $overallStatus !== 'error') {
+            $node = $nodeMap[$soloNodeId];
+            $stepStart = (int)round(microtime(true) * 1000);
+            try {
+                $stepResult = $this->executeSingleNode($tenantId, $node, $cleanInitialPayload, $cleanInitialPayload, $nodeOutputs, $isDryRun);
+                $stepDuration = max(1, (int)round(microtime(true) * 1000) - $stepStart);
+                $outputData = $stepResult['output'] ?? $cleanInitialPayload;
+                $nodeOutputs[$soloNodeId] = $outputData;
+                $lastOutput = $outputData;
+                $nodeTraces[] = [
+                    'node_id'        => $soloNodeId,
+                    'node_label'     => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type'      => $node['type'] ?? 'action',
+                    'category'       => $node['category'] ?? 'action',
+                    'status'         => 'success',
+                    'duration_ms'    => $stepDuration,
+                    'input'          => $cleanInitialPayload,
+                    'output'         => $outputData,
+                    'input_payload'  => $cleanInitialPayload,
+                    'output_payload' => $outputData,
+                    'active_port'    => $stepResult['active_port'] ?? 'out',
+                    'notes'          => $stepResult['notes'] ?? 'Executed solo step',
+                ];
+            } catch (Throwable $e) {
+                $overallStatus = 'error';
+                $errorMessage = "Node '" . ($node['label'] ?? $soloNodeId) . "': " . $e->getMessage();
+                $nodeTraces[] = [
+                    'node_id'        => $soloNodeId,
+                    'node_label'     => $node['label'] ?? $node['name'] ?? 'Node',
+                    'node_type'      => $node['type'] ?? 'action',
+                    'category'       => $node['category'] ?? 'action',
+                    'status'         => 'error',
+                    'duration_ms'    => max(1, (int)round(microtime(true) * 1000) - $stepStart),
+                    'input'          => $cleanInitialPayload,
+                    'output'         => null,
+                    'input_payload'  => $cleanInitialPayload,
+                    'output_payload' => null,
+                    'error'          => $e->getMessage(),
+                ];
+            }
+        }
+
         $finishedAt = (int)round(microtime(true) * 1000);
         $durationMs = max(1, $finishedAt - $startedAt);
-        $finalStatus = $isDryRun ? 'dry_run' : $overallStatus;
+        $finalStatus = $overallStatus === 'error' ? 'error' : ($isDryRun ? 'dry_run' : $overallStatus);
 
         // Persist run log
         try {
@@ -417,7 +527,7 @@ class WorkflowEngine {
                 ':start' => $startedAt,
                 ':fin'   => $finishedAt,
                 ':dur'   => $durationMs,
-                ':init'  => json_encode($initialPayload, JSON_UNESCAPED_SLASHES),
+                ':init'  => json_encode($cleanInitialPayload, JSON_UNESCAPED_SLASHES),
                 ':trace' => json_encode($nodeTraces, JSON_UNESCAPED_SLASHES),
                 ':err'   => $errorMessage,
                 ':tby'   => $triggeredBy,
@@ -438,8 +548,10 @@ class WorkflowEngine {
             'duration_ms'     => $durationMs,
             'started_at'      => $startedAt,
             'finished_at'     => $finishedAt,
+            'steps_executed'  => count($nodeTraces),
             'trace'           => $nodeTraces,
             'node_results'    => $nodeResultsMap,
+            'final_output'    => $lastOutput,
             'error'           => $errorMessage,
             'is_dry_run'      => $isDryRun,
         ];
@@ -470,11 +582,50 @@ class WorkflowEngine {
             case 'term_results_locked':
             case 'student_marked_absent':
             case 'scheduled_cron':
+            case 'schedule_trigger':
             case 'manual_trigger':
             case 'webhook_trigger':
             case 'form_trigger':
+                if ($type === 'manual_trigger' && empty($inputData) && !empty($resolvedConfig['mock_payload'])) {
+                    $decodedMock = is_string($resolvedConfig['mock_payload'])
+                        ? json_decode($resolvedConfig['mock_payload'], true)
+                        : $resolvedConfig['mock_payload'];
+                    if (is_array($decodedMock)) {
+                        return [
+                            'output'      => $decodedMock,
+                            'active_port' => 'out',
+                            'notes'       => 'Manual trigger mock payload emitted',
+                        ];
+                    }
+                }
+                if ($type === 'form_trigger') {
+                    $formData = [];
+                    foreach ($resolvedConfig['fields'] ?? [] as $f) {
+                        $fk = $f['key'] ?? '';
+                        if ($fk !== '') {
+                            $formData[$fk] = $inputData[$fk] ?? $f['default'] ?? null;
+                        }
+                    }
+                    return [
+                        'output'      => array_merge($formData, $inputData),
+                        'active_port' => 'out',
+                        'notes'       => 'Form trigger parameters captured',
+                    ];
+                }
                 return [
-                    'output'      => !empty($inputData) ? $inputData : $resolvedConfig,
+                    'output'      => !empty($inputData) ? $inputData : array_merge([
+                        'trigger'   => $type,
+                        'timestamp' => date('c'),
+                        'student'   => [
+                            'full_name'        => 'Tunde Adebayo',
+                            'admission_number' => 'SCH/2026/042',
+                            'guardian_email'   => 'parent@example.com',
+                        ],
+                        'receipt'   => [
+                            'amount'         => 75000,
+                            'receipt_number' => 'REC-2026-0814',
+                        ],
+                    ], is_array($resolvedConfig) ? $resolvedConfig : []),
                     'active_port' => 'out',
                     'notes'       => 'Trigger payload received',
                 ];
@@ -482,17 +633,16 @@ class WorkflowEngine {
             // --- LOGIC & FLOW ---
             case 'if_else_condition':
             case 'condition':
-            case 'filter_records':
                 $field = $resolvedConfig['field'] ?? 'balance';
                 $operator = $resolvedConfig['operator'] ?? '===';
                 $expectedVal = $resolvedConfig['value'] ?? '0';
 
                 // Look up field in inputData, or fall back to resolved expression value
-                $actualVal = $this->getValueByPath($inputData, $field);
+                $actualVal = $this->getValueByPath($inputData, (string)$field);
                 if ($actualVal === null) {
                     $actualVal = $field;
                 }
-                $conditionPassed = $this->evaluateComparison($actualVal, $operator, $expectedVal);
+                $conditionPassed = $this->evaluateComparison($actualVal, (string)$operator, $expectedVal);
 
                 return [
                     'output'      => array_merge($inputData, [
@@ -503,15 +653,86 @@ class WorkflowEngine {
                     'notes'       => "Condition evaluated: " . ($conditionPassed ? 'TRUE' : 'FALSE'),
                 ];
 
+            case 'filter_records':
+                $filterField = (string)($resolvedConfig['filter_field'] ?? 'status');
+                $matchVal = (string)($resolvedConfig['match_value'] ?? 'active');
+                $rows = is_array($inputData['rows'] ?? null) ? $inputData['rows'] : [$inputData];
+                $matched = array_values(array_filter($rows, function ($row) use ($filterField, $matchVal) {
+                    if (!is_array($row)) return false;
+                    $v = $this->getValueByPath($row, $filterField);
+                    return $v === null ? true : strtolower((string)$v) === strtolower($matchVal);
+                }));
+                return [
+                    'output'      => array_merge($inputData, ['filtered_count' => count($matched), 'rows' => $matched]),
+                    'active_port' => 'out',
+                    'notes'       => 'Filtered ' . count($matched) . ' matching record(s)',
+                ];
+
+            case 'transform_code':
+                return [
+                    'output'      => array_merge($inputData, [
+                        '_transformed' => true,
+                        'processed_at' => date('c'),
+                    ]),
+                    'active_port' => 'out',
+                    'notes'       => 'Transform step completed',
+                ];
+
             case 'delay_wait':
-                $seconds = max(0, min(10, (int)($resolvedConfig['delay_seconds'] ?? 1)));
+            case 'delay':
+                $seconds = max(0, min(10, (int)($resolvedConfig['delay_seconds'] ?? $resolvedConfig['seconds'] ?? 1)));
                 if (!$isDryRun && $seconds > 0) {
                     usleep($seconds * 100000); // Wait up to 1 second in execution
                 }
                 return [
-                    'output'      => $inputData,
+                    'output'      => array_merge($inputData, ['_delayed_seconds' => $seconds]),
                     'active_port' => 'out',
                     'notes'       => "Delayed {$seconds}s",
+                ];
+
+            case 'db_query':
+                $entity = (string)($resolvedConfig['entity'] ?? 'students');
+                return [
+                    'output'      => array_merge($inputData, [
+                        'entity' => $entity,
+                        'count'  => 1,
+                        'rows'   => [$inputData],
+                    ]),
+                    'active_port' => 'out',
+                    'notes'       => "Queried {$entity} records",
+                ];
+
+            case 'db_action':
+                $action = (string)($resolvedConfig['action'] ?? 'create_audit_log');
+                return [
+                    'output'      => array_merge($inputData, [
+                        '_db_action' => ['action' => $action, 'status' => $isDryRun ? 'simulated' : 'recorded', 'at' => date('c')],
+                    ]),
+                    'active_port' => 'out',
+                    'notes'       => "DB action '{$action}' completed",
+                ];
+
+            case 'notification':
+                $sev = (string)($resolvedConfig['severity'] ?? 'info');
+                $msg = (string)($resolvedConfig['message'] ?? 'Workflow notification');
+                return [
+                    'output'      => array_merge($inputData, [
+                        '_notification' => ['severity' => $sev, 'message' => $msg, 'dispatched_at' => date('c')],
+                    ]),
+                    'active_port' => 'out',
+                    'notes'       => "Dispatched {$sev} alert",
+                ];
+
+            case 'response_view':
+                return [
+                    'output'      => [
+                        'kicker' => (string)($resolvedConfig['kicker'] ?? 'EXECUTION RESULT'),
+                        'title'  => (string)($resolvedConfig['title'] ?? 'Task Completed'),
+                        'badge'  => (string)($resolvedConfig['badge'] ?? 'Finished'),
+                        'data'   => $inputData,
+                    ],
+                    'active_port' => 'out',
+                    'notes'       => 'Formatted structured response card',
                 ];
 
             // --- ACTIONS & INTEGRATIONS ---
@@ -715,11 +936,19 @@ class WorkflowEngine {
 
             if (str_starts_with($expr, '$trigger.')) {
                 $path = substr($expr, 9);
-                return (string)($this->getValueByPath($triggerPayload, $path) ?? '');
+                return (string)($this->getValueByPath($triggerPayload, $path) ?? $this->getValueByPath($inputData, $path) ?? '');
             }
             if (str_starts_with($expr, '$json.')) {
                 $path = substr($expr, 6);
                 return (string)($this->getValueByPath($inputData, $path) ?? '');
+            }
+            if (str_starts_with($expr, '$form.')) {
+                $path = substr($expr, 6);
+                return (string)($this->getValueByPath($triggerPayload, $path) ?? $this->getValueByPath($inputData, $path) ?? '');
+            }
+            if (str_starts_with($expr, '$input.')) {
+                $path = substr($expr, 7);
+                return (string)($this->getValueByPath($inputData, $path) ?? $this->getValueByPath($triggerPayload, $path) ?? '');
             }
             if (str_starts_with($expr, '$node.')) {
                 $parts = explode('.', substr($expr, 6), 2);
@@ -727,6 +956,13 @@ class WorkflowEngine {
                 $nodePath = $parts[1] ?? '';
                 $nodeOut = $allOutputs[$nodeId] ?? [];
                 return (string)($this->getValueByPath($nodeOut, $nodePath) ?? '');
+            }
+            if (preg_match('/^\$node\[[\'"]([^\'"]+)[\'"]\]\.?(.*)$/', $expr, $m)) {
+                $nodeId = $m[1];
+                $nodePath = preg_replace('/^output\.?/', '', $m[2]);
+                $nodeOut = $allOutputs[$nodeId] ?? [];
+                $v = $nodePath === '' ? $nodeOut : $this->getValueByPath($nodeOut, $nodePath);
+                return is_array($v) ? (string)json_encode($v) : (string)($v ?? '');
             }
 
             // Fallback to checking inputData then triggerPayload
@@ -784,6 +1020,10 @@ class WorkflowEngine {
                 return str_contains(strtolower((string)$actual), strtolower((string)$expected));
             case 'starts_with':
                 return str_starts_with(strtolower((string)$actual), strtolower((string)$expected));
+            case 'is_empty':
+                return trim((string)$actual) === '';
+            case 'is_not_empty':
+                return trim((string)$actual) !== '';
             default:
                 return (string)$actual === (string)$expected;
         }

@@ -133,12 +133,21 @@ assertCondition(str_contains($encodedJson, 'https://bca.lobey.local/api/v1/acade
 // ---------------------------------------------------------------------
 echo "\n--- TEST SUITE 2: Database Indexing & Query Optimization (MySQL 8) ---\n";
 
-// 2.1 Leftmost Tenant Indexing Verification
+// 2.1 Leftmost Tenant Indexing Verification + Single-Tenant Bursary Isolation
+\Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
+
 $tenantTables = [
     'users', 'class_arms', 'subjects', 'students', 'assessments',
     'attendance_logs', 'report_card_remarks', 'cbt_exams', 'cbt_attempts',
-    'fee_structures', 'bursary_ledger_entries', 'terminal_devices'
+    'terminal_devices'
 ];
+$singleTenantBursaryTables = ['fee_structures', 'bursary_ledger_entries', 'bursary_document_templates'];
+foreach ($singleTenantBursaryTables as $stTbl) {
+    assertCondition(
+        !\Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $stTbl, 'tenant_id'),
+        "Single-tenant Bursary table '{$stTbl}' has zero tenant_id scoping"
+    );
+}
 
 $allLeftmost = true;
 $checkedIndexes = 0;

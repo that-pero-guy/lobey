@@ -324,11 +324,12 @@ function openPrintableStudentStatement({ tenant, branding, student, className, c
 <body>
     ${markup}
     <div class="actions">
-        <button onclick="window.print()">Print Official Financial Statement</button>
+        <button type="button" id="lobey-stmt-print-btn">Print Official Financial Statement</button>
     </div>
 </body>
 </html>`);
     win.document.close();
+    win.document.getElementById('lobey-stmt-print-btn')?.addEventListener('click', () => win.print());
 }
 
 /**
@@ -347,10 +348,10 @@ export async function openStudentFinancialStatementDrawer({
 }) {
     if (!student) return;
 
-    // Fetch lazily from IndexedDB if caller didn't pre-load ledger/structures (e.g. from Student Directory)
+    // Fetch lazily from IndexedDB (single-tenant Bursary stores: zero tenant_id scoping)
     const [resolvedEntries, resolvedStructs] = await Promise.all([
-        entries ? Promise.resolve(entries) : db.bursary_ledger_entries.where('tenant_id').equals(tenant.id).toArray(),
-        feeStructures ? Promise.resolve(feeStructures) : db.fee_structures.where('tenant_id').equals(tenant.id).toArray()
+        entries ? Promise.resolve(entries) : db.bursary_ledger_entries.toArray(),
+        feeStructures ? Promise.resolve(feeStructures) : db.fee_structures.toArray()
     ]);
 
     const cleanStructs = resolvedStructs.filter((f) => !f.is_deleted);

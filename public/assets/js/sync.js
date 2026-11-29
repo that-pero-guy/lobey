@@ -38,6 +38,41 @@ export async function enqueueMutation({ tenantId, userId, moduleSlug, entityTabl
 }
 
 /**
+ * Bulk-enqueue multiple offline mutations in a single IndexedDB `bulkPut()` transaction.
+ */
+export async function enqueueBulkMutations(items = []) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    const isImpersonating = sessionStorage.getItem('lobey_is_impersonating') === 'true'
+        || (sessionStorage.getItem('lobey_support_token') && sessionStorage.getItem('lobey_support_control_mode') !== 'full_control');
+    if (isImpersonating && items.some((i) => i.entityTable !== 'terminal_audit_logs')) {
+        throw new Error('Support accounts have read-only access. Modifications are disabled.');
+    }
+
+    const now = Date.now();
+    const mutations = items.map((item, idx) => ({
+        mutation_id: crypto.randomUUID(),
+        tenant_id: item.tenantId || 'single-school',
+        user_id: item.userId || 'terminal',
+        module_slug: item.moduleSlug || 'bursary_ledger',
+        entity_table: item.entityTable,
+        entity_id: item.entityId || item.payload?.id || crypto.randomUUID(),
+        action: item.action || 'upsert',
+        label: item.label || `${item.action || 'Save'} ${String(item.entityTable || '').replace(/_/g, ' ')}`,
+        client_timestamp: now + idx,
+        payload: item.payload
+    }));
+
+    await db.sync_outbox.bulkPut(mutations);
+    window.dispatchEvent(new CustomEvent('lobey:outbox-changed'));
+
+    const syncKey = items[0]?.tenantId;
+    if (navigator.onLine && syncKey) {
+        flushSyncQueue(syncKey);
+    }
+    return mutations;
+}
+
+/**
  * Push queued offline changes idempotently and merge server deltas into IndexedDB
  */
 export async function flushSyncQueue(tenantId) {

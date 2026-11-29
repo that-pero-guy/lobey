@@ -369,10 +369,15 @@ class BackupEngine {
             $offset = 0;
             $isFirstRow = true;
 
-            // Stream table rows in discrete chunks
+            // Stream table rows in discrete chunks (single-tenant Bursary tables have no tenant_id column)
+            $hasTenantCol = \Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($this->pdo, $table, 'tenant_id');
             while (true) {
-                $stmt = $this->pdo->prepare("SELECT * FROM `{$table}` WHERE tenant_id = :tid LIMIT :limit OFFSET :offset");
-                $stmt->bindValue(':tid', $tid, PDO::PARAM_STR);
+                if ($hasTenantCol) {
+                    $stmt = $this->pdo->prepare("SELECT * FROM `{$table}` WHERE tenant_id = :tid LIMIT :limit OFFSET :offset");
+                    $stmt->bindValue(':tid', $tid, PDO::PARAM_STR);
+                } else {
+                    $stmt = $this->pdo->prepare("SELECT * FROM `{$table}` LIMIT :limit OFFSET :offset");
+                }
                 $stmt->bindValue(':limit', $chunkSize, PDO::PARAM_INT);
                 $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
                 $stmt->execute();

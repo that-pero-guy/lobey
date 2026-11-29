@@ -99,6 +99,28 @@ db.version(6).stores({
     meta: 'key'
 });
 
+// Version 7: Single-Tenant Bursary Stores (zero tenant_id scoping) + Raw HTML Templates
+db.version(7).stores({
+    tenants: 'id, subdomain',
+    staff_terminals: 'id, tenant_id, staff_or_student_code, role, [tenant_id+staff_or_student_code]',
+    class_arms: 'id, tenant_id, stage_name, level_name, updated_at, [tenant_id+level_name]',
+    subjects: 'id, tenant_id, code, updated_at, [tenant_id+code]',
+    students: 'id, tenant_id, admission_no, class_arm_id, status, updated_at, [tenant_id+class_arm_id]',
+    assessments: 'id, tenant_id, student_id, class_arm_id, subject_id, academic_year, term_label, updated_at, [tenant_id+class_arm_id+subject_id+term_label], [tenant_id+academic_year+term_label], [tenant_id+class_arm_id+subject_id+academic_year+term_label]',
+    attendance_logs: 'id, tenant_id, student_id, class_arm_id, attendance_date, updated_at, [tenant_id+class_arm_id+attendance_date]',
+    report_card_remarks: 'id, tenant_id, student_id, class_arm_id, academic_year, term_label, updated_at, [tenant_id+academic_year+term_label]',
+    cbt_exams: 'id, tenant_id, class_arm_id, subject_id, academic_year, term_label, status, updated_at, [tenant_id+academic_year+term_label]',
+    cbt_attempts: 'id, tenant_id, exam_id, student_id, status, updated_at, [tenant_id+exam_id]',
+    fee_structures: 'id, class_arm_id, academic_year, term_label, updated_at, [academic_year+term_label]',
+    bursary_ledger_entries: 'id, student_id, entry_type, academic_year, term_label, receipt_no, created_at_ms, updated_at, [academic_year+term_label]',
+    bursary_document_templates: 'id, template_type, is_default, updated_at',
+    terminal_devices: 'id, tenant_id, device_fingerprint, updated_at',
+    sync_outbox: 'mutation_id, tenant_id, module_slug, entity_table, client_timestamp',
+    sync_errors: 'mutation_id, tenant_id, created_at',
+    notifications: 'id, tenant_id, user_id, category, read, created_at, [tenant_id+created_at]',
+    meta: 'key'
+});
+
 function normalizeRow(tableName, row) {
     const clean = { ...row };
     if ('updated_at' in clean) clean.updated_at = Number(clean.updated_at) || 0;
@@ -109,17 +131,27 @@ function normalizeRow(tableName, row) {
             try { clean.scores_json = JSON.parse(clean.scores_json); } catch { clean.scores_json = {}; }
         }
     }
+    if (tableName === 'fee_structures' || tableName === 'bursary_ledger_entries' || tableName === 'bursary_document_templates') {
+        delete clean.tenant_id;
+    }
     if (tableName === 'fee_structures' || tableName === 'bursary_ledger_entries') {
-        clean.amount = Number(clean.amount) || 0;
+        clean.amount = Math.round((Number(clean.amount) || 0) * 100) / 100;
     }
     if (tableName === 'fee_structures') {
         clean.category = clean.category || 'tuition';
         clean.is_mandatory = clean.is_mandatory === undefined ? 1 : (Number(clean.is_mandatory) ? 1 : 0);
-        clean.late_fee_amount = Number(clean.late_fee_amount) || 0;
-        clean.discount_pct = Number(clean.discount_pct) || 0;
+        clean.late_fee_amount = Math.round((Number(clean.late_fee_amount) || 0) * 100) / 100;
+        clean.discount_pct = Math.round((Number(clean.discount_pct) || 0) * 100) / 100;
     }
     if (tableName === 'bursary_ledger_entries') {
         clean.created_at_ms = Number(clean.created_at_ms) || clean.updated_at || Date.now();
+    }
+    if (tableName === 'bursary_document_templates') {
+        clean.is_default = Number(clean.is_default) ? 1 : 0;
+        clean.raw_html = String(clean.raw_html || '')
+            .replace(/<\s*(script|iframe|object|embed|applet)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+            .replace(/\s+on[a-z0-9_]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+            .replace(/(?:javascript|vbscript)\s*:/gi, 'blocked:');
     }
     if (tableName === 'class_arms') {
         clean.capacity = Number(clean.capacity) || 40;
@@ -168,6 +200,7 @@ export async function cacheTenantBootstrap(tenantPayload, serverTimeMs = null) {
         db.cbt_attempts,
         db.fee_structures,
         db.bursary_ledger_entries,
+        db.bursary_document_templates,
         db.terminal_devices,
         db.meta
     ];
@@ -212,7 +245,7 @@ export async function cacheTenantBootstrap(tenantPayload, serverTimeMs = null) {
         }
 
         const burs = tenantPayload.bursary_snapshot || {};
-        for (const tbl of ['fee_structures', 'bursary_ledger_entries']) {
+        for (const tbl of ['fee_structures', 'bursary_ledger_entries', 'bursary_document_templates']) {
             if (Array.isArray(burs[tbl]) && burs[tbl].length > 0) {
                 await db[tbl].bulkPut(burs[tbl].map((r) => normalizeRow(tbl, r)));
             }
@@ -247,6 +280,7 @@ export async function applyServerDeltas(deltas) {
         'cbt_attempts',
         'fee_structures',
         'bursary_ledger_entries',
+        'bursary_document_templates',
         'terminal_devices'
     ];
 
@@ -263,6 +297,36 @@ export async function applyServerDeltas(deltas) {
             await db[name].bulkPut(rows.map((r) => normalizeRow(name, r)));
         }
     });
+}
+
+/**
+ * Bulk-upsert single-tenant Bursary snapshot directly into IndexedDB via Dexie `bulkPut()`.
+ */
+export async function bulkUpsertBursarySnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    await db.transaction(
+        'rw',
+        db.fee_structures,
+        db.bursary_ledger_entries,
+        db.bursary_document_templates,
+        async () => {
+            if (Array.isArray(snapshot.fee_structures) && snapshot.fee_structures.length > 0) {
+                await db.fee_structures.bulkPut(
+                    snapshot.fee_structures.map((r) => normalizeRow('fee_structures', r))
+                );
+            }
+            if (Array.isArray(snapshot.bursary_ledger_entries) && snapshot.bursary_ledger_entries.length > 0) {
+                await db.bursary_ledger_entries.bulkPut(
+                    snapshot.bursary_ledger_entries.map((r) => normalizeRow('bursary_ledger_entries', r))
+                );
+            }
+            if (Array.isArray(snapshot.bursary_document_templates) && snapshot.bursary_document_templates.length > 0) {
+                await db.bursary_document_templates.bulkPut(
+                    snapshot.bursary_document_templates.map((r) => normalizeRow('bursary_document_templates', r))
+                );
+            }
+        }
+    );
 }
 
 export async function applySyncDeltas(deltas) {

@@ -1,5 +1,5 @@
-import { db } from '../db.js';
-import { enqueueMutation } from '../sync.js';
+import { db, bulkUpsertBursarySnapshot } from '../db.js';
+import { enqueueBulkMutations } from '../sync.js';
 import { renderBursarySkeleton } from '../ui/skeletons.js';
 import {
     normalizeDocumentBranding,
@@ -14,15 +14,23 @@ import {
     bindPaginationBar
 } from '../ui/pagination.js';
 import { toast, confirmDialog } from '../ui/notifications.js';
-import { setButtonLoading, renderOfflineGuardrail, renderCollapsibleSection, bindCollapsibleSections, debounce, delegateEvent } from '../ui/components.js';
+import {
+    setButtonLoading,
+    renderOfflineGuardrail,
+    renderCollapsibleSection,
+    bindCollapsibleSections,
+    debounce,
+    delegateEvent
+} from '../ui/components.js';
 import { DrawerManager } from '../ui/disclosure.js';
 import {
     shouldMaskFinance,
+    canPerformAction,
     filterScopedLedger,
     filterScopedStudents
 } from '../ui/permissions.js';
 import { renderIcon } from '../ui/icons.js';
-import { openMenu, openSlideOver } from '../ui/overlays.js';
+import { openSlideOver } from '../ui/overlays.js';
 import { openStudentFinancialStatementDrawer } from '../ui/financial-statement.js';
 import { getAvailableSessions, fetchTermsForSession } from './academic-session.js';
 
@@ -58,6 +66,136 @@ const STANDARD_TERM_BUNDLES = [
     }
 ];
 
+const DEFAULT_RAW_TEMPLATES = {
+    invoice: `<section class="doc-sheet">
+    <header class="doc-hdr">
+        <div class="doc-hdr-left">
+            <div>
+                <h1 class="doc-school">{{school_name}}</h1>
+                <div class="doc-meta">{{academic_year}} &bull; {{term_label}}</div>
+            </div>
+        </div>
+        <div class="doc-badge">{{invoice_no}}</div>
+    </header>
+    <div class="doc-title-bar">
+        <span class="doc-title-label">TERMLY FEE INVOICE</span>
+        <span class="doc-meta">Due: {{due_date}}</span>
+    </div>
+    <div class="doc-profile-grid">
+        <div><div class="k">Student</div><div class="v">{{student_name}}</div></div>
+        <div><div class="k">Admission No.</div><div class="v doc-mono">{{admission_no}}</div></div>
+        <div><div class="k">Class Arm</div><div class="v">{{class_arm}}</div></div>
+    </div>
+    <div class="doc-total-box">
+        <span>Net Balance Payable</span>
+        <span class="doc-mono">{{net_balance}}</span>
+    </div>
+</section>`,
+    receipt: `<section class="doc-sheet">
+    <header class="doc-hdr">
+        <div class="doc-hdr-left">
+            <div>
+                <h1 class="doc-school">{{school_name}}</h1>
+                <div class="doc-meta">{{academic_year}} &bull; {{term_label}}</div>
+            </div>
+        </div>
+        <div class="doc-badge">{{receipt_no}}</div>
+    </header>
+    <div class="doc-title-bar">
+        <span class="doc-title-label">OFFICIAL FEE RECEIPT</span>
+        <span class="doc-paid-stamp">PAID</span>
+    </div>
+    <div class="doc-kv-row"><span class="doc-kv-k">Student</span><span class="doc-kv-v">{{student_name}} ({{admission_no}})</span></div>
+    <div class="doc-kv-row"><span class="doc-kv-k">Class Arm</span><span class="doc-kv-v">{{class_arm}}</span></div>
+    <div class="doc-kv-row"><span class="doc-kv-k">Description</span><span class="doc-kv-v">{{title}}</span></div>
+    <div class="doc-kv-row"><span class="doc-kv-k">Channel</span><span class="doc-kv-v">{{payment_channel}}</span></div>
+    <div class="doc-total-box">
+        <span>Amount Paid</span>
+        <span class="doc-mono">{{amount}}</span>
+    </div>
+    <div class="doc-kv-row"><span class="doc-kv-k">Balance After Payment</span><span class="doc-kv-v doc-mono">{{balance_after}}</span></div>
+</section>`,
+    contract: `<section class="doc-sheet">
+    <header class="doc-hdr">
+        <div class="doc-hdr-left">
+            <div>
+                <h1 class="doc-school">{{school_name}}</h1>
+                <div class="doc-meta">Tuition &amp; Fee Undertaking &bull; {{academic_year}}</div>
+            </div>
+        </div>
+        <div class="doc-badge">TUITION CONTRACT</div>
+    </header>
+    <div class="doc-box">
+        <div class="doc-box-title">1. Student &amp; Guardian Undertaking</div>
+        <p>This enrollment and fee payment contract binds the parent/legal guardian of <strong>{{student_name}}</strong> (Admission No: <strong>{{admission_no}}</strong>, Class: <strong>{{class_arm}}</strong>) for <strong>{{academic_year}} ({{term_label}})</strong>.</p>
+    </div>
+    <div class="doc-box">
+        <div class="doc-box-title">2. Payable Balance &amp; Settlement Terms</div>
+        <p>Total net balance due of <strong>{{net_balance}}</strong> is payable on or before <strong>{{due_date}}</strong> via approved school settlement channels.</p>
+    </div>
+    <footer class="doc-sig-row">
+        <div>
+            <div class="doc-sig-line"></div>
+            <div class="doc-sig-name">Parent / Guardian Signature</div>
+            <div>Date: {{date}}</div>
+        </div>
+        <div class="doc-sig-box">
+            <div class="doc-sig-line"></div>
+            <div class="doc-sig-name">{{signatory_name}}</div>
+            <div>Authorized Bursar</div>
+        </div>
+    </footer>
+</section>`
+};
+
+// ============================================================================
+// STRICT MINOR-UNIT CURRENCY PRECISION & RAW HTML TEMPLATE GUARDS
+// ============================================================================
+
+export function toMinorUnits(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return 0;
+    return Math.round(num * 100);
+}
+
+export function toMajorUnits(minorUnits) {
+    return Number((Math.round(Number(minorUnits) || 0) / 100).toFixed(2));
+}
+
+export function normalizeCurrency(value) {
+    return toMajorUnits(toMinorUnits(value));
+}
+
+export function computeDiscountedAmount(baseAmount, discountPct) {
+    const baseMinor = toMinorUnits(baseAmount);
+    const pct = Math.max(0, Math.min(100, Number(discountPct) || 0));
+    const netMinor = Math.round(baseMinor * (1 - pct / 100));
+    return toMajorUnits(Math.max(0, netMinor));
+}
+
+export function sanitizeRawHtmlTemplate(rawHtml) {
+    const str = String(rawHtml ?? '').trim();
+    if (!str) {
+        throw new Error('Template raw HTML cannot be empty.');
+    }
+    if (
+        /<\s*\/?\s*(script|iframe|object|embed|applet|base|meta)\b/i.test(str) ||
+        /\bon[a-z0-9_]+\s*=/i.test(str) ||
+        /(?:javascript|vbscript)\s*:/i.test(str) ||
+        /data\s*:\s*text\/html/i.test(str)
+    ) {
+        throw new Error('Security violation: JavaScript, event handlers, and executable embeds are prohibited in saved HTML templates.');
+    }
+    return str;
+}
+
+function interpolateRawTemplate(rawHtml, vars = {}) {
+    return String(rawHtml || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
+        if (key === 'line_items_html') return String(vars.line_items_html || '');
+        return esc(vars[key] ?? '');
+    });
+}
+
 function esc(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -67,7 +205,7 @@ function esc(str) {
 }
 
 function fmtMoney(amount, currency = 'NGN') {
-    const val = Number(amount) || 0;
+    const val = normalizeCurrency(amount);
     return `${currency} ${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
@@ -78,6 +216,29 @@ function getCategoryMeta(val) {
 function defaultDueDateStr(daysAhead = 21) {
     const d = new Date(Date.now() + daysAhead * 86400000);
     return d.toISOString().slice(0, 10);
+}
+
+function resolveBearerHeaders(tenantId) {
+    const token = (tenantId && localStorage.getItem(`lobey_jwt_${tenantId}`)) || '';
+    return {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+    };
+}
+
+function closeContainingDropdown(el) {
+    const dropdownRoot = el?.closest('.dropdown');
+    if (!dropdownRoot) return;
+    const toggle = dropdownRoot.querySelector('[data-bs-toggle="dropdown"]');
+    if (toggle && window.bootstrap?.Dropdown) {
+        try {
+            window.bootstrap.Dropdown.getInstance(toggle)?.hide();
+        } catch (_) {}
+    }
+    dropdownRoot.querySelectorAll('.dropdown-submenu.is-open').forEach((sub) => {
+        sub.classList.remove('is-open');
+        sub.querySelector('.lobey-submenu-toggle')?.setAttribute('aria-expanded', 'false');
+    });
 }
 
 function downloadCsv(filename, headers, rows) {
@@ -97,6 +258,9 @@ function downloadCsv(filename, headers, rows) {
     URL.revokeObjectURL(url);
 }
 
+/**
+ * Opens a pure raw-HTML print sheet window with zero inline JavaScript or <script> tags.
+ */
 function openPrintWindow({ title, maxWidth = '760px', isThermal = false, branding = {}, markup }) {
     const win = window.open('', '_blank', 'width=820,height=900');
     if (!win) {
@@ -124,37 +288,18 @@ function openPrintWindow({ title, maxWidth = '760px', isThermal = false, brandin
 <body>
     ${markup}
     <div class="actions">
-        <button onclick="window.print()">Print ${esc(title)}</button>
+        <button type="button" id="lobey-doc-print-btn">Print ${esc(title)}</button>
     </div>
 </body>
 </html>`);
     win.document.close();
+    win.document.getElementById('lobey-doc-print-btn')?.addEventListener('click', () => win.print());
 }
 
-function openPrintableReceipt({ schoolName, branding = {}, student, className, entry, currency, balanceAfter }) {
-    const normBrand = normalizeDocumentBranding(branding);
-    const isThermal = normBrand.receipt_config.style === 'thermal';
-    const studentFullName = student ? `${student.first_name} ${student.last_name}` : entry.student_id;
-    const sheetMarkup = buildReceiptSheetMarkup({
-        schoolName,
-        branding: normBrand,
-        studentName: studentFullName,
-        admissionNo: student?.admission_no || '—',
-        className: className || '—',
-        entry,
-        currency,
-        balanceAfter
-    });
-    openPrintWindow({
-        title: `Receipt ${entry.receipt_no || entry.id}`,
-        maxWidth: '540px',
-        isThermal,
-        branding: normBrand,
-        markup: sheetMarkup
-    });
-}
-
-function computeBalanceSheet({ entries, students, classArms, feeStructures, periodMode, academicYear, termLabel }) {
+/**
+ * Compute GAAP Balance Sheet & A/R Aging strictly in integer minor units (kobo/cents).
+ */
+export function computeBalanceSheet({ entries, students, classArms, feeStructures, periodMode, academicYear, termLabel }) {
     const scopedEntries = periodMode === 'term'
         ? entries.filter((e) => e.academic_year === academicYear && e.term_label === termLabel)
         : entries;
@@ -165,28 +310,28 @@ function computeBalanceSheet({ entries, students, classArms, feeStructures, peri
         bank_transfer: 'Bank Transfers & Deposits',
         pos: 'POS Terminal Settlements',
         paystack: 'Paystack Online Settlements',
-        mono: 'Mono Direct Debit Mandates'
+        mono: 'Mono Direct Debit Mandates',
+        mono_direct_debit: 'Mono Direct Debit Mandates'
     };
 
-    const cashByChannel = new Map();
-    let totalCash = 0;
-    let waiversGranted = 0;
-    let grossBilledRevenue = 0;
+    const cashByChannelMinor = new Map();
+    let totalCashMinor = 0;
+    let waiversGrantedMinor = 0;
+    let grossBilledMinor = 0;
 
-    // Per-student balances + earliest unpaid debit date for A/R aging
-    const stuBal = new Map();
+    const stuBalMinor = new Map();
     const stuEarliestDue = new Map();
-    const catTotals = new Map();
+    const catTotalsMinor = new Map();
 
     for (const e of scopedEntries) {
-        const amt = Number(e.amount) || 0;
-        const cur = stuBal.get(e.student_id) || { debit: 0, credit: 0 };
+        const amtMinor = toMinorUnits(e.amount);
+        const cur = stuBalMinor.get(e.student_id) || { debit: 0, credit: 0 };
         if (e.entry_type === 'debit') {
-            cur.debit += amt;
-            grossBilledRevenue += amt;
+            cur.debit += amtMinor;
+            grossBilledMinor += amtMinor;
             const linkedFs = e.external_reference ? fsById.get(e.external_reference) : null;
             const cat = e.fee_category || linkedFs?.category || 'tuition';
-            catTotals.set(cat, (catTotals.get(cat) || 0) + amt);
+            catTotalsMinor.set(cat, (catTotalsMinor.get(cat) || 0) + amtMinor);
 
             const dueMs = e.due_date
                 ? new Date(`${e.due_date}T23:59:59`).getTime()
@@ -196,101 +341,103 @@ function computeBalanceSheet({ entries, students, classArms, feeStructures, peri
                 stuEarliestDue.set(e.student_id, dueMs);
             }
         } else {
-            cur.credit += amt;
+            cur.credit += amtMinor;
             if (e.payment_channel === 'waiver') {
-                waiversGranted += amt;
+                waiversGrantedMinor += amtMinor;
             } else {
-                totalCash += amt;
+                totalCashMinor += amtMinor;
                 const ch = e.payment_channel || 'cash';
-                cashByChannel.set(ch, (cashByChannel.get(ch) || 0) + amt);
+                cashByChannelMinor.set(ch, (cashByChannelMinor.get(ch) || 0) + amtMinor);
             }
         }
-        stuBal.set(e.student_id, cur);
+        stuBalMinor.set(e.student_id, cur);
     }
 
     const nowMs = Date.now();
     const agingBuckets = [
-        { key: 'current', label: 'Current (Not Yet Due)', count: 0, amount: 0 },
-        { key: 'd1_30',   label: '1–30 Days Overdue',     count: 0, amount: 0 },
-        { key: 'd31_60',  label: '31–60 Days Overdue',    count: 0, amount: 0 },
-        { key: 'd61_90',  label: '61–90 Days Overdue',    count: 0, amount: 0 },
-        { key: 'd90p',    label: '90+ Days Overdue',      count: 0, amount: 0 }
+        { key: 'current', label: 'Current (Not Yet Due)', count: 0, amountMinor: 0 },
+        { key: 'd1_30',   label: '1–30 Days Overdue',     count: 0, amountMinor: 0 },
+        { key: 'd31_60',  label: '31–60 Days Overdue',    count: 0, amountMinor: 0 },
+        { key: 'd61_90',  label: '61–90 Days Overdue',    count: 0, amountMinor: 0 },
+        { key: 'd90p',    label: '90+ Days Overdue',      count: 0, amountMinor: 0 }
     ];
 
-    let arCurrent = 0;
-    let arOverdue = 0;
-    let unearnedPrepayments = 0;
+    let arCurrentMinor = 0;
+    let arOverdueMinor = 0;
+    let unearnedPrepaymentsMinor = 0;
 
-    for (const [sid, b] of stuBal.entries()) {
-        const net = b.debit - b.credit;
-        if (net > 0.005) {
+    for (const [sid, b] of stuBalMinor.entries()) {
+        const netMinor = b.debit - b.credit;
+        if (netMinor > 0) {
             const dueMs = stuEarliestDue.get(sid) || nowMs;
             const daysPast = Math.floor((nowMs - dueMs) / 86400000);
             if (daysPast <= 0) {
-                arCurrent += net;
+                arCurrentMinor += netMinor;
                 agingBuckets[0].count++;
-                agingBuckets[0].amount += net;
+                agingBuckets[0].amountMinor += netMinor;
             } else {
-                arOverdue += net;
+                arOverdueMinor += netMinor;
                 const idx = daysPast <= 30 ? 1 : (daysPast <= 60 ? 2 : (daysPast <= 90 ? 3 : 4));
                 agingBuckets[idx].count++;
-                agingBuckets[idx].amount += net;
+                agingBuckets[idx].amountMinor += netMinor;
             }
-        } else if (net < -0.005) {
-            unearnedPrepayments += Math.abs(net);
+        } else if (netMinor < 0) {
+            unearnedPrepaymentsMinor += Math.abs(netMinor);
         }
     }
 
-    const totalReceivables = arCurrent + arOverdue;
-    const totalAssets = totalCash + totalReceivables;
-    const netFundEquity = grossBilledRevenue - waiversGranted;
-    const totalLiabilitiesAndEquity = unearnedPrepayments + netFundEquity;
+    const totalReceivablesMinor = arCurrentMinor + arOverdueMinor;
+    const totalAssetsMinor = totalCashMinor + totalReceivablesMinor;
+    const netFundEquityMinor = grossBilledMinor - waiversGrantedMinor;
+    const totalLiabilitiesAndEquityMinor = unearnedPrepaymentsMinor + netFundEquityMinor;
 
-    const cashChannels = Array.from(cashByChannel.entries())
-        .map(([ch, amount]) => ({
+    const cashChannels = Array.from(cashByChannelMinor.entries())
+        .map(([ch, minor]) => ({
             key: ch,
             label: channelLabels[ch] || ch.replace(/_/g, ' '),
-            amount
+            amount: toMajorUnits(minor)
         }))
         .sort((a, b) => b.amount - a.amount);
 
     const aging = agingBuckets.map((bk) => ({
-        ...bk,
-        pct: totalReceivables > 0 ? Math.round((bk.amount / totalReceivables) * 100) : 0
+        key: bk.key,
+        label: bk.label,
+        count: bk.count,
+        amount: toMajorUnits(bk.amountMinor),
+        pct: totalReceivablesMinor > 0 ? Math.round((bk.amountMinor / totalReceivablesMinor) * 100) : 0
     }));
 
-    const categoryBreakdown = Array.from(catTotals.entries())
-        .map(([cat, amount]) => ({
+    const categoryBreakdown = Array.from(catTotalsMinor.entries())
+        .map(([cat, minor]) => ({
             key: cat,
             label: getCategoryMeta(cat).label,
             gl: getCategoryMeta(cat).gl,
-            amount,
-            pct: grossBilledRevenue > 0 ? Math.round((amount / grossBilledRevenue) * 100) : 0
+            amount: toMajorUnits(minor),
+            pct: grossBilledMinor > 0 ? Math.round((minor / grossBilledMinor) * 100) : 0
         }))
         .sort((a, b) => b.amount - a.amount);
 
-    // Per-class receivables breakdown
     const classBreakdown = classArms.map((arm) => {
         const armStudents = students.filter((s) => s.class_arm_id === arm.id);
-        let billed = 0;
-        let paid = 0;
+        let billedMinor = 0;
+        let paidMinor = 0;
         let owingCount = 0;
         for (const st of armStudents) {
-            const b = stuBal.get(st.id) || { debit: 0, credit: 0 };
-            billed += b.debit;
-            paid += b.credit;
-            if (b.debit - b.credit > 0.005) owingCount++;
+            const b = stuBalMinor.get(st.id) || { debit: 0, credit: 0 };
+            billedMinor += b.debit;
+            paidMinor += b.credit;
+            if (b.debit - b.credit > 0) owingCount++;
         }
-        const outstanding = Math.max(0, billed - paid);
-        const rate = billed > 0 ? Math.min(100, Math.round((paid / billed) * 100)) : 0;
+        const outstandingMinor = Math.max(0, billedMinor - paidMinor);
+        const rate = billedMinor > 0 ? Math.min(100, Math.round((paidMinor / billedMinor) * 100)) : 0;
         return {
             id: arm.id,
             label: `${arm.level_name} ${arm.arm_label}`,
             studentCount: armStudents.length,
             owingCount,
-            billed,
-            paid,
-            outstanding,
+            billed: toMajorUnits(billedMinor),
+            paid: toMajorUnits(paidMinor),
+            outstanding: toMajorUnits(outstandingMinor),
             rate
         };
     }).sort((a, b) => b.outstanding - a.outstanding);
@@ -299,23 +446,23 @@ function computeBalanceSheet({ entries, students, classArms, feeStructures, peri
         scopedEntriesCount: scopedEntries.length,
         assets: {
             cashChannels,
-            totalCash,
-            arCurrent,
-            arOverdue,
-            totalReceivables,
-            totalAssets
+            totalCash: toMajorUnits(totalCashMinor),
+            arCurrent: toMajorUnits(arCurrentMinor),
+            arOverdue: toMajorUnits(arOverdueMinor),
+            totalReceivables: toMajorUnits(totalReceivablesMinor),
+            totalAssets: toMajorUnits(totalAssetsMinor)
         },
         liabilitiesAndEquity: {
-            unearnedPrepayments,
-            grossBilledRevenue,
-            waiversGranted,
-            netFundEquity,
-            totalLiabilitiesAndEquity
+            unearnedPrepayments: toMajorUnits(unearnedPrepaymentsMinor),
+            grossBilledRevenue: toMajorUnits(grossBilledMinor),
+            waiversGranted: toMajorUnits(waiversGrantedMinor),
+            netFundEquity: toMajorUnits(netFundEquityMinor),
+            totalLiabilitiesAndEquity: toMajorUnits(totalLiabilitiesAndEquityMinor)
         },
         aging,
         categoryBreakdown,
         classBreakdown,
-        variance: Math.abs(totalAssets - totalLiabilitiesAndEquity)
+        variance: toMajorUnits(Math.abs(totalAssetsMinor - totalLiabilitiesAndEquityMinor))
     };
 }
 
@@ -323,10 +470,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
     const installedSlugs = new Set((tenant.modules || []).map((m) => m.module_slug));
     const bursaryMod = (tenant.modules || []).find((m) => m.module_slug === 'bursary_ledger');
     const paystackMod = (tenant.modules || []).find((m) => m.module_slug === 'paystack_gateway');
+    const monoMod = (tenant.modules || []).find((m) => m.module_slug === 'mono_direct_debit');
 
     if (!installedSlugs.has('bursary_ledger')) {
         container.innerHTML = `
-            <div class="surface-card p-5 text-center mx-auto" style="max-width: 520px;">
+            <div class="surface-card p-5 text-center mx-auto lobey-empty-card">
                 <div class="lobey-empty-icon mb-3">${renderIcon('bursary', { size: 26 })}</div>
                 <h2 class="font-editorial h3 text-white mb-2">Bursary &amp; Fee Ledger Not Enabled</h2>
                 <p class="text-muted-ink small mb-4">
@@ -337,7 +485,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 </button>
             </div>
         `;
-        container.querySelector('#go-marketplace-btn')?.addEventListener('click', () => {
+        delegateEvent(container, 'click', '#go-marketplace-btn', () => {
             if (onOpenMarketplace) onOpenMarketplace();
         });
         return;
@@ -346,24 +494,25 @@ export async function renderBursaryModule(container, { tenant, operator, initial
     const currency = bursaryMod?.public_settings?.currency || tenant.general_config?.default_currency || 'NGN';
     const receiptPrefix = bursaryMod?.public_settings?.receipt_prefix || tenant.general_config?.receipt_prefix || 'RCT';
     const paystackReady = Boolean(paystackMod);
+    const monoReady = Boolean(monoMod);
     const defaultSession = tenant.curriculum?.calendar?.current_session || '2026/2027';
     const defaultTerm = tenant.curriculum?.calendar?.active_term || tenant.curriculum?.calendar?.labels?.[0] || 'First Term';
 
     const state = {
-        subtab: (initialSubtab && ['ledger', 'structures', 'statements', 'paystack'].includes(initialSubtab)) ? initialSubtab : 'ledger', // ledger | structures | statements | paystack
+        subtab: (initialSubtab && ['ledger', 'structures', 'statements', 'templates', 'paystack'].includes(initialSubtab)) ? initialSubtab : 'ledger',
         ledgerView: initialReceipt ? 'timeline' : 'balances',
         highlightReceipt: initialReceipt || '',
         academicYear: defaultSession,
         termLabel: defaultTerm,
         search: '',
-        balanceStatusFilter: 'all', // all | owing | cleared | credit
+        balanceStatusFilter: 'all',
         balanceClassFilter: 'all',
-        timelineTypeFilter: 'all',  // all | debit | credit
+        timelineTypeFilter: 'all',
         timelineTermFilter: 'all',
-        statementPeriodMode: 'term', // term | cumulative
+        statementPeriodMode: 'term',
+        gatewayMode: paystackReady ? 'paystack' : (monoReady ? 'mono' : 'paystack'),
         selectedStudentId: '',
         banner: null,
-        // Pagination states
         balancesPage: 1,
         balancesPageSize: 15,
         timelinePage: 1,
@@ -382,18 +531,19 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         try {
             const res = await fetch('/api/v1/bursary/paystack/verify', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: resolveBearerHeaders(tenant.id),
                 body: JSON.stringify({ reference: paystackRef, recorded_by: operator.id })
             });
             const verified = await res.json();
             if (res.ok && verified.entry) {
-                const entry = {
+                const cleanEntry = {
                     ...verified.entry,
-                    amount: Number(verified.entry.amount) || 0,
+                    amount: normalizeCurrency(verified.entry.amount),
                     created_at_ms: Number(verified.entry.created_at_ms) || Date.now(),
                     updated_at: Number(verified.entry.updated_at) || Date.now()
                 };
-                await db.bursary_ledger_entries.put(entry);
+                delete cleanEntry.tenant_id;
+                await db.bursary_ledger_entries.bulkPut([cleanEntry]);
                 state.banner = {
                     type: 'success',
                     text: `Paystack payment verified! Receipt ${verified.receipt_no} for ${fmtMoney(verified.amount, verified.currency || currency)} credited to the immutable ledger.`
@@ -407,12 +557,29 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         window.history.replaceState({}, '', '/bursary');
     }
 
+    // Asynchronous background sync hydration into Dexie via bulkPut() (0ms IndexedDB-first UI)
+    if (navigator.onLine) {
+        fetch(`/api/v1/bursary/snapshot?currency=${encodeURIComponent(currency)}`, {
+            method: 'GET',
+            headers: resolveBearerHeaders(tenant.id)
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then(async (snap) => {
+                if (snap && snap.status === 'ok') {
+                    await bulkUpsertBursarySnapshot(snap);
+                }
+            })
+            .catch(() => {});
+    }
+
     async function loadData() {
-        const [rawArms, rawStudents, rawStructs, rawEntries] = await Promise.all([
-            db.class_arms.where('tenant_id').equals(tenant.id).toArray(),
-            db.students.where('tenant_id').equals(tenant.id).toArray(),
-            db.fee_structures.where('tenant_id').equals(tenant.id).toArray(),
-            db.bursary_ledger_entries.where('tenant_id').equals(tenant.id).toArray()
+        // Strictly single-tenant IndexedDB reads on Bursary tables (zero tenant_id scoping)
+        const [rawArms, rawStudents, rawStructs, rawEntries, rawTemplates] = await Promise.all([
+            db.class_arms.toArray(),
+            db.students.toArray(),
+            db.fee_structures.toArray(),
+            db.bursary_ledger_entries.toArray(),
+            db.bursary_document_templates.toArray()
         ]);
 
         const classArms = rawArms.filter((r) => !r.is_deleted);
@@ -429,27 +596,76 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             rawEntries.sort((a, b) => (Number(b.created_at_ms) || 0) - (Number(a.created_at_ms) || 0)),
             operator
         );
+        const templates = rawTemplates
+            .filter((t) => !t.is_deleted)
+            .sort((a, b) => (Number(b.is_default) || 0) - (Number(a.is_default) || 0));
 
         if (!state.selectedStudentId && students.length > 0) {
             state.selectedStudentId = students[0].id;
         }
-        return { classArms, students, feeStructures, entries };
+        return { classArms, students, feeStructures, entries, templates };
     }
 
-    async function openStudentInvoicePrinter({ student, classMap, entries, feeStructures }) {
+    function openPrintableReceipt({ schoolName, branding = {}, student, className, entry, balanceAfter, templates = [] }) {
+        const normBrand = normalizeDocumentBranding(branding);
+        const isThermal = normBrand.receipt_config.style === 'thermal';
+        const studentFullName = student ? `${student.first_name} ${student.last_name}` : entry.student_id;
+        const customReceiptTpl = templates.find((t) => t.template_type === 'receipt' && Number(t.is_default) === 1);
+
+        const sheetMarkup = customReceiptTpl
+            ? interpolateRawTemplate(customReceiptTpl.raw_html, {
+                school_name: schoolName,
+                student_name: studentFullName,
+                admission_no: student?.admission_no || '—',
+                class_arm: className || '—',
+                academic_year: entry.academic_year || '',
+                term_label: entry.term_label || '',
+                receipt_no: entry.receipt_no || entry.id,
+                title: entry.title || 'Fee Payment',
+                payment_channel: String(entry.payment_channel || 'cash').toUpperCase(),
+                amount: fmtMoney(entry.amount, currency),
+                balance_after: fmtMoney(Math.max(0, balanceAfter), currency),
+                date: new Date(Number(entry.created_at_ms) || Date.now()).toLocaleDateString(),
+                signatory_name: normBrand.signatory_name || 'Authorized Bursar'
+            })
+            : buildReceiptSheetMarkup({
+                schoolName,
+                branding: normBrand,
+                studentName: studentFullName,
+                admissionNo: student?.admission_no || '—',
+                className: className || '—',
+                entry,
+                currency,
+                balanceAfter
+            });
+
+        openPrintWindow({
+            title: `Receipt ${entry.receipt_no || entry.id}`,
+            maxWidth: '540px',
+            isThermal,
+            branding: normBrand,
+            markup: sheetMarkup
+        });
+    }
+
+    async function openStudentInvoicePrinter({ student, classMap, entries, feeStructures, templates = [] }) {
         if (!student) return;
         const cachedTenantRec = await db.tenants.get(tenant.id);
         const branding = cachedTenantRec?.document_branding || tenant.document_branding || {};
+        const normBrand = normalizeDocumentBranding(branding);
         const fsById = new Map(feeStructures.map((f) => [f.id, f]));
 
         const stuEntries = entries.filter((e) => e.student_id === student.id);
         const termDebits = stuEntries.filter((e) => e.entry_type === 'debit' && e.academic_year === state.academicYear && e.term_label === state.termLabel);
-        const termCredits = stuEntries
+        const termCreditsMinor = stuEntries
             .filter((e) => e.entry_type === 'credit' && e.academic_year === state.academicYear && e.term_label === state.termLabel)
-            .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            .reduce((s, e) => s + toMinorUnits(e.amount), 0);
 
         const priorEntries = stuEntries.filter((e) => !(e.academic_year === state.academicYear && e.term_label === state.termLabel));
-        const openingArrears = priorEntries.reduce((s, e) => s + (e.entry_type === 'debit' ? Number(e.amount) : -Number(e.amount)), 0);
+        const openingArrearsMinor = priorEntries.reduce(
+            (s, e) => s + (e.entry_type === 'debit' ? toMinorUnits(e.amount) : -toMinorUnits(e.amount)),
+            0
+        );
 
         const lineItems = termDebits.map((d) => {
             const linked = d.external_reference ? fsById.get(d.external_reference) : null;
@@ -459,11 +675,10 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 title: d.title,
                 category: cat,
                 due_date: d.due_date || linked?.due_date || '',
-                amount: Number(d.amount) || 0
+                amount: normalizeCurrency(d.amount)
             };
         });
 
-        // If student hasn't been bulk-billed for this term yet, show scheduled items as Pro-Forma Invoice
         const isProForma = lineItems.length === 0;
         if (isProForma) {
             const scheduled = feeStructures.filter((f) =>
@@ -478,33 +693,51 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                     title: `${f.title} (Scheduled)`,
                     category: f.category || 'tuition',
                     due_date: f.due_date || '',
-                    amount: Number(f.amount) || 0
+                    amount: computeDiscountedAmount(f.amount, f.discount_pct || 0)
                 });
             }
         }
 
-        const termChargesSum = lineItems.reduce((s, li) => s + li.amount, 0);
-        const netBalance = openingArrears + termChargesSum - termCredits;
+        const termChargesMinor = lineItems.reduce((s, li) => s + toMinorUnits(li.amount), 0);
+        const netBalance = toMajorUnits(openingArrearsMinor + termChargesMinor - termCreditsMinor);
         const firstInv = termDebits.find((d) => d.invoice_no)?.invoice_no || `INV-${state.academicYear.slice(0, 4)}-${student.admission_no || student.id.slice(0, 6)}`;
         const dueDate = lineItems.find((li) => li.due_date)?.due_date || defaultDueDateStr(14);
+        const customInvoiceTpl = templates.find((t) => t.template_type === 'invoice' && Number(t.is_default) === 1);
 
-        const markup = buildTermInvoiceSheetMarkup({
-            schoolName: tenant.school_name,
-            branding,
-            invoiceNo: isProForma ? `${firstInv} (PRO-FORMA)` : firstInv,
-            issueDate: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
-            dueDate,
-            academicYear: state.academicYear,
-            termLabel: state.termLabel,
-            student,
-            className: classMap.get(student.class_arm_id) || '—',
-            currency,
-            lineItems,
-            openingArrears,
-            termCredits,
-            netBalance,
-            paymentNotes: `Please quote Admission No. ${student.admission_no || ''} when paying via bank transfer or Paystack.`
-        });
+        const lineItemsTableHtml = `<table class="doc-table"><thead><tr><th>GL</th><th>Description</th><th>Amount</th></tr></thead><tbody>${lineItems.map((li) => `<tr><td class="doc-mono">${esc(li.fee_code)}</td><td>${esc(li.title)}</td><td class="doc-mono">${esc(fmtMoney(li.amount, currency))}</td></tr>`).join('')}</tbody></table>`;
+
+        const markup = customInvoiceTpl
+            ? interpolateRawTemplate(customInvoiceTpl.raw_html, {
+                school_name: tenant.school_name,
+                student_name: `${student.first_name} ${student.last_name}`,
+                admission_no: student.admission_no || '—',
+                class_arm: classMap.get(student.class_arm_id) || '—',
+                academic_year: state.academicYear,
+                term_label: state.termLabel,
+                invoice_no: isProForma ? `${firstInv} (PRO-FORMA)` : firstInv,
+                due_date: dueDate,
+                line_items_html: lineItemsTableHtml,
+                net_balance: fmtMoney(netBalance, currency),
+                date: new Date().toLocaleDateString(),
+                signatory_name: normBrand.signatory_name || 'Authorized Bursar'
+            })
+            : buildTermInvoiceSheetMarkup({
+                schoolName: tenant.school_name,
+                branding,
+                invoiceNo: isProForma ? `${firstInv} (PRO-FORMA)` : firstInv,
+                issueDate: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
+                dueDate,
+                academicYear: state.academicYear,
+                termLabel: state.termLabel,
+                student,
+                className: classMap.get(student.class_arm_id) || '—',
+                currency,
+                lineItems,
+                openingArrears: toMajorUnits(openingArrearsMinor),
+                termCredits: toMajorUnits(termCreditsMinor),
+                netBalance,
+                paymentNotes: `Please quote Admission No. ${student.admission_no || ''} when paying via bank transfer or Paystack.`
+            });
 
         openPrintWindow({
             title: `Fee Invoice — ${student.first_name} ${student.last_name}`,
@@ -514,159 +747,227 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         });
     }
 
+    async function openStudentContractPrinter({ student, classMap, balances, templates = [] }) {
+        if (!student) return;
+        const cachedTenantRec = await db.tenants.get(tenant.id);
+        const branding = normalizeDocumentBranding(cachedTenantRec?.document_branding || tenant.document_branding || {});
+        const b = balances.get(student.id) || { debitMinor: 0, creditMinor: 0 };
+        const netMajor = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
+        const tpl = templates.find((t) => t.template_type === 'contract' && Number(t.is_default) === 1);
+        const rawHtml = tpl ? tpl.raw_html : DEFAULT_RAW_TEMPLATES.contract;
+
+        const markup = interpolateRawTemplate(rawHtml, {
+            school_name: tenant.school_name,
+            student_name: `${student.first_name} ${student.last_name}`,
+            admission_no: student.admission_no || '—',
+            class_arm: classMap.get(student.class_arm_id) || '—',
+            academic_year: state.academicYear,
+            term_label: state.termLabel,
+            net_balance: fmtMoney(netMajor, currency),
+            due_date: defaultDueDateStr(21),
+            date: new Date().toLocaleDateString(),
+            signatory_name: branding.signatory_name || 'Authorized Bursar'
+        });
+
+        openPrintWindow({
+            title: `Tuition Contract — ${student.first_name} ${student.last_name}`,
+            maxWidth: '720px',
+            branding,
+            markup
+        });
+    }
+
+    // Bind container-level event delegation ONCE (zero duplicate listeners on re-render)
+    let containerDelegated = false;
+    function ensureContainerDelegation() {
+        if (containerDelegated) return;
+        containerDelegated = true;
+
+        delegateEvent(container, 'click', '#dismiss-burs-banner', () => {
+            state.banner = null;
+            render();
+        });
+
+        delegateEvent(container, 'click', '[data-burs-tab]', (e, btn) => {
+            state.subtab = btn.dataset.bursTab;
+            render();
+        });
+
+        // Bootstrap Popper.js Dropdown Submenu Toggle Delegation
+        delegateEvent(container, 'click', '.lobey-submenu-toggle', (e, btn) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const subLi = btn.closest('.dropdown-submenu');
+            if (!subLi) return;
+            const parentMenu = subLi.closest('.dropdown-menu');
+            parentMenu?.querySelectorAll('.dropdown-submenu.is-open').forEach((other) => {
+                if (other !== subLi) {
+                    other.classList.remove('is-open');
+                    other.querySelector('.lobey-submenu-toggle')?.setAttribute('aria-expanded', 'false');
+                }
+            });
+            const nextOpen = !subLi.classList.contains('is-open');
+            subLi.classList.toggle('is-open', nextOpen);
+            btn.setAttribute('aria-expanded', String(nextOpen));
+        });
+    }
+
     async function render() {
-        const { classArms, students, feeStructures, entries } = await loadData();
+        ensureContainerDelegation();
+        const { classArms, students, feeStructures, entries, templates } = await loadData();
         const classMap = new Map(classArms.map((c) => [c.id, `${c.level_name} ${c.arm_label}`]));
         const studentMap = new Map(students.map((s) => [s.id, s]));
         const sessions = getAvailableSessions(tenant);
 
-        // Ensure session is selected before terms are fetched
         let terms = [];
         if (state.academicYear) {
             terms = await fetchTermsForSession(tenant, state.academicYear);
-            const termLabels = terms.map((t) => typeof t === 'object' ? (t.id || t.label) : t);
+            const termLabels = terms.map((t) => (typeof t === 'object' ? (t.id || t.label) : t));
             if (!termLabels.includes(state.termLabel) && termLabels.length > 0) {
                 const active = terms.find((t) => t.is_active);
                 state.termLabel = active ? (active.id || active.label) : termLabels[0];
             }
         }
 
-        // Compute per-student & global totals from append-only ledger
-        let totalBilled = 0;
-        let totalCollected = 0;
+        // Exact integer minor-unit ledger summation
+        let totalBilledMinor = 0;
+        let totalCollectedMinor = 0;
         const balances = new Map();
         for (const e of entries) {
-            const amt = Number(e.amount) || 0;
-            const cur = balances.get(e.student_id) || { debit: 0, credit: 0 };
+            const amtMinor = toMinorUnits(e.amount);
+            const cur = balances.get(e.student_id) || { debitMinor: 0, creditMinor: 0 };
             if (e.entry_type === 'debit') {
-                cur.debit += amt;
-                totalBilled += amt;
+                cur.debitMinor += amtMinor;
+                totalBilledMinor += amtMinor;
             } else {
-                cur.credit += amt;
-                totalCollected += amt;
+                cur.creditMinor += amtMinor;
+                totalCollectedMinor += amtMinor;
             }
             balances.set(e.student_id, cur);
         }
 
+        const totalBilled = toMajorUnits(totalBilledMinor);
+        const totalCollected = toMajorUnits(totalCollectedMinor);
+        const totalReceivables = toMajorUnits(Math.max(0, totalBilledMinor - totalCollectedMinor));
+        const collectionRate = totalBilledMinor > 0
+            ? Math.min(100, Math.round((totalCollectedMinor / totalBilledMinor) * 100))
+            : 0;
+
+        // Automatic KPI masking for non-bursary roles from JWT permissions_matrix_json
         const maskFinance = shouldMaskFinance(operator);
         const dispMoney = (val) => (maskFinance ? '••••••' : fmtMoney(val, currency));
-        const collectionRate = totalBilled > 0 ? Math.min(100, Math.round((totalCollected / totalBilled) * 100)) : 0;
 
         container.innerHTML = `
-            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-                <div>
-                    <p class="text-subtle-ink small mb-1">${esc(state.academicYear)} · ${esc(state.termLabel)} · Accrual Basis (${esc(currency)})</p>
-                    <h1 class="font-editorial display-6 text-white mb-0">Bursary, Invoicing &amp; Balance Sheet</h1>
+            <div class="lobey-bursary-shell">
+                <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4 lobey-minw-children">
+                    <div>
+                        <p class="text-subtle-ink small mb-1">${esc(state.academicYear)} &middot; ${esc(state.termLabel)} &middot; Single-Tenant Accrual (${esc(currency)})</p>
+                        <h1 class="font-editorial display-6 text-white mb-0">Bursary &amp; Fee Ledger</h1>
+                    </div>
+                    <div class="lobey-subtabs" role="tablist" aria-label="Bursary modules">
+                        <button type="button" class="lobey-subtab ${state.subtab === 'ledger' ? 'active' : ''}" data-burs-tab="ledger" data-tooltip="Ledger &amp; Student Invoices" data-tooltip-pos="bottom" aria-label="Ledger and Student Invoices">
+                            ${renderIcon('receipt', { size: 15 })}<span>Ledger</span>
+                        </button>
+                        <button type="button" class="lobey-subtab ${state.subtab === 'structures' ? 'active' : ''}" data-burs-tab="structures" data-tooltip="Per-Term Fee Configuration Engine" data-tooltip-pos="bottom" aria-label="Term Fee Configuration">
+                            ${renderIcon('sliders', { size: 15 })}<span>Fees</span>
+                        </button>
+                        <button type="button" class="lobey-subtab ${state.subtab === 'statements' ? 'active' : ''}" data-burs-tab="statements" data-tooltip="GAAP Balance Sheet &amp; A/R Aging" data-tooltip-pos="bottom" aria-label="Balance Sheet">
+                            ${renderIcon('analytics', { size: 15 })}<span>Balance</span>
+                        </button>
+                        <button type="button" class="lobey-subtab ${state.subtab === 'templates' ? 'active' : ''}" data-burs-tab="templates" data-tooltip="Raw HTML Contract, Invoice &amp; Receipt Templates" data-tooltip-pos="bottom" aria-label="Document Templates">
+                            ${renderIcon('file-invoice', { size: 15 })}<span>Templates</span>
+                        </button>
+                        <button type="button" class="lobey-subtab ${state.subtab === 'paystack' ? 'active' : ''}" data-burs-tab="paystack" data-tooltip="Paystack &amp; Mono Direct Debit Gateways" data-tooltip-pos="bottom" aria-label="Gateways">
+                            ${renderIcon('checkout', { size: 15 })}<span>Gateways</span>
+                        </button>
+                    </div>
                 </div>
-                <div class="lobey-subtabs" role="tablist" aria-label="Bursary modules">
-                    <button type="button" class="lobey-subtab ${state.subtab === 'ledger' ? 'active' : ''}" data-burs-tab="ledger" data-tooltip="Ledger &amp; Student Invoices" data-tooltip-pos="bottom" aria-label="Ledger and Student Invoices">
-                        ${renderIcon('receipt', { size: 15 })}<span>Ledger</span>
-                    </button>
-                    <button type="button" class="lobey-subtab ${state.subtab === 'structures' ? 'active' : ''}" data-burs-tab="structures" data-tooltip="Per-Term Fee Configuration Engine" data-tooltip-pos="bottom" aria-label="Term Fee Configuration">
-                        ${renderIcon('sliders', { size: 15 })}<span>Fees</span>
-                    </button>
-                    <button type="button" class="lobey-subtab ${state.subtab === 'statements' ? 'active' : ''}" data-burs-tab="statements" data-tooltip="GAAP Balance Sheet &amp; A/R Aging" data-tooltip-pos="bottom" aria-label="Balance Sheet">
-                        ${renderIcon('analytics', { size: 15 })}<span>Balance</span>
-                    </button>
-                    <button type="button" class="lobey-subtab ${state.subtab === 'paystack' ? 'active' : ''}" data-burs-tab="paystack" data-tooltip="Online Payment Checkout" data-tooltip-pos="bottom" aria-label="Online Payment">
-                        ${renderIcon('checkout', { size: 15 })}<span>Pay</span>
-                    </button>
+
+                ${state.banner ? `
+                    <div class="alert alert-${esc(state.banner.type)} py-2 small d-flex justify-content-between align-items-center mb-4 lobey-minw-children">
+                        <span>${esc(state.banner.text)}</span>
+                        <button type="button" class="btn-close btn-sm" id="dismiss-burs-banner" aria-label="Dismiss alert"></button>
+                    </div>
+                ` : ''}
+
+                <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact lobey-minw-children">
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="lobey-kpi-card">
+                            <div class="d-flex justify-content-between align-items-center mb-2 lobey-minw-children">
+                                <span class="text-subtle-ink small text-truncate">Gross Billed (Debits)</span>
+                                <span class="lobey-kpi-icon">${renderIcon('file-invoice', { size: 17 })}</span>
+                            </div>
+                            <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0 text-truncate">${esc(dispMoney(totalBilled))}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="lobey-kpi-card">
+                            <div class="d-flex justify-content-between align-items-center mb-2 lobey-minw-children">
+                                <span class="text-subtle-ink small text-truncate">Total Collected (Credits)</span>
+                                <span class="lobey-kpi-icon text-status-success">${renderIcon('check-circle', { size: 17 })}</span>
+                            </div>
+                            <div class="h4 fw-semibold font-mono-subtle tabular-nums mb-0 text-status-success text-truncate">${esc(dispMoney(totalCollected))}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="lobey-kpi-card">
+                            <div class="d-flex justify-content-between align-items-center mb-2 lobey-minw-children">
+                                <span class="text-subtle-ink small text-truncate">Accounts Receivable</span>
+                                <span class="lobey-kpi-icon text-status-warning">${renderIcon('clock', { size: 17 })}</span>
+                            </div>
+                            <div class="h4 fw-semibold font-mono-subtle tabular-nums mb-0 text-status-warning text-truncate">${esc(dispMoney(totalReceivables))}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="lobey-kpi-card">
+                            <div class="d-flex justify-content-between align-items-center mb-2 lobey-minw-children">
+                                <span class="text-subtle-ink small text-truncate">Collection Efficiency</span>
+                                <span class="lobey-kpi-icon">${renderIcon('analytics', { size: 17 })}</span>
+                            </div>
+                            <div class="d-flex align-items-baseline justify-content-between gap-2 mb-1 lobey-minw-children">
+                                <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0">${maskFinance ? '••%' : `${collectionRate}%`}</div>
+                                <span class="small text-subtle-ink tabular-nums">${entries.length} entries</span>
+                            </div>
+                            <progress class="lobey-progress lobey-progress--success" value="${maskFinance ? 0 : collectionRate}" max="100"></progress>
+                        </div>
+                    </div>
                 </div>
+
+                <div id="burs-view-body" class="lobey-minw-children"></div>
             </div>
-
-            ${state.banner ? `
-                <div class="alert alert-${state.banner.type} py-2 small d-flex justify-content-between align-items-center mb-4">
-                    <span>${esc(state.banner.text)}</span>
-                    <button type="button" class="btn-close btn-sm" id="dismiss-burs-banner"></button>
-                </div>
-            ` : ''}
-
-            <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact">
-                <div class="col-sm-6 col-xl-3">
-                    <div class="lobey-kpi-card">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="text-subtle-ink small">Gross Billed (Debits)</span>
-                            <span class="lobey-kpi-icon">${renderIcon('file-invoice', { size: 17 })}</span>
-                        </div>
-                        <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0">${esc(dispMoney(totalBilled))}</div>
-                    </div>
-                </div>
-                <div class="col-sm-6 col-xl-3">
-                    <div class="lobey-kpi-card">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="text-subtle-ink small">Total Collected (Credits)</span>
-                            <span class="lobey-kpi-icon" style="color:var(--status-success);">${renderIcon('check-circle', { size: 17 })}</span>
-                        </div>
-                        <div class="h4 fw-semibold font-mono-subtle tabular-nums mb-0" style="color:var(--status-success);">${esc(dispMoney(totalCollected))}</div>
-                    </div>
-                </div>
-                <div class="col-sm-6 col-xl-3">
-                    <div class="lobey-kpi-card">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="text-subtle-ink small">Accounts Receivable</span>
-                            <span class="lobey-kpi-icon" style="color:var(--status-warning);">${renderIcon('clock', { size: 17 })}</span>
-                        </div>
-                        <div class="h4 fw-semibold font-mono-subtle tabular-nums mb-0" style="color:var(--status-warning);">${esc(dispMoney(Math.max(0, totalBilled - totalCollected)))}</div>
-                    </div>
-                </div>
-                <div class="col-sm-6 col-xl-3">
-                    <div class="lobey-kpi-card">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="text-subtle-ink small">Collection Efficiency</span>
-                            <span class="lobey-kpi-icon">${renderIcon('analytics', { size: 17 })}</span>
-                        </div>
-                        <div class="d-flex align-items-baseline justify-content-between gap-2 mb-1">
-                            <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0">${maskFinance ? '••%' : `${collectionRate}%`}</div>
-                            <span class="small text-subtle-ink tabular-nums">${entries.length} entries</span>
-                        </div>
-                        <div class="lobey-progress-track">
-                            <div class="lobey-progress-fill is-success" style="width:${collectionRate}%;"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div id="burs-view-body"></div>
         `;
-
-        container.querySelector('#dismiss-burs-banner')?.addEventListener('click', () => {
-            state.banner = null;
-            render();
-        });
-
-        container.querySelectorAll('[data-burs-tab]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                state.subtab = btn.dataset.bursTab;
-                render();
-            });
-        });
 
         const body = container.querySelector('#burs-view-body');
         if (state.subtab === 'ledger') {
-            renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, sessions, maskFinance });
+            renderLedgerTab(body, { students, classArms, feeStructures, entries, templates, balances, studentMap, classMap, terms, sessions, maskFinance });
         } else if (state.subtab === 'structures') {
-            renderStructuresTab(body, { classArms, students, feeStructures, entries, classMap, terms, sessions });
+            renderStructuresTab(body, { classArms, students, feeStructures, entries, classMap, terms, sessions, maskFinance });
         } else if (state.subtab === 'statements') {
             renderBalanceSheetTab(body, { classArms, students, feeStructures, entries, terms, sessions, maskFinance });
+        } else if (state.subtab === 'templates') {
+            renderTemplatesTab(body, { templates, students, classMap, balances });
         } else {
-            renderPaystackTab(body, { students, balances, classMap, terms, sessions });
+            renderGatewaysTab(body, { students, balances, terms, sessions });
         }
     }
 
-    // ------------------------------------------------------------------------
-    // SUB-TAB 1: APPEND-ONLY LEDGER, STUDENT INVOICES & PAGINATED TABLES
-    // ------------------------------------------------------------------------
-    function renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, sessions, maskFinance }) {
+    // =========================================================================
+    // SUB-TAB 1: LEDGER, STUDENT BALANCES & UNIFIED ••• POPPER DROPDOWN MENUS
+    // =========================================================================
+    function renderLedgerTab(body, ctx) {
+        const { students, classArms, feeStructures, entries, templates, balances, studentMap, classMap, terms, sessions, maskFinance } = ctx;
         const ledgerView = state.ledgerView || 'balances';
         const q = state.search.trim().toLowerCase();
+        const canCreate = canPerformAction(operator, 'can_create');
+        const canExport = canPerformAction(operator, 'can_export_print');
 
         const filteredStudents = students.filter((s) => {
             if (state.balanceClassFilter !== 'all' && s.class_arm_id !== state.balanceClassFilter) return false;
-            const b = balances.get(s.id) || { debit: 0, credit: 0 };
-            const bal = b.debit - b.credit;
-            if (state.balanceStatusFilter === 'owing' && bal <= 0.005) return false;
-            if (state.balanceStatusFilter === 'cleared' && (bal > 0.005 || bal < -0.005)) return false;
-            if (state.balanceStatusFilter === 'credit' && bal >= -0.005) return false;
+            const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
+            const balMinor = b.debitMinor - b.creditMinor;
+            if (state.balanceStatusFilter === 'owing' && balMinor <= 0) return false;
+            if (state.balanceStatusFilter === 'cleared' && balMinor !== 0) return false;
+            if (state.balanceStatusFilter === 'credit' && balMinor >= 0) return false;
             if (q && !`${s.first_name} ${s.last_name} ${s.admission_no || ''}`.toLowerCase().includes(q)) return false;
             return true;
         });
@@ -691,7 +992,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         const openMintReceiptDrawer = (preselectedStudentId = state.selectedStudentId) => {
             DrawerManager.open({
                 title: 'Record Payment & Mint Receipt',
-                subtitle: 'Appends an immutable credit entry · Saved to device immediately',
+                subtitle: 'Appends an immutable credit entry · Instant 0ms IndexedDB write',
                 kicker: 'CASH OFFICE',
                 icon: 'receipt',
                 size: 'md',
@@ -704,10 +1005,10 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             const sel = document.querySelector('#offline-receipt-form select[name="student_id"]');
                             const amtInput = document.querySelector('#offline-receipt-form input[name="amount"]');
                             if (sel && amtInput) {
-                                const b = balances.get(sel.value) || { debit: 0, credit: 0 };
-                                const owe = Math.max(0, b.debit - b.credit);
-                                amtInput.value = owe > 0 ? owe.toFixed(2) : '0.00';
-                                toast.info('Applied', `Amount set to current balance due: ${fmtMoney(owe, currency)}`);
+                                const b = balances.get(sel.value) || { debitMinor: 0, creditMinor: 0 };
+                                const owe = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
+                                amtInput.value = owe.toFixed(2);
+                                toast.info('Applied', `Amount set to balance due: ${fmtMoney(owe, currency)}`);
                             }
                         }
                     },
@@ -719,24 +1020,13 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             const amtInput = document.querySelector('#offline-receipt-form input[name="amount"]');
                             const chanSel = document.querySelector('#offline-receipt-form select[name="payment_channel"]');
                             if (sel && amtInput) {
-                                const b = balances.get(sel.value) || { debit: 0, credit: 0 };
-                                const owe = Math.max(0, b.debit - b.credit);
-                                const discount = Math.round(owe * 0.1);
+                                const b = balances.get(sel.value) || { debitMinor: 0, creditMinor: 0 };
+                                const oweMinor = Math.max(0, b.debitMinor - b.creditMinor);
+                                const discount = toMajorUnits(Math.round(oweMinor * 0.1));
                                 amtInput.value = discount.toFixed(2);
                                 if (chanSel) chanSel.value = 'waiver';
                                 toast.info('Discount Applied', `10% waiver calculated: ${fmtMoney(discount, currency)}`);
                             }
-                        }
-                    },
-                    { divider: true },
-                    {
-                        label: 'Clear Form',
-                        icon: 'trash-2',
-                        danger: true,
-                        onSelect: () => {
-                            const form = document.querySelector('#offline-receipt-form');
-                            form?.reset();
-                            toast.info('Cleared', 'Receipt form cleared.');
                         }
                     }
                 ],
@@ -746,16 +1036,16 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             <label class="lobey-label">Student</label>
                             <select name="student_id" required class="form-select lobey-input">
                                 ${students.map((s) => {
-                                    const b = balances.get(s.id) || { debit: 0, credit: 0 };
-                                    const owe = Math.max(0, b.debit - b.credit);
-                                    return `<option value="${esc(s.id)}" ${s.id === preselectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${esc(fmtMoney(owe, currency))}</option>`;
+                                    const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
+                                    const owe = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
+                                    return `<option value="${esc(s.id)}" ${s.id === preselectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${maskFinance ? '••••' : esc(fmtMoney(owe, currency))}</option>`;
                                 }).join('') || '<option value="">No students admitted</option>'}
                             </select>
                         </div>
-                        <div class="row g-2 mb-3">
+                        <div class="row g-2 mb-3 lobey-minw-children">
                             <div class="col-6">
                                 <label class="lobey-label">Amount (${esc(currency)})</label>
-                                <input name="amount" type="number" step="0.01" min="1" required autofocus placeholder="50000" class="form-control lobey-input font-mono-subtle tabular-nums" />
+                                <input name="amount" type="number" step="0.01" min="0.01" required autofocus placeholder="50000.00" class="form-control lobey-input font-mono-subtle tabular-nums" />
                             </div>
                             <div class="col-6">
                                 <label class="lobey-label">Payment Channel</label>
@@ -767,7 +1057,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 </select>
                             </div>
                         </div>
-                        <div class="row g-2 mb-3">
+                        <div class="row g-2 mb-3 lobey-minw-children">
                             <div class="col-6">
                                 <label class="lobey-label">Academic Session</label>
                                 <select name="academic_year" id="rcpt-session-select" class="form-select lobey-input font-mono-subtle tabular-nums" required>
@@ -813,15 +1103,10 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 `,
                 onMount: ({ bodyEl, footerEl, markDirty, close }) => {
                     const form = bodyEl.querySelector('#offline-receipt-form');
-                    bodyEl.querySelector('#rcpt-session-select')?.addEventListener('change', async (e) => {
-                        const sId = e.target.value.trim();
+                    delegateEvent(bodyEl, 'change', '#rcpt-session-select', async (e, selEl) => {
+                        const sId = selEl.value.trim();
                         const tSel = bodyEl.querySelector('#rcpt-term-select');
                         if (!tSel) return;
-                        if (!sId) {
-                            tSel.innerHTML = '<option value="">Select session first...</option>';
-                            tSel.disabled = true;
-                            return;
-                        }
                         tSel.disabled = true;
                         tSel.innerHTML = '<option value="">Loading terms...</option>';
                         try {
@@ -841,10 +1126,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         const submitBtn = footerEl.querySelector('#burs-mint-submit-btn');
                         const fd = new FormData(form);
                         const studentId = String(fd.get('student_id') || '');
-                        const amount = Number(fd.get('amount') || 0);
+                        const amountMinor = toMinorUnits(fd.get('amount'));
                         const keepOpen = Boolean(bodyEl.querySelector('#burs-keep-open-next')?.checked);
-                        if (!studentId || amount <= 0) return;
+                        if (!studentId || amountMinor <= 0) return;
 
+                        const amount = toMajorUnits(amountMinor);
                         setButtonLoading(submitBtn, true, 'Recording...');
 
                         const now = Date.now();
@@ -853,7 +1139,6 @@ export async function renderBursaryModule(container, { tenant, operator, initial
 
                         const entry = {
                             id: crypto.randomUUID(),
-                            tenant_id: tenant.id,
                             student_id: studentId,
                             entry_type: 'credit',
                             amount,
@@ -871,8 +1156,8 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             updated_at: now
                         };
 
-                        await db.bursary_ledger_entries.put(entry);
-                        await enqueueMutation({
+                        await db.bursary_ledger_entries.bulkPut([entry]);
+                        await enqueueBulkMutations([{
                             tenantId: tenant.id,
                             userId: operator.id,
                             moduleSlug: 'bursary_ledger',
@@ -881,11 +1166,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             action: 'insert',
                             payload: entry,
                             label: `Receipt ${receiptNo}`
-                        });
+                        }]);
 
                         const st = studentMap.get(studentId);
-                        const prevBal = balances.get(studentId) || { debit: 0, credit: 0 };
-                        const balanceAfter = prevBal.debit - (prevBal.credit + amount);
+                        const prevBal = balances.get(studentId) || { debitMinor: 0, creditMinor: 0 };
+                        const balanceAfter = toMajorUnits(prevBal.debitMinor - (prevBal.creditMinor + amountMinor));
                         const cachedTenantRec = await db.tenants.get(tenant.id);
                         markDirty(false);
 
@@ -903,10 +1188,10 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             student: st,
                             className: st ? classMap.get(st.class_arm_id) : '',
                             entry,
-                            currency,
-                            balanceAfter
+                            balanceAfter,
+                            templates
                         });
-                        toast.success('Receipt minted', `${receiptNo} saved to device (${fmtMoney(amount, currency)}).`);
+                        toast.success('Receipt minted', `${receiptNo} saved offline (${fmtMoney(amount, currency)}).`);
                         render();
                     });
                 }
@@ -917,37 +1202,167 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             ? (state.balanceStatusFilter !== 'all' || state.balanceClassFilter !== 'all')
             : (state.timelineTypeFilter !== 'all' || state.timelineTermFilter !== 'all');
 
+        const termOptionsList = terms.map((t) => (typeof t === 'object' ? (t.id || t.label) : t));
+
         body.innerHTML = `
-            <div class="surface-card p-3 p-md-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="surface-card p-3 p-md-4 lobey-minw-children">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 lobey-minw-children">
+                    <div class="d-flex flex-wrap align-items-center gap-2 lobey-minw-children">
                         <div class="lobey-subtabs" role="tablist">
                             <button type="button" class="lobey-subtab ${ledgerView === 'balances' ? 'active' : ''}" data-ledger-view="balances">
-                                Student Balances &amp; Invoices <span class="tabular-nums">(${filteredStudents.length})</span>
+                                Student Balances <span class="tabular-nums">(${filteredStudents.length})</span>
                             </button>
                             <button type="button" class="lobey-subtab ${ledgerView === 'timeline' ? 'active' : ''}" data-ledger-view="timeline">
                                 Ledger Journal <span class="tabular-nums">(${filteredEntries.length})</span>
                             </button>
                         </div>
-                        <div class="lobey-search-pill" style="width: 200px; max-width: 100%;">
+                        <div class="lobey-search-pill lobey-search-pill--bursary">
                             ${renderIcon('search', { size: 14, className: 'text-subtle-ink' })}
-                            <input id="burs-student-search" type="search" value="${esc(state.search)}" placeholder="Search student, receipt..." />
+                            <input id="burs-student-search" type="search" value="${esc(state.search)}" placeholder="Search student, receipt..." aria-label="Search fee ledger" />
                         </div>
-                        <button type="button" id="burs-filters-menu-btn" class="lobey-menu-trigger d-inline-flex align-items-center gap-2" aria-haspopup="menu" aria-expanded="false">
-                            ${renderIcon('sliders', { size: 14 })}
-                            <span>Filters &amp; Tools</span>
-                            ${hasActiveFilter ? `<span class="badge bg-primary-subtle text-primary border border-primary border-opacity-25" style="font-size:0.68rem; padding: 0.15rem 0.4rem;">Filtered</span>` : ''}
-                            <span class="lobey-menu-caret">${renderIcon('chevron-down', { size: 13 })}</span>
-                        </button>
-                        ${hasActiveFilter ? `
-                            <button type="button" id="burs-clear-filters-btn" class="btn btn-ghost-minimal btn-sm py-1 px-2 text-muted-ink" title="Clear all filters">
-                                <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i>Reset
+                        ${hasActiveFilter ? `<span class="lobey-pill lobey-pill--active">Filtered</span>` : ''}
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 lobey-minw-children">
+                        ${canCreate ? `
+                            <button type="button" id="burs-open-mint-btn" class="btn btn-primary-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2" ${students.length === 0 ? 'disabled' : ''}>
+                                ${renderIcon('plus', { size: 15 })}<span>Record Payment</span>
                             </button>
                         ` : ''}
+
+                        <div class="dropdown lobey-action-dropdown">
+                            <button
+                                type="button"
+                                class="lobey-dots-trigger"
+                                data-bs-toggle="dropdown"
+                                data-bs-boundary="viewport"
+                                data-bs-auto-close="outside"
+                                aria-expanded="false"
+                                data-tooltip="Filters, Exports &amp; Ledger Tools"
+                                aria-label="Filters, Exports and Ledger Tools"
+                            >&bull;&bull;&bull;</button>
+                            <ul class="dropdown-menu dropdown-menu-end lobey-mono-dropdown">
+                                <li><h6 class="dropdown-header lobey-dropdown-header">Ledger Tools &amp; Filters</h6></li>
+                                ${ledgerView === 'balances' ? `
+                                    <li class="dropstart dropdown-submenu">
+                                        <button type="button" class="dropdown-item lobey-submenu-toggle d-flex justify-content-between align-items-center gap-2" aria-expanded="false">
+                                            <span>Filter by Balance Status</span>
+                                            <span class="lobey-submenu-caret">&rsaquo;</span>
+                                        </button>
+                                        <ul class="dropdown-menu lobey-mono-dropdown lobey-mono-submenu">
+                                            ${[
+                                                ['all', 'All Statuses'],
+                                                ['owing', 'Owing Balance'],
+                                                ['cleared', 'Cleared (0.00)'],
+                                                ['credit', 'Prepaid Credit']
+                                            ].map(([k, lbl]) => `
+                                                <li>
+                                                    <button type="button" class="dropdown-item d-flex justify-content-between align-items-center ${state.balanceStatusFilter === k ? 'active' : ''}" data-burs-status-filter="${k}">
+                                                        <span>${lbl}</span>
+                                                        ${state.balanceStatusFilter === k ? renderIcon('check', { size: 13 }) : ''}
+                                                    </button>
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    </li>
+                                    <li class="dropstart dropdown-submenu">
+                                        <button type="button" class="dropdown-item lobey-submenu-toggle d-flex justify-content-between align-items-center gap-2" aria-expanded="false">
+                                            <span>Filter by Class Arm</span>
+                                            <span class="lobey-submenu-caret">&rsaquo;</span>
+                                        </button>
+                                        <ul class="dropdown-menu lobey-mono-dropdown lobey-mono-submenu">
+                                            <li>
+                                                <button type="button" class="dropdown-item d-flex justify-content-between align-items-center ${state.balanceClassFilter === 'all' ? 'active' : ''}" data-burs-class-filter="all">
+                                                    <span>All Class Arms</span>
+                                                    ${state.balanceClassFilter === 'all' ? renderIcon('check', { size: 13 }) : ''}
+                                                </button>
+                                            </li>
+                                            ${classArms.map((c) => `
+                                                <li>
+                                                    <button type="button" class="dropdown-item d-flex justify-content-between align-items-center ${state.balanceClassFilter === c.id ? 'active' : ''}" data-burs-class-filter="${esc(c.id)}">
+                                                        <span>${esc(c.level_name)} ${esc(c.arm_label)}</span>
+                                                        ${state.balanceClassFilter === c.id ? renderIcon('check', { size: 13 }) : ''}
+                                                    </button>
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    </li>
+                                ` : `
+                                    <li class="dropstart dropdown-submenu">
+                                        <button type="button" class="dropdown-item lobey-submenu-toggle d-flex justify-content-between align-items-center gap-2" aria-expanded="false">
+                                            <span>Filter by Entry Type</span>
+                                            <span class="lobey-submenu-caret">&rsaquo;</span>
+                                        </button>
+                                        <ul class="dropdown-menu lobey-mono-dropdown lobey-mono-submenu">
+                                            ${[
+                                                ['all', 'All Journal Entries'],
+                                                ['debit', 'Invoices (Debits)'],
+                                                ['credit', 'Receipts (Credits)']
+                                            ].map(([k, lbl]) => `
+                                                <li>
+                                                    <button type="button" class="dropdown-item d-flex justify-content-between align-items-center ${state.timelineTypeFilter === k ? 'active' : ''}" data-burs-type-filter="${k}">
+                                                        <span>${lbl}</span>
+                                                        ${state.timelineTypeFilter === k ? renderIcon('check', { size: 13 }) : ''}
+                                                    </button>
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    </li>
+                                    <li class="dropstart dropdown-submenu">
+                                        <button type="button" class="dropdown-item lobey-submenu-toggle d-flex justify-content-between align-items-center gap-2" aria-expanded="false">
+                                            <span>Filter by Term</span>
+                                            <span class="lobey-submenu-caret">&rsaquo;</span>
+                                        </button>
+                                        <ul class="dropdown-menu lobey-mono-dropdown lobey-mono-submenu">
+                                            <li>
+                                                <button type="button" class="dropdown-item d-flex justify-content-between align-items-center ${state.timelineTermFilter === 'all' ? 'active' : ''}" data-burs-term-filter="all">
+                                                    <span>All Terms</span>
+                                                    ${state.timelineTermFilter === 'all' ? renderIcon('check', { size: 13 }) : ''}
+                                                </button>
+                                            </li>
+                                            ${termOptionsList.map((tl) => `
+                                                <li>
+                                                    <button type="button" class="dropdown-item d-flex justify-content-between align-items-center ${state.timelineTermFilter === tl ? 'active' : ''}" data-burs-term-filter="${esc(tl)}">
+                                                        <span>${esc(tl)}</span>
+                                                        ${state.timelineTermFilter === tl ? renderIcon('check', { size: 13 }) : ''}
+                                                    </button>
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    </li>
+                                `}
+                                ${canExport ? `
+                                    <li><hr class="dropdown-divider lobey-dropdown-divider" /></li>
+                                    <li class="dropstart dropdown-submenu">
+                                        <button type="button" class="dropdown-item lobey-submenu-toggle d-flex justify-content-between align-items-center gap-2" aria-expanded="false">
+                                            <span>Reports &amp; CSV Export</span>
+                                            <span class="lobey-submenu-caret">&rsaquo;</span>
+                                        </button>
+                                        <ul class="dropdown-menu lobey-mono-dropdown lobey-mono-submenu">
+                                            <li>
+                                                <button type="button" class="dropdown-item" data-burs-export="${ledgerView === 'balances' ? 'balances-csv' : 'journal-csv'}">
+                                                    Export ${ledgerView === 'balances' ? 'Balances' : 'Journal'} CSV
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <button type="button" class="dropdown-item" data-burs-export="print-view">
+                                                    Print Active Ledger View
+                                                </button>
+                                            </li>
+                                        </ul>
+                                    </li>
+                                ` : ''}
+                                ${hasActiveFilter ? `
+                                    <li><hr class="dropdown-divider lobey-dropdown-divider" /></li>
+                                    <li>
+                                        <button type="button" class="dropdown-item text-status-danger" id="burs-clear-filters-btn">
+                                            Reset Active Filters
+                                        </button>
+                                    </li>
+                                ` : ''}
+                            </ul>
+                        </div>
                     </div>
-                    <button type="button" id="burs-open-mint-btn" class="btn btn-primary-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2" ${students.length === 0 ? 'disabled' : ''}>
-                        ${renderIcon('plus', { size: 15 })}<span>Record Payment</span>
-                    </button>
                 </div>
 
                 ${ledgerView === 'balances' ? `
@@ -955,7 +1370,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         <table class="table lobey-table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="sticky-col" style="min-width: 195px;">Student</th>
+                                    <th class="sticky-col lobey-col-student">Student</th>
                                     <th class="text-end">Billed (Dr)</th>
                                     <th class="text-end">Paid (Cr)</th>
                                     <th class="text-end">Net Balance</th>
@@ -965,11 +1380,14 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             </thead>
                             <tbody>
                                 ${balPaged.items.map((s) => {
-                                    const b = balances.get(s.id) || { debit: 0, credit: 0 };
-                                    const bal = b.debit - b.credit;
-                                    const statusBadge = bal > 0.005
+                                    const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
+                                    const balMinor = b.debitMinor - b.creditMinor;
+                                    const debitMajor = toMajorUnits(b.debitMinor);
+                                    const creditMajor = toMajorUnits(b.creditMinor);
+                                    const balMajor = toMajorUnits(balMinor);
+                                    const statusBadge = balMinor > 0
                                         ? `<span class="lobey-status-icon is-warning" data-tooltip="Balance Owing" aria-label="Balance Owing">${renderIcon('alert-triangle', { size: 13 })}</span>`
-                                        : (bal < -0.005
+                                        : (balMinor < 0
                                             ? `<span class="lobey-status-icon is-info" data-tooltip="Prepaid Credit" aria-label="Prepaid Credit">${renderIcon('sparkles', { size: 13 })}</span>`
                                             : `<span class="lobey-status-icon is-success" data-tooltip="Account Cleared" aria-label="Account Cleared">${renderIcon('check-circle', { size: 13 })}</span>`);
                                     return `
@@ -978,19 +1396,63 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                                 <button type="button" class="btn btn-link p-0 text-white fw-medium text-decoration-none text-start burs-open-stmt-btn" data-stu-id="${esc(s.id)}">
                                                     ${esc(s.first_name)} ${esc(s.last_name)}
                                                 </button>
-                                                <div class="text-subtle-ink font-mono-subtle tabular-nums" style="font-size:0.74rem;">${esc(s.admission_no)} • ${esc(classMap.get(s.class_arm_id) || '')}</div>
+                                                <div class="text-subtle-ink font-mono-subtle tabular-nums lobey-micro-meta">${esc(s.admission_no)} &bull; ${esc(classMap.get(s.class_arm_id) || '')}</div>
                                             </td>
-                                            <td class="text-end font-mono-subtle tabular-nums text-muted-ink">${maskFinance ? '••••' : esc(fmtMoney(b.debit, currency))}</td>
-                                            <td class="text-end font-mono-subtle tabular-nums text-success">${maskFinance ? '••••' : esc(fmtMoney(b.credit, currency))}</td>
-                                            <td class="text-end font-mono-subtle tabular-nums fw-semibold ${bal > 0.005 ? 'text-warning' : 'text-white'}">${maskFinance ? '••••' : esc(fmtMoney(bal, currency))}</td>
+                                            <td class="text-end font-mono-subtle tabular-nums text-muted-ink">${maskFinance ? '••••' : esc(fmtMoney(debitMajor, currency))}</td>
+                                            <td class="text-end font-mono-subtle tabular-nums text-status-success">${maskFinance ? '••••' : esc(fmtMoney(creditMajor, currency))}</td>
+                                            <td class="text-end font-mono-subtle tabular-nums fw-semibold ${balMinor > 0 ? 'text-status-warning' : 'text-white'}">${maskFinance ? '••••' : esc(fmtMoney(balMajor, currency))}</td>
                                             <td class="text-end">${statusBadge}</td>
-                                            <td class="text-end text-nowrap">
-                                                <button type="button" class="lobey-icon-btn me-1 burs-open-stmt-btn" data-stu-id="${esc(s.id)}" data-tooltip="Financial Statement (Waterfall)" aria-label="Open student financial statement">
-                                                    ${renderIcon('layers', { size: 15 })}
-                                                </button>
-                                                <button type="button" class="lobey-icon-btn burs-stu-menu-btn" data-stu-id="${esc(s.id)}" data-tooltip="Student payment options" aria-label="Payment actions" aria-haspopup="menu" aria-expanded="false">
-                                                    ${renderIcon('more-horizontal', { size: 16 })}
-                                                </button>
+                                            <td class="text-end">
+                                                <div class="dropdown lobey-action-dropdown d-inline-block">
+                                                    <button
+                                                        type="button"
+                                                        class="lobey-dots-trigger"
+                                                        data-bs-toggle="dropdown"
+                                                        data-bs-boundary="viewport"
+                                                        data-bs-auto-close="outside"
+                                                        aria-expanded="false"
+                                                        data-tooltip="Student Bursary Actions"
+                                                        aria-label="Actions for ${esc(s.first_name)} ${esc(s.last_name)}"
+                                                    >&bull;&bull;&bull;</button>
+                                                    <ul class="dropdown-menu dropdown-menu-end lobey-mono-dropdown">
+                                                        <li>
+                                                            <button type="button" class="dropdown-item burs-open-stmt-btn" data-stu-id="${esc(s.id)}">
+                                                                Financial Statement (Waterfall)
+                                                            </button>
+                                                        </li>
+                                                        ${canCreate ? `
+                                                            <li>
+                                                                <button type="button" class="dropdown-item burs-mint-stu-btn" data-stu-id="${esc(s.id)}">
+                                                                    Record Offline Payment
+                                                                </button>
+                                                            </li>
+                                                        ` : ''}
+                                                        <li class="dropstart dropdown-submenu">
+                                                            <button type="button" class="dropdown-item lobey-submenu-toggle d-flex justify-content-between align-items-center gap-2" aria-expanded="false">
+                                                                <span>Documents &amp; Gateways</span>
+                                                                <span class="lobey-submenu-caret">&rsaquo;</span>
+                                                            </button>
+                                                            <ul class="dropdown-menu lobey-mono-dropdown lobey-mono-submenu">
+                                                                <li>
+                                                                    <button type="button" class="dropdown-item burs-print-inv-btn" data-stu-id="${esc(s.id)}">
+                                                                        Print Termly Fee Invoice
+                                                                    </button>
+                                                                </li>
+                                                                <li>
+                                                                    <button type="button" class="dropdown-item burs-contract-stu-btn" data-stu-id="${esc(s.id)}">
+                                                                        Print Tuition Contract
+                                                                    </button>
+                                                                </li>
+                                                                <li><hr class="dropdown-divider lobey-dropdown-divider" /></li>
+                                                                <li>
+                                                                    <button type="button" class="dropdown-item burs-pay-stu-btn" data-stu-id="${esc(s.id)}">
+                                                                        Online Gateway / Mandate
+                                                                    </button>
+                                                                </li>
+                                                            </ul>
+                                                        </li>
+                                                    </ul>
+                                                </div>
                                             </td>
                                         </tr>
                                     `;
@@ -1009,11 +1471,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         <table class="table lobey-table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="sticky-col" style="min-width: 185px;">Student</th>
+                                    <th class="sticky-col lobey-col-student">Student</th>
                                     <th>Journal Entry</th>
                                     <th>Channel / Serial</th>
                                     <th class="text-end">Amount</th>
-                                    <th class="text-end">Doc</th>
+                                    <th class="text-end">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1030,25 +1492,47 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                             </td>
                                             <td class="small">
                                                 <div class="text-white">${esc(e.title)}</div>
-                                                <div class="text-subtle-ink">${esc(e.academic_year)} • ${esc(e.term_label)}${e.due_date ? ` · Due ${esc(e.due_date)}` : ''}</div>
+                                                <div class="text-subtle-ink">${esc(e.academic_year)} &bull; ${esc(e.term_label)}${e.due_date ? ` &middot; Due ${esc(e.due_date)}` : ''}</div>
                                             </td>
                                             <td class="small">
                                                 <span class="lobey-pill text-uppercase">${esc(e.payment_channel)}</span>
                                                 ${serial ? `<div class="font-mono-subtle tabular-nums text-muted-ink mt-1">${esc(serial)}</div>` : ''}
                                             </td>
-                                            <td class="text-end font-mono-subtle tabular-nums fw-semibold ${isCredit ? 'text-success' : 'text-warning'}">
+                                            <td class="text-end font-mono-subtle tabular-nums fw-semibold ${isCredit ? 'text-status-success' : 'text-status-warning'}">
                                                 ${maskFinance ? '••••' : `${isCredit ? '+' : '−'}${esc(fmtMoney(e.amount, currency))}`}
                                             </td>
                                             <td class="text-end">
-                                                ${isCredit ? `
-                                                    <button type="button" class="lobey-icon-btn print-receipt-btn" data-entry-id="${esc(e.id)}" data-tooltip="Print Official Receipt" aria-label="Print receipt">
-                                                        ${renderIcon('printer', { size: 15 })}
-                                                    </button>
-                                                ` : `
-                                                    <button type="button" class="lobey-icon-btn burs-print-inv-btn" data-stu-id="${esc(e.student_id)}" data-tooltip="Print Term Invoice" aria-label="Print term invoice">
-                                                        ${renderIcon('file-invoice', { size: 15 })}
-                                                    </button>
-                                                `}
+                                                <div class="dropdown lobey-action-dropdown d-inline-block">
+                                                    <button
+                                                        type="button"
+                                                        class="lobey-dots-trigger"
+                                                        data-bs-toggle="dropdown"
+                                                        data-bs-boundary="viewport"
+                                                        aria-expanded="false"
+                                                        data-tooltip="Entry Actions"
+                                                        aria-label="Journal entry actions"
+                                                    >&bull;&bull;&bull;</button>
+                                                    <ul class="dropdown-menu dropdown-menu-end lobey-mono-dropdown">
+                                                        ${isCredit ? `
+                                                            <li>
+                                                                <button type="button" class="dropdown-item print-receipt-btn" data-entry-id="${esc(e.id)}">
+                                                                    Print Official Receipt
+                                                                </button>
+                                                            </li>
+                                                        ` : `
+                                                            <li>
+                                                                <button type="button" class="dropdown-item burs-print-inv-btn" data-stu-id="${esc(e.student_id)}">
+                                                                    Print Term Invoice
+                                                                </button>
+                                                            </li>
+                                                        `}
+                                                        <li>
+                                                            <button type="button" class="dropdown-item burs-open-stmt-btn" data-stu-id="${esc(e.student_id)}">
+                                                                Open Waterfall Statement
+                                                            </button>
+                                                        </li>
+                                                    </ul>
+                                                </div>
                                             </td>
                                         </tr>
                                     `;
@@ -1066,314 +1550,116 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             </div>
         `;
 
-        body.querySelector('#burs-open-mint-btn')?.addEventListener('click', () => openMintReceiptDrawer());
-
-        body.querySelectorAll('[data-ledger-view]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                state.ledgerView = btn.dataset.ledgerView;
-                renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-            });
-        });
-
-        // Debounced search input (300ms) to prevent spamming the DOM or triggering layout recalculations
+        // Debounced search input (300ms)
         const debouncedBursarySearch = debounce((query) => {
             state.search = query;
             state.balancesPage = 1;
             state.timelinePage = 1;
-            renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
+            renderLedgerTab(body, ctx);
             const el = body.querySelector('#burs-student-search');
             if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
         }, 300);
 
-        body.querySelector('#burs-student-search')?.addEventListener('input', (e) => {
-            debouncedBursarySearch(e.target.value);
+        delegateEvent(body, 'input', '#burs-student-search', (e, inp) => {
+            debouncedBursarySearch(inp.value);
         });
 
-        body.querySelector('#burs-clear-filters-btn')?.addEventListener('click', () => {
-            if (ledgerView === 'balances') {
-                state.balanceStatusFilter = 'all';
-                state.balanceClassFilter = 'all';
-                state.balancesPage = 1;
-            } else {
-                state.timelineTypeFilter = 'all';
-                state.timelineTermFilter = 'all';
-                state.timelinePage = 1;
+        delegateEvent(body, 'click', '#burs-open-mint-btn', () => openMintReceiptDrawer());
+
+        delegateEvent(body, 'click', '[data-ledger-view]', (e, btn) => {
+            state.ledgerView = btn.dataset.ledgerView;
+            renderLedgerTab(body, ctx);
+        });
+
+        delegateEvent(body, 'click', '[data-burs-status-filter]', (e, btn) => {
+            closeContainingDropdown(btn);
+            state.balanceStatusFilter = btn.dataset.bursStatusFilter;
+            state.balancesPage = 1;
+            renderLedgerTab(body, ctx);
+        });
+
+        delegateEvent(body, 'click', '[data-burs-class-filter]', (e, btn) => {
+            closeContainingDropdown(btn);
+            state.balanceClassFilter = btn.dataset.bursClassFilter;
+            state.balancesPage = 1;
+            renderLedgerTab(body, ctx);
+        });
+
+        delegateEvent(body, 'click', '[data-burs-type-filter]', (e, btn) => {
+            closeContainingDropdown(btn);
+            state.timelineTypeFilter = btn.dataset.bursTypeFilter;
+            state.timelinePage = 1;
+            renderLedgerTab(body, ctx);
+        });
+
+        delegateEvent(body, 'click', '[data-burs-term-filter]', (e, btn) => {
+            closeContainingDropdown(btn);
+            state.timelineTermFilter = btn.dataset.bursTermFilter;
+            state.timelinePage = 1;
+            renderLedgerTab(body, ctx);
+        });
+
+        delegateEvent(body, 'click', '#burs-clear-filters-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            state.balanceStatusFilter = 'all';
+            state.balanceClassFilter = 'all';
+            state.timelineTypeFilter = 'all';
+            state.timelineTermFilter = 'all';
+            state.balancesPage = 1;
+            state.timelinePage = 1;
+            renderLedgerTab(body, ctx);
+        });
+
+        delegateEvent(body, 'click', '[data-burs-export]', (e, btn) => {
+            closeContainingDropdown(btn);
+            const mode = btn.dataset.bursExport;
+            if (mode === 'print-view') {
+                window.print();
+                return;
             }
-            renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-        });
-
-        body.querySelector('#burs-filters-menu-btn')?.addEventListener('click', (e) => {
-            if (ledgerView === 'balances') {
-                openMenu({
-                    trigger: e.currentTarget,
-                    width: 260,
-                    items: [
-                        { type: 'label', label: 'Filter Student Balances' },
-                        {
-                            label: 'Filter by Status',
-                            subtitle: state.balanceStatusFilter === 'all' ? 'All statuses' : (state.balanceStatusFilter === 'owing' ? 'Owing only' : state.balanceStatusFilter === 'cleared' ? 'Cleared accounts' : 'Credit / Prepaid'),
-                            icon: 'filter',
-                            submenu: [
-                                {
-                                    label: 'All Statuses',
-                                    active: state.balanceStatusFilter === 'all',
-                                    icon: state.balanceStatusFilter === 'all' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.balanceStatusFilter = 'all';
-                                        state.balancesPage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                },
-                                {
-                                    label: 'Owing',
-                                    active: state.balanceStatusFilter === 'owing',
-                                    icon: state.balanceStatusFilter === 'owing' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.balanceStatusFilter = 'owing';
-                                        state.balancesPage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                },
-                                {
-                                    label: 'Cleared',
-                                    active: state.balanceStatusFilter === 'cleared',
-                                    icon: state.balanceStatusFilter === 'cleared' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.balanceStatusFilter = 'cleared';
-                                        state.balancesPage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                },
-                                {
-                                    label: 'Credit / Prepaid',
-                                    active: state.balanceStatusFilter === 'credit',
-                                    icon: state.balanceStatusFilter === 'credit' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.balanceStatusFilter = 'credit';
-                                        state.balancesPage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                }
-                            ]
-                        },
-                        {
-                            label: 'Filter by Class Arm',
-                            subtitle: state.balanceClassFilter === 'all' ? 'All classes' : (classMap.get(state.balanceClassFilter) || '1 selected'),
-                            icon: 'layers',
-                            submenu: [
-                                {
-                                    label: 'All Classes',
-                                    active: state.balanceClassFilter === 'all',
-                                    icon: state.balanceClassFilter === 'all' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.balanceClassFilter = 'all';
-                                        state.balancesPage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                },
-                                ...classArms.map((c) => ({
-                                    label: `${c.level_name} ${c.arm_label}`,
-                                    active: state.balanceClassFilter === c.id,
-                                    icon: state.balanceClassFilter === c.id ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.balanceClassFilter = c.id;
-                                        state.balancesPage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                }))
-                            ]
-                        },
-                        { type: 'divider' },
-                        {
-                            label: 'Reports & Export',
-                            icon: 'printer',
-                            submenu: [
-                                {
-                                    label: 'Print Ledger Balances',
-                                    icon: 'printer',
-                                    onSelect: () => window.print()
-                                },
-                                {
-                                    label: 'Export Balances CSV',
-                                    icon: 'download',
-                                    onSelect: () => {
-                                        const rows = filteredStudents.map((s) => {
-                                            const b = balances.get(s.id) || { debit: 0, credit: 0 };
-                                            const bal = b.debit - b.credit;
-                                            return [
-                                                s.admission_no || '',
-                                                `${s.first_name} ${s.last_name}`,
-                                                classMap.get(s.class_arm_id) || '',
-                                                b.debit.toFixed(2),
-                                                b.credit.toFixed(2),
-                                                bal.toFixed(2),
-                                                bal > 0.005 ? 'Owing' : bal < -0.005 ? 'Credit' : 'Cleared'
-                                            ];
-                                        });
-                                        downloadCsv(
-                                            `balances-${new Date().toISOString().slice(0, 10)}.csv`,
-                                            ['Admission No', 'Student Name', 'Class Arm', `Billed (${currency})`, `Paid (${currency})`, `Balance (${currency})`, 'Status'],
-                                            rows
-                                        );
-                                        toast.success('CSV Exported', `${rows.length} student balances exported.`);
-                                    }
-                                }
-                            ]
-                        },
-                        ...(hasActiveFilter ? [
-                            { type: 'divider' },
-                            {
-                                label: 'Reset All Filters',
-                                icon: 'refresh',
-                                danger: true,
-                                onSelect: () => {
-                                    state.balanceStatusFilter = 'all';
-                                    state.balanceClassFilter = 'all';
-                                    state.balancesPage = 1;
-                                    renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                }
-                            }
-                        ] : [])
-                    ]
+            if (mode === 'balances-csv') {
+                const rows = filteredStudents.map((s) => {
+                    const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
+                    const balMinor = b.debitMinor - b.creditMinor;
+                    return [
+                        s.admission_no || '',
+                        `${s.first_name} ${s.last_name}`,
+                        classMap.get(s.class_arm_id) || '',
+                        toMajorUnits(b.debitMinor).toFixed(2),
+                        toMajorUnits(b.creditMinor).toFixed(2),
+                        toMajorUnits(balMinor).toFixed(2),
+                        balMinor > 0 ? 'Owing' : (balMinor < 0 ? 'Credit' : 'Cleared')
+                    ];
                 });
-            } else {
-                openMenu({
-                    trigger: e.currentTarget,
-                    width: 260,
-                    items: [
-                        { type: 'label', label: 'Filter Journal Entries' },
-                        {
-                            label: 'Filter by Entry Type',
-                            subtitle: state.timelineTypeFilter === 'all' ? 'All entries' : (state.timelineTypeFilter === 'debit' ? 'Invoices (Debits)' : 'Receipts (Credits)'),
-                            icon: 'filter',
-                            submenu: [
-                                {
-                                    label: 'All Entries',
-                                    active: state.timelineTypeFilter === 'all',
-                                    icon: state.timelineTypeFilter === 'all' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.timelineTypeFilter = 'all';
-                                        state.timelinePage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                },
-                                {
-                                    label: 'Invoices (Debits)',
-                                    active: state.timelineTypeFilter === 'debit',
-                                    icon: state.timelineTypeFilter === 'debit' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.timelineTypeFilter = 'debit';
-                                        state.timelinePage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                },
-                                {
-                                    label: 'Receipts (Credits)',
-                                    active: state.timelineTypeFilter === 'credit',
-                                    icon: state.timelineTypeFilter === 'credit' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.timelineTypeFilter = 'credit';
-                                        state.timelinePage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                }
-                            ]
-                        },
-                        {
-                            label: 'Filter by Term',
-                            subtitle: state.timelineTermFilter === 'all' ? 'All terms' : state.timelineTermFilter,
-                            icon: 'layers',
-                            submenu: [
-                                {
-                                    label: 'All Terms',
-                                    active: state.timelineTermFilter === 'all',
-                                    icon: state.timelineTermFilter === 'all' ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.timelineTermFilter = 'all';
-                                        state.timelinePage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                },
-                                ...terms.map((t) => ({
-                                    label: t,
-                                    active: state.timelineTermFilter === t,
-                                    icon: state.timelineTermFilter === t ? 'check' : undefined,
-                                    onSelect: () => {
-                                        state.timelineTermFilter = t;
-                                        state.timelinePage = 1;
-                                        renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                    }
-                                }))
-                            ]
-                        },
-                        { type: 'divider' },
-                        {
-                            label: 'Reports & Export',
-                            icon: 'printer',
-                            submenu: [
-                                {
-                                    label: 'Print Journal',
-                                    icon: 'printer',
-                                    onSelect: () => window.print()
-                                },
-                                {
-                                    label: 'Export Journal CSV',
-                                    icon: 'download',
-                                    onSelect: () => {
-                                        const rows = filteredEntries.map((e) => {
-                                            const st = studentMap.get(e.student_id);
-                                            return [
-                                                e.receipt_no || e.invoice_no || '',
-                                                new Date(Number(e.created_at_ms) || Date.now()).toLocaleDateString(),
-                                                st ? `${st.first_name} ${st.last_name}` : e.student_id,
-                                                st?.admission_no || '',
-                                                e.entry_type === 'credit' ? 'Receipt' : 'Invoice',
-                                                e.title || '',
-                                                e.academic_year || '',
-                                                e.term_label || '',
-                                                e.amount.toFixed(2),
-                                                e.payment_channel || ''
-                                            ];
-                                        });
-                                        downloadCsv(
-                                            `journal-${new Date().toISOString().slice(0, 10)}.csv`,
-                                            ['Ref No', 'Date', 'Student', 'Adm No', 'Type', 'Title', 'Year', 'Term', `Amount (${currency})`, 'Channel'],
-                                            rows
-                                        );
-                                        toast.success('CSV Exported', `${rows.length} journal entries exported.`);
-                                    }
-                                }
-                            ]
-                        },
-                        ...(hasActiveFilter ? [
-                            { type: 'divider' },
-                            {
-                                label: 'Reset All Filters',
-                                icon: 'refresh',
-                                danger: true,
-                                onSelect: () => {
-                                    state.timelineTypeFilter = 'all';
-                                    state.timelineTermFilter = 'all';
-                                    state.timelinePage = 1;
-                                    renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance });
-                                }
-                            }
-                        ] : [])
-                    ]
+                downloadCsv(
+                    `balances-${new Date().toISOString().slice(0, 10)}.csv`,
+                    ['Admission No', 'Student Name', 'Class Arm', `Billed (${currency})`, `Paid (${currency})`, `Balance (${currency})`, 'Status'],
+                    rows
+                );
+                toast.success('CSV Exported', `${rows.length} student balances exported.`);
+            } else if (mode === 'journal-csv') {
+                const rows = filteredEntries.map((ent) => {
+                    const st = studentMap.get(ent.student_id);
+                    return [
+                        ent.receipt_no || ent.invoice_no || '',
+                        new Date(Number(ent.created_at_ms) || Date.now()).toLocaleDateString(),
+                        st ? `${st.first_name} ${st.last_name}` : ent.student_id,
+                        st?.admission_no || '',
+                        ent.entry_type === 'credit' ? 'Receipt' : 'Invoice',
+                        ent.title || '',
+                        ent.academic_year || '',
+                        ent.term_label || '',
+                        normalizeCurrency(ent.amount).toFixed(2),
+                        ent.payment_channel || ''
+                    ];
                 });
+                downloadCsv(
+                    `journal-${new Date().toISOString().slice(0, 10)}.csv`,
+                    ['Ref No', 'Date', 'Student', 'Adm No', 'Type', 'Title', 'Year', 'Term', `Amount (${currency})`, 'Channel'],
+                    rows
+                );
+                toast.success('CSV Exported', `${rows.length} journal entries exported.`);
             }
-        });
-
-        bindPaginationBar(body, {
-            idPrefix: 'burs-bal',
-            onPageChange: (p) => { state.balancesPage = p; renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance }); },
-            onPageSizeChange: (sz) => { state.balancesPageSize = sz; state.balancesPage = 1; renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance }); }
-        });
-
-        bindPaginationBar(body, {
-            idPrefix: 'burs-tl',
-            onPageChange: (p) => { state.timelinePage = p; renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance }); },
-            onPageSizeChange: (sz) => { state.timelinePageSize = sz; state.timelinePage = 1; renderLedgerTab(body, { students, classArms, feeStructures, entries, balances, studentMap, classMap, terms, maskFinance }); }
         });
 
         const launchStudentStatement = (stu) => {
@@ -1387,64 +1673,46 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 currency,
                 maskFinance,
                 onRecordPayment: (sid) => openMintReceiptDrawer(sid),
-                onPrintInvoice: (st) => openStudentInvoicePrinter({ student: st, classMap, entries, feeStructures })
+                onPrintInvoice: (st) => openStudentInvoicePrinter({ student: st, classMap, entries, feeStructures, templates })
             });
         };
 
-        // Event Delegation: Attach parent listeners for statements, invoices, menus, and receipts
         delegateEvent(body, 'click', '.burs-open-stmt-btn', (e, btn) => {
+            closeContainingDropdown(btn);
             const st = studentMap.get(btn.dataset.stuId);
             if (st) launchStudentStatement(st);
         });
 
-        delegateEvent(body, 'click', '.burs-print-inv-btn', (e, btn) => {
-            const st = studentMap.get(btn.dataset.stuId);
-            if (st) openStudentInvoicePrinter({ student: st, classMap, entries, feeStructures });
+        delegateEvent(body, 'click', '.burs-mint-stu-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            openMintReceiptDrawer(btn.dataset.stuId);
         });
 
-        delegateEvent(body, 'click', '.burs-stu-menu-btn', (e, btn) => {
-            const sid = btn.dataset.stuId;
-            const st = studentMap.get(sid);
-            openMenu({
-                trigger: btn,
-                width: 244,
-                items: [
-                    {
-                        label: 'Financial Statement (Waterfall)',
-                        subtitle: 'FIFO allocation & running balance',
-                        icon: 'layers',
-                        onSelect: () => launchStudentStatement(st)
-                    },
-                    {
-                        label: 'Print Termly Fee Invoice',
-                        subtitle: `${state.termLabel} itemized bill`,
-                        icon: 'file-invoice',
-                        onSelect: () => openStudentInvoicePrinter({ student: st, classMap, entries, feeStructures })
-                    },
-                    {
-                        label: 'Record Offline Payment',
-                        subtitle: 'Mint instant 0ms receipt',
-                        icon: 'receipt',
-                        onSelect: () => openMintReceiptDrawer(sid)
-                    },
-                    {
-                        label: 'Paystack Online Checkout',
-                        icon: 'checkout',
-                        onSelect: () => {
-                            state.selectedStudentId = sid;
-                            state.subtab = 'paystack';
-                            render();
-                        }
-                    }
-                ]
-            });
+        delegateEvent(body, 'click', '.burs-print-inv-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            const st = studentMap.get(btn.dataset.stuId);
+            if (st) openStudentInvoicePrinter({ student: st, classMap, entries, feeStructures, templates });
+        });
+
+        delegateEvent(body, 'click', '.burs-contract-stu-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            const st = studentMap.get(btn.dataset.stuId);
+            if (st) openStudentContractPrinter({ student: st, classMap, balances, templates });
+        });
+
+        delegateEvent(body, 'click', '.burs-pay-stu-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            state.selectedStudentId = btn.dataset.stuId;
+            state.subtab = 'paystack';
+            render();
         });
 
         delegateEvent(body, 'click', '.print-receipt-btn', async (e, btn) => {
+            closeContainingDropdown(btn);
             const entry = entries.find((x) => x.id === btn.dataset.entryId);
             if (!entry) return;
             const st = studentMap.get(entry.student_id);
-            const bal = balances.get(entry.student_id) || { debit: 0, credit: 0 };
+            const bal = balances.get(entry.student_id) || { debitMinor: 0, creditMinor: 0 };
             const cachedTenantRec = await db.tenants.get(tenant.id);
             openPrintableReceipt({
                 schoolName: tenant.school_name,
@@ -1452,16 +1720,30 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 student: st,
                 className: st ? classMap.get(st.class_arm_id) : '',
                 entry,
-                currency,
-                balanceAfter: bal.debit - bal.credit
+                balanceAfter: toMajorUnits(bal.debitMinor - bal.creditMinor),
+                templates
             });
+        });
+
+        bindPaginationBar(body, {
+            idPrefix: 'burs-bal',
+            onPageChange: (p) => { state.balancesPage = p; renderLedgerTab(body, ctx); },
+            onPageSizeChange: (sz) => { state.balancesPageSize = sz; state.balancesPage = 1; renderLedgerTab(body, ctx); }
+        });
+
+        bindPaginationBar(body, {
+            idPrefix: 'burs-tl',
+            onPageChange: (p) => { state.timelinePage = p; renderLedgerTab(body, ctx); },
+            onPageSizeChange: (sz) => { state.timelinePageSize = sz; state.timelinePage = 1; renderLedgerTab(body, ctx); }
         });
     }
 
-    // ------------------------------------------------------------------------
-    // SUB-TAB 2: TERMLY FEE CONFIGURATION ENGINE & BULK INVOICE GENERATOR
-    // ------------------------------------------------------------------------
-    function renderStructuresTab(body, { classArms, students, feeStructures, entries, classMap, terms, sessions }) {
+    // =========================================================================
+    // SUB-TAB 2: TERMLY FEE SCHEDULE & DEXIE bulkPut() BULK INVOICE GENERATOR
+    // =========================================================================
+    function renderStructuresTab(body, ctx) {
+        const { classArms, students, feeStructures, entries, classMap, terms, sessions, maskFinance } = ctx;
+        const termLabelsList = terms.map((t) => (typeof t === 'object' ? (t.id || t.label) : t));
         const termStructs = feeStructures.filter((f) =>
             f.academic_year === state.academicYear && f.term_label === state.termLabel
         );
@@ -1469,41 +1751,49 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         const structPaged = paginateArray(termStructs, state.structuresPage, state.structuresPageSize);
         state.structuresPage = structPaged.page;
 
-        // Per-term summary cards across the academic year
-        const termCards = terms.map((tLabel) => {
+        const termCards = termLabelsList.map((tLabel) => {
             const list = feeStructures.filter((f) => f.academic_year === state.academicYear && f.term_label === tLabel);
-            const sumMandatory = list.filter((f) => Number(f.is_mandatory ?? 1) === 1).reduce((s, f) => s + (Number(f.amount) || 0), 0);
+            const sumMandatoryMinor = list
+                .filter((f) => Number(f.is_mandatory ?? 1) === 1)
+                .reduce((s, f) => s + toMinorUnits(f.amount), 0);
             const billedDebits = entries.filter((e) => e.entry_type === 'debit' && e.academic_year === state.academicYear && e.term_label === tLabel);
-            const billedSum = billedDebits.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-            return { term: tLabel, count: list.length, sumMandatory, billedSum, billedCount: billedDebits.length };
+            const billedSumMinor = billedDebits.reduce((s, e) => s + toMinorUnits(e.amount), 0);
+            return {
+                term: tLabel,
+                count: list.length,
+                sumMandatory: toMajorUnits(sumMandatoryMinor),
+                billedSum: toMajorUnits(billedSumMinor),
+                billedCount: billedDebits.length
+            };
         });
 
-        // Project unbilled invoices for the currently selected term
         const existingBilledKeys = new Set(
             entries
                 .filter((e) => e.entry_type === 'debit' && e.academic_year === state.academicYear && e.term_label === state.termLabel)
                 .map((e) => `${e.student_id}::${e.title}`)
         );
+
         let pendingInvoicesCount = 0;
-        let pendingInvoicesAmount = 0;
+        let pendingInvoicesMinor = 0;
         for (const fs of termStructs) {
             if (Number(fs.is_mandatory ?? 1) !== 1) continue;
             const matched = students.filter((st) => !fs.class_arm_id || st.class_arm_id === fs.class_arm_id);
+            const unitNetMinor = toMinorUnits(computeDiscountedAmount(fs.amount, fs.discount_pct || 0));
             for (const st of matched) {
                 if (!existingBilledKeys.has(`${st.id}::${fs.title}`)) {
                     pendingInvoicesCount++;
-                    const disc = Math.max(0, Math.min(100, Number(fs.discount_pct || 0)));
-                    pendingInvoicesAmount += Number(fs.amount) * (1 - disc / 100);
+                    pendingInvoicesMinor += unitNetMinor;
                 }
             }
         }
+        const pendingInvoicesAmount = toMajorUnits(pendingInvoicesMinor);
 
         const openFeeEditorDrawer = (existing = null) => {
             const isEdit = Boolean(existing);
             const catVal = existing?.category || 'tuition';
             const catMeta = getCategoryMeta(catVal);
             DrawerManager.open({
-                title: isEdit ? `Edit Fee Item` : `Configure Termly Fee Item`,
+                title: isEdit ? 'Edit Fee Item' : 'Configure Termly Fee Item',
                 subtitle: `${state.academicYear} · ${state.termLabel} · Chart of Accounts & Invoice Due Policy`,
                 kicker: 'FEE SCHEDULE',
                 icon: 'sliders',
@@ -1519,7 +1809,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 icon: 'receipt',
                                 open: true,
                                 bodyHtml: `
-                                    <div class="row g-2 mb-3">
+                                    <div class="row g-2 mb-3 lobey-minw-children">
                                         <div class="col-6">
                                             <label class="lobey-label">Academic Session</label>
                                             <select name="academic_year" id="fee-session-select" class="form-select lobey-input font-mono-subtle tabular-nums" required>
@@ -1533,16 +1823,14 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                         <div class="col-6">
                                             <label class="lobey-label">Term</label>
                                             <select name="term_label" id="fee-term-select" class="form-select lobey-input" required>
-                                                ${terms.map((t) => {
-                                                    const val = typeof t === 'object' ? (t.id || t.label) : t;
-                                                    const lbl = typeof t === 'object' ? (t.label || t.id) : t;
-                                                    return `<option value="${esc(val)}" ${val === (existing?.term_label || state.termLabel) ? 'selected' : ''}>${esc(lbl)}</option>`;
-                                                }).join('')}
+                                                ${termLabelsList.map((lbl) => `
+                                                    <option value="${esc(lbl)}" ${lbl === (existing?.term_label || state.termLabel) ? 'selected' : ''}>${esc(lbl)}</option>
+                                                `).join('')}
                                             </select>
                                         </div>
                                     </div>
 
-                                    <div class="row g-2 mb-3">
+                                    <div class="row g-2 mb-3 lobey-minw-children">
                                         <div class="col-7">
                                             <label class="lobey-label">Revenue Category (GL)</label>
                                             <select id="fs-cat-sel" name="category" class="form-select lobey-input">
@@ -1560,7 +1848,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                         <input name="title" required autofocus value="${esc(existing?.title || '')}" placeholder="e.g. First Term Tuition Fee" class="form-control lobey-input" />
                                     </div>
 
-                                    <div class="row g-2">
+                                    <div class="row g-2 lobey-minw-children">
                                         <div class="col-7">
                                             <label class="lobey-label">Target Scope</label>
                                             <select name="class_arm_id" class="form-select lobey-input">
@@ -1570,7 +1858,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                         </div>
                                         <div class="col-5">
                                             <label class="lobey-label">Amount (${esc(currency)})</label>
-                                            <input name="amount" type="number" step="0.01" min="1" required value="${existing ? Number(existing.amount) : ''}" placeholder="75000" class="form-control lobey-input font-mono-subtle tabular-nums" />
+                                            <input name="amount" type="number" step="0.01" min="0.01" required value="${existing ? normalizeCurrency(existing.amount).toFixed(2) : ''}" placeholder="75000.00" class="form-control lobey-input font-mono-subtle tabular-nums" />
                                         </div>
                                     </div>
                                 `
@@ -1583,14 +1871,14 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 icon: 'sliders',
                                 open: true,
                                 bodyHtml: `
-                                    <div class="row g-2 mb-3">
+                                    <div class="row g-2 mb-3 lobey-minw-children">
                                         <div class="col-4">
                                             <label class="lobey-label">Invoice Due Date</label>
                                             <input name="due_date" type="date" value="${esc(existing?.due_date || defaultDueDateStr(21))}" class="form-control lobey-input font-mono-subtle" />
                                         </div>
                                         <div class="col-4">
                                             <label class="lobey-label">Late Fee (${esc(currency)})</label>
-                                            <input name="late_fee_amount" type="number" step="0.01" min="0" value="${Number(existing?.late_fee_amount || 0)}" class="form-control lobey-input font-mono-subtle" />
+                                            <input name="late_fee_amount" type="number" step="0.01" min="0" value="${normalizeCurrency(existing?.late_fee_amount || 0).toFixed(2)}" class="form-control lobey-input font-mono-subtle" />
                                         </div>
                                         <div class="col-4">
                                             <label class="lobey-label">Discount (%)</label>
@@ -1624,32 +1912,9 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 `,
                 onMount: ({ bodyEl, footerEl, markDirty, close }) => {
                     bindCollapsibleSections(bodyEl);
-                    bodyEl.querySelector('#fee-session-select')?.addEventListener('change', async (e) => {
-                        const sId = e.target.value.trim();
-                        const tSel = bodyEl.querySelector('#fee-term-select');
-                        if (!tSel) return;
-                        if (!sId) {
-                            tSel.innerHTML = '<option value="">Select session first...</option>';
-                            tSel.disabled = true;
-                            return;
-                        }
-                        tSel.disabled = true;
-                        tSel.innerHTML = '<option value="">Loading terms...</option>';
-                        try {
-                            const fetched = await fetchTermsForSession(tenant, sId);
-                            tSel.disabled = false;
-                            tSel.innerHTML = fetched.map((t) => {
-                                const val = typeof t === 'object' ? (t.id || t.label) : t;
-                                const lbl = typeof t === 'object' ? (t.label || t.id) : t;
-                                return `<option value="${esc(val)}">${esc(lbl)}</option>`;
-                            }).join('');
-                        } catch {
-                            tSel.innerHTML = '<option value="">Error loading terms</option>';
-                        }
-                    });
-                    bodyEl.querySelector('#fs-cat-sel')?.addEventListener('change', (ev) => {
+                    delegateEvent(bodyEl, 'change', '#fs-cat-sel', (ev, selEl) => {
                         const codeInp = bodyEl.querySelector('#fs-code-inp');
-                        if (codeInp) codeInp.value = getCategoryMeta(ev.target.value).gl;
+                        if (codeInp) codeInp.value = getCategoryMeta(selEl.value).gl;
                     });
                     bodyEl.querySelector('#fee-struct-form')?.addEventListener('submit', async (e) => {
                         e.preventDefault();
@@ -1659,24 +1924,23 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         const cat = String(fd.get('category') || 'tuition');
                         const item = {
                             id: existing?.id || crypto.randomUUID(),
-                            tenant_id: tenant.id,
                             class_arm_id: String(fd.get('class_arm_id') || '') || null,
                             academic_year: String(fd.get('academic_year') || state.academicYear).trim(),
                             term_label: String(fd.get('term_label') || state.termLabel),
                             title: String(fd.get('title') || '').trim(),
-                            amount: Number(fd.get('amount') || 0),
+                            amount: normalizeCurrency(fd.get('amount') || 0),
                             category: cat,
                             fee_code: String(fd.get('fee_code') || getCategoryMeta(cat).gl).trim(),
                             is_mandatory: bodyEl.querySelector('#fs-mandatory-chk')?.checked ? 1 : 0,
                             due_date: String(fd.get('due_date') || '').trim() || null,
-                            late_fee_amount: Math.max(0, Number(fd.get('late_fee_amount') || 0)),
+                            late_fee_amount: Math.max(0, normalizeCurrency(fd.get('late_fee_amount') || 0)),
                             discount_pct: Math.max(0, Math.min(100, Number(fd.get('discount_pct') || 0))),
                             notes: String(fd.get('notes') || '').trim() || null,
                             updated_at: Date.now(),
                             is_deleted: 0
                         };
-                        await db.fee_structures.put(item);
-                        await enqueueMutation({
+                        await db.fee_structures.bulkPut([item]);
+                        await enqueueBulkMutations([{
                             tenantId: tenant.id,
                             userId: operator.id,
                             moduleSlug: 'bursary_ledger',
@@ -1685,7 +1949,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             action: 'upsert',
                             payload: item,
                             label: `Fee item ${item.title}`
-                        });
+                        }]);
                         state.academicYear = item.academic_year;
                         state.termLabel = item.term_label;
                         markDirty(false);
@@ -1698,7 +1962,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         };
 
         const openCloneTermDrawer = () => {
-            const otherTerms = terms.filter((t) => t !== state.termLabel);
+            const otherTerms = termLabelsList.filter((t) => t !== state.termLabel);
             openSlideOver({
                 title: 'Clone Term Fee Schedule',
                 subtitle: `Copy fee items from ${state.termLabel} (${state.academicYear}) into another term`,
@@ -1714,7 +1978,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         <div class="mb-3">
                             <label class="lobey-label">Target Term</label>
                             <select name="target_term" class="form-select lobey-input">
-                                ${(otherTerms.length ? otherTerms : terms).map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+                                ${(otherTerms.length ? otherTerms : termLabelsList).map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
                             </select>
                         </div>
                         <div class="mb-3">
@@ -1726,7 +1990,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             <input name="due_date" type="date" value="${esc(defaultDueDateStr(60))}" class="form-control lobey-input font-mono-subtle" />
                         </div>
                         <p class="small text-subtle-ink mb-0">
-                            Will clone <strong>${termStructs.length}</strong> configured fee line item${termStructs.length === 1 ? '' : 's'} without overwriting existing items.
+                            Clones <strong>${termStructs.length}</strong> line item${termStructs.length === 1 ? '' : 's'} atomically via Dexie <code>bulkPut()</code>.
                         </p>
                     </form>
                 `,
@@ -1739,25 +2003,30 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         e.preventDefault();
                         const fd = new FormData(e.target);
                         const targetYear = String(fd.get('target_year') || state.academicYear).trim();
-                        const targetTerm = String(fd.get('target_term') || terms[0]);
+                        const targetTerm = String(fd.get('target_term') || termLabelsList[0]);
                         const adjPct = Number(fd.get('adjust_pct') || 0);
                         const dueDate = String(fd.get('due_date') || '').trim() || null;
+                        const now = Date.now();
 
-                        let cloned = 0;
-                        for (const src of termStructs) {
-                            const nextAmt = Math.max(1, Math.round(Number(src.amount) * (1 + adjPct / 100)));
+                        const clones = termStructs.map((src) => {
+                            const nextMinor = Math.max(100, Math.round(toMinorUnits(src.amount) * (1 + adjPct / 100)));
                             const copy = {
                                 ...src,
                                 id: crypto.randomUUID(),
                                 academic_year: targetYear,
                                 term_label: targetTerm,
-                                amount: nextAmt,
+                                amount: toMajorUnits(nextMinor),
                                 due_date: dueDate || src.due_date || null,
-                                updated_at: Date.now(),
+                                updated_at: now,
                                 is_deleted: 0
                             };
-                            await db.fee_structures.put(copy);
-                            await enqueueMutation({
+                            delete copy.tenant_id;
+                            return copy;
+                        });
+
+                        if (clones.length > 0) {
+                            await db.fee_structures.bulkPut(clones);
+                            await enqueueBulkMutations(clones.map((copy) => ({
                                 tenantId: tenant.id,
                                 userId: operator.id,
                                 moduleSlug: 'bursary_ledger',
@@ -1765,12 +2034,12 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 entityId: copy.id,
                                 action: 'upsert',
                                 payload: copy
-                            });
-                            cloned++;
+                            })));
                         }
+
                         state.academicYear = targetYear;
                         state.termLabel = targetTerm;
-                        toast.success('Term schedule cloned', `Copied ${cloned} fee items into ${targetTerm} (${targetYear}).`);
+                        toast.success('Term schedule cloned', `Copied ${clones.length} fee items into ${targetTerm} (${targetYear}).`);
                         close();
                         render();
                     });
@@ -1779,33 +2048,32 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         };
 
         body.innerHTML = `
-            <!-- Per-Term Fee Configuration Matrix -->
             <div class="lobey-collapsible-stack mb-4">
                 ${renderCollapsibleSection({
                     id: 'burs-sec-term-matrix',
                     title: 'Academic Year Term Fee Matrix',
-                    subtitle: `${terms.length} terms · Mandatory schedules & billing progress for ${esc(state.academicYear)}`,
+                    subtitle: `${termLabelsList.length} terms · Mandatory schedules & billing progress for ${esc(state.academicYear)}`,
                     icon: 'receipt',
-                    badgeHtml: `<span class="lobey-pill text-white">${state.termLabel}</span>`,
+                    badgeHtml: `<span class="lobey-pill text-white">${esc(state.termLabel)}</span>`,
                     open: true,
                     bodyHtml: `
-                        <div class="row g-3 lp-hscroll-row lp-hscroll-row--compact">
+                        <div class="row g-3 lp-hscroll-row lp-hscroll-row--compact lobey-minw-children">
                             ${termCards.map((tc) => {
                                 const active = tc.term === state.termLabel;
                                 return `
                                     <div class="col-md-4">
                                         <button type="button" class="surface-card surface-card-interactive lp-liquid-glass p-3 w-100 text-start term-matrix-card ${active ? 'border-light border-opacity-50' : ''}" data-pick-term="${esc(tc.term)}">
-                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <div class="d-flex justify-content-between align-items-center mb-2 lobey-minw-children">
                                                 <span class="fw-semibold text-white">${esc(tc.term)}</span>
                                                 <span class="lobey-pill font-mono-subtle ${active ? 'lobey-pill--active fw-semibold' : 'text-subtle-ink'}">${tc.count} item${tc.count === 1 ? '' : 's'}</span>
                                             </div>
-                                            <div class="d-flex justify-content-between align-items-baseline small">
+                                            <div class="d-flex justify-content-between align-items-baseline small lobey-minw-children">
                                                 <span class="text-subtle-ink">Base Mandatory</span>
-                                                <span class="font-mono-subtle text-white fw-semibold">${esc(fmtMoney(tc.sumMandatory, currency))}</span>
+                                                <span class="font-mono-subtle text-white fw-semibold">${maskFinance ? '••••••' : esc(fmtMoney(tc.sumMandatory, currency))}</span>
                                             </div>
-                                            <div class="d-flex justify-content-between align-items-baseline mt-1" style="font-size:0.72rem;">
+                                            <div class="d-flex justify-content-between align-items-baseline mt-1 lobey-micro-meta lobey-minw-children">
                                                 <span class="text-subtle-ink">Billed to Ledger</span>
-                                                <span class="font-mono-subtle text-muted-ink">${esc(fmtMoney(tc.billedSum, currency))} (${tc.billedCount})</span>
+                                                <span class="font-mono-subtle text-muted-ink">${maskFinance ? '••••••' : `${esc(fmtMoney(tc.billedSum, currency))} (${tc.billedCount})`}</span>
                                             </div>
                                         </button>
                                     </div>
@@ -1816,34 +2084,70 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 })}
             </div>
 
-            <!-- Active Term Fee Schedule & Bulk Invoicing Card -->
-            <div class="surface-card p-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div class="surface-card p-4 lobey-minw-children">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 lobey-minw-children">
                     <div>
-                        <h3 class="h6 fw-semibold text-white mb-0">Fee Schedule — ${esc(state.academicYear)} · ${esc(state.termLabel)}</h3>
+                        <h3 class="h6 fw-semibold text-white mb-0">Fee Schedule — ${esc(state.academicYear)} &middot; ${esc(state.termLabel)}</h3>
                         <p class="text-subtle-ink small mb-0">
                             ${pendingInvoicesCount > 0
-                                ? `<span class="text-warning fw-medium">${pendingInvoicesCount} unbilled student line-item${pendingInvoicesCount === 1 ? '' : 's'}</span> (${esc(fmtMoney(pendingInvoicesAmount, currency))} projected) ready to invoice.`
+                                ? `<span class="text-status-warning fw-medium">${pendingInvoicesCount} unbilled student line-item${pendingInvoicesCount === 1 ? '' : 's'}</span> (${maskFinance ? '••••' : esc(fmtMoney(pendingInvoicesAmount, currency))} projected) ready to invoice.`
                                 : 'All active students are billed for mandatory items in this term.'}
                         </p>
                     </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <select id="struct-session-select" class="form-select form-select-sm lobey-input font-mono-subtle tabular-nums" style="width: 140px;" aria-label="Academic session">
+                    <div class="d-flex align-items-center gap-2 flex-wrap lobey-minw-children">
+                        <select id="struct-session-select" class="form-select form-select-sm lobey-input lobey-select-compact font-mono-subtle tabular-nums" aria-label="Academic session">
                             ${(sessions || []).map((s) => `
                                 <option value="${esc(s.id)}" ${s.id === state.academicYear ? 'selected' : ''}>
                                     ${esc(s.name)}${s.is_current ? ' (Current)' : ''}
                                 </option>
                             `).join('')}
                         </select>
-                        <button type="button" id="burs-presets-menu-btn" class="lobey-icon-btn" data-tooltip="Fee Templates &amp; Clone Term" aria-label="Fee templates and clone term" aria-haspopup="menu" aria-expanded="false">
-                            ${renderIcon('sparkles', { size: 15 })}
-                        </button>
-                        <button type="button" id="burs-open-add-fee-btn" class="lobey-icon-btn" data-tooltip="Add Fee Line Item" aria-label="Add fee line item">
-                            ${renderIcon('plus', { size: 15 })}
-                        </button>
                         <button type="button" id="bulk-bill-btn" class="btn btn-primary-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2" data-tooltip="Generate Term Invoices for Matching Students" ${termStructs.length === 0 || students.length === 0 ? 'disabled' : ''}>
                             ${renderIcon('zap', { size: 14 })}<span>Invoice${pendingInvoicesCount > 0 ? ` (${pendingInvoicesCount})` : ''}</span>
                         </button>
+
+                        <div class="dropdown lobey-action-dropdown">
+                            <button
+                                type="button"
+                                class="lobey-dots-trigger"
+                                data-bs-toggle="dropdown"
+                                data-bs-boundary="viewport"
+                                data-bs-auto-close="outside"
+                                aria-expanded="false"
+                                data-tooltip="Schedule Actions, Bundles &amp; Cloning"
+                                aria-label="Fee schedule actions"
+                            >&bull;&bull;&bull;</button>
+                            <ul class="dropdown-menu dropdown-menu-end lobey-mono-dropdown">
+                                <li>
+                                    <button type="button" class="dropdown-item" id="burs-open-add-fee-btn">
+                                        Add Fee Line Item
+                                    </button>
+                                </li>
+                                <li class="dropstart dropdown-submenu">
+                                    <button type="button" class="dropdown-item lobey-submenu-toggle d-flex justify-content-between align-items-center gap-2" aria-expanded="false">
+                                        <span>Load Standard Fee Bundle</span>
+                                        <span class="lobey-submenu-caret">&rsaquo;</span>
+                                    </button>
+                                    <ul class="dropdown-menu lobey-mono-dropdown lobey-mono-submenu">
+                                        ${STANDARD_TERM_BUNDLES.map((b) => `
+                                            <li>
+                                                <button type="button" class="dropdown-item" data-load-bundle="${esc(b.id)}">
+                                                    ${esc(b.label)} (${b.items.length})
+                                                </button>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </li>
+                                ${termStructs.length > 0 ? `
+                                    <li><hr class="dropdown-divider lobey-dropdown-divider" /></li>
+                                    <li>
+                                        <button type="button" class="dropdown-item" id="burs-clone-term-btn">
+                                            Clone Schedule to Another Term
+                                        </button>
+                                    </li>
+                                ` : ''}
+                            </ul>
+                        </div>
                     </div>
                 </div>
 
@@ -1853,7 +2157,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         <div class="fw-semibold text-white small mb-1">No fee schedule configured for ${esc(state.termLabel)}</div>
                         <p class="text-muted-ink small mb-3">Add line items individually or load a standard K–12 fee template in one click.</p>
                         <div class="d-flex justify-content-center gap-2 flex-wrap">
-                            <button type="button" id="empty-load-k12-btn" class="btn btn-ghost-minimal btn-sm px-3">Load Standard K–12 Bundle</button>
+                            <button type="button" data-load-bundle="k12_core" class="btn btn-ghost-minimal btn-sm px-3">Load Standard K–12 Bundle</button>
                             <button type="button" id="empty-add-fee-btn" class="btn btn-primary-minimal btn-sm px-3">Add First Fee Item</button>
                         </div>
                     </div>
@@ -1877,35 +2181,53 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                     return `
                                         <tr>
                                             <td>
-                                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                    <span class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">${esc(fs.fee_code || cat.gl)}</span>
+                                                <div class="d-flex align-items-center gap-2 flex-wrap lobey-minw-children">
+                                                    <span class="font-mono-subtle text-subtle-ink lobey-micro-meta">${esc(fs.fee_code || cat.gl)}</span>
                                                     <span class="fw-medium text-white">${esc(fs.title)}</span>
-                                                    <span class="lobey-pill" style="font-size:0.66rem;">${esc(cat.label)}</span>
-                                                    ${!isMand ? '<span class="lobey-pill text-subtle-ink" style="font-size:0.66rem;">Optional</span>' : ''}
+                                                    <span class="lobey-pill">${esc(cat.label)}</span>
+                                                    ${!isMand ? '<span class="lobey-pill text-subtle-ink">Optional</span>' : ''}
                                                 </div>
-                                                ${fs.notes ? `<div class="text-subtle-ink" style="font-size:0.72rem;">${esc(fs.notes)}</div>` : ''}
+                                                ${fs.notes ? `<div class="text-subtle-ink lobey-micro-meta">${esc(fs.notes)}</div>` : ''}
                                             </td>
                                             <td class="small">
                                                 <div class="text-white">${fs.class_arm_id ? esc(classMap.get(fs.class_arm_id) || 'Specific Class') : 'All Classes'}</div>
-                                                <div class="text-subtle-ink" style="font-size:0.72rem;">${targetCount} active student${targetCount === 1 ? '' : 's'}</div>
+                                                <div class="text-subtle-ink lobey-micro-meta">${targetCount} active student${targetCount === 1 ? '' : 's'}</div>
                                             </td>
                                             <td class="small">
                                                 <div class="font-mono-subtle text-muted-ink">${esc(fs.due_date || 'Upon Receipt')}</div>
-                                                <div class="text-subtle-ink" style="font-size:0.72rem;">
+                                                <div class="text-subtle-ink lobey-micro-meta">
                                                     ${Number(fs.discount_pct || 0) > 0 ? `−${Number(fs.discount_pct)}% disc` : ''}
                                                     ${Number(fs.late_fee_amount || 0) > 0 ? `${Number(fs.discount_pct || 0) > 0 ? ' · ' : ''}Late +${esc(fmtMoney(fs.late_fee_amount, currency))}` : (Number(fs.discount_pct || 0) > 0 ? '' : 'Standard net terms')}
                                                 </div>
                                             </td>
                                             <td class="text-end font-mono-subtle text-white fw-semibold tabular-nums">
-                                                ${esc(fmtMoney(fs.amount, currency))}
+                                                ${maskFinance ? '••••••' : esc(fmtMoney(fs.amount, currency))}
                                             </td>
-                                            <td class="text-end text-nowrap">
-                                                <button type="button" class="lobey-icon-btn edit-fs-btn me-1" data-id="${esc(fs.id)}" data-tooltip="Edit fee item" aria-label="Edit fee item">
-                                                    ${renderIcon('edit', { size: 14 })}
-                                                </button>
-                                                <button type="button" class="lobey-icon-btn text-danger delete-fs-btn" data-id="${esc(fs.id)}" data-tooltip="Remove fee item" aria-label="Remove fee item">
-                                                    ${renderIcon('trash', { size: 14 })}
-                                                </button>
+                                            <td class="text-end">
+                                                <div class="dropdown lobey-action-dropdown d-inline-block">
+                                                    <button
+                                                        type="button"
+                                                        class="lobey-dots-trigger"
+                                                        data-bs-toggle="dropdown"
+                                                        data-bs-boundary="viewport"
+                                                        aria-expanded="false"
+                                                        data-tooltip="Fee Item Actions"
+                                                        aria-label="Actions for ${esc(fs.title)}"
+                                                    >&bull;&bull;&bull;</button>
+                                                    <ul class="dropdown-menu dropdown-menu-end lobey-mono-dropdown">
+                                                        <li>
+                                                            <button type="button" class="dropdown-item edit-fs-btn" data-id="${esc(fs.id)}">
+                                                                Edit Fee Line Item
+                                                            </button>
+                                                        </li>
+                                                        <li><hr class="dropdown-divider lobey-dropdown-divider" /></li>
+                                                        <li>
+                                                            <button type="button" class="dropdown-item text-status-danger delete-fs-btn" data-id="${esc(fs.id)}">
+                                                                Remove Fee Item
+                                                            </button>
+                                                        </li>
+                                                    </ul>
+                                                </div>
                                             </td>
                                         </tr>
                                     `;
@@ -1927,132 +2249,101 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             const bundle = STANDARD_TERM_BUNDLES.find((b) => b.id === bundleId);
             if (!bundle) return;
             const due = defaultDueDateStr(21);
-            for (const tpl of bundle.items) {
-                const item = {
-                    id: crypto.randomUUID(),
-                    tenant_id: tenant.id,
-                    class_arm_id: null,
-                    academic_year: state.academicYear,
-                    term_label: state.termLabel,
-                    title: tpl.title,
-                    amount: tpl.amount,
-                    category: tpl.category,
-                    fee_code: tpl.fee_code,
-                    is_mandatory: tpl.is_mandatory,
-                    due_date: due,
-                    late_fee_amount: 0,
-                    discount_pct: 0,
-                    notes: null,
-                    updated_at: Date.now(),
-                    is_deleted: 0
-                };
-                await db.fee_structures.put(item);
-                await enqueueMutation({
-                    tenantId: tenant.id,
-                    userId: operator.id,
-                    moduleSlug: 'bursary_ledger',
-                    entityTable: 'fee_structures',
-                    entityId: item.id,
-                    action: 'upsert',
-                    payload: item
-                });
-            }
-            toast.success('Bundle loaded', `Added ${bundle.items.length} fee items to ${state.termLabel} (${state.academicYear}).`);
+            const now = Date.now();
+            const items = bundle.items.map((tpl) => ({
+                id: crypto.randomUUID(),
+                class_arm_id: null,
+                academic_year: state.academicYear,
+                term_label: state.termLabel,
+                title: tpl.title,
+                amount: normalizeCurrency(tpl.amount),
+                category: tpl.category,
+                fee_code: tpl.fee_code,
+                is_mandatory: tpl.is_mandatory,
+                due_date: due,
+                late_fee_amount: 0,
+                discount_pct: 0,
+                notes: null,
+                updated_at: now,
+                is_deleted: 0
+            }));
+
+            await db.fee_structures.bulkPut(items);
+            await enqueueBulkMutations(items.map((item) => ({
+                tenantId: tenant.id,
+                userId: operator.id,
+                moduleSlug: 'bursary_ledger',
+                entityTable: 'fee_structures',
+                entityId: item.id,
+                action: 'upsert',
+                payload: item
+            })));
+
+            toast.success('Bundle loaded', `Added ${items.length} fee items to ${state.termLabel} (${state.academicYear}).`);
             render();
         };
 
-        body.querySelectorAll('[data-pick-term]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                state.termLabel = btn.dataset.pickTerm;
-                state.structuresPage = 1;
-                render();
-            });
-        });
-
-        body.querySelector('#struct-session-select')?.addEventListener('change', async (e) => {
-            state.academicYear = e.target.value.trim() || defaultSession;
-            if (state.academicYear) {
-                const fetchedTerms = await fetchTermsForSession(tenant, state.academicYear);
-                const termLabels = fetchedTerms.map((t) => typeof t === 'object' ? (t.id || t.label) : t);
-                if (!termLabels.includes(state.termLabel) && termLabels.length > 0) {
-                    const active = fetchedTerms.find((t) => t.is_active);
-                    state.termLabel = active ? (active.id || active.label) : termLabels[0];
-                }
-            }
+        delegateEvent(body, 'click', '[data-pick-term]', (e, btn) => {
+            state.termLabel = btn.dataset.pickTerm;
             state.structuresPage = 1;
             render();
         });
 
-        body.querySelector('#burs-open-add-fee-btn')?.addEventListener('click', () => openFeeEditorDrawer(null));
-        body.querySelector('#empty-add-fee-btn')?.addEventListener('click', () => openFeeEditorDrawer(null));
-        body.querySelector('#empty-load-k12-btn')?.addEventListener('click', () => loadBundle('k12_core'));
+        delegateEvent(body, 'change', '#struct-session-select', async (e, selEl) => {
+            state.academicYear = selEl.value.trim() || defaultSession;
+            state.structuresPage = 1;
+            render();
+        });
 
-        body.querySelector('#burs-presets-menu-btn')?.addEventListener('click', (e) => {
-            openMenu({
-                trigger: e.currentTarget,
-                width: 256,
-                items: [
-                    { type: 'label', label: 'Standard Fee Bundles' },
-                    ...STANDARD_TERM_BUNDLES.map((b) => ({
-                        label: b.label,
-                        subtitle: `${b.items.length} GL-coded line items`,
-                        icon: 'sparkles',
-                        onSelect: () => loadBundle(b.id)
-                    })),
-                    ...(termStructs.length > 0 ? [
-                        { type: 'divider' },
-                        {
-                            label: 'Clone Schedule to Another Term',
-                            subtitle: 'Copy items w/ optional % adjustment',
-                            icon: 'copy',
-                            onSelect: openCloneTermDrawer
-                        }
-                    ] : [])
-                ]
+        delegateEvent(body, 'click', '#burs-open-add-fee-btn, #empty-add-fee-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            openFeeEditorDrawer(null);
+        });
+
+        delegateEvent(body, 'click', '[data-load-bundle]', (e, btn) => {
+            closeContainingDropdown(btn);
+            loadBundle(btn.dataset.loadBundle);
+        });
+
+        delegateEvent(body, 'click', '#burs-clone-term-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            openCloneTermDrawer();
+        });
+
+        delegateEvent(body, 'click', '.edit-fs-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            const fs = feeStructures.find((x) => x.id === btn.dataset.id);
+            if (fs) openFeeEditorDrawer(fs);
+        });
+
+        delegateEvent(body, 'click', '.delete-fs-btn', async (e, btn) => {
+            closeContainingDropdown(btn);
+            const fs = feeStructures.find((x) => x.id === btn.dataset.id);
+            if (!fs) return;
+            const ok = await confirmDialog({
+                title: `Remove "${fs.title}"?`,
+                message: 'Existing ledger invoices already issued remain immutable. This removes the item from future term billing.',
+                confirmLabel: 'Remove Fee Item',
+                variant: 'danger'
             });
+            if (!ok) return;
+            const tomb = { ...fs, is_deleted: 1, updated_at: Date.now() };
+            delete tomb.tenant_id;
+            await db.fee_structures.bulkPut([tomb]);
+            await enqueueBulkMutations([{
+                tenantId: tenant.id,
+                userId: operator.id,
+                moduleSlug: 'bursary_ledger',
+                entityTable: 'fee_structures',
+                entityId: tomb.id,
+                action: 'delete',
+                payload: tomb
+            }]);
+            toast.info('Fee item removed', fs.title);
+            render();
         });
 
-        body.querySelectorAll('.edit-fs-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const fs = feeStructures.find((x) => x.id === btn.dataset.id);
-                if (fs) openFeeEditorDrawer(fs);
-            });
-        });
-
-        body.querySelectorAll('.delete-fs-btn').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-                const fs = feeStructures.find((x) => x.id === btn.dataset.id);
-                if (!fs) return;
-                const ok = await confirmDialog({
-                    title: `Remove "${fs.title}"?`,
-                    message: 'Existing ledger invoices already issued remain immutable. This removes the item from future term billing.',
-                    confirmLabel: 'Remove Fee Item',
-                    variant: 'danger'
-                });
-                if (!ok) return;
-                const tomb = { ...fs, is_deleted: 1, updated_at: Date.now() };
-                await db.fee_structures.put(tomb);
-                await enqueueMutation({
-                    tenantId: tenant.id,
-                    userId: operator.id,
-                    moduleSlug: 'bursary_ledger',
-                    entityTable: 'fee_structures',
-                    entityId: tomb.id,
-                    action: 'delete',
-                    payload: tomb
-                });
-                toast.info('Fee item removed', fs.title);
-                render();
-            });
-        });
-
-        bindPaginationBar(body, {
-            idPrefix: 'burs-fs',
-            onPageChange: (p) => { state.structuresPage = p; renderStructuresTab(body, { classArms, students, feeStructures, entries, classMap, terms }); },
-            onPageSizeChange: (sz) => { state.structuresPageSize = sz; state.structuresPage = 1; renderStructuresTab(body, { classArms, students, feeStructures, entries, classMap, terms }); }
-        });
-
-        body.querySelector('#bulk-bill-btn')?.addEventListener('click', async () => {
+        delegateEvent(body, 'click', '#bulk-bill-btn', async () => {
             const mandatoryItems = termStructs.filter((f) => Number(f.is_mandatory ?? 1) === 1);
             if (mandatoryItems.length === 0) {
                 toast.warning('No mandatory items', 'Mark at least one fee item as Mandatory to bulk generate term invoices.');
@@ -2064,29 +2355,27 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             }
             const ok = await confirmDialog({
                 title: `Generate ${state.termLabel} Invoices?`,
-                message: `This will append ${pendingInvoicesCount} immutable debit invoice entries totaling ${fmtMoney(pendingInvoicesAmount, currency)} across matching active students.`,
+                message: `Appends ${pendingInvoicesCount} immutable debit invoice entries (${fmtMoney(pendingInvoicesAmount, currency)}) in a single Dexie bulkPut() transaction.`,
                 detail: `${state.academicYear} · ${state.termLabel}`,
                 confirmLabel: 'Generate Invoices'
             });
             if (!ok) return;
 
-            const termIdx = Math.max(1, terms.indexOf(state.termLabel) + 1);
+            const termIdx = Math.max(1, termLabelsList.indexOf(state.termLabel) + 1);
             const yrShort = state.academicYear.replace(/[^0-9]/g, '').slice(0, 4) || String(new Date().getFullYear());
-            let createdCount = 0;
+            const now = Date.now();
+            const debitsToInsert = [];
 
             for (const fs of mandatoryItems) {
                 const targetStudents = students.filter((st) => !fs.class_arm_id || st.class_arm_id === fs.class_arm_id);
-                const disc = Math.max(0, Math.min(100, Number(fs.discount_pct || 0)));
-                const netAmt = Math.round(Number(fs.amount) * (1 - disc / 100) * 100) / 100;
+                const netAmt = computeDiscountedAmount(fs.amount, fs.discount_pct || 0);
 
                 for (const st of targetStudents) {
                     const key = `${st.id}::${fs.title}`;
                     if (existingBilledKeys.has(key)) continue;
-                    const now = Date.now();
                     const invNo = `INV-${yrShort}-T${termIdx}-${(st.admission_no || st.id.slice(0, 4)).replace(/[^A-Z0-9]/gi, '').slice(-6).toUpperCase()}`;
-                    const debit = {
+                    debitsToInsert.push({
                         id: crypto.randomUUID(),
-                        tenant_id: tenant.id,
                         student_id: st.id,
                         entry_type: 'debit',
                         amount: netAmt,
@@ -2100,35 +2389,44 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         payment_channel: 'invoice',
                         external_reference: fs.id,
                         recorded_by: operator.id,
-                        created_at_ms: now,
-                        updated_at: now
-                    };
-                    await db.bursary_ledger_entries.put(debit);
-                    await enqueueMutation({
-                        tenantId: tenant.id,
-                        userId: operator.id,
-                        moduleSlug: 'bursary_ledger',
-                        entityTable: 'bursary_ledger_entries',
-                        entityId: debit.id,
-                        action: 'insert',
-                        payload: debit,
-                        label: `Invoice ${invNo}`
+                        created_at_ms: now + debitsToInsert.length,
+                        updated_at: now + debitsToInsert.length
                     });
                     existingBilledKeys.add(key);
-                    createdCount++;
                 }
             }
 
-            toast.success('Term invoices generated', `Appended ${createdCount} immutable invoice entries for ${state.termLabel} (${state.academicYear}).`);
+            if (debitsToInsert.length > 0) {
+                await db.bursary_ledger_entries.bulkPut(debitsToInsert);
+                await enqueueBulkMutations(debitsToInsert.map((debit) => ({
+                    tenantId: tenant.id,
+                    userId: operator.id,
+                    moduleSlug: 'bursary_ledger',
+                    entityTable: 'bursary_ledger_entries',
+                    entityId: debit.id,
+                    action: 'insert',
+                    payload: debit,
+                    label: `Invoice ${debit.invoice_no}`
+                })));
+            }
+
+            toast.success('Term invoices generated', `Appended ${debitsToInsert.length} immutable invoice entries for ${state.termLabel} (${state.academicYear}).`);
             render();
+        });
+
+        bindPaginationBar(body, {
+            idPrefix: 'burs-fs',
+            onPageChange: (p) => { state.structuresPage = p; renderStructuresTab(body, ctx); },
+            onPageSizeChange: (sz) => { state.structuresPageSize = sz; state.structuresPage = 1; renderStructuresTab(body, ctx); }
         });
         bindCollapsibleSections(body);
     }
 
-    // ------------------------------------------------------------------------
-    // SUB-TAB 3: STANDARD INSTITUTIONAL BALANCE SHEET & A/R AGING STATEMENTS
-    // ------------------------------------------------------------------------
-    function renderBalanceSheetTab(body, { classArms, students, feeStructures, entries, terms, sessions, maskFinance }) {
+    // =========================================================================
+    // SUB-TAB 3: GAAP BALANCE SHEET & A/R AGING STATEMENTS
+    // =========================================================================
+    function renderBalanceSheetTab(body, ctx) {
+        const { classArms, students, feeStructures, entries, terms, sessions, maskFinance } = ctx;
         const bs = computeBalanceSheet({
             entries,
             students,
@@ -2143,64 +2441,78 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             : 'Cumulative (All Sessions & Terms)';
         const asOfDate = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
         const disp = (v) => (maskFinance ? '••••••' : fmtMoney(v, currency));
-        const balanced = bs.variance < 0.02;
+        const balanced = bs.variance === 0;
 
         const classPaged = paginateArray(bs.classBreakdown, state.classBsPage, state.classBsPageSize);
         state.classBsPage = classPaged.page;
 
         body.innerHTML = `
-            <!-- Statement Controls Header -->
-            <div class="surface-card lp-liquid-glass p-3 p-md-4 mb-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="surface-card lp-liquid-glass p-3 p-md-4 mb-4 lobey-minw-children">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 lobey-minw-children">
                     <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1 lobey-minw-children">
                             <h2 class="h6 fw-semibold text-white mb-0">Statement of Financial Position (Balance Sheet)</h2>
-                            <span class="lobey-status-icon is-sm ${balanced ? 'is-success' : 'is-warning'}" data-tooltip="${balanced ? 'Balanced: Assets = Liabilities + Equity' : `Variance: ${esc(fmtMoney(bs.variance, currency))}`}" aria-label="${balanced ? 'Balance sheet balanced' : 'Balance sheet variance'}">
+                            <span class="lobey-status-icon is-sm ${balanced ? 'is-success' : 'is-warning'}" data-tooltip="${balanced ? 'Balanced: Assets = Liabilities + Equity (0.00 drift)' : `Variance: ${esc(fmtMoney(bs.variance, currency))}`}" aria-label="${balanced ? 'Balance sheet balanced' : 'Balance sheet variance'}">
                                 ${renderIcon(balanced ? 'check-circle' : 'alert-triangle', { size: 13 })}
                             </span>
                         </div>
-                        <div class="small text-subtle-ink">${esc(periodLabel)} · As of ${esc(asOfDate)} · ${bs.scopedEntriesCount} ledger entries</div>
+                        <div class="small text-subtle-ink">${esc(periodLabel)} &middot; As of ${esc(asOfDate)} &middot; ${bs.scopedEntriesCount} ledger entries</div>
                     </div>
 
-                    <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 lobey-minw-children">
                         <div class="lobey-subtabs">
                             <button type="button" class="lobey-subtab ${state.statementPeriodMode === 'term' ? 'active' : ''}" data-bs-mode="term">${esc(state.termLabel)}</button>
                             <button type="button" class="lobey-subtab ${state.statementPeriodMode === 'cumulative' ? 'active' : ''}" data-bs-mode="cumulative">All-Time</button>
                         </div>
                         ${state.statementPeriodMode === 'term' ? `
-                            <select id="bs-session-sel" class="form-select form-select-sm lobey-input font-mono-subtle tabular-nums" style="width:auto;" aria-label="Academic session">
+                            <select id="bs-session-sel" class="form-select form-select-sm lobey-input lobey-select-compact font-mono-subtle tabular-nums" aria-label="Academic session">
                                 ${(sessions || []).map((s) => `
                                     <option value="${esc(s.id)}" ${s.id === state.academicYear ? 'selected' : ''}>
                                         ${esc(s.name)}${s.is_current ? ' (Current)' : ''}
                                     </option>
                                 `).join('')}
                             </select>
-                            <select id="bs-term-sel" class="form-select form-select-sm lobey-input" style="width:auto;" ${!state.academicYear ? 'disabled' : ''} aria-label="Term / Period">
-                                ${!state.academicYear
-                                    ? '<option value="">Select session first...</option>'
-                                    : terms.map((t) => {
-                                        const val = typeof t === 'object' ? (t.id || t.label) : t;
-                                        const lbl = typeof t === 'object' ? (t.label || t.id) : t;
-                                        return `<option value="${esc(val)}" ${val === state.termLabel ? 'selected' : ''}>${esc(lbl)}</option>`;
-                                    }).join('')}
+                            <select id="bs-term-sel" class="form-select form-select-sm lobey-input lobey-select-compact" aria-label="Term">
+                                ${terms.map((t) => {
+                                    const val = typeof t === 'object' ? (t.id || t.label) : t;
+                                    const lbl = typeof t === 'object' ? (t.label || t.id) : t;
+                                    return `<option value="${esc(val)}" ${val === state.termLabel ? 'selected' : ''}>${esc(lbl)}</option>`;
+                                }).join('')}
                             </select>
                         ` : ''}
-                        <button type="button" id="bs-export-csv-btn" class="lobey-icon-btn" data-tooltip="Export Balance Sheet CSV" aria-label="Export Balance Sheet CSV">
-                            ${renderIcon('download', { size: 15 })}
-                        </button>
-                        <button type="button" id="bs-print-btn" class="btn btn-primary-minimal btn-sm px-3 d-inline-flex align-items-center gap-1" data-tooltip="Print Formal A4 Balance Sheet">
-                            ${renderIcon('printer', { size: 14 })}<span>Print</span>
-                        </button>
+
+                        <div class="dropdown lobey-action-dropdown">
+                            <button
+                                type="button"
+                                class="lobey-dots-trigger"
+                                data-bs-toggle="dropdown"
+                                data-bs-boundary="viewport"
+                                aria-expanded="false"
+                                data-tooltip="Statement Export &amp; Print Actions"
+                                aria-label="Balance sheet actions"
+                            >&bull;&bull;&bull;</button>
+                            <ul class="dropdown-menu dropdown-menu-end lobey-mono-dropdown">
+                                <li>
+                                    <button type="button" class="dropdown-item" id="bs-print-btn">
+                                        Print Formal A4 Balance Sheet
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item" id="bs-export-csv-btn">
+                                        Export GAAP Balance Sheet CSV
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Double-Entry Balance Sheet Columns: ASSETS vs LIABILITIES & EQUITY -->
-            <div class="row g-4 mb-4">
+            <div class="row g-4 mb-4 lobey-minw-children">
                 <div class="col-lg-6">
-                    <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between lobey-minw-children">
                         <div>
-                            <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-3 lobey-minw-children">
                                 <h3 class="h6 fw-semibold text-white mb-0">Assets (Current Assets)</h3>
                                 <span class="lobey-pill font-mono-subtle text-subtle-ink">1000–1299</span>
                             </div>
@@ -2215,7 +2527,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 `).join('') || '<div class="lobey-bs-row"><span class="text-subtle-ink">No cash/bank collections in period</span><span class="font-mono-subtle text-subtle-ink">0.00</span></div>'}
                                 <div class="lobey-bs-row fw-semibold">
                                     <span class="text-white">Total Cash &amp; Bank</span>
-                                    <span class="font-mono-subtle text-success tabular-nums">${esc(disp(bs.assets.totalCash))}</span>
+                                    <span class="font-mono-subtle text-status-success tabular-nums">${esc(disp(bs.assets.totalCash))}</span>
                                 </div>
                             </div>
 
@@ -2227,7 +2539,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 </div>
                                 <div class="lobey-bs-row">
                                     <span class="text-muted-ink">Overdue Tuition Receivables</span>
-                                    <span class="font-mono-subtle text-warning tabular-nums">${esc(disp(bs.assets.arOverdue))}</span>
+                                    <span class="font-mono-subtle text-status-warning tabular-nums">${esc(disp(bs.assets.arOverdue))}</span>
                                 </div>
                                 <div class="lobey-bs-row fw-semibold">
                                     <span class="text-white">Total Accounts Receivable</span>
@@ -2244,9 +2556,9 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 </div>
 
                 <div class="col-lg-6">
-                    <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between lobey-minw-children">
                         <div>
-                            <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-3 lobey-minw-children">
                                 <h3 class="h6 fw-semibold text-white mb-0">Liabilities &amp; Institutional Equity</h3>
                                 <span class="lobey-pill font-mono-subtle text-subtle-ink">2000–4099</span>
                             </div>
@@ -2267,7 +2579,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 </div>
                                 <div class="lobey-bs-row">
                                     <span class="text-muted-ink">Less: Scholarships &amp; Fee Waivers (Contra-Rev)</span>
-                                    <span class="font-mono-subtle text-warning tabular-nums">(${esc(disp(bs.liabilitiesAndEquity.waiversGranted))})</span>
+                                    <span class="font-mono-subtle text-status-warning tabular-nums">(${esc(disp(bs.liabilitiesAndEquity.waiversGranted))})</span>
                                 </div>
                                 <div class="lobey-bs-row fw-semibold">
                                     <span class="text-white">Net Institutional Fund Equity</span>
@@ -2284,7 +2596,6 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 </div>
             </div>
 
-            <!-- Collapsible Analytics & Class Breakdown -->
             <div class="lobey-collapsible-stack mb-4">
                 ${renderCollapsibleSection({
                     id: 'bs-sec-aging',
@@ -2294,20 +2605,18 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                     badgeHtml: `<span class="lobey-pill text-white">${bs.aging.length} tiers</span>`,
                     open: true,
                     bodyHtml: `
-                        <div class="row g-4">
+                        <div class="row g-4 lobey-minw-children">
                             <div class="col-lg-6">
                                 <h4 class="small fw-semibold text-white mb-1">Accounts Receivable Aging Schedule</h4>
                                 <p class="small text-subtle-ink mb-3">Receivables bucketed by invoice due date</p>
                                 <div class="d-flex flex-column gap-3">
                                     ${bs.aging.map((row, idx) => `
                                         <div>
-                                            <div class="d-flex justify-content-between align-items-baseline small mb-1">
+                                            <div class="d-flex justify-content-between align-items-baseline small mb-1 lobey-minw-children">
                                                 <span class="text-white">${esc(row.label)} <span class="text-subtle-ink">(${row.count})</span></span>
-                                                <span class="font-mono-subtle text-muted-ink tabular-nums">${esc(disp(row.amount))} · ${row.pct}%</span>
+                                                <span class="font-mono-subtle text-muted-ink tabular-nums">${esc(disp(row.amount))} &middot; ${maskFinance ? '••%' : `${row.pct}%`}</span>
                                             </div>
-                                            <div class="lobey-progress-track">
-                                                <div class="lobey-progress-fill ${idx === 0 ? 'is-success' : (idx >= 3 ? 'is-warning' : '')}" style="width:${row.pct}%;"></div>
-                                            </div>
+                                            <progress class="lobey-progress ${idx === 0 ? 'lobey-progress--success' : (idx >= 3 ? 'lobey-progress--warning' : '')}" value="${maskFinance ? 0 : row.pct}" max="100"></progress>
                                         </div>
                                     `).join('')}
                                 </div>
@@ -2322,13 +2631,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                     <div class="d-flex flex-column gap-3">
                                         ${bs.categoryBreakdown.map((c) => `
                                             <div>
-                                                <div class="d-flex justify-content-between align-items-baseline small mb-1">
+                                                <div class="d-flex justify-content-between align-items-baseline small mb-1 lobey-minw-children">
                                                     <span class="text-white"><span class="font-mono-subtle text-subtle-ink me-2">${esc(c.gl)}</span>${esc(c.label)}</span>
-                                                    <span class="font-mono-subtle text-white tabular-nums">${esc(disp(c.amount))} <span class="text-subtle-ink">(${c.pct}%)</span></span>
+                                                    <span class="font-mono-subtle text-white tabular-nums">${esc(disp(c.amount))} <span class="text-subtle-ink">(${maskFinance ? '••%' : `${c.pct}%`})</span></span>
                                                 </div>
-                                                <div class="lobey-progress-track">
-                                                    <div class="lobey-progress-fill" style="width:${c.pct}%;"></div>
-                                                </div>
+                                                <progress class="lobey-progress" value="${maskFinance ? 0 : c.pct}" max="100"></progress>
                                             </div>
                                         `).join('')}
                                     </div>
@@ -2361,11 +2668,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                     ${classPaged.items.map((c) => `
                                         <tr>
                                             <td class="fw-medium text-white">${esc(c.label)}</td>
-                                            <td class="text-end font-mono-subtle small">${c.studentCount} <span class="${c.owingCount > 0 ? 'text-warning' : 'text-subtle-ink'}">(${c.owingCount})</span></td>
+                                            <td class="text-end font-mono-subtle small">${c.studentCount} <span class="${c.owingCount > 0 ? 'text-status-warning' : 'text-subtle-ink'}">(${c.owingCount})</span></td>
                                             <td class="text-end font-mono-subtle text-muted-ink">${esc(disp(c.billed))}</td>
-                                            <td class="text-end font-mono-subtle text-success">${esc(disp(c.paid))}</td>
-                                            <td class="text-end font-mono-subtle fw-semibold ${c.outstanding > 0 ? 'text-warning' : 'text-white'}">${esc(disp(c.outstanding))}</td>
-                                            <td class="text-end font-mono-subtle text-white">${c.rate}%</td>
+                                            <td class="text-end font-mono-subtle text-status-success">${esc(disp(c.paid))}</td>
+                                            <td class="text-end font-mono-subtle fw-semibold ${c.outstanding > 0 ? 'text-status-warning' : 'text-white'}">${esc(disp(c.outstanding))}</td>
+                                            <td class="text-end font-mono-subtle text-white">${maskFinance ? '••%' : `${c.rate}%`}</td>
                                         </tr>
                                     `).join('') || '<tr><td colspan="6" class="text-center small text-muted-ink py-4">No class arms configured.</td></tr>'}
                                 </tbody>
@@ -2382,41 +2689,26 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             </div>
         `;
 
-        body.querySelectorAll('[data-bs-mode]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                state.statementPeriodMode = btn.dataset.bsMode;
-                state.classBsPage = 1;
-                renderBalanceSheetTab(body, { classArms, students, feeStructures, entries, terms, sessions, maskFinance });
-            });
+        delegateEvent(body, 'click', '[data-bs-mode]', (e, btn) => {
+            state.statementPeriodMode = btn.dataset.bsMode;
+            state.classBsPage = 1;
+            renderBalanceSheetTab(body, ctx);
         });
 
-        body.querySelector('#bs-session-sel')?.addEventListener('change', async (e) => {
-            state.academicYear = e.target.value.trim() || defaultSession;
-            if (state.academicYear) {
-                const fetchedTerms = await fetchTermsForSession(tenant, state.academicYear);
-                const termLabels = fetchedTerms.map((t) => typeof t === 'object' ? (t.id || t.label) : t);
-                if (!termLabels.includes(state.termLabel) && termLabels.length > 0) {
-                    const active = fetchedTerms.find((t) => t.is_active);
-                    state.termLabel = active ? (active.id || active.label) : termLabels[0];
-                }
-            }
+        delegateEvent(body, 'change', '#bs-session-sel', (e, selEl) => {
+            state.academicYear = selEl.value.trim() || defaultSession;
             state.classBsPage = 1;
             render();
         });
 
-        body.querySelector('#bs-term-sel')?.addEventListener('change', (e) => {
-            state.termLabel = e.target.value;
+        delegateEvent(body, 'change', '#bs-term-sel', (e, selEl) => {
+            state.termLabel = selEl.value;
             state.classBsPage = 1;
             render();
         });
 
-        bindPaginationBar(body, {
-            idPrefix: 'burs-bs-cls',
-            onPageChange: (p) => { state.classBsPage = p; renderBalanceSheetTab(body, { classArms, students, feeStructures, entries, terms, sessions, maskFinance }); },
-            onPageSizeChange: (sz) => { state.classBsPageSize = sz; state.classBsPage = 1; renderBalanceSheetTab(body, { classArms, students, feeStructures, entries, terms, sessions, maskFinance }); }
-        });
-
-        body.querySelector('#bs-print-btn')?.addEventListener('click', async () => {
+        delegateEvent(body, 'click', '#bs-print-btn', async (e, btn) => {
+            closeContainingDropdown(btn);
             const cachedTenantRec = await db.tenants.get(tenant.id);
             const branding = cachedTenantRec?.document_branding || tenant.document_branding || {};
             const markup = buildBalanceSheetMarkup({
@@ -2438,7 +2730,8 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             });
         });
 
-        body.querySelector('#bs-export-csv-btn')?.addEventListener('click', () => {
+        delegateEvent(body, 'click', '#bs-export-csv-btn', (e, btn) => {
+            closeContainingDropdown(btn);
             const rows = [
                 ['ASSETS', 'Cash & Bank Collections', bs.assets.totalCash.toFixed(2), currency],
                 ['ASSETS', 'Accounts Receivable (Current)', bs.assets.arCurrent.toFixed(2), currency],
@@ -2453,129 +2746,432 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             downloadCsv(`balance-sheet-${state.academicYear.replace(/[^0-9]/g, '')}-${state.statementPeriodMode}.csv`, ['Section', 'Account Line', 'Amount', 'Currency'], rows);
             toast.success('Balance Sheet exported', 'Downloaded GAAP-structured CSV statement.');
         });
+
+        bindPaginationBar(body, {
+            idPrefix: 'burs-bs-cls',
+            onPageChange: (p) => { state.classBsPage = p; renderBalanceSheetTab(body, ctx); },
+            onPageSizeChange: (sz) => { state.classBsPageSize = sz; state.classBsPage = 1; renderBalanceSheetTab(body, ctx); }
+        });
         bindCollapsibleSections(body);
     }
 
-    // ------------------------------------------------------------------------
-    // SUB-TAB 4: ONLINE PAYSTACK SPLIT-SUBACCOUNT CHECKOUT
-    // ------------------------------------------------------------------------
-    function renderPaystackTab(body, { students, balances, terms, sessions }) {
-        if (!paystackReady) {
-            body.innerHTML = `
-                <div class="surface-card p-5 text-center mx-auto" style="max-width: 520px;">
-                    <h3 class="h5 fw-semibold text-white mb-2">Paystack Gateway Not Configured</h3>
-                    <p class="text-muted-ink small mb-4">
-                        Enable <strong>Paystack Collections &amp; Split Subaccounts</strong> in the App Store and add your school's Paystack Secret Key to collect online payments directly into your settlement account.
-                    </p>
-                    <button type="button" id="open-mkt-paystack" class="btn btn-primary-minimal px-4">Configure Paystack in App Store</button>
-                </div>
-            `;
-            body.querySelector('#open-mkt-paystack')?.addEventListener('click', () => {
-                if (onOpenMarketplace) onOpenMarketplace();
-            });
-            return;
-        }
+    // =========================================================================
+    // SUB-TAB 4: STRICT RAW-HTML DOCUMENT TEMPLATES (CONTRACT, INVOICE, RECEIPT)
+    // =========================================================================
+    function renderTemplatesTab(body, { templates, students, classMap, balances }) {
+        const canEdit = canPerformAction(operator, 'can_edit');
 
-        const subaccountCode = paystackMod?.public_settings?.subaccount_code || '';
+        const openTemplateEditor = (existing = null) => {
+            const isEdit = Boolean(existing);
+            const initType = existing?.template_type || 'receipt';
+            const initHtml = existing?.raw_html || DEFAULT_RAW_TEMPLATES[initType];
+
+            DrawerManager.open({
+                title: isEdit ? 'Edit Raw HTML Template' : 'New Raw HTML Document Template',
+                subtitle: 'Strictly pure HTML markup · Executable JavaScript & inline event handlers are blocked',
+                kicker: 'DOCUMENT TEMPLATES',
+                icon: 'file-invoice',
+                size: 'lg',
+                expandable: true,
+                bodyHtml: `
+                    <form id="burs-raw-tpl-form">
+                        <div class="row g-2 mb-3 lobey-minw-children">
+                            <div class="col-5">
+                                <label class="lobey-label">Template Type</label>
+                                <select name="template_type" id="burs-tpl-type-sel" class="form-select lobey-input">
+                                    <option value="receipt" ${initType === 'receipt' ? 'selected' : ''}>Fee Receipt</option>
+                                    <option value="invoice" ${initType === 'invoice' ? 'selected' : ''}>Termly Invoice</option>
+                                    <option value="contract" ${initType === 'contract' ? 'selected' : ''}>Tuition Contract</option>
+                                </select>
+                            </div>
+                            <div class="col-7">
+                                <label class="lobey-label">Template Name</label>
+                                <input name="name" required value="${esc(existing?.name || '')}" placeholder="e.g. Executive Termly Fee Receipt" class="form-control lobey-input" />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="lobey-label">Raw HTML Markup <span class="text-subtle-ink fw-normal">(No &lt;script&gt; or on* attributes permitted)</span></label>
+                            <textarea name="raw_html" id="burs-tpl-html-area" rows="12" required class="form-control lobey-input font-mono-subtle">${esc(initHtml)}</textarea>
+                        </div>
+                        <div class="small text-subtle-ink mb-3">
+                            Merge placeholders: <code>{{school_name}}</code>, <code>{{student_name}}</code>, <code>{{admission_no}}</code>, <code>{{class_arm}}</code>, <code>{{academic_year}}</code>, <code>{{term_label}}</code>, <code>{{amount}}</code>, <code>{{net_balance}}</code>, <code>{{receipt_no}}</code>, <code>{{invoice_no}}</code>, <code>{{due_date}}</code>, <code>{{date}}</code>.
+                        </div>
+                        <div class="surface-inset p-3">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="burs-tpl-default-chk" name="is_default" ${Number(existing?.is_default ?? 1) === 1 ? 'checked' : ''} />
+                                <label class="form-check-label small text-white" for="burs-tpl-default-chk">
+                                    Set as active default for this document type
+                                </label>
+                            </div>
+                        </div>
+                    </form>
+                `,
+                footerHtml: `
+                    <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Cancel</button>
+                    <button type="submit" form="burs-raw-tpl-form" id="burs-tpl-save-btn" class="btn btn-primary-minimal btn-sm px-4">Save Raw HTML Template</button>
+                `,
+                onMount: ({ bodyEl, footerEl, markDirty, close }) => {
+                    if (!isEdit) {
+                        delegateEvent(bodyEl, 'change', '#burs-tpl-type-sel', (e, selEl) => {
+                            const area = bodyEl.querySelector('#burs-tpl-html-area');
+                            if (area) area.value = DEFAULT_RAW_TEMPLATES[selEl.value] || DEFAULT_RAW_TEMPLATES.receipt;
+                        });
+                    }
+
+                    bodyEl.querySelector('#burs-raw-tpl-form')?.addEventListener('submit', async (e) => {
+                        e.preventDefault();
+                        const fd = new FormData(e.target);
+                        const saveBtn = footerEl.querySelector('#burs-tpl-save-btn');
+                        try {
+                            const cleanHtml = sanitizeRawHtmlTemplate(fd.get('raw_html'));
+                            setButtonLoading(saveBtn, true, 'Saving...');
+                            const now = Date.now();
+                            const tType = String(fd.get('template_type') || 'receipt');
+                            const isDefault = bodyEl.querySelector('#burs-tpl-default-chk')?.checked ? 1 : 0;
+                            const rec = {
+                                id: existing?.id || crypto.randomUUID(),
+                                template_type: tType,
+                                name: String(fd.get('name') || 'Custom Template').trim(),
+                                raw_html: cleanHtml,
+                                is_default: isDefault,
+                                updated_by: operator.id,
+                                updated_at: now,
+                                is_deleted: 0
+                            };
+
+                            const batchToWrite = [rec];
+                            if (isDefault === 1) {
+                                for (const t of templates) {
+                                    if (t.template_type === tType && t.id !== rec.id && Number(t.is_default) === 1) {
+                                        batchToWrite.push({ ...t, is_default: 0, updated_at: now });
+                                    }
+                                }
+                            }
+
+                            await db.bursary_document_templates.bulkPut(batchToWrite);
+                            await enqueueBulkMutations(batchToWrite.map((r) => ({
+                                tenantId: tenant.id,
+                                userId: operator.id,
+                                moduleSlug: 'bursary_ledger',
+                                entityTable: 'bursary_document_templates',
+                                entityId: r.id,
+                                action: 'upsert',
+                                payload: r,
+                                label: `Template ${r.name}`
+                            })));
+
+                            markDirty(false);
+                            toast.success('Template saved', `${rec.name} stored strictly as raw HTML.`);
+                            close(true);
+                            render();
+                        } catch (err) {
+                            setButtonLoading(saveBtn, false);
+                            toast.error('Template rejected', err.message || 'Invalid HTML template.');
+                        }
+                    });
+                }
+            });
+        };
 
         body.innerHTML = `
-            <div class="surface-card p-4 lobey-reading-width">
-                <div class="d-flex justify-content-between align-items-start mb-3">
+            <div class="surface-card p-4 lobey-minw-children">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 lobey-minw-children">
                     <div>
-                        <h3 class="h6 fw-semibold text-white mb-1">Online Fee Payment (Paystack)</h3>
-                        <p class="text-subtle-ink small mb-0">Uses this school's AES-256-GCM vaulted Paystack credentials on the server.</p>
+                        <h3 class="h6 fw-semibold text-white mb-0">Raw HTML Financial Document Templates</h3>
+                        <p class="text-subtle-ink small mb-0">Saved strictly as raw HTML in IndexedDB &amp; MySQL — zero JavaScript permitted.</p>
                     </div>
-                    ${subaccountCode ? `<span class="lobey-pill font-mono-subtle">Split: ${esc(subaccountCode)}</span>` : ''}
+                    ${canEdit ? `
+                        <button type="button" id="burs-new-tpl-btn" class="btn btn-primary-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2">
+                            ${renderIcon('plus', { size: 15 })}<span>New HTML Template</span>
+                        </button>
+                    ` : ''}
                 </div>
 
-                <form id="paystack-init-form">
-                    <div class="mb-3">
-                        <label class="lobey-label">Student</label>
-                        <select name="student_id" required class="form-select lobey-input">
-                            ${students.map((s) => {
-                                const b = balances.get(s.id) || { debit: 0, credit: 0 };
-                                const owe = Math.max(0, b.debit - b.credit);
-                                return `<option value="${esc(s.id)}" ${s.id === state.selectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${esc(fmtMoney(owe, currency))}</option>`;
-                            }).join('') || '<option value="">No students admitted</option>'}
-                        </select>
+                ${templates.length === 0 ? `
+                    <div class="surface-inset p-5 text-center">
+                        <div class="fw-semibold text-white small mb-1">Using Built-In Default Raw HTML Templates</div>
+                        <p class="text-muted-ink small mb-3">Create custom raw-HTML templates for Fee Invoices, Official Receipts, or Tuition Contracts.</p>
+                        ${canEdit ? `<button type="button" id="burs-empty-tpl-btn" class="btn btn-primary-minimal btn-sm px-3">Create First Template</button>` : ''}
                     </div>
-                    <div class="mb-3">
-                        <label class="lobey-label">Payer / Parent Email</label>
-                        <input name="email" type="email" required value="${esc(operator.email || '')}" placeholder="parent@example.com" class="form-control lobey-input" />
-                    </div>
-                    <div class="row g-2 mb-3">
-                        <div class="col-4">
-                            <label class="lobey-label">Amount (${esc(currency)})</label>
-                            <input name="amount" type="number" step="0.01" min="100" required placeholder="50000" class="form-control lobey-input font-mono-subtle tabular-nums" />
-                        </div>
-                        <div class="col-4">
-                            <label class="lobey-label">Academic Session</label>
-                            <select name="academic_year" id="paystack-session-sel" class="form-select lobey-input font-mono-subtle tabular-nums" required>
-                                ${(sessions || []).map((s) => `
-                                    <option value="${esc(s.id)}" ${s.id === state.academicYear ? 'selected' : ''}>
-                                        ${esc(s.name)}${s.is_current ? ' (Current)' : ''}
-                                    </option>
+                ` : `
+                    <div class="table-responsive">
+                        <table class="table lobey-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Template Name</th>
+                                    <th>Document Type</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${templates.map((t) => `
+                                    <tr>
+                                        <td class="fw-medium text-white">${esc(t.name)}</td>
+                                        <td><span class="lobey-pill text-uppercase">${esc(t.template_type)}</span></td>
+                                        <td>
+                                            ${Number(t.is_default) === 1
+                                                ? '<span class="lobey-pill lobey-pill--active">Active Default</span>'
+                                                : '<span class="text-subtle-ink small">Saved</span>'}
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="dropdown lobey-action-dropdown d-inline-block">
+                                                <button
+                                                    type="button"
+                                                    class="lobey-dots-trigger"
+                                                    data-bs-toggle="dropdown"
+                                                    data-bs-boundary="viewport"
+                                                    aria-expanded="false"
+                                                    data-tooltip="Template Actions"
+                                                    aria-label="Actions for ${esc(t.name)}"
+                                                >&bull;&bull;&bull;</button>
+                                                <ul class="dropdown-menu dropdown-menu-end lobey-mono-dropdown">
+                                                    <li>
+                                                        <button type="button" class="dropdown-item preview-tpl-btn" data-id="${esc(t.id)}">
+                                                            Preview &amp; Print Sample
+                                                        </button>
+                                                    </li>
+                                                    ${canEdit ? `
+                                                        <li>
+                                                            <button type="button" class="dropdown-item edit-tpl-btn" data-id="${esc(t.id)}">
+                                                                Edit Raw HTML
+                                                            </button>
+                                                        </li>
+                                                        <li><hr class="dropdown-divider lobey-dropdown-divider" /></li>
+                                                        <li>
+                                                            <button type="button" class="dropdown-item text-status-danger delete-tpl-btn" data-id="${esc(t.id)}">
+                                                                Delete Template
+                                                            </button>
+                                                        </li>
+                                                    ` : ''}
+                                                </ul>
+                                            </div>
+                                        </td>
+                                    </tr>
                                 `).join('')}
-                            </select>
-                        </div>
-                        <div class="col-4">
-                            <label class="lobey-label">Term</label>
-                            <select name="term_label" id="paystack-term-sel" class="form-select lobey-input" required ${!state.academicYear ? 'disabled' : ''}>
-                                ${!state.academicYear
-                                    ? '<option value="">Select session first...</option>'
-                                    : terms.map((t) => {
-                                        const val = typeof t === 'object' ? (t.id || t.label) : t;
-                                        const lbl = typeof t === 'object' ? (t.label || t.id) : t;
-                                        return `<option value="${esc(val)}" ${val === state.termLabel ? 'selected' : ''}>${esc(lbl)}</option>`;
-                                    }).join('')}
-                            </select>
-                        </div>
+                            </tbody>
+                        </table>
                     </div>
-                    <div class="mb-4">
-                        <label class="lobey-label">Payment Title</label>
-                        <input name="title" required value="Online Tuition Settlement" class="form-control lobey-input" />
-                    </div>
-                    <div id="paystack-error" class="alert alert-danger py-2 small d-none"></div>
-                    ${!navigator.onLine
-                        ? renderOfflineGuardrail({
-                            message: 'Connect to the internet to complete online payment or update gateway keys',
-                            actionLabel: 'Use Offline Receipting',
-                            actionId: 'paystack-switch-offline-btn'
-                        })
-                        : `
-                            <button type="submit" id="paystack-init-btn" class="btn btn-primary-minimal w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2" ${students.length === 0 ? 'disabled' : ''}>
-                                ${renderIcon('lock', { size: 14 })}<span>Launch Paystack Checkout</span>
-                            </button>
-                        `}
-                </form>
+                `}
             </div>
         `;
 
-        body.querySelector('#paystack-session-sel')?.addEventListener('change', async (e) => {
-            const sId = e.target.value.trim();
-            const tSel = body.querySelector('#paystack-term-sel');
-            if (!tSel) return;
-            if (!sId) {
-                tSel.innerHTML = '<option value="">Select session first...</option>';
-                tSel.disabled = true;
-                return;
-            }
-            tSel.disabled = true;
-            tSel.innerHTML = '<option value="">Loading terms...</option>';
-            try {
-                const fetched = await fetchTermsForSession(tenant, sId);
-                tSel.disabled = false;
-                tSel.innerHTML = fetched.map((t) => {
-                    const val = typeof t === 'object' ? (t.id || t.label) : t;
-                    const lbl = typeof t === 'object' ? (t.label || t.id) : t;
-                    return `<option value="${esc(val)}">${esc(lbl)}</option>`;
-                }).join('');
-            } catch {
-                tSel.innerHTML = '<option value="">Error loading terms</option>';
-            }
+        delegateEvent(body, 'click', '#burs-new-tpl-btn, #burs-empty-tpl-btn', () => openTemplateEditor(null));
+
+        delegateEvent(body, 'click', '.edit-tpl-btn', (e, btn) => {
+            closeContainingDropdown(btn);
+            const tpl = templates.find((x) => x.id === btn.dataset.id);
+            if (tpl) openTemplateEditor(tpl);
         });
 
-        body.querySelector('#paystack-switch-offline-btn')?.addEventListener('click', () => {
+        delegateEvent(body, 'click', '.preview-tpl-btn', async (e, btn) => {
+            closeContainingDropdown(btn);
+            const tpl = templates.find((x) => x.id === btn.dataset.id);
+            if (!tpl) return;
+            const sampleStu = students[0] || { id: 'stu-sample', first_name: 'Amina', last_name: 'Bello', admission_no: 'STD-0001', class_arm_id: '' };
+            const b = balances.get(sampleStu.id) || { debitMinor: 9500000, creditMinor: 5000000 };
+            const cachedTenantRec = await db.tenants.get(tenant.id);
+            const branding = cachedTenantRec?.document_branding || tenant.document_branding || {};
+            const markup = interpolateRawTemplate(tpl.raw_html, {
+                school_name: tenant.school_name,
+                student_name: `${sampleStu.first_name} ${sampleStu.last_name}`,
+                admission_no: sampleStu.admission_no || 'STD-0001',
+                class_arm: classMap.get(sampleStu.class_arm_id) || 'JSS 1 A',
+                academic_year: state.academicYear,
+                term_label: state.termLabel,
+                receipt_no: `${receiptPrefix}-SAMPLE-01`,
+                invoice_no: `INV-SAMPLE-01`,
+                title: 'Termly Tuition Settlement',
+                payment_channel: 'BANK TRANSFER',
+                amount: fmtMoney(toMajorUnits(b.creditMinor || 5000000), currency),
+                balance_after: fmtMoney(toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor)), currency),
+                net_balance: fmtMoney(toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor)), currency),
+                due_date: defaultDueDateStr(21),
+                date: new Date().toLocaleDateString(),
+                signatory_name: branding.signatory_name || 'Authorized Bursar'
+            });
+            openPrintWindow({ title: tpl.name, maxWidth: '720px', branding, markup });
+        });
+
+        delegateEvent(body, 'click', '.delete-tpl-btn', async (e, btn) => {
+            closeContainingDropdown(btn);
+            const tpl = templates.find((x) => x.id === btn.dataset.id);
+            if (!tpl) return;
+            const ok = await confirmDialog({
+                title: `Delete "${tpl.name}"?`,
+                message: 'Removes this custom raw-HTML template from local and server storage.',
+                confirmLabel: 'Delete Template',
+                variant: 'danger'
+            });
+            if (!ok) return;
+            const tomb = { ...tpl, is_deleted: 1, updated_at: Date.now() };
+            await db.bursary_document_templates.bulkPut([tomb]);
+            await enqueueBulkMutations([{
+                tenantId: tenant.id,
+                userId: operator.id,
+                moduleSlug: 'bursary_ledger',
+                entityTable: 'bursary_document_templates',
+                entityId: tomb.id,
+                action: 'delete',
+                payload: tomb
+            }]);
+            toast.info('Template deleted', tpl.name);
+            render();
+        });
+    }
+
+    // =========================================================================
+    // SUB-TAB 5: SECURE PAYSTACK SPLIT CHECKOUT & MONO DIRECT DEBIT MANDATES
+    // =========================================================================
+    function renderGatewaysTab(body, { students, balances, terms, sessions }) {
+        const activeGateway = state.gatewayMode || 'paystack';
+        const subaccountCode = paystackMod?.public_settings?.subaccount_code || '';
+
+        body.innerHTML = `
+            <div class="surface-card p-4 lobey-reading-width lobey-minw-children">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 lobey-minw-children">
+                    <div>
+                        <h3 class="h6 fw-semibold text-white mb-1">Online Settlement &amp; Direct Debit Gateways</h3>
+                        <p class="text-subtle-ink small mb-0">Server-vaulted AES-256-GCM credentials with TLS verification &amp; HMAC webhook reconciliation.</p>
+                    </div>
+                    <div class="lobey-subtabs">
+                        <button type="button" class="lobey-subtab ${activeGateway === 'paystack' ? 'active' : ''}" data-gateway-mode="paystack">Paystack</button>
+                        <button type="button" class="lobey-subtab ${activeGateway === 'mono' ? 'active' : ''}" data-gateway-mode="mono">Mono Mandate</button>
+                    </div>
+                </div>
+
+                ${activeGateway === 'paystack' ? (
+                    !paystackReady ? `
+                        <div class="surface-inset p-4 text-center">
+                            <h4 class="h6 fw-semibold text-white mb-2">Paystack Gateway Not Configured</h4>
+                            <p class="text-muted-ink small mb-3">
+                                Enable <strong>Paystack Collections &amp; Split Subaccounts</strong> in the App Store to accept online card and transfer settlements.
+                            </p>
+                            <button type="button" id="open-mkt-gateway-btn" class="btn btn-primary-minimal btn-sm px-4">Configure Paystack in App Store</button>
+                        </div>
+                    ` : `
+                        ${subaccountCode ? `<div class="mb-3"><span class="lobey-pill font-mono-subtle">Split Subaccount: ${esc(subaccountCode)}</span></div>` : ''}
+                        <form id="paystack-init-form">
+                            <div class="mb-3">
+                                <label class="lobey-label">Student</label>
+                                <select name="student_id" required class="form-select lobey-input">
+                                    ${students.map((s) => {
+                                        const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
+                                        const owe = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
+                                        return `<option value="${esc(s.id)}" ${s.id === state.selectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${esc(fmtMoney(owe, currency))}</option>`;
+                                    }).join('') || '<option value="">No students admitted</option>'}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="lobey-label">Payer / Parent Email</label>
+                                <input name="email" type="email" required value="${esc(operator.email || '')}" placeholder="parent@example.com" class="form-control lobey-input" />
+                            </div>
+                            <div class="row g-2 mb-3 lobey-minw-children">
+                                <div class="col-4">
+                                    <label class="lobey-label">Amount (${esc(currency)})</label>
+                                    <input name="amount" type="number" step="0.01" min="100" required placeholder="50000.00" class="form-control lobey-input font-mono-subtle tabular-nums" />
+                                </div>
+                                <div class="col-4">
+                                    <label class="lobey-label">Session</label>
+                                    <select name="academic_year" class="form-select lobey-input font-mono-subtle tabular-nums" required>
+                                        ${(sessions || []).map((s) => `
+                                            <option value="${esc(s.id)}" ${s.id === state.academicYear ? 'selected' : ''}>${esc(s.name)}</option>
+                                        `).join('')}
+                                    </select>
+                                </div>
+                                <div class="col-4">
+                                    <label class="lobey-label">Term</label>
+                                    <select name="term_label" class="form-select lobey-input" required>
+                                        ${terms.map((t) => {
+                                            const val = typeof t === 'object' ? (t.id || t.label) : t;
+                                            const lbl = typeof t === 'object' ? (t.label || t.id) : t;
+                                            return `<option value="${esc(val)}" ${val === state.termLabel ? 'selected' : ''}>${esc(lbl)}</option>`;
+                                        }).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="lobey-label">Payment Title</label>
+                                <input name="title" required value="Online Tuition Settlement" class="form-control lobey-input" />
+                            </div>
+                            <div id="gateway-error" class="alert alert-danger py-2 small d-none"></div>
+                            ${!navigator.onLine
+                                ? renderOfflineGuardrail({
+                                    message: 'Connect to the internet to launch live Paystack checkout',
+                                    actionLabel: 'Use Offline Receipting',
+                                    actionId: 'gateway-switch-offline-btn'
+                                })
+                                : `
+                                    <button type="submit" id="paystack-init-btn" class="btn btn-primary-minimal w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2" ${students.length === 0 ? 'disabled' : ''}>
+                                        ${renderIcon('lock', { size: 14 })}<span>Launch Paystack Checkout</span>
+                                    </button>
+                                `}
+                        </form>
+                    `
+                ) : (
+                    !monoReady ? `
+                        <div class="surface-inset p-4 text-center">
+                            <h4 class="h6 fw-semibold text-white mb-2">Mono Direct Debit Not Configured</h4>
+                            <p class="text-muted-ink small mb-3">
+                                Enable <strong>Mono Direct Debit &amp; Tuition Mandates</strong> in the App Store to schedule automated installment debits.
+                            </p>
+                            <button type="button" id="open-mkt-gateway-btn" class="btn btn-primary-minimal btn-sm px-4">Configure Mono in App Store</button>
+                        </div>
+                    ` : `
+                        <form id="mono-init-form">
+                            <div class="mb-3">
+                                <label class="lobey-label">Student</label>
+                                <select name="student_id" required class="form-select lobey-input">
+                                    ${students.map((s) => {
+                                        const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
+                                        const owe = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
+                                        return `<option value="${esc(s.id)}" ${s.id === state.selectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${esc(fmtMoney(owe, currency))}</option>`;
+                                    }).join('') || '<option value="">No students admitted</option>'}
+                                </select>
+                            </div>
+                            <div class="row g-2 mb-3 lobey-minw-children">
+                                <div class="col-6">
+                                    <label class="lobey-label">Total Mandate Amount (${esc(currency)})</label>
+                                    <input name="amount" type="number" step="0.01" min="100" required placeholder="150000.00" class="form-control lobey-input font-mono-subtle tabular-nums" />
+                                </div>
+                                <div class="col-6">
+                                    <label class="lobey-label">Installments</label>
+                                    <select name="installments" class="form-select lobey-input font-mono-subtle">
+                                        <option value="2">2 Monthly Installments</option>
+                                        <option value="3" selected>3 Monthly Installments</option>
+                                        <option value="4">4 Monthly Installments</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div id="gateway-error" class="alert alert-danger py-2 small d-none"></div>
+                            <div id="mono-mandate-result" class="surface-inset p-3 small d-none mb-3"></div>
+                            ${!navigator.onLine
+                                ? renderOfflineGuardrail({
+                                    message: 'Connect to the internet to initialize Mono Direct Debit mandates',
+                                    actionLabel: 'Use Offline Receipting',
+                                    actionId: 'gateway-switch-offline-btn'
+                                })
+                                : `
+                                    <button type="submit" id="mono-init-btn" class="btn btn-primary-minimal w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2" ${students.length === 0 ? 'disabled' : ''}>
+                                        ${renderIcon('lock', { size: 14 })}<span>Initialize Mono Mandate</span>
+                                    </button>
+                                `}
+                        </form>
+                    `
+                )}
+            </div>
+        `;
+
+        delegateEvent(body, 'click', '[data-gateway-mode]', (e, btn) => {
+            state.gatewayMode = btn.dataset.gatewayMode;
+            renderGatewaysTab(body, { students, balances, terms, sessions });
+        });
+
+        delegateEvent(body, 'click', '#open-mkt-gateway-btn', () => {
+            if (onOpenMarketplace) onOpenMarketplace();
+        });
+
+        delegateEvent(body, 'click', '#gateway-switch-offline-btn', () => {
             state.subtab = 'ledger';
             render();
         });
@@ -2583,14 +3179,14 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         body.querySelector('#paystack-init-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!navigator.onLine) return;
-            const errEl = body.querySelector('#paystack-error');
+            const errEl = body.querySelector('#gateway-error');
             const submitBtn = body.querySelector('#paystack-init-btn');
-            errEl.classList.add('d-none');
+            errEl?.classList.add('d-none');
             const fd = new FormData(e.target);
             const payload = {
                 student_id: String(fd.get('student_id') || ''),
                 email: String(fd.get('email') || ''),
-                amount: Number(fd.get('amount') || 0),
+                amount: normalizeCurrency(fd.get('amount') || 0),
                 academic_year: String(fd.get('academic_year') || state.academicYear),
                 term_label: String(fd.get('term_label') || state.termLabel),
                 title: String(fd.get('title') || 'Online Tuition Settlement'),
@@ -2601,21 +3197,77 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             try {
                 const res = await fetch('/api/v1/bursary/paystack/initialize', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: resolveBearerHeaders(tenant.id),
                     body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (!res.ok || !data.authorization_url) {
-                    errEl.textContent = data.error || 'Could not initialize Paystack checkout.';
-                    errEl.classList.remove('d-none');
+                    if (errEl) {
+                        errEl.textContent = data.error || 'Could not initialize Paystack checkout.';
+                        errEl.classList.remove('d-none');
+                    }
                     setButtonLoading(submitBtn, false);
                     return;
                 }
                 window.location.href = data.authorization_url;
             } catch {
-                errEl.textContent = 'Could not reach payment server. Check your internet connection.';
-                errEl.classList.remove('d-none');
+                if (errEl) {
+                    errEl.textContent = 'Could not reach payment server. Check your internet connection.';
+                    errEl.classList.remove('d-none');
+                }
                 setButtonLoading(submitBtn, false);
+            }
+        });
+
+        body.querySelector('#mono-init-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!navigator.onLine) return;
+            const errEl = body.querySelector('#gateway-error');
+            const resBox = body.querySelector('#mono-mandate-result');
+            const submitBtn = body.querySelector('#mono-init-btn');
+            errEl?.classList.add('d-none');
+            resBox?.classList.add('d-none');
+
+            const fd = new FormData(e.target);
+            const payload = {
+                student_id: String(fd.get('student_id') || ''),
+                amount: normalizeCurrency(fd.get('amount') || 0),
+                installments: Number(fd.get('installments') || 3),
+                academic_year: state.academicYear,
+                term_label: state.termLabel,
+                callback_url: `${window.location.origin}/bursary`
+            };
+
+            setButtonLoading(submitBtn, true, 'Preparing Mandate...');
+            try {
+                const res = await fetch('/api/v1/bursary/mono/initialize', {
+                    method: 'POST',
+                    headers: resolveBearerHeaders(tenant.id),
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                setButtonLoading(submitBtn, false);
+                if (!res.ok || data.status !== 'mandate_ready') {
+                    if (errEl) {
+                        errEl.textContent = data.error || 'Could not initialize Mono mandate.';
+                        errEl.classList.remove('d-none');
+                    }
+                    return;
+                }
+                if (resBox) {
+                    resBox.innerHTML = `
+                        <div class="fw-semibold text-white mb-1">Mandate Staged: <span class="font-mono-subtle">${esc(data.mandate_ref)}</span></div>
+                        <div class="text-muted-ink">${esc(String(data.installments))} installments of <span class="font-mono-subtle text-white">${esc(fmtMoney(data.installment_amount, currency))}</span> (Total: ${esc(fmtMoney(data.amount, currency))}).</div>
+                    `;
+                    resBox.classList.remove('d-none');
+                }
+                toast.success('Mono mandate ready', `Reference ${data.mandate_ref} staged.`);
+            } catch {
+                setButtonLoading(submitBtn, false);
+                if (errEl) {
+                    errEl.textContent = 'Network error reaching Mono initialization endpoint.';
+                    errEl.classList.remove('d-none');
+                }
             }
         });
     }

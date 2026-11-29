@@ -82,6 +82,8 @@ try {
         'Phase12' => \Lobey\Database\Phase12Migrator::class,
         'Phase13' => \Lobey\Database\Phase13Migrator::class,
         'Phase14' => \Lobey\Database\Phase14Migrator::class,
+        'Phase15' => \Lobey\Database\Phase15Migrator::class,
+        'Phase16' => \Lobey\Database\Phase16SingleTenantBursaryMigrator::class,
     ];
 
     foreach ($migrators as $name => $class) {

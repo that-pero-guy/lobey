@@ -14,12 +14,13 @@ import { buildInstalledAppRoster } from './os-launcher.js';
 import { RBAC_CAPABILITIES, hasCapability } from './staff-rbac.js';
 
 const PROFILE_THEMES = [
-    { id: 'default',  label: 'Obsidian', desc: 'Calm monochrome dark', swatch: '#0B0C0E' },
-    { id: 'midnight', label: 'Midnight', desc: 'Deep slate graphite',  swatch: '#0d1117' },
-    { id: 'ocean',    label: 'Slate',    desc: 'Cool deep navy',       swatch: '#0a1423' },
-    { id: 'forest',   label: 'Pine',     desc: 'Quiet botanical dark', swatch: '#0b160d' },
-    { id: 'sunset',   label: 'Umber',    desc: 'Warm espresso dark',   swatch: '#160e0b' },
-    { id: 'rose',     label: 'Plum',     desc: 'Muted burgundy dark',  swatch: '#150b11' }
+    { id: 'default',  label: 'Obsidian', desc: 'Calm monochrome dark',      swatch: 'linear-gradient(135deg, #F3F2EE 0%, #272B33 55%, #0B0C0E 100%)', meta: '#0B0C0E' },
+    { id: 'midnight', label: 'Midnight', desc: 'Deep indigo slate',         swatch: 'linear-gradient(135deg, #6EA0FF 0%, #1E293B 58%, #0d1117 100%)', meta: '#0d1117' },
+    { id: 'ocean',    label: 'Ocean',    desc: 'Deep marine & sky cyan',    swatch: 'linear-gradient(135deg, #38BDF8 0%, #0F294A 58%, #0a1423 100%)', meta: '#0a1423' },
+    { id: 'forest',   label: 'Forest',   desc: 'Botanical pine & emerald',  swatch: 'linear-gradient(135deg, #34D399 0%, #143320 58%, #0b160d 100%)', meta: '#0b160d' },
+    { id: 'sunset',   label: 'Sunset',   desc: 'Warm espresso & amber',     swatch: 'linear-gradient(135deg, #FB923C 0%, #3B1D12 58%, #160e0b 100%)', meta: '#160e0b' },
+    { id: 'rose',     label: 'Rose',     desc: 'Velvet burgundy & rose',    swatch: 'linear-gradient(135deg, #FB7185 0%, #381526 58%, #150b11 100%)', meta: '#150b11' },
+    { id: 'light',    label: 'Daylight', desc: 'Warm editorial ivory',      swatch: 'linear-gradient(135deg, #FFFFFF 0%, #E7E4DC 62%, #14161B 100%)', meta: '#F6F5F1' }
 ];
 
 const LANDING_OPTIONS = [
@@ -161,8 +162,12 @@ export async function renderProfileConfigPage(container, {
 
     function applyLocalPreferences(prefs) {
         const theme = prefs.theme || 'default';
-        document.documentElement.setAttribute('data-theme', theme);
-        localStorage.setItem('lobey-theme', theme);
+        const validTheme = PROFILE_THEMES.find((t) => t.id === theme) || PROFILE_THEMES[0];
+        document.documentElement.setAttribute('data-theme', validTheme.id);
+        document.documentElement.setAttribute('data-bs-theme', validTheme.id === 'light' ? 'light' : 'dark');
+        localStorage.setItem('lobey-theme', validTheme.id);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', validTheme.meta || '#0B0C0E');
         localStorage.setItem('lobey-sidebar-collapsed', prefs.sidebar_collapsed ? '1' : '0');
         localStorage.setItem(`lobey_landing_${tenant.id}`, prefs.default_landing || '/');
         localStorage.setItem('lobey-sync-toasts', prefs.sync_toasts === false ? '0' : '1');
