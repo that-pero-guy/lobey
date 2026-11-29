@@ -57,7 +57,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v102';
+const LOBEY_OS_KERNEL_VERSION = 'v103';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);

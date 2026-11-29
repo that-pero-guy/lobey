@@ -89,7 +89,8 @@
 .wf-catalog-wrap {
     height: 100%;
     overflow-y: auto;
-    padding: 0.25rem 0 2.5rem;
+    overflow-x: hidden;
+    padding: 0.25rem 0.5rem 2.5rem;
     color: var(--n8n-ink);
     user-select: text;
     -webkit-user-select: text;
@@ -595,11 +596,13 @@
 /* 5. Real SVG Connectors Layer & Edge Hover Controls */
 .wf-svg-layer {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 1px;
-    height: 1px;
-    overflow: visible;
+    top: -5000px;
+    left: -5000px;
+    width: 10000px !important;
+    height: 10000px !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
     pointer-events: none;
     z-index: 2;
 }
@@ -1255,38 +1258,53 @@
     color: #ffffff;
 }
 
-/* Bottom-Center Iconic Coral 'Test workflow' Button */
-.wf-execute-bar {
+/* Bottom Collision-Proof Canvas HUD (Left Controls + Center CTA) */
+.wf-bottom-hud {
     position: absolute;
-    bottom: 18px;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
     z-index: 18;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.wf-bottom-hud > * {
+    pointer-events: auto;
+}
+
+/* Center Iconic Coral 'Test workflow' Button */
+.wf-execute-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
 }
 
 .wf-execute-cta {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    padding: 0.62rem 1.25rem;
+    gap: 0.5rem;
+    padding: 0.56rem 1.05rem;
     border-radius: 10px;
     border: none;
     background: var(--n8n-brand);
     color: #ffffff;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 8px 26px rgba(255, 109, 90, 0.38), 0 2px 6px rgba(0, 0, 0, 0.35);
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(255, 109, 90, 0.38), 0 2px 6px rgba(0, 0, 0, 0.35);
     transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.16s ease;
 }
 
 .wf-execute-cta:hover {
     background: var(--n8n-brand-hover);
     transform: translateY(-1px);
-    box-shadow: 0 12px 30px rgba(255, 109, 90, 0.48), 0 3px 8px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 12px 28px rgba(255, 109, 90, 0.48), 0 3px 8px rgba(0, 0, 0, 0.35);
 }
 
 .wf-execute-cta:active {
@@ -1300,7 +1318,7 @@
 
 .wf-kbd-chip {
     font-family: var(--font-mono, monospace);
-    font-size: 0.65rem;
+    font-size: 0.64rem;
     font-weight: 600;
     padding: 1px 5px;
     border-radius: 4px;
@@ -1311,10 +1329,6 @@
 
 /* Bottom-Left Canvas Controls (Zoom + Fit + Tidy Up + Undo/Redo) */
 .wf-canvas-nav-controls {
-    position: absolute;
-    bottom: 18px;
-    left: 16px;
-    z-index: 18;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -1323,6 +1337,13 @@
     border-radius: 10px;
     padding: 4px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    flex-shrink: 0;
+}
+
+.wf-hud-spacer {
+    flex: 1;
+    min-width: 0;
+    pointer-events: none !important;
 }
 
 .wf-nav-divider {
@@ -1363,21 +1384,21 @@
 }
 
 .wf-zoom-readout {
-    min-width: 44px;
+    min-width: 42px;
     width: auto;
-    padding: 0 5px;
+    padding: 0 4px;
     font-family: var(--font-mono, monospace);
-    font-size: 0.7rem;
+    font-size: 0.69rem;
     font-weight: 600;
 }
 
-/* Bottom-Right Interactive Minimap */
+/* Bottom-Right Interactive Minimap (sits cleanly above HUD on narrow screens) */
 .wf-minimap {
     position: absolute;
-    bottom: 18px;
+    bottom: 64px;
     right: 16px;
-    width: 176px;
-    height: 112px;
+    width: 164px;
+    height: 100px;
     border-radius: 10px;
     background: color-mix(in srgb, var(--n8n-chrome-bg) 92%, transparent);
     border: 1px solid var(--n8n-border-strong);
@@ -1385,6 +1406,17 @@
     overflow: hidden;
     z-index: 16;
     cursor: pointer;
+}
+
+@media (min-width: 1120px) {
+    .wf-minimap {
+        bottom: 16px;
+        width: 176px;
+        height: 108px;
+    }
+    .wf-bottom-hud {
+        right: 206px;
+    }
 }
 
 .wf-minimap.is-hidden {
@@ -1576,12 +1608,12 @@
 .wf-ndv-grid {
     flex: 1;
     display: grid;
-    grid-template-columns: 1fr 1.35fr 1fr;
+    grid-template-columns: minmax(190px, 0.95fr) minmax(250px, 1.35fr) minmax(190px, 0.95fr);
     min-height: 0;
     overflow: hidden;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 680px) {
     .wf-ndv-grid {
         grid-template-columns: 1fr;
         overflow-y: auto;
@@ -1689,6 +1721,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 0.2rem 0.5rem;
     background: var(--n8n-brand-soft);
     border: 1px solid rgba(255, 109, 90, 0.35);

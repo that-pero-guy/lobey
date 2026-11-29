@@ -722,7 +722,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
     let selectedRunDetail = null;
 
     // Minimap & Dirty / Undo-Redo Stack
-    let showMinimap = true;
+    let showMinimap = typeof window !== 'undefined' ? window.innerWidth >= 1120 : true;
     let isDirty = false;
     let undoStack = [];
     let redoStack = [];
@@ -1402,7 +1402,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 <!-- Infinite Dotted Canvas -->
                 <div class="wf-canvas-container" id="wf-canvas">
                     <div class="wf-canvas-world" id="wf-world">
-                        <svg class="wf-svg-layer" id="wf-svg-layer"></svg>
+                        <svg class="wf-svg-layer" id="wf-svg-layer" viewBox="-5000 -5000 10000 10000" width="10000" height="10000"></svg>
                         <div id="wf-nodes-layer"></div>
                         <div class="wf-edges-overlay" id="wf-edges-overlay"></div>
                     </div>
@@ -1421,37 +1421,40 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                         ${renderIcon('plus', { size: 18 })}
                     </button>
 
-                    <!-- Bottom-Center Iconic Coral 'Test workflow' CTA -->
-                    <div class="wf-execute-bar">
-                        <button type="button" id="wf-execute-btn" class="wf-execute-cta" ${isExecuting ? 'disabled' : ''}>
-                            ${renderIcon('play', { size: 14 })}
-                            <span>${isExecuting ? 'Executing...' : 'Test workflow'}</span>
-                            <span class="wf-kbd-chip d-none d-md-inline">Ctrl ↵</span>
-                        </button>
-                        ${lastExecutionResult ? `
-                            <button type="button" id="wf-toggle-dock-btn" class="wf-btn-ghost" style="background:var(--n8n-chrome-bg); box-shadow:0 6px 18px rgba(0,0,0,0.35);">
-                                ${renderIcon('file-text', { size: 14 })}
-                                <span>${execDockOpen ? 'Hide Output' : 'Output'}</span>
-                            </button>
-                        ` : ''}
-                    </div>
-
-                    <!-- Bottom-Left Canvas Controls (Fit, Zoom, Tidy Up, Undo/Redo, Minimap) -->
-                    <nav class="wf-canvas-nav-controls" aria-label="Canvas controls">
-                        <button type="button" id="wf-zoom-fit" class="wf-canvas-btn" data-tooltip="Fit to Screen (1)" data-tooltip-pos="top">${renderIcon('expand', { size: 14 })}</button>
-                        <button type="button" id="wf-zoom-in" class="wf-canvas-btn" data-tooltip="Zoom In (+)" data-tooltip-pos="top">${renderIcon('plus', { size: 14 })}</button>
-                        <button type="button" id="wf-zoom-reset" class="wf-canvas-btn wf-zoom-readout" data-tooltip="Reset Zoom (0)" data-tooltip-pos="top">${Math.round(canvasZoom * 100)}%</button>
-                        <button type="button" id="wf-zoom-out" class="wf-canvas-btn" data-tooltip="Zoom Out (-)" data-tooltip-pos="top">${MICRO_SVG.minus}</button>
-                        <span class="wf-nav-divider"></span>
-                        <button type="button" id="wf-tidy-btn" class="wf-canvas-btn" data-tooltip="Tidy Up Workflow (Shift+Alt+F)" data-tooltip-pos="top">${MICRO_SVG.tidy}</button>
-                        <button type="button" id="wf-undo-btn" class="wf-canvas-btn" data-tooltip="Undo (Ctrl+Z)" data-tooltip-pos="top">${renderIcon('undo', { size: 14 })}</button>
-                        <button type="button" id="wf-redo-btn" class="wf-canvas-btn" data-tooltip="Redo (Ctrl+Y)" data-tooltip-pos="top">${MICRO_SVG.redo}</button>
-                        <span class="wf-nav-divider"></span>
-                        <button type="button" id="wf-minimap-toggle" class="wf-canvas-btn ${showMinimap ? 'is-active' : ''}" data-tooltip="Toggle Minimap" data-tooltip-pos="top">${MICRO_SVG.map}</button>
-                    </nav>
-
                     <!-- Bottom-Right Minimap -->
                     <div class="wf-minimap ${showMinimap ? '' : 'is-hidden'}" id="wf-minimap" title="Click to pan canvas"></div>
+
+                    <!-- Collision-Proof Bottom HUD: Left Zoom/Tidy Bar + Center Coral 'Test workflow' CTA -->
+                    <div class="wf-bottom-hud">
+                        <nav class="wf-canvas-nav-controls" aria-label="Canvas controls">
+                            <button type="button" id="wf-zoom-fit" class="wf-canvas-btn" data-tooltip="Fit to Screen (1)" data-tooltip-pos="top">${renderIcon('expand', { size: 14 })}</button>
+                            <button type="button" id="wf-zoom-in" class="wf-canvas-btn" data-tooltip="Zoom In (+)" data-tooltip-pos="top">${renderIcon('plus', { size: 14 })}</button>
+                            <button type="button" id="wf-zoom-reset" class="wf-canvas-btn wf-zoom-readout" data-tooltip="Reset Zoom (0)" data-tooltip-pos="top">${Math.round(canvasZoom * 100)}%</button>
+                            <button type="button" id="wf-zoom-out" class="wf-canvas-btn" data-tooltip="Zoom Out (-)" data-tooltip-pos="top">${MICRO_SVG.minus}</button>
+                            <span class="wf-nav-divider"></span>
+                            <button type="button" id="wf-tidy-btn" class="wf-canvas-btn" data-tooltip="Tidy Up Workflow (Shift+Alt+F)" data-tooltip-pos="top">${MICRO_SVG.tidy}</button>
+                            <button type="button" id="wf-undo-btn" class="wf-canvas-btn" data-tooltip="Undo (Ctrl+Z)" data-tooltip-pos="top">${renderIcon('undo', { size: 14 })}</button>
+                            <button type="button" id="wf-redo-btn" class="wf-canvas-btn" data-tooltip="Redo (Ctrl+Y)" data-tooltip-pos="top">${MICRO_SVG.redo}</button>
+                            <span class="wf-nav-divider"></span>
+                            <button type="button" id="wf-minimap-toggle" class="wf-canvas-btn ${showMinimap ? 'is-active' : ''}" data-tooltip="Toggle Minimap" data-tooltip-pos="top">${MICRO_SVG.map}</button>
+                        </nav>
+
+                        <div class="wf-execute-bar">
+                            <button type="button" id="wf-execute-btn" class="wf-execute-cta" ${isExecuting ? 'disabled' : ''}>
+                                ${renderIcon('play', { size: 14 })}
+                                <span>${isExecuting ? 'Executing...' : 'Test workflow'}</span>
+                                <span class="wf-kbd-chip d-none d-xl-inline">Ctrl ↵</span>
+                            </button>
+                            ${lastExecutionResult ? `
+                                <button type="button" id="wf-toggle-dock-btn" class="wf-btn-ghost" style="background:var(--n8n-chrome-bg); box-shadow:0 6px 18px rgba(0,0,0,0.35);">
+                                    ${renderIcon('file-text', { size: 14 })}
+                                    <span>${execDockOpen ? 'Hide Output' : 'Output'}</span>
+                                </button>
+                            ` : ''}
+                        </div>
+
+                        <div class="wf-hud-spacer d-none d-lg-block"></div>
+                    </div>
                 </div>
 
                 <!-- Docked Right-Side n8n Node Creator Drawer -->
@@ -1628,11 +1631,11 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
         const padX = creatorOpen ? 420 : 120;
         const availW = Math.max(260, rect.width - padX);
-        const availH = Math.max(220, rect.height - 140);
+        const availH = Math.max(200, rect.height - 175);
 
         canvasZoom = Math.min(1.15, Math.max(0.35, Math.min(availW / graphW, availH / graphH)));
         const usableCenterX = creatorOpen ? (rect.width - 360) / 2 : rect.width / 2;
-        const usableCenterY = rect.height / 2 - 12;
+        const usableCenterY = rect.height / 2 - 26;
 
         canvasPan.x = usableCenterX - ((minX + maxX) / 2) * canvasZoom;
         canvasPan.y = usableCenterY - ((minY + maxY) / 2) * canvasZoom;
@@ -2068,7 +2071,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                          data-tooltip="Drag to connect (${escapeHtml(p.label)})"
                          data-tooltip-pos="top"></div>
                     ${isMultiOut ? `
-                        <span class="wf-out-port-tag ${p.id === 'true' ? 'is-true' : 'is-false'}" style="top:${py - 12}px;">
+                        <span class="wf-out-port-tag ${p.id === 'true' ? 'is-true' : 'is-false'}" style="top:${p.id === 'false' ? (py + 15) : (py - 15)}px;">
                             ${escapeHtml(p.id)}
                         </span>
                     ` : ''}
@@ -2363,13 +2366,13 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         const defsHtml = `
             <defs>
                 <marker id="wf-arrow-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--n8n-wire)" />
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#828899" />
                 </marker>
                 <marker id="wf-arrow-hover" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--n8n-brand)" />
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#ff6d5a" />
                 </marker>
                 <marker id="wf-arrow-success" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--n8n-success)" />
+                    <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#22c55e" />
                 </marker>
                 <marker id="wf-arrow-true" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
                     <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#3f9c67" />
