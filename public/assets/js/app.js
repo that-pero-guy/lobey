@@ -126,6 +126,8 @@ let mountedShellKey = null;
 let operatorListenerBound = false;
 let tenantSessionProbed = false;
 let loginHeartbeatTicker = null;
+let liveEffectivePath = '/';
+let liveLaunchPageTour = null;
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -244,6 +246,8 @@ function navigateTo(path) {
 
 window.addEventListener('popstate', () => {
     cleanTooltips();
+    closeActiveMenu();
+    closeAllSlideOvers();
     routeCurrentView();
 });
 
@@ -449,6 +453,8 @@ function bindGlobalLinksAndLegals() {
                             ModalManager.open({
                                 title: doc.title || fallbackDoc?.title || 'Legal Document',
                                 subtitle: updatedLabel,
+                                kicker: 'LEGAL & COMPLIANCE',
+                                icon: 'shield-check',
                                 size: 'md',
                                 scrollable: true,
                                 trigger: btn,
@@ -468,6 +474,8 @@ function bindGlobalLinksAndLegals() {
                 ModalManager.open({
                     title: fallbackDoc.title,
                     subtitle: fallbackDoc.updated,
+                    kicker: 'LEGAL & COMPLIANCE',
+                    icon: 'shield-check',
                     size: 'md',
                     scrollable: true,
                     trigger: btn,
@@ -531,6 +539,7 @@ function showCelebratoryWhatsNewModal(changelog, onDismiss) {
     ModalManager.open({
         size: 'md',
         scrollable: true,
+        hideHeader: true,
         bodyHtml: `
             <div class="whats-new-modal-body lobey-content-reader p-3 p-md-4 text-center">
                 <div class="whats-new-confetti-wrap" aria-hidden="true">
@@ -549,7 +558,7 @@ function showCelebratoryWhatsNewModal(changelog, onDismiss) {
                 <h2 class="h5 fw-bold text-white mb-1">${escapeHtml(changelog.title || "What's New in Lobey OS")}</h2>
                 <p class="text-subtle-ink small mb-4">Released ${escapeHtml(relDate)}</p>
 
-                <div class="d-flex flex-column gap-2.5 text-start mb-4" style="max-height:360px; overflow-y:auto;">
+                <div class="d-flex flex-column gap-2 text-start mb-4" style="max-height:360px; overflow-y:auto;">
                     ${feats.map((f) => `
                         <div class="surface-card p-3 rounded-3 whats-new-feature-card" style="border: 1px solid var(--lobey-border-subtle);">
                             <div class="d-flex align-items-center justify-content-between mb-1">
@@ -648,7 +657,7 @@ async function renderRegisterPage() {
         bodyHtml: `
             <div class="lobey-wizard-container mb-4">
                 <a href="/" data-spa-link class="text-muted-ink text-decoration-none small d-inline-flex align-items-center gap-1">
-                    <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i>Back to home
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to home
                 </a>
             </div>
             <div id="register-wizard-mount"></div>
@@ -1127,7 +1136,7 @@ async function renderTenantShell(tenant) {
 
                                 ${staffList.length === 0 ? `
                                     <div class="p-3 text-center border border-secondary border-opacity-25 rounded-3 text-subtle-ink small">
-                                        <i class="fa-solid fa-users me-1.5 opacity-50"></i>No staff cached on this terminal yet. Sign in with password once while online.
+                                        <i class="fa-solid fa-users me-2 opacity-50"></i>No staff cached on this terminal yet. Sign in with password once while online.
                                     </div>
                                 ` : `
                                     <div class="terminal-staff-roster-grid d-flex flex-column gap-2 mb-3" style="max-height: 220px; overflow-y: auto;">
@@ -1507,7 +1516,9 @@ async function renderTenantShell(tenant) {
     // Mobile (<768px): Compact Top Bar + Edge-to-Edge Labeled Bottom Tab Bar + Slide-Up System Navigator
     document.body.classList.add('os-authenticated-shell');
     const effectivePath = (path === '/' && urlParams.get('tab') === 'bursary') ? '/bursary' : path;
+    liveEffectivePath = effectivePath;
     const isHomeLauncher = effectivePath === '/';
+    const resolvedBaseDomain = tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local';
     const { schoolApps, systemApps, allApps } = buildInstalledAppRoster(tenant, operator);
 
     const routeLabels = {
@@ -1530,6 +1541,7 @@ async function renderTenantShell(tenant) {
         '/marketplace': 'App Store',
         '/terminals': 'Shared Terminals',
         '/settings': 'System & Studio',
+        '/workflows': 'Workflow Studio',
         '/support': 'Support Desk'
     };
     const activeAppTitle = routeLabels[effectivePath] || 'Workspace';
@@ -1596,7 +1608,8 @@ async function renderTenantShell(tenant) {
     };
 
     const launchTour = () => startLobeyOsTour({ tenant, operator, apps: allApps, navigateTo });
-    const launchPageTour = () => startPageTour({ route: effectivePath, tenant, operator, navigateTo });
+    const launchPageTour = () => startPageTour({ route: liveEffectivePath, tenant, operator, navigateTo });
+    liveLaunchPageTour = launchPageTour;
     notificationService.init({ tenant, operator, navigateTo });
 
     if (!activeSysNav) {
@@ -1609,7 +1622,7 @@ async function renderTenantShell(tenant) {
             onLockTerminal: handleLockOperator,
             onQuickSwitchPin: () => handleQuickSwitchPin(),
             onStartTour: launchTour,
-            onStartPageTour: launchPageTour,
+            onStartPageTour: () => liveLaunchPageTour?.(),
             onOpenNotifications: () => notificationService.openCenter(),
             onToggleFullscreen: () => toggleFullscreen()
         });
@@ -1619,7 +1632,7 @@ async function renderTenantShell(tenant) {
             operator,
             apps: allApps,
             activePath: effectivePath,
-            onStartPageTour: launchPageTour
+            onStartPageTour: () => liveLaunchPageTour?.()
         });
     }
 
@@ -1672,8 +1685,8 @@ async function renderTenantShell(tenant) {
                         </nav>
 
                         <span id="os-topbar-mobile-title" class="small fw-semibold text-white text-truncate d-inline d-lg-none" style="max-width: 42vw;">${escapeHtml(isHomeLauncher ? 'Home' : activeAppTitle)}</span>
-                        <span id="os-topbar-sep" class="text-subtle-ink small d-none ${isHomeLauncher ? 'd-none' : ''}">/</span>
-                        <span id="os-topbar-title" class="small fw-semibold text-white text-truncate d-none ${isHomeLauncher ? 'd-none' : ''}">${escapeHtml(activeAppTitle)}</span>
+                        <span id="os-topbar-sep" class="text-subtle-ink small d-none ${isHomeLauncher ? '' : 'd-lg-inline'}">/</span>
+                        <span id="os-topbar-title" class="small fw-semibold text-white text-truncate d-none ${isHomeLauncher ? '' : 'd-lg-inline'}">${escapeHtml(activeAppTitle)}</span>
                     </div>
 
                     <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
@@ -1969,9 +1982,7 @@ async function renderTenantShell(tenant) {
                                 label: 'AI Config Assistant',
                                 subtitle: 'Natural-language workspace setup',
                                 icon: 'sparkles',
-                                onSelect: () => {
-                                    renderAiConfigAssistant(document.getElementById('workspace-main'), { tenant, operator, navigateTo });
-                                }
+                                onSelect: () => navigateTo('/settings?tab=ai_config')
                             }
                         ]
                     },
@@ -1987,7 +1998,7 @@ async function renderTenantShell(tenant) {
                                 icon: 'refresh',
                                 onSelect: () => {
                                     window.dispatchEvent(new CustomEvent('lobey:trigger-sync'));
-                                    toast.info('Initiating immediate cloud synchronization...', { title: 'Sync Triggered' });
+                                    toast.info('Sync Triggered', 'Initiating immediate cloud synchronization…');
                                 }
                             },
                             {
@@ -2029,10 +2040,10 @@ async function renderTenantShell(tenant) {
                                 onSelect: () => activeSysNav?.open()
                             },
                             {
-                                label: `Current Page Guide`,
+                                label: 'Current Page Guide',
                                 subtitle: 'Tour icon controls and page actions',
                                 icon: 'help-circle',
-                                onSelect: launchPageTour
+                                onSelect: () => liveLaunchPageTour?.()
                             },
                             {
                                 label: 'Interactive App Tour',
@@ -2066,6 +2077,8 @@ async function renderTenantShell(tenant) {
         // ── Top OS Menu Bar ────────────────────────────────────────────────────────────────
         // Apps Menu: grouped by Academics & Records, Bursary & Payments, Configuration & Store
         document.getElementById('os-menu-apps-btn')?.addEventListener('click', (e) => {
+            const curPath = liveEffectivePath;
+            const curRoster = buildInstalledAppRoster(tenant, operator);
             openMenu({
                 trigger: e.currentTarget,
                 align: 'left',
@@ -2078,16 +2091,16 @@ async function renderTenantShell(tenant) {
                         icon: 'academics',
                         submenu: [
                             { type: 'label', label: 'Academic Views' },
-                            { label: 'Student Directory', icon: 'students', active: effectivePath === '/directory', onSelect: () => navigateTo('/directory') },
-                            { label: 'Assessment Score Grid', icon: 'table', active: effectivePath === '/academics' && window.location.search.includes('tab=assessments'), onSelect: () => navigateTo('/academics?tab=assessments') },
-                            { label: 'Attendance Roll-Call', icon: 'clipboard-check', active: effectivePath === '/academics' && window.location.search.includes('tab=attendance'), onSelect: () => navigateTo('/academics?tab=attendance') },
-                            { label: 'Report Cards', icon: 'report-cards', active: effectivePath === '/report-cards', onSelect: () => navigateTo('/report-cards') },
+                            { label: 'Student Directory', icon: 'students', active: curPath === '/directory', onSelect: () => navigateTo('/directory') },
+                            { label: 'Assessment Score Grid', icon: 'table', active: curPath === '/academics' && window.location.search.includes('tab=assessments'), onSelect: () => navigateTo('/academics?tab=assessments') },
+                            { label: 'Attendance Roll-Call', icon: 'clipboard-check', active: curPath === '/academics' && window.location.search.includes('tab=attendance'), onSelect: () => navigateTo('/academics?tab=attendance') },
+                            { label: 'Report Cards', icon: 'report-cards', active: curPath === '/report-cards', onSelect: () => navigateTo('/report-cards') },
                             { type: 'divider' },
                             { label: 'Class Arms & Subjects', icon: 'layers', onSelect: () => navigateTo('/academics?tab=classes') },
                             { label: 'Class Sections', icon: 'sections', onSelect: () => navigateTo('/sections') },
                         ]
                     }] : [
-                        { label: 'Student Directory', icon: 'students', active: effectivePath === '/directory', onSelect: () => navigateTo('/directory') }
+                        { label: 'Student Directory', icon: 'students', active: curPath === '/directory', onSelect: () => navigateTo('/directory') }
                     ]),
                     ...(hasBursary ? [{
                         label: 'Bursary & Finance',
@@ -2095,12 +2108,12 @@ async function renderTenantShell(tenant) {
                         icon: 'bursary',
                         submenu: [
                             { type: 'label', label: 'Bursary Views' },
-                            { label: 'Financial Overview', icon: 'analytics', active: effectivePath === '/bursary' && !window.location.search.includes('tab='), onSelect: () => navigateTo('/bursary') },
-                            { label: 'Fee Ledger & Invoices', icon: 'file-invoice', active: effectivePath === '/bursary' && window.location.search.includes('tab=ledger'), onSelect: () => navigateTo('/bursary?tab=ledger') },
-                            { label: 'Fee Structures', icon: 'settings', active: effectivePath === '/bursary' && window.location.search.includes('tab=structures'), onSelect: () => navigateTo('/bursary?tab=structures') },
+                            { label: 'Financial Overview', icon: 'analytics', active: curPath === '/bursary' && !window.location.search.includes('tab='), onSelect: () => navigateTo('/bursary') },
+                            { label: 'Fee Ledger & Invoices', icon: 'file-invoice', active: curPath === '/bursary' && window.location.search.includes('tab=ledger'), onSelect: () => navigateTo('/bursary?tab=ledger') },
+                            { label: 'Fee Structures', icon: 'settings', active: curPath === '/bursary' && window.location.search.includes('tab=structures'), onSelect: () => navigateTo('/bursary?tab=structures') },
                             { label: 'Balance Sheet', icon: 'layers', onSelect: () => navigateTo('/bursary?tab=statements') },
                             { type: 'divider' },
-                            { label: 'Paystack Online Checkout', icon: 'checkout', active: effectivePath === '/checkout', onSelect: () => navigateTo('/checkout') },
+                            { label: 'Paystack Online Checkout', icon: 'checkout', active: curPath === '/checkout', onSelect: () => navigateTo('/checkout') },
                         ]
                     }] : []),
                     { type: 'divider' },
@@ -2110,22 +2123,22 @@ async function renderTenantShell(tenant) {
                             label: 'Settings',
                             subtitle: 'Controls, grading, branding & vault',
                             icon: 'settings',
-                            active: effectivePath === '/settings',
+                            active: curPath === '/settings',
                             submenu: [
                                 { type: 'label', label: 'Settings Areas' },
                                 { label: 'General Controls', icon: 'settings', onSelect: () => navigateTo('/settings?tab=controls') },
-                                { label: 'Grading Rubrics', icon: 'academics', onSelect: () => navigateTo('/settings?tab=grading') },
+                                { label: 'Grading Rubrics', icon: 'academics', onSelect: () => navigateTo('/settings?tab=academics') },
                                 { label: 'School Branding', icon: 'report-cards', onSelect: () => navigateTo('/settings?tab=branding') },
-                                { label: 'Staff & Roles', icon: 'staff-rbac', onSelect: () => navigateTo('/settings?tab=roles') },
-                                { label: 'Data & Backups', icon: 'download', onSelect: () => navigateTo('/settings?tab=data') },
+                                { label: 'Staff & Roles', icon: 'staff-rbac', onSelect: () => navigateTo('/staff') },
+                                { label: 'Data & Backups', icon: 'download', onSelect: () => navigateTo('/data-tools') },
                             ]
                         },
-                        { label: 'App Store & Marketplace', subtitle: 'Install workspace modules', icon: 'appstore', active: effectivePath === '/marketplace', onSelect: () => navigateTo('/marketplace') },
+                        { label: 'App Store & Marketplace', subtitle: 'Install workspace modules', icon: 'appstore', active: curPath === '/marketplace', onSelect: () => navigateTo('/marketplace') },
                     ] : []),
-                    ...(schoolApps.filter((a) => !['academics', 'bursary'].includes(a.id)).map((app) => ({
+                    ...(curRoster.schoolApps.filter((a) => !['academics', 'bursary'].includes(a.id)).map((app) => ({
                         label: app.name,
                         icon: app.icon,
-                        active: effectivePath === (app.href || '').split('?')[0],
+                        active: curPath === (app.href || '').split('?')[0],
                         onSelect: () => navigateTo(app.href)
                     }))),
                 ]
@@ -2134,21 +2147,23 @@ async function renderTenantShell(tenant) {
 
         // Navigate Menu: breadcrumb jump to current app views
         document.getElementById('os-menu-nav-btn')?.addEventListener('click', (e) => {
+            const curPath = liveEffectivePath;
+            const curRoster = buildInstalledAppRoster(tenant, operator);
             openMenu({
                 trigger: e.currentTarget,
                 align: 'left',
                 width: 260,
                 items: [
                     { type: 'label', label: 'Jump To' },
-                    { label: 'Home Dashboard', icon: 'home', active: effectivePath === '/', onSelect: () => navigateTo('/') },
-                    ...schoolApps.map((app) => ({
+                    { label: 'Home Dashboard', icon: 'home', active: curPath === '/', onSelect: () => navigateTo('/') },
+                    ...curRoster.schoolApps.map((app) => ({
                         label: app.name,
                         icon: app.icon,
-                        active: effectivePath === (app.href || '').split('?')[0],
+                        active: curPath === (app.href || '').split('?')[0],
                         onSelect: () => navigateTo(app.href)
                     })),
                     { type: 'divider' },
-                    { label: 'Student Directory', icon: 'students', active: effectivePath === '/directory', onSelect: () => navigateTo('/directory') },
+                    { label: 'Student Directory', icon: 'students', active: curPath === '/directory', onSelect: () => navigateTo('/directory') },
                     ...(isAdminRole ? [
                         { label: 'Class Sections', icon: 'sections', onSelect: () => navigateTo('/sections') },
                         { label: 'Staff Profiles', icon: 'staff-rbac', onSelect: () => navigateTo('/staff') },
@@ -2174,7 +2189,7 @@ async function renderTenantShell(tenant) {
                         icon: 'refresh',
                         onSelect: () => {
                             window.dispatchEvent(new CustomEvent('lobey:trigger-sync'));
-                            toast.info('Initiating cloud synchronization…', { title: 'Sync Triggered' });
+                            toast.info('Sync Triggered', 'Initiating cloud synchronization…');
                         }
                     },
                     {
@@ -2191,9 +2206,9 @@ async function renderTenantShell(tenant) {
                         icon: 'download',
                         submenu: [
                             { type: 'label', label: 'Available Exports' },
-                            { label: 'Student Directory CSV', icon: 'download', onSelect: () => navigateTo('/settings?tab=data') },
-                            { label: 'Academic Broadsheet CSV', icon: 'download', onSelect: () => navigateTo('/settings?tab=data') },
-                            { label: 'Financial Audit Trail CSV', icon: 'download', onSelect: () => navigateTo('/settings?tab=data') },
+                            { label: 'Student Directory CSV', icon: 'download', onSelect: () => navigateTo('/data-tools?tab=export') },
+                            { label: 'Academic Broadsheet CSV', icon: 'download', onSelect: () => navigateTo('/data-tools?tab=export') },
+                            { label: 'Financial Audit Trail CSV', icon: 'download', onSelect: () => navigateTo('/data-tools?tab=export') },
                         ]
                     },
                     { label: 'Print Current View', subtitle: 'Send this screen to printer', icon: 'printer', onSelect: () => window.print() },
@@ -2209,7 +2224,7 @@ async function renderTenantShell(tenant) {
                     { label: 'Customize Dock & Layout', subtitle: 'Pin apps, size, auto-hide & tray', icon: 'dock', onSelect: openDockSettings },
                     { label: 'Keyboard Shortcuts (?)', icon: 'compass', onSelect: toggleShortcutsHelpModal },
                     { type: 'divider' },
-                    { label: 'Current Page Guide', subtitle: 'Explain icons & controls on screen', icon: 'help-circle', onSelect: launchPageTour },
+                    { label: 'Current Page Guide', subtitle: 'Explain icons & controls on screen', icon: 'help-circle', onSelect: () => liveLaunchPageTour?.() },
                     { label: 'Interactive App Tour', subtitle: 'Full walkthrough of all Lobey OS', icon: 'compass', onSelect: launchTour },
                     { label: 'Contact Lobey Operations', subtitle: 'Open a support relay ticket', icon: 'help-circle', onSelect: () => navigateTo('/support') },
                 ]
@@ -2218,20 +2233,22 @@ async function renderTenantShell(tenant) {
 
         // Mobile Tools Button (<992px): compact app switcher + workspace tools
         document.getElementById('os-mobile-tools-btn')?.addEventListener('click', (e) => {
+            const curPath = liveEffectivePath;
+            const curRoster = buildInstalledAppRoster(tenant, operator);
             openMenu({
                 trigger: e.currentTarget,
                 align: 'right',
                 width: 268,
                 items: [
                     { type: 'label', label: 'Apps' },
-                    { label: 'Home Dashboard', icon: 'home', active: effectivePath === '/', onSelect: () => navigateTo('/') },
-                    ...schoolApps.map((app) => ({
+                    { label: 'Home Dashboard', icon: 'home', active: curPath === '/', onSelect: () => navigateTo('/') },
+                    ...curRoster.schoolApps.map((app) => ({
                         label: app.name,
                         icon: app.icon,
-                        active: effectivePath === (app.href || '').split('?')[0],
+                        active: curPath === (app.href || '').split('?')[0],
                         onSelect: () => navigateTo(app.href)
                     })),
-                    { label: 'Student Directory', icon: 'students', active: effectivePath === '/directory', onSelect: () => navigateTo('/directory') },
+                    { label: 'Student Directory', icon: 'students', active: curPath === '/directory', onSelect: () => navigateTo('/directory') },
                     { type: 'divider' },
                     { type: 'label', label: 'Workspace' },
                     {
@@ -2239,14 +2256,14 @@ async function renderTenantShell(tenant) {
                         icon: 'refresh',
                         onSelect: () => {
                             window.dispatchEvent(new CustomEvent('lobey:trigger-sync'));
-                            toast.info('Cloud sync triggered', { title: 'Sync' });
+                            toast.info('Sync', 'Cloud sync triggered.');
                         }
                     },
                     { label: 'Print Current View', icon: 'printer', onSelect: () => window.print() },
                     { label: 'All Apps Launcher', icon: 'app-launcher', onSelect: triggerAppsOverlay },
                     { type: 'divider' },
                     { label: 'System Navigator', icon: 'search', kbd: 'Ctrl K', onSelect: () => activeSysNav?.open() },
-                    { label: 'Current Page Guide', icon: 'help-circle', onSelect: launchPageTour },
+                    { label: 'Current Page Guide', icon: 'help-circle', onSelect: () => liveLaunchPageTour?.() },
                     { label: 'Interactive App Tour', icon: 'compass', onSelect: launchTour },
                 ]
             });
@@ -2355,7 +2372,7 @@ async function renderTenantShell(tenant) {
                     },
                     { label: 'Notification Center', subtitle: 'Alerts, history & desktop push', icon: 'bell', onSelect: () => notificationService.openCenter() },
                     { label: 'Keyboard Shortcuts (?)', icon: 'compass', onSelect: toggleShortcutsHelpModal },
-                    { label: `Current Page Guide`, subtitle: 'Explain icons & controls on this screen', icon: 'help-circle', onSelect: launchPageTour },
+                    { label: 'Current Page Guide', subtitle: 'Explain icons & controls on this screen', icon: 'help-circle', onSelect: () => liveLaunchPageTour?.() },
                     { label: 'Interactive App Tour', subtitle: 'Full walkthrough of all Lobey OS workspaces', icon: 'compass', onSelect: launchTour },
                     { type: 'divider' },
                     { label: 'Quick-Switch Staff (PIN)', subtitle: 'Switch profile without leaving page', icon: 'unlock', onSelect: () => handleQuickSwitchPin(e.currentTarget) },
@@ -2388,7 +2405,7 @@ async function renderTenantShell(tenant) {
 
         // os-page-tour-btn removed from HTML; page guide is now in Workspace menu
         // kept as no-op guard for safety
-        document.getElementById('os-page-tour-btn')?.addEventListener('click', () => launchPageTour());
+        document.getElementById('os-page-tour-btn')?.addEventListener('click', () => liveLaunchPageTour?.());
 
         document.getElementById('os-notif-btn')?.addEventListener('click', () => {
             notificationService.openCenter();
@@ -2405,7 +2422,7 @@ async function renderTenantShell(tenant) {
             onNavigate: (href) => navigateTo(href),
             onToggleSidebar: toggleSidebar,
             onOpenNavigator: () => activeSysNav?.open(),
-            onStartPageTour: () => launchPageTour()
+            onStartPageTour: () => liveLaunchPageTour?.()
         });
     } else {
         // Zero-flicker in-place chrome highlight sync (Top Bar, Sidebar, Dock, Mobile Bar)
@@ -2414,10 +2431,14 @@ async function renderTenantShell(tenant) {
         const sepEl = document.getElementById('os-topbar-sep');
         const titleEl = document.getElementById('os-topbar-title');
         const mobileTitleEl = document.getElementById('os-topbar-mobile-title');
-        if (sepEl) sepEl.classList.toggle('d-lg-none', isHomeLauncher);
+        if (sepEl) {
+            sepEl.classList.remove('d-lg-none');
+            sepEl.classList.toggle('d-lg-inline', !isHomeLauncher);
+        }
         if (titleEl) {
             titleEl.textContent = activeAppTitle;
-            titleEl.classList.toggle('d-lg-none', isHomeLauncher);
+            titleEl.classList.remove('d-lg-none');
+            titleEl.classList.toggle('d-lg-inline', !isHomeLauncher);
         }
         if (mobileTitleEl) {
             mobileTitleEl.textContent = isHomeLauncher ? 'Home' : activeAppTitle;
@@ -2429,7 +2450,7 @@ async function renderTenantShell(tenant) {
         });
 
         // Sync OS menubar button active indicators (highlight the relevant top-bar menu)
-        const appsRoutes = ['/academics', '/bursary', '/report-cards', '/directory', '/sections', '/checkout', '/staff', '/settings', '/marketplace'];
+        const appsRoutes = ['/academics', '/bursary', '/report-cards', '/directory', '/sections', '/checkout', '/staff', '/settings', '/marketplace', '/workflows', '/data-tools'];
         const isInAppsGroup = appsRoutes.some((r) => effectivePath.startsWith(r));
         document.getElementById('os-menu-apps-btn')?.classList.toggle('is-active', isInAppsGroup);
         // Navigate button lights up when any routable app view is active (always a jump tool)
@@ -2452,7 +2473,7 @@ async function renderTenantShell(tenant) {
                 <span style="opacity: 0.9;">— Operating ${escapeHtml(tenant.school_name)} with full administrative control &amp; permission overrides unlocked.</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <a href="${window.location.protocol}//lobey.local/admin" class="btn btn-ghost-minimal btn-sm py-0 px-2 text-warning" style="border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 4px; text-decoration: none;">
+                <a href="${window.location.protocol}//${escapeHtml(resolvedBaseDomain)}/admin" class="btn btn-ghost-minimal btn-sm py-0 px-2 text-warning" style="border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 4px; text-decoration: none;">
                     Return to Superadmin Office
                 </a>
                 <button type="button" id="exit-support-mode-btn" class="btn btn-ghost-minimal btn-sm py-0 px-2" style="border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px;">Exit Override</button>
@@ -2468,14 +2489,14 @@ async function renderTenantShell(tenant) {
         document.body.classList.add('lobey-support-audit-mode');
         const bar = document.createElement('div');
         bar.id = 'os-support-audit-bar';
-        bar.className = 'os-support-banner no-print d-flex align-items-center justify-content-between px-3 py-1.5 bg-warning text-dark fw-medium small z-top shadow-sm';
+        bar.className = 'os-support-banner no-print d-flex align-items-center justify-content-between px-3 py-2 bg-warning text-dark fw-medium small z-top shadow-sm';
         bar.innerHTML = `
             <div class="d-flex align-items-center gap-2">
                 <span class="fs-6">⚠️</span>
                 <span><strong>SUPPORT AUDIT MODE:</strong> You are viewing <strong>${escapeHtml(tenant.school_name)}</strong>. Changes are disabled.</span>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <a href="${window.location.protocol}//${baseDomain || 'lobey.local'}/admin" class="btn btn-sm btn-dark py-0 px-2 fw-semibold" style="font-size:0.75rem; text-decoration:none;">
+                <a href="${window.location.protocol}//${escapeHtml(resolvedBaseDomain)}/admin" class="btn btn-sm btn-dark py-0 px-2 fw-semibold" style="font-size:0.75rem; text-decoration:none;">
                     Return to Superadmin Office
                 </a>
                 <button type="button" id="exit-support-mode-btn" class="btn btn-sm btn-outline-dark py-0 px-2 fw-semibold" style="font-size:0.75rem;">Exit Session</button>

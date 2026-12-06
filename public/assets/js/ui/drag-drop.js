@@ -12,10 +12,12 @@ export function bindSortableList(listEl, {
     itemSelector = '[data-sort-item]',
     onReorder = null
 } = {}) {
-    if (!listEl) return;
+    if (!listEl || listEl.dataset.sortableBound) return () => {};
+    listEl.dataset.sortableBound = '1';
 
     let draggedEl = null;
     let draggedIndex = -1;
+    const interactiveSel = 'input, textarea, select, [contenteditable="true"], .lobey-rte, button:not([data-drag-handle])';
 
     const getItems = () => Array.from(listEl.querySelectorAll(`:scope > ${itemSelector}`));
 
@@ -25,25 +27,34 @@ export function bindSortableList(listEl, {
         });
     };
 
+    const resetDraggable = () => {
+        getItems().forEach((el) => el.setAttribute('draggable', 'true'));
+    };
+
+    const onWindowMouseUp = () => {
+        if (!listEl.isConnected) {
+            window.removeEventListener('mouseup', onWindowMouseUp);
+            return;
+        }
+        resetDraggable();
+    };
+    window.addEventListener('mouseup', onWindowMouseUp);
+
     getItems().forEach((item, idx) => {
         item.setAttribute('draggable', 'true');
         item.dataset.sortIndex = String(idx);
 
         // Prevent accidental drag when interacting with inputs, buttons, or rich editors inside an item
         item.addEventListener('mousedown', (e) => {
-            const interactive = e.target.closest('input, textarea, select, [contenteditable="true"], .lobey-rte, button:not([data-drag-handle])');
-            if (interactive) {
-                item.setAttribute('draggable', 'false');
-            } else {
-                item.setAttribute('draggable', 'true');
-            }
+            const interactive = e.target.closest(interactiveSel);
+            item.setAttribute('draggable', interactive ? 'false' : 'true');
         });
         item.addEventListener('mouseup', () => {
             item.setAttribute('draggable', 'true');
         });
 
         item.addEventListener('dragstart', (e) => {
-            const interactive = e.target.closest?.('input, textarea, select, [contenteditable="true"]');
+            const interactive = e.target.closest?.(interactiveSel);
             if (interactive) {
                 e.preventDefault();
                 return;
@@ -71,7 +82,8 @@ export function bindSortableList(listEl, {
             item.classList.add(isAfter ? 'is-drop-after' : 'is-drop-before');
         });
 
-        item.addEventListener('dragleave', () => {
+        item.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget && item.contains(e.relatedTarget)) return;
             item.classList.remove('is-drop-before', 'is-drop-after');
         });
 
@@ -122,6 +134,11 @@ export function bindSortableList(listEl, {
             if (cur !== -1 && cur < items.length - 1) onReorder?.(cur, cur + 1);
         });
     });
+
+    return () => {
+        window.removeEventListener('mouseup', onWindowMouseUp);
+        delete listEl.dataset.sortableBound;
+    };
 }
 
 /**
@@ -151,7 +168,8 @@ export function bindFileDropzone(zoneEl, {
     onFile = null,
     onError = null
 } = {}) {
-    if (!zoneEl) return;
+    if (!zoneEl || zoneEl.dataset.dropzoneBound) return;
+    zoneEl.dataset.dropzoneBound = '1';
     const fileInput = inputEl || zoneEl.querySelector('input[type="file"]');
 
     const isFileTypeAllowed = (file) => {
@@ -169,7 +187,14 @@ export function bindFileDropzone(zoneEl, {
 
         if (hasExtRule && acceptMimePrefix) return extMatched || mimeMatched;
         if (hasExtRule) return extMatched;
-        if (acceptMimePrefix) return !mime || mimeMatched;
+        if (acceptMimePrefix) {
+            if (mimeMatched) return true;
+            // Fallback only for common image extensions when OS omits file.type
+            if (acceptMimePrefix === 'image/' && !mime) {
+                return /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(name);
+            }
+            return false;
+        }
         return true;
     };
 
@@ -223,12 +248,12 @@ export function bindFileDropzone(zoneEl, {
     });
 
     zoneEl.addEventListener('click', (e) => {
-        if (e.target.closest('[data-dropzone-clear]') || e.target === fileInput) return;
+        if (e.target.closest('[data-dropzone-clear], label, a, button:not([data-dropzone-browse])') || e.target === fileInput) return;
         fileInput?.click();
     });
 
     zoneEl.addEventListener('keydown', (e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) {
+        if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button, a, input, textarea, select')) {
             e.preventDefault();
             fileInput?.click();
         }

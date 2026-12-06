@@ -1097,6 +1097,15 @@ class SuperadminService {
         unset($c);
 
         $hierarchy = PlanEntitlementGuard::getPlanHierarchy($this->pdo);
+        Phase14Migrator::ensure($this->pdo);
+
+        $pmiMap = [];
+        try {
+            $pmiRows = $this->pdo->query("SELECT module_slug, runtime_mode, workflow_app_id, default_resource, default_operation, trigger_event, allow_native_fallback, config_json FROM platform_module_integrations")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($pmiRows as $pr) {
+                $pmiMap[$pr['module_slug']] = $pr;
+            }
+        } catch (Throwable) {}
 
         $modules = $this->pdo->query("SELECT * FROM marketplace_modules ORDER BY is_core_mandatory DESC, category ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
         foreach ($modules as &$m) {
@@ -1108,6 +1117,10 @@ class SuperadminService {
             $m['min_plan_slug'] = $minSlug;
             $m['min_plan_rank'] = $m['is_core_mandatory'] ? 1 : ($hierarchy[$minSlug]['rank'] ?? 1);
             $m['min_plan_name'] = $hierarchy[$minSlug]['name'] ?? ucfirst($minSlug);
+            $pmi = $pmiMap[$m['slug']] ?? null;
+            $m['runtime_mode'] = $pmi['runtime_mode'] ?? ($m['runtime_mode'] ?? 'workflow_integration');
+            $m['workflow_app_id'] = $pmi['workflow_app_id'] ?? null;
+            $m['allow_native_fallback'] = isset($pmi['allow_native_fallback']) ? ((int)$pmi['allow_native_fallback'] === 1) : true;
         }
         unset($m);
 
@@ -1234,8 +1247,17 @@ class SuperadminService {
         // Synchronize hierarchical derived modules across all subscription tiers
         PlanEntitlementGuard::syncDerivedPlanModules($this->pdo);
 
+        if (!empty($body['runtime_mode']) && in_array($body['runtime_mode'], ['workflow_integration', 'standalone'], true)) {
+            $rm = (string)$body['runtime_mode'];
+            try {
+                $this->pdo->prepare("UPDATE marketplace_modules SET runtime_mode = :rm WHERE slug = :slug")->execute([':rm' => $rm, ':slug' => $slug]);
+                $this->pdo->prepare("UPDATE platform_module_integrations SET runtime_mode = :rm, updated_at = :now WHERE module_slug = :slug")
+                    ->execute([':rm' => $rm, ':now' => (int)(microtime(true) * 1000), ':slug' => $slug]);
+            } catch (Throwable) {}
+        }
+
         $this->logAudit($admin, 'marketplace_module_saved', 'module', $slug, "Updated App Store module {$name} ({$slug}) · minimum tier {$minPlan}+");
-        return ['slug' => $slug, 'name' => $name, 'min_plan_slug' => $minPlan];
+        return ['slug' => $slug, 'name' => $name, 'min_plan_slug' => $minPlan, 'runtime_mode' => $body['runtime_mode'] ?? 'workflow_integration'];
     }
 
     public function saveSubscriptionPlan(array $admin, array $body): array {
@@ -1508,10 +1530,228 @@ class SuperadminService {
             'success_rate' => $totalRunsCount > 0 ? (int)round(($successfulRuns / $totalRunsCount) * 100) : 100
         ];
 
+        $moduleIntegrations = $this->listModuleIntegrations()['integrations'] ?? [];
+
         return [
             'apps' => $apps,
-            'kpis' => $kpis
+            'kpis' => $kpis,
+            'module_integrations' => $moduleIntegrations,
         ];
+    }
+
+    public function listModuleIntegrations(): array {
+        Phase14Migrator::ensure($this->pdo);
+        Phase14Migrator::seedSchoolModuleIntegrations($this->pdo);
+
+        $stmt = $this->pdo->query("
+            SELECT m.*,
+                   w.status AS workflow_status,
+                   (SELECT COUNT(*) FROM platform_workflow_runs r WHERE r.app_id = m.workflow_app_id) AS total_runs
+            FROM platform_module_integrations m
+            LEFT JOIN platform_workflow_apps w ON w.id = m.workflow_app_id
+            ORDER BY m.category ASC, m.name ASC
+        ");
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $integrations = array_map(function (array $r): array {
+            return [
+                'module_slug'           => $r['module_slug'],
+                'app_id'                => $r['app_id'],
+                'name'                  => $r['name'],
+                'route'                 => $r['route'],
+                'category'              => $r['category'],
+                'icon'                  => $r['icon'],
+                'color'                 => $r['color'],
+                'description'           => $r['description'] ?? '',
+                'runtime_mode'          => in_array($r['runtime_mode'] ?? '', ['workflow_integration', 'standalone'], true)
+                    ? $r['runtime_mode']
+                    : 'workflow_integration',
+                'allow_native_fallback' => (int)($r['allow_native_fallback'] ?? 1) === 1,
+                'default_resource'      => $r['default_resource'] ?? 'record',
+                'default_operation'     => $r['default_operation'] ?? 'sync',
+                'trigger_event'         => $r['trigger_event'] ?? 'manual_trigger',
+                'resources'             => json_decode((string)($r['resources_json'] ?? '[]'), true) ?: [],
+                'operations'            => json_decode((string)($r['operations_json'] ?? '[]'), true) ?: [],
+                'config'                => json_decode((string)($r['config_json'] ?? '{}'), true) ?: [],
+                'workflow_app_id'       => $r['workflow_app_id'] ?? null,
+                'workflow_status'       => $r['workflow_status'] ?? 'active',
+                'total_runs'            => (int)($r['total_runs'] ?? 0),
+                'updated_by'            => $r['updated_by'] ?? 'system',
+                'updated_at'            => (int)($r['updated_at'] ?? 0),
+            ];
+        }, $rows);
+
+        $integrationCount = count(array_filter($integrations, fn($i) => $i['runtime_mode'] === 'workflow_integration'));
+        $standaloneCount = count($integrations) - $integrationCount;
+
+        return [
+            'integrations' => $integrations,
+            'summary' => [
+                'total_modules'        => count($integrations),
+                'workflow_integration' => $integrationCount,
+                'standalone'           => $standaloneCount,
+            ],
+        ];
+    }
+
+    public function saveModuleIntegration(array $admin, array $payload): array {
+        Phase14Migrator::ensure($this->pdo);
+        Phase14Migrator::seedSchoolModuleIntegrations($this->pdo);
+
+        $slug = trim((string)($payload['module_slug'] ?? ''));
+        if ($slug === '') {
+            throw new RuntimeException('module_slug is required.', 422);
+        }
+
+        $chk = $this->pdo->prepare("SELECT * FROM platform_module_integrations WHERE module_slug = :slug LIMIT 1");
+        $chk->execute([':slug' => $slug]);
+        $existing = $chk->fetch(PDO::FETCH_ASSOC);
+        if (!$existing) {
+            throw new RuntimeException("Module integration not found: {$slug}", 404);
+        }
+
+        $runtimeMode = in_array($payload['runtime_mode'] ?? '', ['workflow_integration', 'standalone'], true)
+            ? (string)$payload['runtime_mode']
+            : (string)$existing['runtime_mode'];
+
+        $allowFallback = array_key_exists('allow_native_fallback', $payload)
+            ? (!empty($payload['allow_native_fallback']) ? 1 : 0)
+            : (int)$existing['allow_native_fallback'];
+
+        $resource = trim((string)($payload['default_resource'] ?? $existing['default_resource']));
+        $operation = trim((string)($payload['default_operation'] ?? $existing['default_operation']));
+        $triggerEvent = trim((string)($payload['trigger_event'] ?? $existing['trigger_event']));
+
+        $prevCfg = json_decode((string)($existing['config_json'] ?? '{}'), true) ?: [];
+        $incomingCfg = is_array($payload['config'] ?? null) ? $payload['config'] : [];
+        $mergedCfg = array_merge($prevCfg, $incomingCfg, [
+            'module_slug'           => $slug,
+            'resource'              => $resource,
+            'operation'             => $operation,
+            'trigger_event'         => $triggerEvent,
+            'runtime_mode'          => $runtimeMode,
+            'allow_native_fallback' => $allowFallback === 1,
+        ]);
+
+        $now = (int)(microtime(true) * 1000);
+        $upd = $this->pdo->prepare("
+            UPDATE platform_module_integrations
+            SET runtime_mode = :rm,
+                allow_native_fallback = :fb,
+                default_resource = :res,
+                default_operation = :op,
+                trigger_event = :trig,
+                config_json = :cfg,
+                updated_by = :uby,
+                updated_at = :now
+            WHERE module_slug = :slug
+        ");
+        $upd->execute([
+            ':rm'   => $runtimeMode,
+            ':fb'   => $allowFallback,
+            ':res'  => $resource,
+            ':op'   => $operation,
+            ':trig' => $triggerEvent,
+            ':cfg'  => json_encode($mergedCfg, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            ':uby'  => $admin['email'] ?? 'superadmin',
+            ':now'  => $now,
+            ':slug' => $slug,
+        ]);
+
+        // Sync marketplace_modules if present
+        try {
+            $this->pdo->prepare("
+                UPDATE marketplace_modules
+                SET runtime_mode = :rm, workflow_integration_config = :cfg
+                WHERE slug = :slug
+            ")->execute([
+                ':rm'   => $runtimeMode,
+                ':cfg'  => json_encode($mergedCfg, JSON_UNESCAPED_SLASHES),
+                ':slug' => $slug,
+            ]);
+        } catch (Throwable) {}
+
+        // Also update the module node & trigger inside the linked platform_workflow_apps record
+        $wfId = (string)($existing['workflow_app_id'] ?? '');
+        if ($wfId !== '') {
+            $wf = $this->getWorkflowApp($wfId);
+            if ($wf) {
+                $nodes = json_decode((string)($wf['nodes_json'] ?? '[]'), true) ?: [];
+                foreach ($nodes as &$n) {
+                    if (($n['id'] ?? '') === 'node_trigger') {
+                        $n['type'] = $triggerEvent;
+                        $n['label'] = ucwords(str_replace('_', ' ', $triggerEvent));
+                    }
+                    if (($n['id'] ?? '') === 'node_module' || str_starts_with((string)($n['type'] ?? ''), 'module_')) {
+                        $n['config'] = array_merge(is_array($n['config'] ?? null) ? $n['config'] : [], $mergedCfg);
+                    }
+                }
+                unset($n);
+                $settings = json_decode((string)($wf['settings_json'] ?? '{}'), true) ?: [];
+                $settings['runtime_mode'] = $runtimeMode;
+                $settings['allow_native_fallback'] = $allowFallback === 1;
+
+                $this->pdo->prepare("
+                    UPDATE platform_workflow_apps
+                    SET nodes_json = :nodes, settings_json = :settings, updated_at = :now
+                    WHERE id = :id
+                ")->execute([
+                    ':nodes'    => json_encode($nodes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                    ':settings' => json_encode($settings, JSON_UNESCAPED_SLASHES),
+                    ':now'      => $now,
+                    ':id'       => $wfId,
+                ]);
+            }
+        }
+
+        $this->logAudit(
+            $admin,
+            'module_integration_configured',
+            'module_integration',
+            $slug,
+            "Configured {$existing['name']} ({$slug}): mode={$runtimeMode}, {$resource}.{$operation}"
+        );
+
+        $all = $this->listModuleIntegrations()['integrations'];
+        foreach ($all as $item) {
+            if ($item['module_slug'] === $slug) {
+                return $item;
+            }
+        }
+        return [];
+    }
+
+    public function bulkSetModuleIntegrationsMode(array $admin, string $mode, bool $allowFallback = true): array {
+        Phase14Migrator::ensure($this->pdo);
+        Phase14Migrator::seedSchoolModuleIntegrations($this->pdo);
+
+        $cleanMode = $mode === 'standalone' ? 'standalone' : 'workflow_integration';
+        $fb = $allowFallback ? 1 : 0;
+        $now = (int)(microtime(true) * 1000);
+
+        $this->pdo->prepare("
+            UPDATE platform_module_integrations
+            SET runtime_mode = :rm, allow_native_fallback = :fb, updated_by = :uby, updated_at = :now
+        ")->execute([
+            ':rm'  => $cleanMode,
+            ':fb'  => $fb,
+            ':uby' => $admin['email'] ?? 'superadmin',
+            ':now' => $now,
+        ]);
+
+        try {
+            $this->pdo->prepare("UPDATE marketplace_modules SET runtime_mode = :rm")->execute([':rm' => $cleanMode]);
+        } catch (Throwable) {}
+
+        $this->logAudit(
+            $admin,
+            'module_integrations_bulk_mode',
+            'module_integration',
+            'all',
+            "Bulk switched all 20 school modules to runtime_mode={$cleanMode}"
+        );
+
+        return $this->listModuleIntegrations();
     }
 
     public function getWorkflowApp(string $id): ?array {

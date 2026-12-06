@@ -36,7 +36,7 @@ export function formatHeartbeatAgo(tsMs) {
 export function renderPresenceDot(status = 'offline', extraClass = '') {
     const s = normalizePresenceStatus(status);
     const meta = PRESENCE_META[s];
-    return `<span class="lobey-presence-dot ${meta.dotClass} ${extraClass}" title="${escapeHtml(meta.label)}" aria-label="${escapeHtml(meta.label)}"></span>`;
+    return `<span class="lobey-presence-dot ${meta.dotClass} ${extraClass}" role="img" title="${escapeHtml(meta.label)}" aria-label="${escapeHtml(meta.label)}"></span>`;
 }
 
 export function renderPresenceBadge(status = 'offline', { heartbeatMs = null, showHeartbeat = false } = {}) {
@@ -111,7 +111,8 @@ try {
 }
 
 export function broadcastSessionEvent(type, payload = {}) {
-    const msg = { type, payload, ts: Date.now() };
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const msg = { id, type, payload, ts: Date.now() };
     try {
         syncChannel?.postMessage(msg);
     } catch { /* noop */ }
@@ -121,14 +122,25 @@ export function broadcastSessionEvent(type, payload = {}) {
 }
 
 export function subscribeCrossTabSession(handler) {
+    const seenIds = new Set();
+    const dispatchOnce = (msg) => {
+        if (!msg?.type) return;
+        const key = msg.id || `${msg.type}:${msg.ts || 0}`;
+        if (seenIds.has(key)) return;
+        seenIds.add(key);
+        if (seenIds.size > 64) {
+            const first = seenIds.values().next().value;
+            seenIds.delete(first);
+        }
+        handler(msg);
+    };
     const onMsg = (ev) => {
-        if (ev?.data?.type) handler(ev.data);
+        dispatchOnce(ev?.data);
     };
     const onStorage = (ev) => {
         if (ev.key === 'lobey_session_broadcast' && ev.newValue) {
             try {
-                const parsed = JSON.parse(ev.newValue);
-                if (parsed?.type) handler(parsed);
+                dispatchOnce(JSON.parse(ev.newValue));
             } catch { /* noop */ }
         }
     };
@@ -620,6 +632,7 @@ class LobeyPresenceTracker {
             });
 
             const data = await res.json().catch(() => ({}));
+            if (!this.running) return data;
             if (res.status === 401 || data.session_valid === false) {
                 const invalidReason = data.reason || 'session_expired';
                 this.stop();

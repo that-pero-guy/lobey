@@ -512,7 +512,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                                     <input id="reg-owner-password" name="owner_password" type="password" required minlength="8" autocomplete="new-password"
                                         value="${escapeHtml(state.owner_password)}" placeholder="At least 8 chars"
                                         class="form-control lobey-input" />
-                                    <button type="button" class="btn btn-ghost-minimal px-2.5" data-toggle-secret="#reg-owner-password" aria-label="Toggle password visibility">
+                                    <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#reg-owner-password" aria-label="Toggle password visibility">
                                         <i class="fa-regular fa-eye" aria-hidden="true"></i>
                                     </button>
                                 </div>
@@ -537,7 +537,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                                     <input id="reg-owner-password-confirm" name="owner_password_confirm" type="password" required minlength="8" autocomplete="new-password"
                                         value="${escapeHtml(state.owner_password_confirm || '')}" placeholder="Re-enter password"
                                         class="form-control lobey-input" />
-                                    <button type="button" class="btn btn-ghost-minimal px-2.5" data-toggle-secret="#reg-owner-password-confirm" aria-label="Toggle confirm password visibility">
+                                    <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#reg-owner-password-confirm" aria-label="Toggle confirm password visibility">
                                         <i class="fa-regular fa-eye" aria-hidden="true"></i>
                                     </button>
                                 </div>
@@ -548,7 +548,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                         <div class="mb-4">
                             <label for="reg-owner-pin" class="lobey-label d-flex justify-content-between align-items-center">
                                 <span>Offline Terminal Switcher PIN (4–6 digits)</span>
-                                <span class="badge bg-primary bg-opacity-15 text-primary" style="font-size:0.65rem;">0ms Switch</span>
+                                <span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:0.65rem;">0ms Switch</span>
                             </label>
                             <div class="input-group" style="max-width: 260px;">
                                 <input id="reg-owner-pin" name="owner_pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"

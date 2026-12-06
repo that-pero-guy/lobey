@@ -11,6 +11,7 @@
  */
 
 import { MODE_FRAMES, STATE_TO_MODE, resolvePreset, paintFrame } from './thinking-orbs-core.js';
+import { escapeHtml } from './components.js';
 
 export const LABELS = Object.freeze({
     working: 'Working…',
@@ -30,7 +31,8 @@ export function normalizeState(state) {
     return (s in STATE_TO_MODE) ? s : 'working';
 }
 
-const BRAND_TINT = Object.freeze({ r: 56, g: 189, b: 248 }); // #38BDF8 Lobey Cyan
+const BRAND_TINT_DARK = Object.freeze({ r: 56, g: 189, b: 248 }); // #38BDF8 Lobey Cyan
+const BRAND_TINT_LIGHT = Object.freeze({ r: 29, g: 78, b: 216 });  // #1D4ED8 Deep Cobalt for Daylight theme
 
 export class ThinkingOrb extends HTMLElement {
     static get observedAttributes() {
@@ -46,10 +48,23 @@ export class ThinkingOrb extends HTMLElement {
         this._lastTime = 0;
         this._currentState = 'working';
         this._currentSize = 32;
+        this._themeAttr = 'auto';
         this._resolved = null;
         this._isVisible = true;
         this._observer = null;
         this._onVisibilityChange = this._onVisibilityChange.bind(this);
+    }
+
+    _resolveIsDark() {
+        const attr = String(this._themeAttr || 'auto').trim().toLowerCase();
+        if (attr === 'light') return false;
+        if (attr === 'dark') return true;
+        if (typeof document !== 'undefined') {
+            const docTheme = document.documentElement.getAttribute('data-theme');
+            const bsTheme = document.documentElement.getAttribute('data-bs-theme');
+            if (docTheme === 'light' || bsTheme === 'light') return false;
+        }
+        return true;
     }
 
     connectedCallback() {
@@ -61,7 +76,9 @@ export class ThinkingOrb extends HTMLElement {
         this.style.lineHeight = '0';
 
         this._currentState = normalizeState(this.getAttribute('state') || 'working');
-        this._currentSize = parseInt(this.getAttribute('size'), 10) || 32;
+        const parsedSize = parseInt(this.getAttribute('size'), 10);
+        this._currentSize = Number.isFinite(parsedSize) && parsedSize >= 8 ? parsedSize : 32;
+        this._themeAttr = this.getAttribute('theme') || 'auto';
         this._updatePreset();
 
         this._setupCanvas();
@@ -85,9 +102,12 @@ export class ThinkingOrb extends HTMLElement {
             this._currentState = normalizeState(newVal);
             this._updatePreset();
         } else if (name === 'size') {
-            this._currentSize = parseInt(newVal, 10) || 32;
+            const parsedSize = parseInt(newVal, 10);
+            this._currentSize = Number.isFinite(parsedSize) && parsedSize >= 8 ? parsedSize : 32;
             this._updatePreset();
             this._setupCanvas();
+        } else if (name === 'theme') {
+            this._themeAttr = newVal || 'auto';
         }
     }
 
@@ -115,6 +135,7 @@ export class ThinkingOrb extends HTMLElement {
 
         if (!this._canvas) {
             this._canvas = document.createElement('canvas');
+            this._canvas.setAttribute('aria-hidden', 'true');
             this.replaceChildren(this._canvas);
         }
 
@@ -170,7 +191,8 @@ export class ThinkingOrb extends HTMLElement {
                 const frameGen = MODE_FRAMES[res.mode];
                 if (frameGen) {
                     const frame = frameGen(size, this._t, res.opts);
-                    paintFrame(this._ctx, frame, true, BRAND_TINT);
+                    const isDark = this._resolveIsDark();
+                    paintFrame(this._ctx, frame, isDark, isDark ? BRAND_TINT_DARK : BRAND_TINT_LIGHT);
                 }
 
                 this._ctx.restore();
@@ -202,9 +224,10 @@ export function renderThinkingOrb({
     style = '',
     theme = 'auto'
 } = {}) {
-    return `<span class="lobey-thinking-orb-host d-inline-flex align-items-center gap-2 ${className}" style="${style}">
-        <thinking-orb state="${normalizeState(state)}" size="${size}" theme="${theme}"></thinking-orb>
-        ${label ? `<span class="lobey-thinking-orb-label small font-mono-subtle">${label}</span>` : ''}
+    const safeSize = Math.max(8, parseInt(size, 10) || 32);
+    return `<span class="lobey-thinking-orb-host d-inline-flex align-items-center gap-2 ${escapeHtml(className)}" style="${escapeHtml(style)}">
+        <thinking-orb state="${escapeHtml(normalizeState(state))}" size="${safeSize}" theme="${escapeHtml(theme)}"></thinking-orb>
+        ${label ? `<span class="lobey-thinking-orb-label small font-mono-subtle">${escapeHtml(label)}</span>` : ''}
     </span>`;
 }
 

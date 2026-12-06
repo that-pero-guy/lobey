@@ -541,6 +541,8 @@ export function mountAppPreviewStage(hostEl, mod, {
         `;
     }
 
+    let pskTimer = null;
+
     function draw() {
         if (destroyed) return;
         const isPhone = state.device === 'iphone';
@@ -556,7 +558,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                             <span>MacBook</span>
                         </button>
                         <button type="button" class="pv-dev-btn ${isPhone ? 'active' : ''}" data-pv-device="iphone" role="tab" aria-selected="${isPhone}">
-                            <i class="fa-solid fa-mobile-screen" style="font-size:0.72rem;" aria-hidden="true"></i>
+                            ${renderIcon('smartphone', { size: 13 })}
                             <span>iPhone</span>
                         </button>
                     </div>
@@ -598,8 +600,8 @@ export function mountAppPreviewStage(hostEl, mod, {
                                     <span class="tabular-nums">9:41</span>
                                     <span class="pv-iphone-island" aria-hidden="true"></span>
                                     <span class="d-inline-flex align-items-center gap-1" style="font-size:0.62rem;">
-                                        <i class="fa-solid fa-wifi" aria-hidden="true"></i>
-                                        <i class="fa-solid fa-battery-full" aria-hidden="true"></i>
+                                        ${renderIcon('wifi', { size: 10 })}
+                                        ${renderIcon('battery-full', { size: 11 })}
                                     </span>
                                 </div>
                                 <div class="pv-screen pv-screen--phone">${screenHtml}</div>
@@ -627,6 +629,7 @@ export function mountAppPreviewStage(hostEl, mod, {
         // Step Dots
         hostEl.querySelectorAll('[data-pv-step]').forEach((btn) => {
             btn.addEventListener('click', () => {
+                if (pskTimer) { clearTimeout(pskTimer); pskTimer = null; }
                 pauseAutoPlay();
                 applyStepPreset(Number(btn.dataset.pvStep));
                 draw();
@@ -656,14 +659,22 @@ export function mountAppPreviewStage(hostEl, mod, {
                 else if (act === 'psk-ch-card') state.pskChannel = 'card';
                 else if (act === 'psk-ch-bank') state.pskChannel = 'bank';
                 else if (act === 'psk-pay') {
+                    if (pskTimer) clearTimeout(pskTimer);
                     state.pskStage = 'processing';
                     draw();
-                    setTimeout(() => {
-                        if (!destroyed) { state.pskStage = 'paid'; draw(); }
+                    pskTimer = setTimeout(() => {
+                        pskTimer = null;
+                        if (!destroyed && state.pskStage === 'processing') {
+                            state.pskStage = 'paid';
+                            draw();
+                        }
                     }, 900);
                     return;
                 }
-                else if (act === 'psk-reset') state.pskStage = 'idle';
+                else if (act === 'psk-reset') {
+                    if (pskTimer) { clearTimeout(pskTimer); pskTimer = null; }
+                    state.pskStage = 'idle';
+                }
                 else if (act === 'cbt-next') state.cbtQIndex = state.cbtQIndex === 0 ? 1 : 0;
                 else if (act === 'cbt-submit') state.cbtSubmitted = true;
                 else if (act === 'cbt-retry') { state.cbtSubmitted = false; state.cbtQIndex = 0; }
@@ -675,13 +686,20 @@ export function mountAppPreviewStage(hostEl, mod, {
             });
         });
 
-        // Directory Live Search
+        // Directory Live Search (preserve caret position)
         hostEl.querySelector('[data-pv-input="dir-search"]')?.addEventListener('input', (e) => {
             pauseAutoPlay();
+            const caretStart = e.target.selectionStart;
+            const caretEnd = e.target.selectionEnd;
             state.dirQuery = e.target.value;
             draw();
             const inp = hostEl.querySelector('[data-pv-input="dir-search"]');
-            if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+            if (inp) {
+                inp.focus();
+                if (typeof caretStart === 'number') {
+                    try { inp.setSelectionRange(caretStart, caretEnd ?? caretStart); } catch {}
+                }
+            }
         });
 
         // Academics Live Score Cell Editing

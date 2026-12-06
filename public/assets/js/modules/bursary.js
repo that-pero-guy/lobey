@@ -472,6 +472,12 @@ export async function renderBursaryModule(container, { tenant, operator, initial
     const paystackMod = (tenant.modules || []).find((m) => m.module_slug === 'paystack_gateway');
     const monoMod = (tenant.modules || []).find((m) => m.module_slug === 'mono_direct_debit');
 
+    // Clean up any prior container-level delegation from previous visits to /bursary
+    if (Array.isArray(container.__bursaryDelegationCleanups)) {
+        container.__bursaryDelegationCleanups.forEach((fn) => { try { fn(); } catch {} });
+    }
+    container.__bursaryDelegationCleanups = [];
+
     if (!installedSlugs.has('bursary_ledger')) {
         container.innerHTML = `
             <div class="surface-card p-5 text-center mx-auto lobey-empty-card">
@@ -485,9 +491,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 </button>
             </div>
         `;
-        delegateEvent(container, 'click', '#go-marketplace-btn', () => {
-            if (onOpenMarketplace) onOpenMarketplace();
-        });
+        container.__bursaryDelegationCleanups.push(
+            delegateEvent(container, 'click', '#go-marketplace-btn', () => {
+                if (onOpenMarketplace) onOpenMarketplace();
+            })
+        );
         return;
     }
 
@@ -777,39 +785,39 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         });
     }
 
-    // Bind container-level event delegation ONCE (zero duplicate listeners on re-render)
+    // Bind container-level event delegation ONCE per module mount (cleaned up on revisit)
     let containerDelegated = false;
     function ensureContainerDelegation() {
         if (containerDelegated) return;
         containerDelegated = true;
 
-        delegateEvent(container, 'click', '#dismiss-burs-banner', () => {
-            state.banner = null;
-            render();
-        });
-
-        delegateEvent(container, 'click', '[data-burs-tab]', (e, btn) => {
-            state.subtab = btn.dataset.bursTab;
-            render();
-        });
-
-        // Bootstrap Popper.js Dropdown Submenu Toggle Delegation
-        delegateEvent(container, 'click', '.lobey-submenu-toggle', (e, btn) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const subLi = btn.closest('.dropdown-submenu');
-            if (!subLi) return;
-            const parentMenu = subLi.closest('.dropdown-menu');
-            parentMenu?.querySelectorAll('.dropdown-submenu.is-open').forEach((other) => {
-                if (other !== subLi) {
-                    other.classList.remove('is-open');
-                    other.querySelector('.lobey-submenu-toggle')?.setAttribute('aria-expanded', 'false');
-                }
-            });
-            const nextOpen = !subLi.classList.contains('is-open');
-            subLi.classList.toggle('is-open', nextOpen);
-            btn.setAttribute('aria-expanded', String(nextOpen));
-        });
+        container.__bursaryDelegationCleanups.push(
+            delegateEvent(container, 'click', '#dismiss-burs-banner', () => {
+                state.banner = null;
+                render();
+            }),
+            delegateEvent(container, 'click', '[data-burs-tab]', (e, btn) => {
+                state.subtab = btn.dataset.bursTab;
+                render();
+            }),
+            // Bootstrap Popper.js Dropdown Submenu Toggle Delegation
+            delegateEvent(container, 'click', '.lobey-submenu-toggle', (e, btn) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const subLi = btn.closest('.dropdown-submenu');
+                if (!subLi) return;
+                const parentMenu = subLi.closest('.dropdown-menu');
+                parentMenu?.querySelectorAll('.dropdown-submenu.is-open').forEach((other) => {
+                    if (other !== subLi) {
+                        other.classList.remove('is-open');
+                        other.querySelector('.lobey-submenu-toggle')?.setAttribute('aria-expanded', 'false');
+                    }
+                });
+                const nextOpen = !subLi.classList.contains('is-open');
+                subLi.classList.toggle('is-open', nextOpen);
+                btn.setAttribute('aria-expanded', String(nextOpen));
+            })
+        );
     }
 
     async function render() {

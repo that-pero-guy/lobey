@@ -195,12 +195,15 @@ function extractJwtMatrix(operator) {
             if (operator?.tenant_id) {
                 token = localStorage.getItem(`lobey_jwt_${operator.tenant_id}`) || '';
             }
-            if (!token) {
-                for (let i = 0; i < localStorage.length; i++) {
-                    const k = localStorage.key(i);
-                    if (k && k.startsWith('lobey_jwt_')) {
-                        token = localStorage.getItem(k) || '';
-                        if (token) break;
+            if (!token && !operator?.tenant_id) {
+                const sub = typeof document !== 'undefined' ? document.body?.dataset?.subdomain : '';
+                if (!sub) {
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('lobey_jwt_')) {
+                            token = localStorage.getItem(k) || '';
+                            if (token) break;
+                        }
                     }
                 }
             }
@@ -213,8 +216,13 @@ function extractJwtMatrix(operator) {
             const parts = token.split('.');
             if (parts.length === 3) {
                 const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-                const jsonStr = atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '='));
+                const binStr = atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '='));
+                const bytes = Uint8Array.from(binStr, (c) => c.charCodeAt(0));
+                const jsonStr = typeof TextDecoder !== 'undefined' ? new TextDecoder().decode(bytes) : binStr;
                 const claims = JSON.parse(jsonStr);
+                if (operator?.tenant_id && claims?.tenant_id && String(claims.tenant_id) !== String(operator.tenant_id)) {
+                    return null;
+                }
                 if (claims?.permissions_matrix_json && typeof claims.permissions_matrix_json === 'string') {
                     const parsed = JSON.parse(claims.permissions_matrix_json);
                     if (parsed && parsed.pages) return parsed;
@@ -281,6 +289,7 @@ export function getDataScope(operator) {
 
 export function shouldMaskFinance(operator) {
     if (!operator) return true;
+    if (operator.is_support_override) return false;
     const matrix = getEffectiveMatrix(operator);
     if (matrix.data_rules?.actions?.mask_financial_figures) return true;
 
@@ -298,10 +307,14 @@ export function shouldMaskFinance(operator) {
 export function filterScopedClassArms(classArms, operator) {
     const scope = getDataScope(operator);
     if (scope === 'all' || !Array.isArray(classArms)) return classArms || [];
-    const assigned = operator?.assigned_class_arms || [];
-    if ((scope === 'assigned_classes_only' || scope === 'assigned_subjects_only') && assigned.length > 0) {
+    if (scope === 'assigned_classes_only' || scope === 'assigned_subjects_only') {
+        const assigned = Array.isArray(operator?.assigned_class_arms) ? operator.assigned_class_arms : [];
+        if (assigned.length === 0) return [];
         const set = new Set(assigned);
         return classArms.filter((c) => set.has(c.id));
+    }
+    if (scope === 'self_created_only') {
+        return operator?.id ? classArms.filter((c) => c.created_by === operator.id) : [];
     }
     return classArms;
 }
@@ -309,21 +322,23 @@ export function filterScopedClassArms(classArms, operator) {
 export function filterScopedSubjects(subjects, operator) {
     const scope = getDataScope(operator);
     if (scope !== 'assigned_subjects_only' || !Array.isArray(subjects)) return subjects || [];
-    const assigned = operator?.assigned_subjects || [];
-    if (assigned.length > 0) {
-        const set = new Set(assigned);
-        return subjects.filter((s) => set.has(s.id));
-    }
-    return subjects;
+    const assigned = Array.isArray(operator?.assigned_subjects) ? operator.assigned_subjects : [];
+    if (assigned.length === 0) return [];
+    const set = new Set(assigned);
+    return subjects.filter((s) => set.has(s.id));
 }
 
 export function filterScopedStudents(students, operator) {
     const scope = getDataScope(operator);
     if (scope === 'all' || !Array.isArray(students)) return students || [];
-    const assignedClasses = operator?.assigned_class_arms || [];
-    if ((scope === 'assigned_classes_only' || scope === 'assigned_subjects_only') && assignedClasses.length > 0) {
+    if (scope === 'assigned_classes_only' || scope === 'assigned_subjects_only') {
+        const assignedClasses = Array.isArray(operator?.assigned_class_arms) ? operator.assigned_class_arms : [];
+        if (assignedClasses.length === 0) return [];
         const set = new Set(assignedClasses);
         return students.filter((s) => set.has(s.class_arm_id));
+    }
+    if (scope === 'self_created_only') {
+        return operator?.id ? students.filter((s) => s.created_by === operator.id || s.admitted_by === operator.id) : [];
     }
     return students;
 }

@@ -1614,7 +1614,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             <div class="wb-fullscreen-bar">
                 <div class="d-flex align-items-center gap-2 min-w-0">
                     <span class="wb-status-pill ${draft.is_published ? 'wb-status-live' : ''}">${draft.is_published ? 'Published' : 'Draft Preview'}</span>
-                    <span class="small text-white fw-medium text-truncate">${escapeHtml(preset.name)} — ${escapeHtml(tenant.subdomain)}.lobey.local</span>
+                    <span class="small text-white fw-medium text-truncate">${escapeHtml(preset.name)} — ${escapeHtml(tenant.subdomain)}.${escapeHtml(tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local')}</span>
                     ${isDirty() ? `<span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25">Unsaved changes</span>` : ''}
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -1704,7 +1704,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             toast.success(
                 draft.is_published ? 'Public website published' : 'Website draft saved',
                 draft.is_published
-                    ? `${activePreset.name} is now live at ${tenant.subdomain}.lobey.local.`
+                    ? `${activePreset.name} is now live at ${tenant.subdomain}.${tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local'}.`
                     : `${activePreset.name} draft saved (currently hidden; root redirects to /login).`
             );
         } catch (err) {
@@ -3571,7 +3571,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                             </div>
                             <div class="wb-browser-url font-mono-subtle">
                                 <i class="fa-solid fa-lock me-1 text-subtle-ink" aria-hidden="true"></i>
-                                ${escapeHtml(tenant.subdomain)}.lobey.local
+                                ${escapeHtml(tenant.subdomain)}.${escapeHtml(tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local')}
                             </div>
                             <div class="d-flex align-items-center gap-1">
                                 ${renderWindowBadge({ id: 'wb-preview-preset-badge', label: initialPreset.name, dots: false, pip: true, status: draft.is_published ? 'live' : '', variant: 'glass' })}

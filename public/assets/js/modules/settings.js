@@ -669,6 +669,8 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                     subtitle: billingCycle === 'annual'
                         ? `Annual Session Billing (3 terms${disc > 0 ? ` · Save ${disc}%` : ''})`
                         : 'Per Term Flexible Billing',
+                    kicker: 'SUBSCRIPTION & BILLING',
+                    icon: 'sparkles',
                     size: 'md',
                     bodyHtml: `
                         <div class="row g-2 mb-3">
@@ -896,7 +898,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                                         </div>
                                         <p class="small text-muted-ink mb-3" style="line-height:1.55; min-height: 38px;">${escapeHtml(p.tagline || '')}</p>
 
-                                        <div class="mb-3 pb-3 border-bottom border-secondary border-opacity-15">
+                                        <div class="mb-3 pb-3 border-bottom border-secondary border-opacity-25">
                                             <div class="d-flex align-items-baseline gap-2 flex-wrap">
                                                 <span class="font-editorial display-6 text-white tabular-nums">${escapeHtml(priceText)}</span>
                                                 <span class="small text-subtle-ink">${escapeHtml(periodText)}</span>
@@ -1052,8 +1054,8 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                         <div class="surface-card p-4">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                                 <p class="text-subtle-ink small mb-0">Live Document Preview</p>
-                                <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                                    <button type="button" id="doc-preview-select-btn" class="btn btn-ghost-minimal btn-sm py-1 px-2.5 d-inline-flex align-items-center gap-1.5" aria-haspopup="menu" aria-expanded="false" data-tooltip="Switch preview template">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <button type="button" id="doc-preview-select-btn" class="btn btn-ghost-minimal btn-sm py-1 px-3 d-inline-flex align-items-center gap-2" aria-haspopup="menu" aria-expanded="false" data-tooltip="Switch preview template">
                                         <span id="doc-preview-select-label">${previewDocType === 'receipt' ? 'Receipt' : previewDocType === 'report_card' ? 'Report Card' : 'Letter'}</span>
                                         <i class="fa-solid fa-chevron-down" style="font-size:0.65rem;" aria-hidden="true"></i>
                                     </button>
@@ -1737,9 +1739,9 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                 const btn = bodyEl.querySelector('#save-branding-btn');
 
                 // ── Optimistic UI: immediately show success state ──
-                const origText = btn?.textContent;
+                const origHtml = btn?.innerHTML;
                 if (btn) {
-                    btn.textContent = '✓ Saved';
+                    btn.innerHTML = '<i class="fa-solid fa-check me-1" aria-hidden="true"></i> Saved';
                     btn.classList.add('btn-success');
                     btn.disabled = true;
                 }
@@ -1758,7 +1760,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                     // Keep success state briefly, then restore
                     setTimeout(() => {
                         if (btn) {
-                            btn.textContent = origText || 'Save';
+                            btn.innerHTML = origHtml || '<i class="fa-solid fa-cloud-arrow-up me-1" aria-hidden="true"></i> Save Branding &amp; Templates';
                             btn.classList.remove('btn-success');
                             btn.disabled = false;
                         }
@@ -1767,7 +1769,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                     toast.error('Save failed', err.message);
                     // ── Optimistic rollback: restore button ──
                     if (btn) {
-                        btn.textContent = origText || 'Save';
+                        btn.innerHTML = origHtml || '<i class="fa-solid fa-cloud-arrow-up me-1" aria-hidden="true"></i> Save Branding &amp; Templates';
                         btn.classList.remove('btn-success');
                         btn.disabled = false;
                     }

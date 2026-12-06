@@ -120,7 +120,7 @@ export class SyncStatusBar {
         if (errN > 0) {
             return {
                 state: 'error',
-                pillText: `${errN} change${errN === 1 ? '' : 's'} need attention`,
+                pillText: `${errN} change${errN === 1 ? ' needs' : 's need'} attention`,
                 headline: `${errN} saved change${errN === 1 ? '' : 's'} could not finish syncing`,
                 flowBadge: 'Saved to device · Attention needed'
             };
@@ -149,7 +149,7 @@ export class SyncStatusBar {
             <div class="surface-inset p-3 mb-4">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
                     <span class="lobey-pill ${summary.state === 'synced' ? 'text-white' : (summary.state === 'offline' ? 'text-warning' : '')}">
-                        <span class="status-dot ${summary.state === 'synced' ? 'online' : (summary.state === 'offline' ? 'offline' : (summary.state === 'error' ? 'error' : 'syncing'))}"></span>
+                        <span class="status-dot ${summary.state === 'synced' ? 'online' : (summary.state === 'offline' ? 'offline' : (summary.state === 'error' ? 'error' : 'syncing'))}" aria-hidden="true"></span>
                         <span>${escapeHtml(summary.flowBadge)}</span>
                     </span>
                     <span class="text-subtle-ink tabular-nums" style="font-size: 0.74rem;">

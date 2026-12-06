@@ -839,6 +839,173 @@ const ICONS = {
             <circle cx="12" cy="12" r="5"/>
             <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
         `
+    },
+    'hash': {
+        body: `<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>`
+    },
+    'dollar-sign': {
+        body: `<path d="M12 2.5v19M16.5 7c0-1.9-2-3.2-4.5-3.2S7.5 5.1 7.5 7s1.8 2.8 4.5 3.4 4.8 1.6 4.8 3.8-2.1 3.5-4.8 3.5-4.8-1.3-4.8-3.3"/>`
+    },
+    'percent': {
+        body: `
+            <path d="M19 5L5 19"/>
+            <circle cx="6.5" cy="6.5" r="2.5" fill="currentColor" fill-opacity="0.14"/>
+            <circle cx="17.5" cy="17.5" r="2.5" fill="currentColor" fill-opacity="0.14"/>
+        `
+    },
+    'mouse-pointer': {
+        body: `<path d="M5 3.5l13.5 6.8-5.7 1.8-2.4 5.7L5 3.5z" fill="currentColor" fill-opacity="0.16"/><path d="M12.8 12.1l5.2 5.2"/>`
+    },
+    'chart-bar': {
+        body: `
+            <rect x="4" y="13" width="4" height="7" rx="1" fill="currentColor" fill-opacity="0.16"/>
+            <rect x="10" y="9" width="4" height="11" rx="1" fill="currentColor" fill-opacity="0.16"/>
+            <rect x="16" y="4" width="4" height="16" rx="1"/>
+            <path d="M3 20h18"/>
+        `
+    },
+    'layout-grid': {
+        body: `
+            <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="currentColor" fill-opacity="0.14"/>
+            <rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>
+            <rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/>
+            <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="currentColor" fill-opacity="0.14"/>
+        `
+    },
+    'reply': {
+        body: `<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V19"/>`
+    },
+    'battery-full': {
+        body: `
+            <rect x="2.5" y="7" width="17" height="10" rx="2" fill="currentColor" fill-opacity="0.12"/>
+            <rect x="5" y="9.5" width="12" height="5" rx="0.8" fill="currentColor" stroke="none"/>
+            <path d="M21.5 10v4"/>
+        `
+    },
+    'circle-x': {
+        body: `
+            <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.12"/>
+            <path d="M15 9l-6 6M9 9l6 6"/>
+        `
+    },
+    'delete-left': {
+        body: `
+            <path d="M21 5H9l-6 7 6 7h12a1.5 1.5 0 0 0 1.5-1.5v-11A1.5 1.5 0 0 0 21 5z" fill="currentColor" fill-opacity="0.12"/>
+            <path d="M17 9.5l-5 5M12 9.5l5 5"/>
+        `
+    },
+    'message': {
+        body: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H9l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5v-8z" fill="currentColor" fill-opacity="0.12"/>`
+    },
+    'messages': {
+        body: `
+            <path d="M14 9a2 2 0 0 1-2 2H6l-3 3V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v4z" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M17 8h2a2 2 0 0 1 2 2v9l-3-3h-6a2 2 0 0 1-2-2v-1"/>
+        `
+    },
+    'brain': {
+        body: `
+            <path d="M9.5 4.5a3 3 0 0 0-5.2 2.1A3.2 3.2 0 0 0 3.5 12a3.2 3.2 0 0 0 1.6 5.6A3 3 0 0 0 12 18.5V5.5a2.5 2.5 0 0 0-2.5-1z" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M14.5 4.5a3 3 0 0 1 5.2 2.1 3.2 3.2 0 0 1 .8 5.4 3.2 3.2 0 0 1-1.6 5.6A3 3 0 0 1 12 18.5V5.5a2.5 2.5 0 0 1 2.5-1z" fill="currentColor" fill-opacity="0.10"/>
+        `
+    },
+    'shapes': {
+        body: `
+            <path d="M8.5 3.5L4 11h9L8.5 3.5z" fill="currentColor" fill-opacity="0.16"/>
+            <circle cx="17.5" cy="7.5" r="3.5" fill="currentColor" fill-opacity="0.12"/>
+            <rect x="4" y="14" width="7" height="7" rx="1.4"/>
+            <path d="M14.5 17.5h6M17.5 14.5v6"/>
+        `
+    },
+    'leaf': {
+        body: `
+            <path d="M19.5 4.5C11 4.5 5 9 5 17.5c0 1 .2 1.8.5 2.5 8.5 0 14-6 14-15.5z" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M5 19.5l9-9"/>
+        `
+    },
+    'font': {
+        body: `<path d="M5 19L12 4l7 15M7.5 14h9"/>`
+    },
+    'masks': {
+        body: `
+            <path d="M3.5 6.5c0-.8.7-1.5 1.5-1.5h7c.8 0 1.5.7 1.5 1.5V11a5 5 0 0 1-10 0V6.5z" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M10.5 12.5V9.5c0-.8.7-1.5 1.5-1.5h7c.8 0 1.5.7 1.5 1.5V14a5 5 0 0 1-10 0v-1.5z" fill="currentColor" fill-opacity="0.10"/>
+        `
+    },
+    'code-compare': {
+        body: `
+            <circle cx="6" cy="6" r="2.2" fill="currentColor" fill-opacity="0.16"/>
+            <circle cx="18" cy="18" r="2.2" fill="currentColor" fill-opacity="0.16"/>
+            <path d="M13 6h3a2 2 0 0 1 2 2v7.8M11 18H8a2 2 0 0 1-2-2V8.2"/>
+            <path d="M15 4l-2 2 2 2M9 16l2 2-2 2"/>
+        `
+    },
+    'hard-drive': {
+        body: `
+            <rect x="3" y="13" width="18" height="7" rx="2" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M5.5 13l2.2-7.5A2 2 0 0 1 9.6 4h4.8a2 2 0 0 1 1.9 1.5L18.5 13"/>
+            <circle cx="16.5" cy="16.5" r="1" fill="currentColor" stroke="none"/>
+            <path d="M7 16.5h4"/>
+        `
+    },
+    'clipboard-list': {
+        body: `
+            <rect x="5" y="4.5" width="14" height="16.5" rx="2.2" fill="currentColor" fill-opacity="0.11"/>
+            <rect x="9" y="2.5" width="6" height="3.5" rx="1"/>
+            <path d="M9 11h6M9 15h6"/>
+        `
+    },
+    'inbox': {
+        body: `
+            <path d="M4 13l2-8h12l2 8v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" fill="currentColor" fill-opacity="0.12"/>
+            <path d="M4 13h4.5l1.5 2.5h4L15.5 13H20"/>
+        `
+    },
+    'calendar-check': {
+        body: `
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="currentColor" fill-opacity="0.11"/>
+            <path d="M8 3v4M16 3v4M3.5 10h17M9 15l2 2 4-4"/>
+        `
+    },
+    'cart-shopping': {
+        body: `
+            <path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.5a1.5 1.5 0 0 0 1.4-1.1L21 7.5H6.5" fill="currentColor" fill-opacity="0.10"/>
+            <circle cx="9.5" cy="19.5" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="17.5" cy="19.5" r="1.4" fill="currentColor" stroke="none"/>
+        `
+    },
+    'columns': {
+        body: `
+            <rect x="3" y="4" width="18" height="16" rx="2" fill="currentColor" fill-opacity="0.10"/>
+            <path d="M12 4v16"/>
+        `
+    },
+    'window-maximize': {
+        body: `
+            <rect x="3" y="4" width="18" height="16" rx="2.2" fill="currentColor" fill-opacity="0.10"/>
+            <path d="M3 9h18"/>
+        `
+    },
+    'compass-drafting': {
+        body: `
+            <circle cx="12" cy="5.5" r="2" fill="currentColor" fill-opacity="0.16"/>
+            <path d="M12 7.5L6.5 20.5M12 7.5l5.5 13M6.5 14.5a7.5 7.5 0 0 0 11 0"/>
+        `
+    },
+    'quote-left': {
+        body: `
+            <path d="M10 11H6.5a2 2 0 0 1-2-2V8a3 3 0 0 1 3-3h1v3.5H10V11zm9.5 0H16a2 2 0 0 1-2-2V8a3 3 0 0 1 3-3h1v3.5h1.5V11z" fill="currentColor" fill-opacity="0.16"/>
+            <path d="M10 11v2.5a3.5 3.5 0 0 1-3.5 3.5H5.5M19.5 11v2.5a3.5 3.5 0 0 1-3.5 3.5H15"/>
+        `
+    },
+    'login': {
+        body: `<path d="M10 17l5-5-5-5M15 12H3M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>`
+    },
+    'arrows-left-right': {
+        body: `<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>`
+    },
+    'brackets-curly': {
+        body: `<path d="M8 4H6.5a2 2 0 0 0-2 2v3.5A2.5 2.5 0 0 1 2 12a2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2H8M16 4h1.5a2 2 0 0 1 2 2v3.5A2.5 2.5 0 0 0 22 12a2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2H16"/>`
     }
 };
 
@@ -850,11 +1017,11 @@ const LEGACY_FA_MAP = {
     'fa-grip': 'app-launcher',
     'fa-chart-pie': 'analytics',
     'fa-chart-line': 'analytics',
+    'fa-chart-bar': 'chart-bar',
     'fa-address-book': 'directory',
     'fa-user-graduate': 'students',
     'fa-book-open': 'academics',
     'fa-book': 'academics',
-    'fa-file-lines': 'report-cards',
     'fa-diagram-project': 'sections',
     'fa-laptop-code': 'cbt',
     'fa-vault': 'bursary',
@@ -874,6 +1041,7 @@ const LEGACY_FA_MAP = {
     'fa-magnifying-glass': 'search',
     'fa-compass': 'compass',
     'fa-bars': 'menu',
+    'fa-bars-staggered': 'menu',
     'fa-angles-left': 'sidebar-collapse',
     'fa-angles-right': 'sidebar-expand',
     'fa-ellipsis-vertical': 'more-vertical',
@@ -888,6 +1056,7 @@ const LEGACY_FA_MAP = {
     'fa-external-link-alt': 'external-link',
     'fa-plus': 'plus',
     'fa-xmark': 'x',
+    'fa-circle-xmark': 'circle-x',
     'fa-check': 'check',
     'fa-circle-check': 'check-circle',
     'fa-triangle-exclamation': 'alert-triangle',
@@ -896,11 +1065,14 @@ const LEGACY_FA_MAP = {
     'fa-bell': 'bell',
     'fa-rotate': 'sync',
     'fa-rotate-right': 'refresh',
+    'fa-arrow-rotate-right': 'refresh',
     'fa-rotate-left': 'undo',
+    'fa-rotate-ccw': 'undo',
     'fa-arrows-rotate': 'sync',
     'fa-undo': 'undo',
     'fa-ticket': 'ticket',
     'fa-code': 'code',
+    'fa-brackets-curly': 'brackets-curly',
     'fa-calculator': 'calculator',
     'fa-paperclip': 'paperclip',
     'fa-server': 'server',
@@ -931,10 +1103,13 @@ const LEGACY_FA_MAP = {
     'fa-lock': 'lock',
     'fa-lock-open': 'unlock',
     'fa-right-from-bracket': 'log-out',
+    'fa-arrow-right-to-bracket': 'login',
+    'fa-right-to-bracket': 'login',
     'fa-user-plus': 'user-plus',
     'fa-users-gear': 'users',
     'fa-users': 'users',
     'fa-clipboard-check': 'clipboard-check',
+    'fa-clipboard-list': 'clipboard-list',
     'fa-receipt': 'receipt',
     'fa-file-invoice': 'file-invoice',
     'fa-file-invoice-dollar': 'file-invoice',
@@ -943,11 +1118,17 @@ const LEGACY_FA_MAP = {
     'fa-eye-slash': 'eye-off',
     'fa-trash-can': 'trash',
     'fa-trash': 'trash',
+    'fa-trash-2': 'trash',
     'fa-pen': 'edit',
+    'fa-pen-fancy': 'pen-nib',
     'fa-print': 'printer',
     'fa-wand-magic-sparkles': 'sparkles',
+    'fa-wand-sparkles': 'sparkles',
+    'fa-sparkles': 'sparkles',
     'fa-layer-group': 'layers',
     'fa-table-cells': 'table',
+    'fa-table-columns': 'columns',
+    'fa-border-all': 'table',
     'fa-clock': 'clock',
     'fa-shield-halved': 'shield-check',
     'fa-building-shield': 'shield-check',
@@ -956,6 +1137,7 @@ const LEGACY_FA_MAP = {
     'fa-cube': 'cube',
     'fa-calendar': 'calendar',
     'fa-calendar-days': 'calendar',
+    'fa-calendar-check': 'calendar-check',
     'fa-user': 'user',
     'fa-circle-user': 'user',
     'fa-id-card': 'directory',
@@ -980,19 +1162,24 @@ const LEGACY_FA_MAP = {
     'fa-camera': 'image',
     'fa-shield': 'shield-check',
     'fa-bolt': 'zap',
+    'fa-bolt-lightning': 'zap',
     'fa-pen-to-square': 'edit',
     'fa-pencil': 'edit',
     'fa-check-double': 'check-circle',
     'fa-check-circle': 'check-circle',
     'fa-shield-check': 'shield-check',
-    'fa-arrows-rotate': 'sync',
     'fa-arrow-up': 'arrow-up',
     'fa-arrow-down': 'arrow-down',
     'fa-arrow-right-arrow-left': 'arrow-left-right',
+    'fa-arrows-left-right': 'arrows-left-right',
     'fa-chevron-up': 'chevron-up',
     'fa-circle': 'circle',
     'fa-circle-minus': 'circle-minus',
     'fa-coins': 'coins',
+    'fa-dollar-sign': 'dollar-sign',
+    'fa-percent': 'percent',
+    'fa-hashtag': 'hash',
+    'fa-hash': 'hash',
     'fa-envelope-open-text': 'mail',
     'fa-expand': 'expand',
     'fa-compress': 'minimize',
@@ -1011,6 +1198,7 @@ const LEGACY_FA_MAP = {
     'fa-music': 'music',
     'fa-pen-nib': 'pen-nib',
     'fa-play': 'play',
+    'fa-pause': 'pause',
     'fa-rocket': 'rocket',
     'fa-scale-balanced': 'scale',
     'fa-seedling': 'sprout',
@@ -1023,7 +1211,26 @@ const LEGACY_FA_MAP = {
     'fa-atom': 'atom',
     'fa-bullhorn': 'megaphone',
     'fa-bullseye': 'target',
-    'fa-chart-simple': 'analytics'
+    'fa-chart-simple': 'analytics',
+    'fa-reply': 'reply',
+    'fa-battery-full': 'battery-full',
+    'fa-delete-left': 'delete-left',
+    'fa-message': 'message',
+    'fa-comments': 'messages',
+    'fa-brain': 'brain',
+    'fa-shapes': 'shapes',
+    'fa-leaf': 'leaf',
+    'fa-font': 'font',
+    'fa-masks-theater': 'masks',
+    'fa-code-compare': 'code-compare',
+    'fa-hard-drive': 'hard-drive',
+    'fa-inbox': 'inbox',
+    'fa-cart-shopping': 'cart-shopping',
+    'fa-window-maximize': 'window-maximize',
+    'fa-compass-drafting': 'compass-drafting',
+    'fa-quote-left': 'quote-left',
+    'fa-mouse-pointer': 'mouse-pointer',
+    'fa-layout-grid': 'layout-grid'
 };
 
 /**
@@ -1034,6 +1241,7 @@ export function resolveIconName(nameOrFa) {
     const raw = String(nameOrFa).trim();
     if (ICONS[raw]) return raw;
     if (LEGACY_FA_MAP[raw]) return LEGACY_FA_MAP[raw];
+    if (LEGACY_FA_MAP[`fa-${raw}`]) return LEGACY_FA_MAP[`fa-${raw}`];
     const tokens = raw.split(/\s+/);
     for (const tok of tokens) {
         if (LEGACY_FA_MAP[tok]) return LEGACY_FA_MAP[tok];
@@ -1041,6 +1249,7 @@ export function resolveIconName(nameOrFa) {
         const stripped = tok.replace(/^fa-/, '');
         if (ICONS[stripped]) return stripped;
         if (LEGACY_FA_MAP[stripped]) return LEGACY_FA_MAP[stripped];
+        if (LEGACY_FA_MAP[`fa-${stripped}`]) return LEGACY_FA_MAP[`fa-${stripped}`];
     }
     return null;
 }
@@ -1048,13 +1257,14 @@ export function resolveIconName(nameOrFa) {
 /**
  * Render a crisp inline SVG icon.
  * @param {string} nameOrFa Semantic key or legacy Font Awesome class string
- * @param {object} opts { size?: number, className?: string, strokeWidth?: number, title?: string }
+ * @param {object} opts { size?: number|string, className?: string, strokeWidth?: number, title?: string }
  */
 export function renderIcon(nameOrFa, { size = 18, className = '', strokeWidth = 1.7, title = '' } = {}) {
     const key = resolveIconName(nameOrFa);
     if (!key) {
         // Fallback safely to Font Awesome if an unmapped specialized icon class is passed
-        const safeClass = String(nameOrFa || 'fa-solid fa-cube').replace(/"/g, '&quot;');
+        const rawStr = String(nameOrFa || 'fa-solid fa-cube').trim();
+        const safeClass = (/\bfa-/.test(rawStr) ? rawStr : `fa-solid fa-${rawStr}`).replace(/"/g, '&quot;');
         const extra = className ? ` ${className}` : '';
         return `<i class="${safeClass}${extra}" aria-hidden="true"></i>`;
     }
@@ -1064,38 +1274,68 @@ export function renderIcon(nameOrFa, { size = 18, className = '', strokeWidth = 
         ? `role="img" aria-label="${String(title).replace(/"/g, '&quot;')}"`
         : 'aria-hidden="true"';
 
-    return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" ${a11y}>${def.body}</svg>`;
+    return `<svg class="${cls}" data-lobey-icon="${key}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" ${a11y}>${def.body}</svg>`;
 }
 
 export const icon = renderIcon;
 export { ICONS };
 
+const FA_SIZE_TO_EM = {
+    'fa-2xs': '0.625em',
+    'fa-xs': '0.75em',
+    'fa-sm': '0.875em',
+    'fa-lg': '1.25em',
+    'fa-xl': '1.5em',
+    'fa-2xl': '2em',
+    'fa-2x': '2em',
+    'fa-3x': '3em',
+    'fa-4x': '4em'
+};
+
 /**
  * Upgrade remaining legacy <i class="fa-..."> nodes inside a container to crisp
- * contextual inline SVG icons, preserving utility spacing/color classes.
+ * contextual inline SVG icons, preserving utility spacing/color/size classes and attributes.
  */
 export function upgradeLegacyIcons(root = document.body) {
     if (!root || !root.querySelectorAll) return;
     const nodes = root.querySelectorAll('i[class*="fa-"]');
     for (const el of nodes) {
-        if (el.classList.contains('fa-spin') || el.classList.contains('fa-pulse')) continue;
+        if (
+            el.classList.contains('fa-spin') ||
+            el.classList.contains('fa-pulse') ||
+            el.hasAttribute('data-no-icon-upgrade')
+        ) {
+            continue;
+        }
         if (el.closest('.lobey-rte-toolbar')) continue;
 
         const key = resolveIconName(el.className);
         if (!key) continue;
 
-        const extraClasses = Array.from(el.classList).filter(
-            (c) => !c.startsWith('fa-') && c !== 'fa' && c !== 'fas' && c !== 'far' && c !== 'fab'
-        );
+        let resolvedSize = '1em';
+        const extraClasses = [];
+        for (const c of Array.from(el.classList)) {
+            if (FA_SIZE_TO_EM[c]) {
+                resolvedSize = FA_SIZE_TO_EM[c];
+                continue;
+            }
+            if (!c.startsWith('fa-') && c !== 'fa' && c !== 'fas' && c !== 'far' && c !== 'fab') {
+                extraClasses.push(c);
+            }
+        }
+
         const tpl = document.createElement('template');
         tpl.innerHTML = renderIcon(key, {
-            size: 16,
+            size: resolvedSize,
             className: extraClasses.join(' ')
         }).trim();
         const svg = tpl.content.firstElementChild;
         if (svg) {
-            if (el.getAttribute('style')) svg.setAttribute('style', el.getAttribute('style'));
-            if (el.getAttribute('title')) svg.setAttribute('title', el.getAttribute('title'));
+            for (const attr of Array.from(el.attributes)) {
+                if (attr.name === 'class') continue;
+                if (attr.name === 'aria-hidden' && svg.hasAttribute('aria-label')) continue;
+                svg.setAttribute(attr.name, attr.value);
+            }
             el.replaceWith(svg);
         }
     }
@@ -1108,8 +1348,23 @@ export function initContextualIconObserver() {
     upgradeLegacyIcons(document.body);
 
     let scheduled = false;
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((mutations) => {
         if (scheduled) return;
+        let hasRelevant = false;
+        for (const m of mutations) {
+            if (m.addedNodes && m.addedNodes.length > 0) {
+                for (const node of m.addedNodes) {
+                    if (node.nodeType === 1) {
+                        if (node.tagName === 'I' || node.querySelector?.('i[class*="fa-"]')) {
+                            hasRelevant = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (hasRelevant) break;
+        }
+        if (!hasRelevant) return;
         scheduled = true;
         requestAnimationFrame(() => {
             scheduled = false;

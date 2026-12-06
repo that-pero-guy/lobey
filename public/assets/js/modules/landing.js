@@ -1887,7 +1887,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                 ${escapeHtml(plan.tagline || '')}
                             </p>
 
-                            <div class="mb-4 pb-3 border-bottom border-secondary border-opacity-15">
+                            <div class="mb-4 pb-3 border-bottom border-secondary border-opacity-25">
                                 <div class="d-flex align-items-baseline gap-2 flex-wrap">
                                     <span class="font-editorial display-6 text-white tabular-nums lp-flash-pop">
                                         ${displayAmount <= 0 ? 'Free' : escapeHtml(formatCurrency(displayAmount, plan.currency || 'NGN'))}

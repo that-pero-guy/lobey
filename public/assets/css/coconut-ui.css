@@ -388,10 +388,14 @@
 }
 .co-disclosure-inner {
     min-height: 0;
-    padding: 0 1rem 0.75rem;
+    padding: 0 1rem;
     color: var(--ink-secondary);
     font-size: 0.83rem;
     line-height: 1.6;
+    transition: padding-bottom var(--co-dur-normal) var(--co-spring);
+}
+.co-disclosure.is-open .co-disclosure-inner {
+    padding-bottom: 0.75rem;
 }
 
 
@@ -426,12 +430,14 @@
     color: var(--ink-primary);
     font-size: 0.83rem;
     font-weight: 500;
-    box-shadow: 0 10px 32px -6px rgba(0,0,0,0.75), 0 0 0 1px var(--border-subtle);
+    box-shadow: 0 10px 32px -6px rgba(0,0,0,0.45), 0 0 0 1px var(--border-subtle);
     pointer-events: all;
     animation: co-toast-in var(--co-dur-enter) var(--co-spring) both;
     min-width: 200px;
     max-width: 460px;
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.4;
 }
 .co-toast.is-exiting {
     animation: co-toast-out var(--co-dur-exit) var(--co-ease-in) forwards;
@@ -550,7 +556,6 @@
     transition: background-color var(--co-dur-slow) var(--co-spring);
     margin: 0 0.1rem;
 }
-.co-step.is-done + .co-step .co-step-line,
 .co-step.is-done .co-step-line { background: var(--status-success); }
 
 
@@ -565,7 +570,7 @@
     border-radius: 50%;
     background: var(--bg-elevated);
     border: 1.5px solid var(--border-subtle);
-    overflow: hidden;
+    overflow: visible;
     color: var(--ink-secondary);
     font-weight: 600;
     font-size: 0.75rem;
@@ -578,7 +583,7 @@
 .co-avatar-md  { width: 2.25rem; height: 2.25rem; }
 .co-avatar-lg  { width: 2.75rem; height: 2.75rem; font-size: 0.9rem; }
 .co-avatar-xl  { width: 3.5rem;  height: 3.5rem;  font-size: 1.1rem; }
-.co-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.co-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 
 .co-avatar:hover {
     border-color: var(--border-strong);
@@ -638,7 +643,7 @@
     bottom: calc(100% + 8px);
     left: 50%;
     transform: translateX(-50%) translateY(4px) scale(0.92);
-    white-space: nowrap;
+    width: max-content;
     max-width: 240px;
     white-space: normal;
     text-align: center;
@@ -649,7 +654,7 @@
     color: var(--ink-primary);
     background: var(--bg-elevated);
     border: 1px solid var(--border-subtle);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     pointer-events: none;
     opacity: 0;
     transition:
@@ -1007,13 +1012,12 @@
 
 
 /* ============================================================================
-   17. FOCUS-VISIBLE — ENHANCED ACCESSIBLE RING
+   17. FOCUS-VISIBLE — ENHANCED ACCESSIBLE RING (Theme-Safe)
    ============================================================================ */
 :is(a, button, input, select, textarea, [tabindex], summary, [role="button"]):focus-visible {
-    outline: 2px solid rgba(243,242,238,0.9) !important;
-    outline-offset: 3px !important;
-    box-shadow: 0 0 0 4px rgba(243,242,238,0.1) !important;
-    border-radius: inherit;
+    outline: 2px solid var(--lobey-focus-ring, var(--ink-primary)) !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--lobey-focus-ring, var(--ink-primary)) 16%, transparent) !important;
 }
 
 
@@ -1095,10 +1099,8 @@
     max-width: 55ch;
 }
 
-/* Surface card children: enforce z-index stacking above ::before spotlight */
-.surface-card > *,
-.surface-card-interactive > * {
-    position: relative;
+/* Spotlight cards keep pseudo-element behind content without breaking positioned children */
+.surface-card-interactive > *:not(.micro-ripple-layer):not(.dropdown-menu):not(.lobey-rte-popover) {
     z-index: 1;
 }
 
@@ -1122,16 +1124,16 @@
     vertical-align: middle;
 }
 
-/* Optical nav link centering (icon + text) */
-.os-sb-link,
-.nav-link {
-    display: flex !important;
+/* Optical nav link centering (icon + text) without clobbering responsive .d-none / .d-lg-flex utilities */
+.os-sb-link:not(.d-none),
+.nav-link:not(.d-none) {
+    display: flex;
     align-items: center;
     gap: 0.68rem;
 }
 
 /* Modal centering */
-.modal-dialog-centered.modal-dialog {
+.modal-dialog-centered.modal-dialog:not(.modal-fullscreen):not(.modal-fullscreen-sm-down):not(.modal-fullscreen-md-down):not(.modal-fullscreen-lg-down) {
     display: flex;
     align-items: center;
     min-height: calc(100% - 2rem);
@@ -1165,8 +1167,8 @@
 }
 
 /* Dock item center-align icon */
-.os-dock-item {
-    display: inline-flex !important;
+.os-dock-item:not(.d-none) {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     text-align: center;
@@ -1230,11 +1232,11 @@
     }
 }
 
-.co-icon-aligned {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    vertical-align: middle !important;
+.co-icon-aligned:not(.d-none):not(.d-flex):not(.d-block):not(.d-grid) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
 }
 
 .co-icon-aligned > i,
@@ -1243,15 +1245,48 @@
     vertical-align: middle;
     position: relative;
     top: var(--co-optical-nudge, -0.5px);
+    flex-shrink: 0;
 }
 
-/* 3D Specular Tilt on Magnetic Cards */
-.surface-card,
-.surface-card-interactive,
-.co-stat-card,
-.co-card {
+/* Neutralize redundant Bootstrap horizontal margins on icons when the parent button already uses flex gap */
+.btn-primary-minimal > :is(i, svg, .lobey-icon).me-1,
+.btn-primary-minimal > :is(i, svg, .lobey-icon).me-2,
+.btn-ghost-minimal > :is(i, svg, .lobey-icon).me-1,
+.btn-ghost-minimal > :is(i, svg, .lobey-icon).me-2,
+.btn-danger-minimal > :is(i, svg, .lobey-icon).me-1,
+.btn-danger-minimal > :is(i, svg, .lobey-icon).me-2,
+.btn-success-minimal > :is(i, svg, .lobey-icon).me-1,
+.btn-success-minimal > :is(i, svg, .lobey-icon).me-2,
+.co-btn > :is(i, svg, .lobey-icon).me-1,
+.co-btn > :is(i, svg, .lobey-icon).me-2,
+.co-icon-aligned > :is(i, svg, .lobey-icon).me-1,
+.co-icon-aligned > :is(i, svg, .lobey-icon).me-2 {
+    margin-right: 0 !important;
+}
+.btn-primary-minimal > :is(i, svg, .lobey-icon).ms-1,
+.btn-primary-minimal > :is(i, svg, .lobey-icon).ms-2,
+.btn-ghost-minimal > :is(i, svg, .lobey-icon).ms-1,
+.btn-ghost-minimal > :is(i, svg, .lobey-icon).ms-2,
+.btn-danger-minimal > :is(i, svg, .lobey-icon).ms-1,
+.btn-danger-minimal > :is(i, svg, .lobey-icon).ms-2,
+.btn-success-minimal > :is(i, svg, .lobey-icon).ms-1,
+.btn-success-minimal > :is(i, svg, .lobey-icon).ms-2,
+.co-btn > :is(i, svg, .lobey-icon).ms-1,
+.co-btn > :is(i, svg, .lobey-icon).ms-2,
+.co-icon-aligned > :is(i, svg, .lobey-icon).ms-1,
+.co-icon-aligned > :is(i, svg, .lobey-icon).ms-2 {
+    margin-left: 0 !important;
+}
+
+/* 3D Specular Tilt ONLY while actively hovered/tilting on compact interactive tiles (never blurs resting text or breaks fixed modals) */
+.surface-card-interactive.is-co-tilting,
+.co-stat-card.is-co-tilting,
+.co-card.is-co-tilting,
+.os-app-tile.is-co-tilting,
+.appstore-card.is-co-tilting,
+.wb-preset-card.is-co-tilting {
     transform: perspective(1000px) rotateX(var(--co-tilt-x, 0deg)) rotateY(var(--co-tilt-y, 0deg));
-    transition: transform 0.22s var(--co-spring), box-shadow 0.22s ease, border-color 0.18s ease;
+    transition: transform 0.16s var(--co-spring), box-shadow 0.22s ease, border-color 0.18s ease;
 }
 
 /* ============================================================================
@@ -1362,99 +1397,102 @@
 }
 
 /* 21.3 Modals & Dialogs — True Optical Centering & Smooth Entrance */
-.modal-dialog,
-.modal.lobey-bs-modal .modal-dialog {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    min-height: calc(100dvh - 2rem) !important;
-    margin: 1rem auto !important;
+.modal-dialog:not(.modal-fullscreen):not(.modal-fullscreen-sm-down):not(.modal-fullscreen-md-down):not(.modal-fullscreen-lg-down),
+.modal.lobey-bs-modal .modal-dialog:not(.modal-fullscreen) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100dvh - 2rem);
+    margin: 1rem auto;
 }
 
 .modal-dialog-centered {
-    display: flex !important;
-    align-items: center !important;
-    min-height: calc(100dvh - 2rem) !important;
+    display: flex;
+    align-items: center;
+    min-height: calc(100dvh - 2rem);
 }
 
 .modal-content,
 .lobey-modal-surface {
-    margin: auto !important;
-    width: 100% !important;
-    border-radius: 0.85rem !important;
+    margin: auto;
+    width: 100%;
+    border-radius: 1rem !important;
     border: 1px solid var(--border-strong) !important;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--border-subtle) !important;
+    box-shadow:
+        0 28px 72px -12px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(255, 255, 255, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
 }
 
 .lobey-modal-header,
 .modal-header {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    padding: 1rem 1.25rem !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.1rem 1.35rem;
+}
+
+.lobey-modal-header.lobey-modal-header--floating {
+    padding: 0 !important;
 }
 
 .lobey-modal-footer,
 .modal-footer {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 0.5rem !important;
-    padding: 0.9rem 1.25rem !important;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    padding: 0.95rem 1.35rem;
 }
 
 /* 21.4 Auth & Wizard Card Centering */
 .lobey-form-narrow {
-    width: 100% !important;
-    max-width: 520px !important;
-    margin-inline: auto !important;
+    width: 100%;
+    max-width: 520px;
+    margin-inline: auto;
 }
 
 .lobey-wizard-container {
-    width: 100% !important;
-    max-width: 760px !important;
-    margin-inline: auto !important;
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
 }
 
 .lobey-auth-center {
-    min-height: 100dvh !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    padding: 1.5rem !important;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
 }
 
 /* 21.5 Buttons & Optical Baseline Icon Alignment */
-.btn,
-button,
-[role="button"],
-.co-btn {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 0.45em !important;
-    vertical-align: middle !important;
-    line-height: 1.25 !important;
+.btn:not(.d-none):not(.d-block):not(.d-grid):not(.d-flex):not(.btn-close):not(.dropdown-item):not(.accordion-button):not(.asanshay-command-bar):not(.text-start):not(.justify-content-between):not(.justify-content-start),
+.co-btn:not(.d-none):not(.d-block):not(.d-grid):not(.d-flex) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    vertical-align: middle;
+    line-height: 1.25;
 }
 
-.btn > i,
-.btn > svg,
-button > i,
-button > svg,
-.co-btn > i,
-.co-btn > svg,
-.nav-link > i,
-.nav-link > svg,
-.os-sb-link > i,
-.os-sb-link > svg {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    line-height: 1 !important;
-    position: relative !important;
-    top: var(--co-optical-nudge, -0.5px) !important;
-    flex-shrink: 0 !important;
+.btn > i:not(.d-none),
+.btn > svg:not(.d-none),
+.co-btn > i:not(.d-none),
+.co-btn > svg:not(.d-none),
+.nav-link > i:not(.d-none),
+.nav-link > svg:not(.d-none),
+.os-sb-link > i:not(.d-none),
+.os-sb-link > svg:not(.d-none) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    position: relative;
+    top: var(--co-optical-nudge, -0.5px);
+    flex-shrink: 0;
 }
 
 /* 21.6 Data Tables — Status Badges, Numeric Tabular Values & Actions */
@@ -1497,31 +1535,41 @@ button > svg,
     white-space: nowrap !important;
 }
 
-.table-col-actions .btn,
-.lobey-table td.table-col-actions .btn {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
+.table-col-actions .btn:not(.d-none),
+.lobey-table td.table-col-actions .btn:not(.d-none) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
-/* Empty table row cell */
-.table td[colspan],
-.lobey-table td[colspan] {
-    text-align: center !important;
-    vertical-align: middle !important;
-    padding: 3rem 1.5rem !important;
+/* Empty table row cell (scoped so group/subtotal colspan rows keep compact padding) */
+.table tr.lobey-table-empty td[colspan],
+.lobey-table tr.lobey-table-empty td[colspan],
+.table tbody > tr:only-child > td[colspan]:only-child,
+.table td[colspan]:has(.lobey-empty-state, .empty-state, .co-empty) {
+    text-align: center;
+    vertical-align: middle;
+    padding: 2.75rem 1.5rem;
 }
 
 /* 21.7 Avatars, Presence Dots & Monograms */
-.lobey-operator-avatar,
-.lobey-brand-monogram,
-.co-avatar {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    text-align: center !important;
-    border-radius: 50% !important;
-    overflow: hidden !important;
+.lobey-operator-avatar:not(.d-none),
+.lobey-brand-monogram:not(.d-none) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 50%;
+    overflow: hidden;
+}
+
+.co-avatar:not(.d-none) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 50%;
+    overflow: visible;
 }
 
 .lobey-brand-monogram {
@@ -1690,41 +1738,94 @@ button > svg,
 .stat-card,
 .metric-card,
 .co-stat-card {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    min-height: 120px !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }
 
 .lobey-kpi-icon,
 .stat-icon {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    border-radius: 0.6rem !important;
-    width: 36px !important;
-    height: 36px !important;
-    background-color: var(--bg-canvas) !important;
-    border: 1px solid var(--border-subtle) !important;
-    color: var(--ink-primary) !important;
-    font-size: 0.9rem !important;
-    flex-shrink: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.6rem;
+    width: 36px;
+    height: 36px;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-size: 0.9rem;
+    flex-shrink: 0;
 }
 
 .lobey-kpi-value,
 .stat-value {
-    font-variant-numeric: tabular-nums !important;
-    letter-spacing: -0.02em !important;
-    line-height: 1.15 !important;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
 }
 
 .lobey-kpi-delta,
 .stat-delta {
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 0.3em !important;
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    font-size: 0.75rem;
+    font-weight: 600;
 }
+
+/* ============================================================================
+   22. LIGHT / DAYLIGHT THEME OVERRIDES FOR COCONUT UI
+   ============================================================================ */
+[data-theme="light"] .lobey-input:focus,
+[data-theme="light"] .form-control:focus,
+[data-theme="light"] .form-select:focus {
+    box-shadow:
+        0 0 0 3px rgba(20, 22, 27, 0.08),
+        0 2px 8px rgba(20, 22, 27, 0.08) !important;
+}
+[data-theme="light"] .btn-icon-round:hover,
+[data-theme="light"] .co-disclosure-trigger:hover,
+[data-theme="light"] .co-list-row:hover {
+    background-color: rgba(20, 22, 27, 0.05);
+}
+[data-theme="light"] .co-list-row.is-active {
+    background-color: rgba(20, 22, 27, 0.08);
+}
+[data-theme="light"] .co-badge-neutral,
+[data-theme="light"] .co-chip,
+[data-theme="light"] .co-empty-icon {
+    background-color: rgba(20, 22, 27, 0.05) !important;
+}
+[data-theme="light"] .co-badge-primary {
+    background-color: rgba(20, 22, 27, 0.09);
+    border-color: rgba(20, 22, 27, 0.22);
+}
+[data-theme="light"] .co-chip:hover {
+    background-color: rgba(20, 22, 27, 0.09);
+}
+[data-theme="light"] .co-chip-dismiss {
+    background-color: rgba(20, 22, 27, 0.1);
+}
+[data-theme="light"] .co-progress {
+    background-color: rgba(20, 22, 27, 0.1);
+}
+[data-theme="light"] .co-drop-target,
+[data-theme="light"] .lobey-empty-state,
+[data-theme="light"] .empty-state,
+[data-theme="light"] .co-empty {
+    background-color: rgba(20, 22, 27, 0.025) !important;
+}
+[data-theme="light"] .co-skeleton {
+    background: linear-gradient(90deg, var(--bg-elevated) 0%, rgba(20, 22, 27, 0.06) 40%, var(--bg-elevated) 80%) 0 0 / 300% 100%;
+}
+[data-theme="light"] .modal-content,
+[data-theme="light"] .lobey-modal-surface {
+    box-shadow:
+        0 24px 60px -12px rgba(20, 22, 27, 0.18),
+        0 0 0 1px rgba(20, 22, 27, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.75) !important;
+}
+
 
 

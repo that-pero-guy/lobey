@@ -347,8 +347,8 @@ export async function renderMarketplaceModule(container, {
         const steps = ['Configure', 'Access & Sync', 'Ready'];
 
         return `
-            <div class="os-sheet-backdrop align-items-center justify-content-center p-3" id="setup-wizard-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-wizard-title">
-                <div class="surface-card app-setup-modal p-4 p-md-5">
+            <div class="os-sheet-backdrop d-flex align-items-center justify-content-center p-3" id="setup-wizard-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-wizard-title">
+                <div class="surface-card lobey-popup-modal app-setup-modal p-4 p-md-5">
                     <!-- Wizard Header -->
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                         <div class="d-flex align-items-center gap-3 min-w-0">
@@ -365,7 +365,7 @@ export async function renderMarketplaceModule(container, {
                                 <h2 class="font-editorial h3 text-white mb-0 text-truncate" id="setup-wizard-title">Set up ${escapeHtml(mod.name)}</h2>
                             </div>
                         </div>
-                        <button type="button" id="setup-wiz-close" class="lobey-icon-btn" aria-label="Close setup wizard">
+                        <button type="button" id="setup-wiz-close" class="lobey-icon-btn lobey-modal-close-btn flex-shrink-0" aria-label="Close setup wizard" title="Close setup wizard (Esc)">
                             ${renderIcon('x', { size: 16 })}
                         </button>
                     </div>
@@ -769,19 +769,19 @@ export async function renderMarketplaceModule(container, {
         if (!mod) return '';
         const dependents = mod.dependency_status?.dependents_active || [];
         return `
-            <div class="os-sheet-backdrop align-items-center justify-content-center p-3" id="uninstall-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="uninstall-modal-title">
-                <div class="surface-card p-4 p-md-5 w-100" style="max-width: 500px; border-color: var(--border-strong); box-shadow: 0 24px 60px rgba(0,0,0,0.75);">
+            <div class="os-sheet-backdrop d-flex align-items-center justify-content-center p-3" id="uninstall-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="uninstall-modal-title">
+                <div class="surface-card lobey-popup-modal p-4 p-md-5 w-100" style="max-width: 500px;">
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                         <div class="d-flex align-items-center gap-3 min-w-0">
                             <div class="os-app-squircle os-app-squircle-sm" style="color: var(--status-danger); border-color: rgba(217, 102, 102, 0.35);">
                                 ${renderIcon('trash', { size: 20 })}
                             </div>
                             <div class="min-w-0">
-                                <div class="small text-subtle-ink mb-0">App Store · Removal</div>
+                                <div class="lobey-modal-kicker">APP STORE · REMOVAL</div>
                                 <h2 class="h5 fw-semibold text-white mb-0 text-truncate" id="uninstall-modal-title">Uninstall ${escapeHtml(mod.name)}?</h2>
                             </div>
                         </div>
-                        <button type="button" id="uninstall-modal-close" class="lobey-icon-btn" aria-label="Close uninstall dialog">
+                        <button type="button" id="uninstall-modal-close" class="lobey-icon-btn lobey-modal-close-btn flex-shrink-0" aria-label="Close uninstall dialog" title="Close (Esc)">
                             ${renderIcon('x', { size: 16 })}
                         </button>
                     </div>
@@ -818,7 +818,7 @@ export async function renderMarketplaceModule(container, {
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top border-secondary border-opacity-10">
-                        <div class="small text-subtle-ink d-flex align-items-center gap-1.5" style="font-size:0.75rem;">
+                        <div class="small text-subtle-ink d-flex align-items-center gap-2" style="font-size:0.75rem;">
                             <span class="text-danger">${renderIcon('alert-triangle', { size: 13 })}</span>
                             <span>Hold button to confirm uninstallation</span>
                         </div>
@@ -849,8 +849,8 @@ export async function renderMarketplaceModule(container, {
         const unlockedApps = catalog.filter((m) => (targetPlan.allowed_modules || []).includes(m.slug));
 
         return `
-            <div class="os-sheet-backdrop align-items-center justify-content-center p-3" id="upgrade-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title">
-                <div class="surface-card p-4 p-md-5 w-100" style="max-width: 580px; border-color: var(--border-strong); box-shadow: 0 24px 60px rgba(0,0,0,0.75);">
+            <div class="os-sheet-backdrop d-flex align-items-center justify-content-center p-3" id="upgrade-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title">
+                <div class="surface-card lobey-popup-modal p-4 p-md-5 w-100" style="max-width: 580px;">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
                         <div>
                             <div class="small ${isRenewal ? 'text-danger' : 'text-warning'} mb-1">
@@ -860,7 +860,7 @@ export async function renderMarketplaceModule(container, {
                                 ${isRenewal ? `Renew ${escapeHtml(targetPlan.name)}` : `Upgrade to ${escapeHtml(targetPlan.name)}`}
                             </h2>
                         </div>
-                        <button type="button" id="upgrade-modal-close" class="lobey-icon-btn" aria-label="Close plan dialog">
+                        <button type="button" id="upgrade-modal-close" class="lobey-icon-btn lobey-modal-close-btn flex-shrink-0" aria-label="Close plan dialog" title="Close (Esc)">
                             ${renderIcon('x', { size: 16 })}
                         </button>
                     </div>
@@ -1139,6 +1139,10 @@ export async function renderMarketplaceModule(container, {
         ].join('').trim();
 
         let overlayRoot = document.getElementById('lobey-marketplace-overlays');
+        if (window.__lobeyMarketplaceEsc) {
+            document.removeEventListener('keydown', window.__lobeyMarketplaceEsc);
+            window.__lobeyMarketplaceEsc = null;
+        }
         if (overlayMarkup) {
             if (!overlayRoot) {
                 overlayRoot = document.createElement('div');
@@ -1149,6 +1153,22 @@ export async function renderMarketplaceModule(container, {
             }
             overlayRoot.innerHTML = overlayMarkup;
             document.body.classList.add('lobey-overlay-lock');
+            window.__lobeyMarketplaceEsc = (ev) => {
+                if (!container.isConnected) {
+                    document.removeEventListener('keydown', window.__lobeyMarketplaceEsc);
+                    window.__lobeyMarketplaceEsc = null;
+                    overlayRoot?.remove();
+                    document.body.classList.remove('lobey-overlay-lock');
+                    return;
+                }
+                if (ev.key !== 'Escape') return;
+                ev.preventDefault();
+                if (uninstallTargetMod) { uninstallTargetMod = null; render(); }
+                else if (upgradeModalTargetMod) { upgradeModalTargetMod = null; render(); }
+                else if (setupWizardSlug) { setupWizardSlug = null; render(); }
+                else if (selectedSlug) { selectedSlug = null; render(); }
+            };
+            document.addEventListener('keydown', window.__lobeyMarketplaceEsc);
         } else {
             overlayRoot?.remove();
             overlayRoot = null;

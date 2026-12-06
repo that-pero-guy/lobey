@@ -3,6 +3,7 @@ import { flushSyncQueue, getPendingOutboxCount } from '../sync.js';
 import { escapeHtml, formatCurrency } from './components.js';
 import { renderIcon } from './icons.js';
 import { toast } from './notifications.js';
+import { shouldMaskFinance } from './permissions.js';
 
 const THEMES = [
     { id: 'default',  label: 'Obsidian', swatch: 'linear-gradient(135deg, #F3F2EE 0%, #272B33 55%, #0B0C0E 100%)', meta: '#0B0C0E' },
@@ -63,10 +64,18 @@ export class SystemNavigator {
         if (operator) this.operator = operator;
         if (apps) this.apps = apps;
         if (activePath) this.activePath = activePath;
-        if (onStartPageTour) this.onStartPageTour = onStartPageTour;
+        if (onStartPageTour !== undefined) this.onStartPageTour = onStartPageTour;
     }
 
     async open(initialQuery = '') {
+        if (this._closeTimer) {
+            clearTimeout(this._closeTimer);
+            this._closeTimer = null;
+        }
+        if (this._closingNode) {
+            this._closingNode.remove();
+            this._closingNode = null;
+        }
         this._prevFocus = document.activeElement;
         this.query = initialQuery;
         this.highlightIndex = 0;
@@ -85,11 +94,11 @@ export class SystemNavigator {
 
             this.armsCache = rawArms
                 .filter((a) => !a.is_deleted)
-                .sort((a, b) => `${a.level_name} ${a.arm_label}`.localeCompare(`${b.level_name} ${b.arm_label}`));
-            this.armNameMap = new Map(this.armsCache.map((a) => [a.id, `${a.level_name} ${a.arm_label}`]));
+                .sort((a, b) => `${a.level_name || ''} ${a.arm_label || ''}`.localeCompare(`${b.level_name || ''} ${b.arm_label || ''}`));
+            this.armNameMap = new Map(this.armsCache.map((a) => [a.id, `${a.level_name || ''} ${a.arm_label || ''}`.trim()]));
 
             this.studentsCache = rawStudents.filter((s) => !s.is_deleted);
-            this.studentNameMap = new Map(this.studentsCache.map((s) => [s.id, `${s.first_name} ${s.last_name}`]));
+            this.studentNameMap = new Map(this.studentsCache.map((s) => [s.id, `${s.first_name || ''} ${s.last_name || ''}`.trim() || 'Student']));
 
             this.receiptsCache = rawLedger
                 .filter((e) => Boolean(e.receipt_no))
@@ -119,14 +128,17 @@ export class SystemNavigator {
         if (!node) return;
         const overlay = node.querySelector('#sys-nav-overlay');
         const finish = () => {
+            this._closeTimer = null;
+            if (this._closingNode === node) this._closingNode = null;
             node.remove();
-            if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+            if (!this.isOpen && prev && typeof prev.focus === 'function' && document.contains(prev)) {
                 try { prev.focus({ preventScroll: true }); } catch { /* noop */ }
             }
         };
         if (overlay) {
+            this._closingNode = node;
             overlay.classList.add('closing');
-            setTimeout(finish, 145);
+            this._closeTimer = setTimeout(finish, 145);
         } else {
             finish();
         }
@@ -320,43 +332,51 @@ export class SystemNavigator {
         const studentItems = q.length >= 2
             ? this.studentsCache
                 .filter((s) =>
-                    `${s.first_name} ${s.last_name}`.toLowerCase().includes(q) ||
+                    `${s.first_name || ''} ${s.last_name || ''}`.toLowerCase().includes(q) ||
                     (s.admission_no || '').toLowerCase().includes(q)
                 )
                 .slice(0, 6)
-                .map((s) => ({
-                    id: `stu-${s.id}`,
-                    group: 'Students',
-                    label: `${s.first_name} ${s.last_name}`,
-                    subtitle: `${s.admission_no} · ${this.armNameMap.get(s.class_arm_id) || 'Directory'}`,
-                    icon: 'students',
-                    badge: s.admission_no,
-                    monoBadge: true,
-                    run: () => this.onNavigate(`/directory?student=${encodeURIComponent(s.id)}`)
-                }))
+                .map((s) => {
+                    const fullName = `${s.first_name || ''} ${s.last_name || ''}`.trim() || 'Unnamed Student';
+                    const adm = s.admission_no || '';
+                    const armName = this.armNameMap.get(s.class_arm_id) || 'Directory';
+                    return {
+                        id: `stu-${s.id}`,
+                        group: 'Students',
+                        label: fullName,
+                        subtitle: adm ? `${adm} · ${armName}` : armName,
+                        icon: 'students',
+                        badge: adm,
+                        monoBadge: true,
+                        run: () => this.onNavigate(`/directory?student=${encodeURIComponent(s.id)}`)
+                    };
+                })
             : [];
 
-        // Receipt Numbers (instant local match when query >= 2 chars)
-        const receiptItems = q.length >= 2
+        // Receipt Numbers (strictly gated by finance role & mask policy)
+        const canViewReceipts = (isAdmin || isBursar || this.operator?.is_support_override) && !shouldMaskFinance(this.operator);
+        const receiptItems = (q.length >= 2 && canViewReceipts)
             ? this.receiptsCache
                 .filter((r) => {
                     const stuName = this.studentNameMap.get(r.student_id) || '';
                     return (
                         (r.receipt_no || '').toLowerCase().includes(q) ||
                         (r.external_reference || '').toLowerCase().includes(q) ||
-                        `${r.receipt_no} ${stuName}`.toLowerCase().includes(q)
+                        `${r.receipt_no || ''} ${stuName}`.toLowerCase().includes(q)
                     );
                 })
                 .slice(0, 5)
                 .map((r) => {
                     const stuName = this.studentNameMap.get(r.student_id) || 'Student';
+                    const amt = formatCurrency(r.amount, currency);
+                    const subParts = [stuName, amt, r.term_label].filter(Boolean);
                     return {
                         id: `rct-${r.id}`,
                         group: 'Receipts',
                         label: r.receipt_no,
-                        subtitle: `${stuName} · ${formatCurrency(r.amount, currency)} · ${r.term_label || ''}`,
+                        subtitle: subParts.join(' · '),
                         icon: 'receipt',
-                        badge: formatCurrency(r.amount, currency),
+                        badge: amt,
                         monoBadge: true,
                         run: () => this.onNavigate(`/bursary?receipt=${encodeURIComponent(r.receipt_no)}`)
                     };
@@ -441,7 +461,8 @@ export class SystemNavigator {
             this._renderResultsOnly();
         });
 
-        input?.addEventListener('keydown', (e) => {
+        // Bind keyboard navigation & Tab focus trap on the modal overlay (works even after clicking theme swatches)
+        overlay?.addEventListener('keydown', (e) => {
             const results = this.currentResults;
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -455,12 +476,25 @@ export class SystemNavigator {
                     this.highlightIndex = (this.highlightIndex - 1 + results.length) % results.length;
                     this._updateHighlightDOM();
                 }
-            } else if (e.key === 'Enter') {
+            } else if (e.key === 'Enter' && (e.target === input || !e.target?.closest?.('[data-nav-theme], #sys-nav-close-btn'))) {
                 e.preventDefault();
                 const chosen = results[this.highlightIndex];
                 if (chosen) {
                     this.close();
                     chosen.run();
+                }
+            } else if (e.key === 'Tab') {
+                const focusables = Array.from(overlay.querySelectorAll('input, button:not(:disabled), [tabindex]:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null);
+                if (focusables.length > 0) {
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
                 }
             }
         });

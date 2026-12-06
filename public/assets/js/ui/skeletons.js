@@ -881,7 +881,7 @@ export function renderAcademicsSkeleton(urlParams = null) {
                         </div>
                         <div class="d-flex flex-column gap-1">
                             ${Array.from({ length: 6 }).map(() => `
-                                <div class="surface-inset p-2.5 px-3 d-flex justify-content-between align-items-center mb-1">
+                                <div class="surface-inset p-2 px-3 d-flex justify-content-between align-items-center mb-1">
                                     <div class="d-flex align-items-center gap-2">
                                         ${sk('height:15px;width:110px;')}
                                         ${sk('height:18px;width:64px;', 'lobey-skeleton--pill lobey-skeleton--subtle')}
@@ -906,7 +906,7 @@ export function renderAcademicsSkeleton(urlParams = null) {
                         </div>
                         <div class="d-flex flex-column gap-1">
                             ${Array.from({ length: 6 }).map(() => `
-                                <div class="surface-inset p-2.5 px-3 d-flex justify-content-between align-items-center mb-1">
+                                <div class="surface-inset p-2 px-3 d-flex justify-content-between align-items-center mb-1">
                                     <div class="d-flex align-items-center gap-2">
                                         ${sk('height:18px;width:52px;', 'lobey-skeleton--pill')}
                                         ${sk('height:14px;width:140px;')}
@@ -1292,8 +1292,8 @@ export function renderBursarySkeleton(activeTab = 'ledger') {
             <div class="surface-card p-3 p-md-4 mb-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        ${sk('height:34px;width:160px;', 'border-radius:0.5rem;')}
-                        ${sk('height:34px;width:140px;', 'border-radius:0.5rem;')}
+                        ${sk('height:34px;width:160px;border-radius:0.5rem;')}
+                        ${sk('height:34px;width:140px;border-radius:0.5rem;')}
                     </div>
                     ${sk('height:34px;width:150px;', 'lobey-skeleton--btn')}
                 </div>
@@ -1806,11 +1806,11 @@ export function renderCredentialsVaultSkeleton() {
  * Used in both /settings?tab=ai_config and /data-tools?tab=ai-config
  */
 export function renderAiCockpitSkeleton() {
-    return `
+    return wrapStatus(`
         <div class="lobey-ai-cockpit">
             <!-- Header Bar -->
             <div class="lobey-ai-header">
-                <div class="d-flex align-items-center gap-2.5">
+                <div class="d-flex align-items-center gap-2">
                     <div class="lobey-ai-brand-badge">
                         ${sk('width:30px;height:30px;border-radius:8px;')}
                     </div>
@@ -1841,7 +1841,7 @@ export function renderAiCockpitSkeleton() {
                         ${sk('width:8px;height:8px;border-radius:50%;')}
                         ${sk('height:13px;width:160px;')}
                     </div>
-                    <div class="d-flex gap-1.5">
+                    <div class="d-flex gap-1">
                         ${sk('width:24px;height:24px;border-radius:4px;', 'lobey-skeleton--subtle')}
                         ${sk('width:24px;height:24px;border-radius:4px;', 'lobey-skeleton--subtle')}
                     </div>
@@ -1868,7 +1868,7 @@ export function renderAiCockpitSkeleton() {
                             </div>
                             <div class="lobey-ai-prompt-grid mb-3">
                                 ${Array.from({ length: 4 }).map(() => `
-                                    <div class="surface-card p-2.5 d-flex flex-column gap-1.5" style="border:1px solid rgba(255,255,255,0.06);border-radius:0.5rem;">
+                                    <div class="surface-card p-2 d-flex flex-column gap-1" style="border:1px solid var(--border-subtle);border-radius:0.5rem;">
                                         <div class="d-flex align-items-center gap-2">
                                             ${sk('width:14px;height:14px;border-radius:3px;')}
                                             ${sk('height:12px;width:60%;')}
@@ -1884,7 +1884,7 @@ export function renderAiCockpitSkeleton() {
                             </div>
                             <div class="lobey-ai-prompt-grid">
                                 ${Array.from({ length: 4 }).map(() => `
-                                    <div class="surface-card p-2.5 d-flex flex-column gap-1.5" style="border:1px solid rgba(255,255,255,0.06);border-radius:0.5rem;">
+                                    <div class="surface-card p-2 d-flex flex-column gap-1" style="border:1px solid var(--border-subtle);border-radius:0.5rem;">
                                         <div class="d-flex align-items-center gap-2">
                                             ${sk('width:14px;height:14px;border-radius:3px;')}
                                             ${sk('height:12px;width:55%;')}
@@ -1926,7 +1926,7 @@ export function renderAiCockpitSkeleton() {
                 </div>
             </div>
         </div>
-    `;
+    `, 'Loading AI configuration assistant...');
 }
 
 /**
@@ -1934,7 +1934,7 @@ export function renderAiCockpitSkeleton() {
  * Used in /settings?tab=controls
  */
 export function renderControlsSuiteSkeleton() {
-    return `
+    return wrapStatus(`
         <!-- Top Save Bar & Mode Status -->
         <div class="lobey-save-bar mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -2001,7 +2001,7 @@ export function renderControlsSuiteSkeleton() {
                     ${sk('height:12px;width:85%;', 'mb-3 lobey-skeleton--subtle')}
                     <div class="d-flex flex-column gap-2 mb-4">
                         ${Array.from({ length: 3 }).map(() => `
-                            <div class="surface-inset p-2.5 d-flex justify-content-between align-items-center">
+                            <div class="surface-inset p-2 d-flex justify-content-between align-items-center">
                                 ${sk('height:13px;width:55%;')}
                                 ${sk('height:18px;width:68px;', 'lobey-skeleton--pill lobey-skeleton--subtle')}
                             </div>
@@ -2013,7 +2013,7 @@ export function renderControlsSuiteSkeleton() {
                 </div>
             </div>
         </div>
-    `;
+    `, 'Loading institutional controls...');
 }
 
 /**
@@ -2554,7 +2554,7 @@ export function renderCbtSkeleton(activeTab = 'bank') {
             <div class="surface-card p-4 mb-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        ${sk('height:34px;width:260px;', 'border-radius:0.5rem;')}
+                        ${sk('height:34px;width:260px;border-radius:0.5rem;')}
                         ${sk('height:14px;width:190px;', 'lobey-skeleton--subtle')}
                     </div>
                     ${sk('height:34px;width:210px;', 'lobey-skeleton--btn')}
@@ -2751,7 +2751,7 @@ export function renderStaffRbacSkeleton(activeTab = 'roles') {
                         </div>
                         <div class="d-flex flex-column gap-1">
                             ${Array.from({ length: 5 }).map((_, i) => `
-                                <div class="surface-inset p-2.5 px-3">
+                                <div class="surface-inset p-2 px-3">
                                     <div class="d-flex justify-content-between align-items-center gap-2">
                                         <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
                                             ${sk('width:8px;height:8px;border-radius:50%;flex-shrink:0;')}
@@ -2760,7 +2760,7 @@ export function renderStaffRbacSkeleton(activeTab = 'roles') {
                                                 ${sk('height:10px;width:80%;', 'lobey-skeleton--subtle')}
                                             </div>
                                         </div>
-                                        ${sk('height:18px;width:56px;', 'lobey-skeleton--pill flex-shrink:0;')}
+                                        ${sk('height:18px;width:56px;', 'lobey-skeleton--pill flex-shrink-0')}
                                     </div>
                                 </div>
                             `).join('')}
@@ -2811,7 +2811,7 @@ export function renderStaffRbacSkeleton(activeTab = 'roles') {
                             </div>
                             <div class="d-flex flex-column gap-2">
                                 ${Array.from({ length: 2 }).map(() => `
-                                    <div class="p-2.5 rounded bg-black bg-opacity-25 d-flex justify-content-between align-items-center">
+                                    <div class="surface-inset p-2 rounded d-flex justify-content-between align-items-center">
                                         <div class="d-flex align-items-center gap-2">
                                             ${sk('width:32px;height:32px;border-radius:6px;')}
                                             <div>

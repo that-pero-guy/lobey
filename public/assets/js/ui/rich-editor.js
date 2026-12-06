@@ -138,15 +138,26 @@ function cleanDomNode(node, doc) {
                 const href = attr.value.trim();
                 if (!SAFE_URL_RE.test(href)) {
                     targetEl.removeAttribute('href');
+                    targetEl.removeAttribute('target');
+                    targetEl.removeAttribute('rel');
                 } else {
                     targetEl.setAttribute('href', href);
                     if (/^https?:\/\//i.test(href)) {
                         targetEl.setAttribute('target', '_blank');
                         targetEl.setAttribute('rel', 'noopener noreferrer');
+                    } else {
+                        targetEl.removeAttribute('target');
+                        targetEl.removeAttribute('rel');
                     }
                 }
             } else if (cleanTag === 'a' && (name === 'target' || name === 'rel')) {
-                // Handled above
+                const href = (targetEl.getAttribute('href') || '').trim();
+                if (!SAFE_URL_RE.test(href) || !/^https?:\/\//i.test(href)) {
+                    targetEl.removeAttribute(attr.name);
+                } else {
+                    targetEl.setAttribute('target', '_blank');
+                    targetEl.setAttribute('rel', 'noopener noreferrer');
+                }
             } else if (name === 'style' && STYLE_ALLOWED_TAGS.has(cleanTag)) {
                 const safeStyle = sanitizeStyleAttr(attr.value);
                 if (safeStyle) targetEl.setAttribute('style', safeStyle);
@@ -195,10 +206,10 @@ export function sanitizeRichHtml(raw) {
 }
 
 /**
- * Check if a string already contains HTML tags.
+ * Check if a string already contains recognized HTML tags (avoids treating math like "a<b and b>c" as HTML).
  */
 function looksLikeHtml(str) {
-    return /<\/?[a-z][a-z0-9]*(?:\s[^>]*)?>/i.test(str);
+    return /<\/?(?:p|div|br|hr|span|strong|b|em|i|u|s|strike|del|a|ul|ol|li|h[1-6]|blockquote|font|mark|code|pre|sub|sup)\b[^>]*>/i.test(str);
 }
 
 /**
@@ -466,7 +477,7 @@ export function mountRichTextEditor(hostEl, {
 
         const margin = 12;
         const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
-        const container = pop.closest('.wb-editor-scroll, .surface-card, .modal-content, .lobey-drawer');
+        const container = pop.closest('.wb-editor-scroll, .surface-card, .modal-content, .lobey-drawer, .lobey-bs-offcanvas, .offcanvas');
         const cRect = container ? container.getBoundingClientRect() : null;
         const maxRight = cRect ? Math.min(vw - margin, cRect.right - 8) : (vw - margin);
         const minLeft = cRect ? Math.max(margin, cRect.left + 8) : margin;
@@ -582,14 +593,18 @@ export function mountRichTextEditor(hostEl, {
         });
     });
 
-    // Color swatches
+    // Color swatches (Default resets text color without wiping bold/italic/underline formatting)
     rteRoot.querySelectorAll('[data-rte-color]').forEach((btn) => {
         btn.addEventListener('mousedown', (e) => e.preventDefault());
         btn.addEventListener('click', () => {
             const hex = btn.dataset.rteColor;
             closeAllPopovers();
-            if (!hex) execCmd('removeFormat');
-            else execCmd('foreColor', hex);
+            if (!hex) {
+                const defaultColor = getComputedStyle(surface).color || 'inherit';
+                execCmd('foreColor', defaultColor);
+            } else {
+                execCmd('foreColor', hex);
+            }
         });
     });
 
@@ -603,20 +618,31 @@ export function mountRichTextEditor(hostEl, {
         });
     });
 
-    // Inline link apply & remove
+    // Inline link apply & remove (also supports inserting a link when selection is collapsed)
     const applyLink = () => {
         const urlInput = rteRoot.querySelector('[data-rte-link-url]');
         const rawUrl = (urlInput?.value || '').trim();
         closeAllPopovers();
         if (!rawUrl) return;
         const safeUrl = SAFE_URL_RE.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-        execCmd('createLink', safeUrl);
+        restoreSelection();
+        const sel = window.getSelection();
+        if (sel && sel.isCollapsed) {
+            const safeLinkHtml = `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(rawUrl)}</a>`;
+            execCmd('insertHTML', safeLinkHtml);
+        } else {
+            execCmd('createLink', safeUrl);
+        }
     };
     rteRoot.querySelector('[data-rte-link-apply]')?.addEventListener('click', applyLink);
     rteRoot.querySelector('[data-rte-link-url]')?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
             applyLink();
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            closeAllPopovers();
+            surface.focus();
         }
     });
     rteRoot.querySelector('[data-rte-link-remove]')?.addEventListener('click', () => {
@@ -714,13 +740,41 @@ export function mountRichTextEditor(hostEl, {
         syncValue(true);
     });
 
-    // Close popovers on outside click
+    // Close popovers on outside click / Escape and auto-cleanup listeners when detached from DOM
+    const cleanupListeners = () => {
+        document.removeEventListener('click', onDocClick);
+        document.removeEventListener('keydown', onDocKeyDown);
+        document.removeEventListener('selectionchange', onSelectionChange);
+    };
+
     const onDocClick = (e) => {
+        if (!rteRoot.isConnected) {
+            cleanupListeners();
+            return;
+        }
         if (!rteRoot.contains(e.target)) closeAllPopovers();
     };
-    document.addEventListener('click', onDocClick);
+    const onDocKeyDown = (e) => {
+        if (!rteRoot.isConnected) {
+            cleanupListeners();
+            return;
+        }
+        if (e.key === 'Escape' && rteRoot.querySelector('.lobey-rte-popover.open')) {
+            e.preventDefault();
+            closeAllPopovers();
+            surface.focus();
+        }
+    };
+    const onSelectionChange = () => {
+        if (!rteRoot.isConnected) {
+            cleanupListeners();
+            return;
+        }
+        updateToolbarStates();
+    };
 
-    const onSelectionChange = () => updateToolbarStates();
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onDocKeyDown);
     document.addEventListener('selectionchange', onSelectionChange);
 
     return {
@@ -740,8 +794,7 @@ export function mountRichTextEditor(hostEl, {
             else surface.focus();
         },
         destroy() {
-            document.removeEventListener('click', onDocClick);
-            document.removeEventListener('selectionchange', onSelectionChange);
+            cleanupListeners();
         }
     };
 }

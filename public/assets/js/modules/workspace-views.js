@@ -187,9 +187,9 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         : 0;
 
     const gradeBands = [
-        { label: 'Distinction (75â€“100%)', count: 0, fill: '' },
-        { label: 'Merit / Credit (60â€“74%)', count: 0, fill: '' },
-        { label: 'Pass (45â€“59%)', count: 0, fill: 'is-sync' },
+        { label: 'Distinction (75–100%)', count: 0, fill: '' },
+        { label: 'Merit / Credit (60–74%)', count: 0, fill: '' },
+        { label: 'Pass (45–59%)', count: 0, fill: 'is-sync' },
         { label: 'Needs Support (< 45%)', count: 0, fill: 'is-warning' }
     ];
     for (const a of assessments) {
@@ -407,7 +407,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
     const renderRevenueCard = () => `
         <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                <div class="d-flex align-items-start gap-2.5">
+                <div class="d-flex align-items-start gap-2">
                     <span class="text-subtle-ink mt-0.5">${renderIcon('bursary', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Bursary Collections (6 Days)</h2>
@@ -451,7 +451,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
     const renderEnrollmentCard = () => `
         <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
-                <div class="d-flex align-items-start gap-2.5">
+                <div class="d-flex align-items-start gap-2">
                     <span class="text-subtle-ink mt-0.5">${renderIcon('sections', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Enrollment by Section</h2>
@@ -493,7 +493,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
     const renderGradeBandsCard = () => `
         <div class="surface-card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <div class="d-flex align-items-start gap-2.5">
+                <div class="d-flex align-items-start gap-2">
                     <span class="text-subtle-ink mt-0.5">${renderIcon('academics', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Grade Performance Bands</h2>
@@ -539,7 +539,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
     const renderReceiptsCard = () => `
         <div class="surface-card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <div class="d-flex align-items-start gap-2.5">
+                <div class="d-flex align-items-start gap-2">
                     <span class="text-subtle-ink mt-0.5">${renderIcon('receipt', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Recent Bursary Receipts</h2>
@@ -597,22 +597,22 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <div class="lobey-subtabs" role="tablist" aria-label="Analytics focus">
-                        <button type="button" class="lobey-subtab ${activeLens === 'overview' ? 'active' : ''} d-inline-flex align-items-center gap-1.5" data-dash-lens="overview">
+                        <button type="button" class="lobey-subtab ${activeLens === 'overview' ? 'active' : ''} d-inline-flex align-items-center gap-2" data-dash-lens="overview">
                             ${renderIcon('analytics', { size: 14 })}
                             <span>Overview</span>
                         </button>
-                        <button type="button" class="lobey-subtab ${activeLens === 'financials' ? 'active' : ''} d-inline-flex align-items-center gap-1.5" data-dash-lens="financials">
+                        <button type="button" class="lobey-subtab ${activeLens === 'financials' ? 'active' : ''} d-inline-flex align-items-center gap-2" data-dash-lens="financials">
                             ${renderIcon('bursary', { size: 14 })}
                             <span>Financials</span>
                         </button>
-                        <button type="button" class="lobey-subtab ${activeLens === 'academics' ? 'active' : ''} d-inline-flex align-items-center gap-1.5" data-dash-lens="academics">
+                        <button type="button" class="lobey-subtab ${activeLens === 'academics' ? 'active' : ''} d-inline-flex align-items-center gap-2" data-dash-lens="academics">
                             ${renderIcon('academics', { size: 14 })}
                             <span>Academics</span>
                         </button>
                     </div>
 
                     ${alertsCount > 0 ? `
-                        <button type="button" id="dash-alerts-btn" class="btn btn-ghost-minimal btn-sm px-2.5 py-2 d-inline-flex align-items-center gap-2 border-warning border-opacity-50 text-warning" data-tooltip="Open Workspace Advisories" data-tooltip-pos="bottom">
+                        <button type="button" id="dash-alerts-btn" class="btn btn-ghost-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2 border-warning border-opacity-50 text-warning" data-tooltip="Open Workspace Advisories" data-tooltip-pos="bottom">
                             ${renderIcon('bell', { size: 15 })}
                             <span class="tabular-nums">${alertsCount}</span>
                         </button>
@@ -721,11 +721,11 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
                         <span>Switch lens to <strong class="text-white">Financials</strong> for recent receipts or <strong class="text-white">Academics</strong> for grade bands &amp; promotion readiness.</span>
                     </div>
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-ghost-minimal btn-sm px-3 d-inline-flex align-items-center gap-1.5" data-dash-lens="financials">
+                        <button type="button" class="btn btn-ghost-minimal btn-sm px-3 d-inline-flex align-items-center gap-2" data-dash-lens="financials">
                             ${renderIcon('receipt', { size: 13 })}
                             <span>Receipts (${recentReceipts.length})</span>
                         </button>
-                        <button type="button" class="btn btn-ghost-minimal btn-sm px-3 d-inline-flex align-items-center gap-1.5" data-dash-lens="academics">
+                        <button type="button" class="btn btn-ghost-minimal btn-sm px-3 d-inline-flex align-items-center gap-2" data-dash-lens="academics">
                             ${renderIcon('sections', { size: 13 })}
                             <span>Grades &amp; Promotions</span>
                         </button>
@@ -1186,7 +1186,7 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
                 footerHtml: `
                     <div class="d-flex justify-content-between align-items-center w-100">
                         <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>
-                        <div class="d-flex align-items-center gap-1.5">
+                        <div class="d-flex align-items-center gap-2">
                             <button type="button" id="stu-ov-more-btn" class="lobey-icon-btn" data-tooltip="Financial Statement &amp; details" aria-label="More student actions" aria-haspopup="menu" aria-expanded="false">
                                 ${renderIcon('more-horizontal', { size: 16 })}
                             </button>
@@ -1816,7 +1816,7 @@ export async function mountTerminalsView({ mountEl, tenant, operator, navigateTo
                                         <span class="lobey-kpi-icon">${renderIcon('terminals', { size: 17 })}</span>
                                         <div>
                                             <div class="fw-medium text-white small">${escapeHtml(t.device_label)}</div>
-                                            <div class="font-mono-subtle text-subtle-ink">${escapeHtml(t.device_fingerprint.slice(0, 16))}â€¦</div>
+                                            <div class="font-mono-subtle text-subtle-ink">${escapeHtml(t.device_fingerprint.slice(0, 16))}…</div>
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2">

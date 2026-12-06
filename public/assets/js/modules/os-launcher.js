@@ -532,16 +532,16 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
 
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <div class="lobey-subtabs" role="tablist" aria-label="Filter app sections">
-                            <button type="button" class="lobey-subtab ${activeCategory === 'all' ? 'active' : ''} d-inline-flex align-items-center gap-1.5" data-launcher-cat="all">
+                            <button type="button" class="lobey-subtab ${activeCategory === 'all' ? 'active' : ''} d-inline-flex align-items-center gap-2" data-launcher-cat="all">
                                 ${renderIcon('app-launcher', { size: 13 })}
                                 <span>All</span> <span class="tabular-nums opacity-75">${schoolApps.length + systemApps.length}</span>
                             </button>
-                            <button type="button" class="lobey-subtab ${activeCategory === 'school' ? 'active' : ''} d-inline-flex align-items-center gap-1.5" data-launcher-cat="school">
+                            <button type="button" class="lobey-subtab ${activeCategory === 'school' ? 'active' : ''} d-inline-flex align-items-center gap-2" data-launcher-cat="school">
                                 ${renderIcon('school', { size: 13 })}
                                 <span>School</span> <span class="tabular-nums opacity-75">${schoolApps.length}</span>
                             </button>
                             ${systemApps.length > 0 ? `
-                                <button type="button" class="lobey-subtab ${activeCategory === 'system' ? 'active' : ''} d-inline-flex align-items-center gap-1.5" data-launcher-cat="system">
+                                <button type="button" class="lobey-subtab ${activeCategory === 'system' ? 'active' : ''} d-inline-flex align-items-center gap-2" data-launcher-cat="system">
                                     ${renderIcon('settings', { size: 13 })}
                                     <span>Settings</span> <span class="tabular-nums opacity-75">${systemApps.length}</span>
                                 </button>
@@ -569,7 +569,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                                 </div>
                             </div>
                         </div>
-                        <a href="/teacher-portal" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 py-1.5 small d-inline-flex align-items-center gap-2">
+                        <a href="/teacher-portal" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 py-2 small d-inline-flex align-items-center gap-2">
                             <span>Open Desk</span>
                             ${renderIcon('arrow-right', { size: 14 })}
                         </a>

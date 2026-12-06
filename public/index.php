@@ -57,7 +57,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v103';
+const LOBEY_OS_KERNEL_VERSION = 'v104';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -389,6 +389,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'platform_banners'      => $platformBanners,
                 'modules'               => $t['installed_modules'],
                 'marketplace_catalog'   => $vault->listCatalogForTenant(),
+                'module_integrations'   => (new WorkflowEngine($pdo, $masterKey))->getModuleIntegrationsMap(),
                 'shared_terminal_staff' => $staffList,
                 'academic_snapshot'     => [
                     'class_arms'          => $tenantDb->fetchDelta('class_arms', 0, 500),
@@ -1462,6 +1463,23 @@ if (str_starts_with($uri, '/api/v1/')) {
                 if (!$run) lobey_json(['error' => 'Run not found.'], 404);
                 lobey_json(['status' => 'ok', 'run' => $run]);
             }
+
+            if ($uri === '/api/v1/superadmin/module-integrations' && $method === 'GET') {
+                lobey_json(['status' => 'ok'] + $svc->listModuleIntegrations());
+            }
+
+            if ($uri === '/api/v1/superadmin/module-integrations/save' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $saved = $svc->saveModuleIntegration($officeAdmin, $body);
+                lobey_json(['status' => 'saved', 'integration' => $saved] + $svc->listModuleIntegrations());
+            }
+
+            if ($uri === '/api/v1/superadmin/module-integrations/bulk-mode' && $method === 'POST') {
+                $body = json_decode(file_get_contents('php://input'), true) ?? [];
+                $mode = trim((string)($body['runtime_mode'] ?? 'workflow_integration'));
+                $allowFallback = array_key_exists('allow_native_fallback', $body) ? !empty($body['allow_native_fallback']) : true;
+                lobey_json(['status' => 'updated'] + $svc->bulkSetModuleIntegrationsMode($officeAdmin, $mode, $allowFallback));
+            }
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
             lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
@@ -1479,7 +1497,12 @@ if (str_starts_with($uri, '/api/v1/')) {
         try {
             if ($uri === '/api/v1/workflows/list' && $method === 'GET') {
                 $workflows = $engine->listWorkflows($tid);
-                lobey_json(['status' => 'ok', 'workflows' => $workflows]);
+                $moduleIntegrations = $engine->listModuleIntegrations();
+                lobey_json(['status' => 'ok', 'workflows' => $workflows, 'module_integrations' => $moduleIntegrations]);
+            }
+
+            if ($uri === '/api/v1/workflows/module-integrations' && $method === 'GET') {
+                lobey_json(['status' => 'ok', 'integrations' => $engine->listModuleIntegrations()]);
             }
 
             if ($uri === '/api/v1/workflows/get' && $method === 'GET') {
@@ -4416,27 +4439,36 @@ if (str_starts_with($uri, '/api/v1/')) {
 if ($resolved['mode'] === 'not_found') {
     http_response_code(404);
     $sub = htmlspecialchars((string)($resolved['subdomain'] ?? ''));
+    $kernelVersion = LOBEY_OS_KERNEL_VERSION;
     echo <<<HTML
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0C0E" />
     <title>Workspace Not Found — Lobey OS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link href="/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
-    <link href="/assets/css/coconut-ui.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
-    <link href="/assets/css/workflow-studio.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
+    <link href="/assets/css/app.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/css/coconut-ui.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/css/workflow-studio.css?v={$kernelVersion}" rel="stylesheet" />
     <script>
         (function(){
-            var t = localStorage.getItem('lobey-theme') || 'default';
+            var t = 'default';
+            try { t = localStorage.getItem('lobey-theme') || 'default'; } catch (_) {}
             document.documentElement.setAttribute('data-theme', t);
             if (t === 'light') {
                 document.documentElement.setAttribute('data-bs-theme', 'light');
             } else {
                 document.documentElement.setAttribute('data-bs-theme', 'dark');
             }
+            var metaColors = { default:'#0B0C0E', midnight:'#0d1117', ocean:'#0a1423', forest:'#0b160d', sunset:'#160e0b', rose:'#150b11', light:'#F6F5F1' };
+            var mc = document.querySelector('meta[name="theme-color"]');
+            if (mc) mc.setAttribute('content', metaColors[t] || '#0B0C0E');
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {
@@ -4491,27 +4523,36 @@ if ($resolved['mode'] === 'unverified') {
     $reasonBox = $adminReason !== ''
         ? "<div class=\"surface-inset p-3 text-start mb-4 border-warning border-opacity-25\"><div class=\"small fw-semibold text-warning mb-1\"><i class=\"fa-solid fa-circle-exclamation me-2\"></i>Administrative Notice</div><div class=\"small text-muted-ink\">{$adminReason}</div></div>"
         : '';
+    $kernelVersion = LOBEY_OS_KERNEL_VERSION;
     echo <<<HTML
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0C0E" />
     <title>{$pageTitle}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link href="/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
-    <link href="/assets/css/coconut-ui.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
-    <link href="/assets/css/workflow-studio.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
+    <link href="/assets/css/app.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/css/coconut-ui.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/css/workflow-studio.css?v={$kernelVersion}" rel="stylesheet" />
     <script>
         (function(){
-            var t = localStorage.getItem('lobey-theme') || 'default';
+            var t = 'default';
+            try { t = localStorage.getItem('lobey-theme') || 'default'; } catch (_) {}
             document.documentElement.setAttribute('data-theme', t);
             if (t === 'light') {
                 document.documentElement.setAttribute('data-bs-theme', 'light');
             } else {
                 document.documentElement.setAttribute('data-bs-theme', 'dark');
             }
+            var metaColors = { default:'#0B0C0E', midnight:'#0d1117', ocean:'#0a1423', forest:'#0b160d', sunset:'#160e0b', rose:'#150b11', light:'#F6F5F1' };
+            var mc = document.querySelector('meta[name="theme-color"]');
+            if (mc) mc.setAttribute('content', metaColors[t] || '#0B0C0E');
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {
@@ -4566,9 +4607,10 @@ if ($resolved['mode'] === 'unverified') {
                 { id:'forest',   label:'Forest',   icon:'fa-solid fa-tree',               swatch:'linear-gradient(135deg, #34D399 0%, #143320 58%, #0b160d 100%)' },
                 { id:'sunset',   label:'Sunset',   icon:'fa-solid fa-sun',                swatch:'linear-gradient(135deg, #FB923C 0%, #3B1D12 58%, #160e0b 100%)' },
                 { id:'rose',     label:'Rose',     icon:'fa-solid fa-heart',              swatch:'linear-gradient(135deg, #FB7185 0%, #381526 58%, #150b11 100%)' },
-                { id:'light',    label:'Daylight', icon:'fa-solid fa-sparkles',           swatch:'linear-gradient(135deg, #FFFFFF 0%, #E7E4DC 62%, #14161B 100%)' }
+                { id:'light',    label:'Daylight', icon:'fa-solid fa-wand-magic-sparkles', swatch:'linear-gradient(135deg, #FFFFFF 0%, #E7E4DC 62%, #14161B 100%)' }
             ];
-            var cur = localStorage.getItem('lobey-theme') || 'default';
+            var cur = 'default';
+            try { cur = localStorage.getItem('lobey-theme') || 'default'; } catch (_) {}
             var c = document.getElementById('theme-fab');
             c.innerHTML =
                 '<button class="theme-fab-toggle" id="tfb" title="Change theme"><i class="fa-solid fa-palette"></i></button>' +
@@ -4653,7 +4695,7 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link href="/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
@@ -4661,13 +4703,17 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <link href="/assets/css/workflow-studio.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <script>
         (function(){
-            var t = localStorage.getItem('lobey-theme') || 'default';
+            var t = 'default';
+            try { t = localStorage.getItem('lobey-theme') || 'default'; } catch (_) {}
             document.documentElement.setAttribute('data-theme', t);
             if (t === 'light') {
                 document.documentElement.setAttribute('data-bs-theme', 'light');
             } else {
                 document.documentElement.setAttribute('data-bs-theme', 'dark');
             }
+            var metaColors = { default:'#0B0C0E', midnight:'#0d1117', ocean:'#0a1423', forest:'#0b160d', sunset:'#160e0b', rose:'#150b11', light:'#F6F5F1' };
+            var mc = document.querySelector('meta[name="theme-color"]');
+            if (mc) mc.setAttribute('content', metaColors[t] || '#0B0C0E');
             // Polyfill crypto.randomUUID for non-HTTPS local subdomains (e.g. http://bca.lobey.local)
             if (typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
                 window.crypto.randomUUID = function () {

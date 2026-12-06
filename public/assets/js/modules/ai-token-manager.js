@@ -165,7 +165,7 @@ export async function initTokenCallbackHandler({ tenant = null, operator = null,
     const newQuery = params.toString() ? `?${params.toString()}` : '';
     window.history.replaceState({}, '', `${window.location.pathname}${newQuery}${window.location.hash}`);
 
-    toast.info('Verifying Company Paystack transaction...', { title: 'Verifying Token Top-Up' });
+    toast.info('Verifying Token Top-Up', 'Verifying Company Paystack transaction…');
     try {
         const result = await completeTokenVerification(tokenRef, tenant?.id || '');
         if (typeof onPurchased === 'function') {
@@ -239,6 +239,9 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
     ModalManager.open({
         title: 'Purchase Platform AI Tokens',
         subtitle: `${tenant?.school_name || 'Lobey OS'} · Natural Language Workspace & Copilot Quota`,
+        kicker: 'AI COPILOT QUOTA',
+        icon: 'sparkles',
+        iconTone: 'warning',
         size: 'md',
         bodyHtml: '<div class="p-2 text-center text-muted-ink"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading token portal...</div>',
         footerHtml: '',
@@ -270,7 +273,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         <p class="text-muted-ink small mb-3">Your workspace has been credited with AI tokens.</p>
 
                         <div class="surface-card border px-3 py-2 font-mono-subtle text-white d-inline-block mb-3" style="font-size: 0.95rem;">
-                            <i class="fa-solid fa-bolt text-warning me-1.5"></i>+<span id="lobey-anim-counter">0</span> Tokens Added
+                            <i class="fa-solid fa-bolt text-warning me-2"></i>+<span id="lobey-anim-counter">0</span> Tokens Added
                         </div>
 
                         <div class="surface-card mb-3 text-start">
@@ -352,7 +355,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         <p class="text-muted-ink small mb-3">${escapeHtml(subMsg)}</p>
 
                         <div class="surface-card p-3 mb-3 text-start">
-                            <div class="small fw-semibold text-white mb-1.5"><i class="fa-solid fa-circle-info text-warning me-1.5"></i>Suggestions:</div>
+                            <div class="small fw-semibold text-white mb-1.5"><i class="fa-solid fa-circle-info text-warning me-2"></i>Suggestions:</div>
                             <ul class="text-muted-ink small mb-0 ps-3">
                                 <li>Verify that your payment card has sufficient funds and active online banking.</li>
                                 <li>Ensure 3D-Secure / OTP verification was authorized.</li>
@@ -362,10 +365,10 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         </div>
 
                         <div class="d-flex align-items-center gap-2 mt-3">
-                            <button type="button" id="lobey-declined-cancel-btn" class="btn btn-ghost-minimal flex-grow-1 py-1.5">
+                            <button type="button" id="lobey-declined-cancel-btn" class="btn btn-ghost-minimal flex-grow-1 py-2">
                                 <span>Dismiss</span>
                             </button>
-                            <button type="button" id="lobey-declined-retry-btn" class="btn btn-primary-minimal flex-grow-1 py-1.5">
+                            <button type="button" id="lobey-declined-retry-btn" class="btn btn-primary-minimal flex-grow-1 py-2">
                                 <i class="fa-solid fa-rotate-right me-1"></i>
                                 <span>Try Again</span>
                             </button>
@@ -393,7 +396,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                     <div class="p-1">
                         <!-- Current Balance Inset Box -->
                         <div class="surface-inset p-3 mb-3 d-flex align-items-center justify-content-between">
-                            <div class="d-flex align-items-center gap-2.5">
+                            <div class="d-flex align-items-center gap-2">
                                 <i class="fa-solid fa-bolt text-warning fs-5"></i>
                                 <div>
                                     <div class="small fw-semibold text-white">Current Token Balance</div>
@@ -418,7 +421,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         <div class="d-flex flex-column gap-2 mb-3" id="token-packages-list">
                             ${packages.map((pkg, idx) => `
                                 <div class="lobey-token-pkg-card ${idx === selectedPackageIdx ? 'is-selected' : ''}" data-index="${idx}" data-tokens="${pkg.tokens}" data-price="${pkg.price_ngn}">
-                                    <div class="d-flex align-items-center gap-2.5">
+                                    <div class="d-flex align-items-center gap-2">
                                         <div class="lobey-token-radio-indicator">
                                             <div class="lobey-token-radio-dot"></div>
                                         </div>
@@ -470,8 +473,8 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                             <div id="purchase-total-price" class="fw-bold text-white font-mono-subtle fs-5">₦${Number(currentPrice).toLocaleString()}</div>
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-ghost-minimal px-3 py-1.5" data-bs-dismiss="modal">Cancel</button>
-                            <button type="button" id="confirm-token-purchase-btn" class="btn btn-primary-minimal px-3 py-1.5 d-inline-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-ghost-minimal px-3 py-2" data-bs-dismiss="modal">Cancel</button>
+                            <button type="button" id="confirm-token-purchase-btn" class="btn btn-primary-minimal px-3 py-2 d-inline-flex align-items-center gap-2">
                                 <i class="fa-solid fa-lock"></i>
                                 <span>Buy with Company Paystack</span>
                             </button>
@@ -613,7 +616,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         if (paystackPop && typeof paystackPop.setup === 'function') {
                             try {
                                 if (initData.public_key?.includes('demo')) {
-                                    toast.info('Opening Paystack checkout with demo test key. Add your real keys from dashboard.paystack.com to .env for live cards.', { duration: 5000 });
+                                    toast.info('Demo Test Key Active', 'Opening Paystack checkout with demo test key. Add your real keys from dashboard.paystack.com to .env for live cards.', 5000);
                                 }
 
                                 const safeCustomerEmail = (operator?.email && operator.email.includes('@') && operator.email.includes('.'))
@@ -671,7 +674,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
 
                         if (!popupLaunched) {
                             if (initData.authorization_url && initData.mode !== 'sandbox_simulated') {
-                                toast.info('Redirecting to Paystack checkout...', { title: 'Launching Gateway' });
+                                toast.info('Launching Gateway', 'Redirecting to Paystack checkout…');
                                 window.location.href = initData.authorization_url;
                             } else if (initData.mode === 'sandbox_simulated' || initData.public_key?.includes('demo')) {
                                 // Direct instant simulation fallback if popup failed in sandbox/demo mode

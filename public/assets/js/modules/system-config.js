@@ -1703,7 +1703,7 @@ export function openDataPortabilitySlideOver(tenant) {
                     </div>
                     <div class="col-4">
                         <button type="button" class="btn btn-ghost-minimal btn-sm w-100 dt-modal-archive py-2" data-fmt="json">
-                            <i class="fa-solid fa-brackets-curly me-1 text-success"></i> JSON Archive
+                            <i class="fa-solid fa-code me-1 text-success"></i> JSON Archive
                         </button>
                     </div>
                     <div class="col-4">

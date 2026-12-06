@@ -47,13 +47,20 @@ export class ToastManager {
         return root;
     }
 
-    show({ title, message = '', variant = 'info', duration = 4500, dedupeKey = null, record = true, category = null, route = null, actionLabel = null }) {
+    _buildIndicator(variant) {
+        return variant === 'sync'
+            ? `<span class="spinner-border spinner-border-sm mt-1 flex-shrink-0 lobey-toast-indicator" style="width:14px;height:14px;border-width:2px;color:var(--status-sync);" aria-hidden="true"></span>`
+            : `<span class="lobey-toast-dot lobey-toast-indicator" aria-hidden="true"></span>`;
+    }
+
+    show({ title, message = '', variant = null, type = null, duration = 4500, dedupeKey = null, record = true, category = null, route = null, actionLabel = null }) {
+        const resolvedVariant = variant || type || 'info';
         if (record !== false) {
-            this._emitShow({ title, message, variant, dedupeKey, category, route, actionLabel });
+            this._emitShow({ title, message, variant: resolvedVariant, dedupeKey, category, route, actionLabel });
         }
         const root = this._getRoot();
 
-        // Deduplicate: update matching toast in place and reset timer
+        // Deduplicate: update matching toast in place (including indicator + ARIA role) and reset timer
         if (dedupeKey) {
             for (const [existingId, item] of this.active.entries()) {
                 if (item.dedupeKey === dedupeKey) {
@@ -64,7 +71,16 @@ export class ToastManager {
                         bodyEl.textContent = message;
                         bodyEl.style.display = message ? '' : 'none';
                     }
-                    item.el.className = `lobey-toast lobey-toast--${variant} visible`;
+                    const oldInd = item.el.querySelector('.lobey-toast-indicator, .spinner-border, .lobey-toast-dot');
+                    if (oldInd) {
+                        const tpl = document.createElement('template');
+                        tpl.innerHTML = this._buildIndicator(resolvedVariant).trim();
+                        if (tpl.content.firstElementChild) {
+                            oldInd.replaceWith(tpl.content.firstElementChild);
+                        }
+                    }
+                    item.el.setAttribute('role', resolvedVariant === 'error' ? 'alert' : 'status');
+                    item.el.className = `lobey-toast lobey-toast--${resolvedVariant} visible`;
                     this._resetTimer(existingId, duration);
                     return existingId;
                 }
@@ -79,11 +95,9 @@ export class ToastManager {
 
         const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const el = document.createElement('div');
-        el.className = `lobey-toast lobey-toast--${variant}`;
-        el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
-        const indicatorHtml = variant === 'sync'
-            ? `<span class="spinner-border spinner-border-sm mt-1 flex-shrink-0" style="width:14px;height:14px;border-width:2px;color:#8FA8D6;" aria-hidden="true"></span>`
-            : `<span class="lobey-toast-dot" aria-hidden="true"></span>`;
+        el.className = `lobey-toast lobey-toast--${resolvedVariant}`;
+        el.setAttribute('role', resolvedVariant === 'error' ? 'alert' : 'status');
+        const indicatorHtml = this._buildIndicator(resolvedVariant);
         el.innerHTML = `
             ${indicatorHtml}
             <div class="flex-grow-1 min-w-0">
@@ -95,16 +109,39 @@ export class ToastManager {
             </button>
         `;
 
+        const toastEntry = {
+            el,
+            timer: null,
+            dedupeKey,
+            remaining: duration,
+            startedAt: Date.now(),
+            duration,
+            hovered: false,
+            focused: false
+        };
+
         el.querySelector('.lobey-toast-close')?.addEventListener('click', () => this.dismiss(id));
-        el.addEventListener('mouseenter', () => this._pauseTimer(id));
-        el.addEventListener('mouseleave', () => this._resumeTimer(id));
-        el.addEventListener('focusin', () => this._pauseTimer(id));
-        el.addEventListener('focusout', () => this._resumeTimer(id));
+        el.addEventListener('mouseenter', () => {
+            toastEntry.hovered = true;
+            this._pauseTimer(id);
+        });
+        el.addEventListener('mouseleave', () => {
+            toastEntry.hovered = false;
+            if (!toastEntry.focused) this._resumeTimer(id);
+        });
+        el.addEventListener('focusin', () => {
+            toastEntry.focused = true;
+            this._pauseTimer(id);
+        });
+        el.addEventListener('focusout', (e) => {
+            if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+            toastEntry.focused = false;
+            if (!toastEntry.hovered) this._resumeTimer(id);
+        });
 
         root.appendChild(el);
         requestAnimationFrame(() => el.classList.add('visible'));
 
-        const toastEntry = { el, timer: null, dedupeKey, remaining: duration, startedAt: Date.now(), duration };
         this.active.set(id, toastEntry);
         if (duration > 0) {
             this._startTimer(id, duration);
@@ -137,9 +174,15 @@ export class ToastManager {
     _resetTimer(id, duration) {
         const item = this.active.get(id);
         if (!item) return;
-        if (item.timer) clearTimeout(item.timer);
+        if (item.timer) {
+            clearTimeout(item.timer);
+            item.timer = null;
+        }
         item.duration = duration;
-        if (duration > 0) this._startTimer(id, duration);
+        item.remaining = duration;
+        if (duration > 0 && !item.hovered && !item.focused) {
+            this._startTimer(id, duration);
+        }
     }
 
     dismiss(id) {
@@ -152,24 +195,41 @@ export class ToastManager {
         this.active.delete(id);
     }
 
+    _normalizeShorthand(title, message, opts, defaults) {
+        let finalTitle = title;
+        let finalMessage = message;
+        let finalOpts = opts && typeof opts === 'object' ? opts : {};
+        if (message && typeof message === 'object') {
+            finalOpts = message;
+            if (typeof finalOpts.title === 'string' && finalOpts.title.trim()) {
+                finalTitle = finalOpts.title;
+                finalMessage = typeof title === 'string' ? title : '';
+            } else {
+                finalMessage = typeof finalOpts.message === 'string' ? finalOpts.message : '';
+            }
+        }
+        return { ...defaults, ...finalOpts, title: finalTitle, message: finalMessage };
+    }
+
     info(title, message = '', opts = {}) {
-        return this.show({ title, message, variant: 'info', ...opts });
+        return this.show(this._normalizeShorthand(title, message, opts, { variant: 'info' }));
     }
 
     success(title, message = '', opts = {}) {
-        return this.show({ title, message, variant: 'success', ...opts });
+        return this.show(this._normalizeShorthand(title, message, opts, { variant: 'success' }));
     }
 
     warning(title, message = '', opts = {}) {
-        return this.show({ title, message, variant: 'warning', duration: 5500, ...opts });
+        return this.show(this._normalizeShorthand(title, message, opts, { variant: 'warning', duration: 5500 }));
     }
 
     error(title, message = '', opts = {}) {
-        return this.show({ title, message, variant: 'error', duration: 6500, ...opts });
+        return this.show(this._normalizeShorthand(title, message, opts, { variant: 'error', duration: 6500 }));
     }
 
     sync(title, message = '', opts = {}) {
-        return this.show({ title, message, variant: 'sync', dedupeKey: opts.dedupeKey || 'sync-batch-summary', ...opts });
+        const norm = this._normalizeShorthand(title, message, opts, { variant: 'sync' });
+        return this.show({ dedupeKey: norm.dedupeKey || 'sync-batch-summary', ...norm });
     }
 }
 
@@ -183,12 +243,13 @@ function toastFn(titleOrOpts, message = '', opts = {}) {
     if (typeof titleOrOpts === 'object' && titleOrOpts !== null) {
         return toastManager.show(titleOrOpts);
     }
-    const variant = opts?.type || opts?.variant || 'info';
+    const extraOpts = (typeof message === 'object' && message !== null) ? message : (opts || {});
+    const variant = extraOpts?.variant || extraOpts?.type || 'info';
     return toastManager.show({
-        title: String(titleOrOpts || ''),
-        message: typeof message === 'string' ? message : '',
-        variant,
-        ...(typeof message === 'object' && message !== null ? message : opts)
+        ...extraOpts,
+        title: String(extraOpts?.title || titleOrOpts || ''),
+        message: typeof message === 'string' ? message : (extraOpts?.title ? String(titleOrOpts || '') : (extraOpts?.message || '')),
+        variant
     });
 }
 
@@ -291,20 +352,33 @@ export function confirmDialog({
     title = 'Confirm action',
     message = 'Are you sure you want to continue?',
     detail = '',
-    confirmLabel = 'Confirm',
-    cancelLabel = 'Cancel',
-    variant = 'danger', // 'danger' | 'primary'
+    confirmLabel = null,
+    confirmText = null,
+    cancelLabel = null,
+    cancelText = null,
+    variant = null, // 'danger' | 'primary'
+    danger = null,
     holdToConfirm = null,
-    durationMs = 1400
+    durationMs = 1400,
+    onConfirm = null,
+    onCancel = null
 } = {}) {
+    const isDestructive = danger !== null ? Boolean(danger) : (variant !== 'primary');
     return confirmAction({
         title,
         message,
         detail,
-        confirmLabel,
-        cancelLabel,
-        destructive: variant === 'danger',
+        confirmLabel: confirmLabel || confirmText || 'Confirm',
+        cancelLabel: cancelLabel || cancelText || 'Cancel',
+        destructive: isDestructive,
         holdToConfirm,
         durationMs
+    }).then(async (ok) => {
+        if (ok && typeof onConfirm === 'function') {
+            await onConfirm();
+        } else if (!ok && typeof onCancel === 'function') {
+            await onCancel();
+        }
+        return ok;
     });
 }

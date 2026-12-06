@@ -8,6 +8,7 @@
  */
 
 import { isReducedMotion } from './interactions.js';
+import { escapeHtml } from './components.js';
 
 let coconutInitialized = false;
 let coconutObserverBound = false;
@@ -23,6 +24,7 @@ export function initCoconutSpringPress() {
     // Pointerdown spring scale
     document.addEventListener('pointerdown', (e) => {
         if (isReducedMotion()) return;
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
 
         const target = e.target?.closest?.(
             '.btn, button, [role="button"], .co-btn, .co-chip, .co-badge-action, ' +
@@ -30,7 +32,17 @@ export function initCoconutSpringPress() {
             '.role-pill-btn, .theme-option, .dropdown-item, .btn-icon-round'
         );
 
-        if (!target || target.disabled || target.classList.contains('disabled')) return;
+        if (
+            !target ||
+            target.disabled ||
+            target.classList.contains('disabled') ||
+            target.getAttribute('aria-disabled') === 'true' ||
+            target.classList.contains('asanshay-long-press') ||
+            target.hasAttribute('data-asanshay-longpress') ||
+            target.classList.contains('btn-close')
+        ) {
+            return;
+        }
 
         // Apply spring compression
         target.classList.add('co-spring-pressed');
@@ -44,42 +56,50 @@ export function initCoconutSpringPress() {
             target.classList.remove('co-spring-pressed');
             window.removeEventListener('pointerup', release);
             window.removeEventListener('pointercancel', release);
+            window.removeEventListener('blur', release);
+            window.removeEventListener('contextmenu', release);
         };
 
         window.addEventListener('pointerup', release, { once: true });
         window.addEventListener('pointercancel', release, { once: true });
+        window.addEventListener('blur', release, { once: true });
+        window.addEventListener('contextmenu', release, { once: true });
     }, { passive: true });
 }
 
 /**
  * 2. MAGNETIC TILT & CURSOR SPECULAR SPOTLIGHT
- * Smooth 3D tilt and specular highlight follow for cards, tiles, and hero containers.
+ * Smooth 3D tilt and specular highlight follow for compact interactive cards and tiles.
  */
 export function initCoconutMagneticCards() {
     if (typeof document === 'undefined' || isReducedMotion()) return;
 
     let rafId = null;
     let pendingEvent = null;
+    let activeCard = null;
 
+    // Restrict 3D magnetic tilt to compact interactive cards/tiles (avoid tilting giant form/table containers)
     const targetSelector = [
-        '.surface-card',
         '.surface-card-interactive',
         '.co-stat-card',
         '.co-card',
         '.os-app-tile',
-        '.lobey-kpi-card',
-        '.stat-card',
         '.appstore-card',
         '.wb-preset-card',
-        '.wb-section-card',
         '.ss-feature-card',
         '.ss-program-card',
-        '.ss-principal-card',
         '.ss-spotlight-card',
-        '.data-card',
-        '.metric-card',
         '.co-drop-target'
     ].join(', ');
+
+    const resetCard = (card) => {
+        if (!card) return;
+        card.style.removeProperty('--co-tilt-x');
+        card.style.removeProperty('--co-tilt-y');
+        card.style.removeProperty('--co-mx');
+        card.style.removeProperty('--co-my');
+        card.classList.remove('is-co-tilting');
+    };
 
     document.addEventListener('pointermove', (e) => {
         if (e.pointerType === 'touch') return;
@@ -91,23 +111,33 @@ export function initCoconutMagneticCards() {
             if (!pendingEvent) return;
 
             const card = pendingEvent.target?.closest?.(targetSelector);
+            if (activeCard && activeCard !== card) {
+                resetCard(activeCard);
+                activeCard = null;
+            }
             if (!card) return;
 
             const rect = card.getBoundingClientRect();
+            // Skip oversized cards (e.g., full-width tables/forms) so text stays razor sharp
+            if (rect.width <= 0 || rect.height <= 0 || rect.width > 560 || rect.height > 460) {
+                return;
+            }
+
             const x = pendingEvent.clientX - rect.left;
             const y = pendingEvent.clientY - rect.top;
 
             const centerX = rect.width / 2;
             const centerY = rect.height / 2;
 
-            // Normalized coordinates (-1 to 1)
-            const normX = (x - centerX) / centerX;
-            const normY = (y - centerY) / centerY;
+            const normX = Math.max(-1, Math.min(1, (x - centerX) / centerX));
+            const normY = Math.max(-1, Math.min(1, (y - centerY) / centerY));
 
-            // Subtle 3D tilt angles (max ~3.5deg for calm sophistication)
-            const tiltX = -(normY * 3.5).toFixed(2);
-            const tiltY = (normX * 3.5).toFixed(2);
+            // Subtle 3D tilt angles (max ~2.5deg for calm sophistication)
+            const tiltX = -(normY * 2.5).toFixed(2);
+            const tiltY = (normX * 2.5).toFixed(2);
 
+            activeCard = card;
+            card.classList.add('is-co-tilting');
             card.style.setProperty('--co-mx', `${x.toFixed(1)}px`);
             card.style.setProperty('--co-my', `${y.toFixed(1)}px`);
             card.style.setProperty('--co-tilt-x', `${tiltX}deg`);
@@ -115,13 +145,18 @@ export function initCoconutMagneticCards() {
         });
     }, { passive: true });
 
-    // Reset tilt on pointer leave
+    // Reset tilt on pointer leave and cancel any pending RAF to prevent stale re-tilt
     document.addEventListener('pointerout', (e) => {
         const card = e.target?.closest?.(targetSelector);
         if (!card) return;
         if (!e.relatedTarget || !card.contains(e.relatedTarget)) {
-            card.style.removeProperty('--co-tilt-x');
-            card.style.removeProperty('--co-tilt-y');
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            pendingEvent = null;
+            resetCard(card);
+            if (activeCard === card) activeCard = null;
         }
     }, { passive: true });
 }
@@ -315,7 +350,7 @@ export function showCoconutToast(message, { type = 'neutral', duration = 3200, i
         iconHtml = `<span class="co-toast-icon">${defaultIcons[type] || defaultIcons.neutral}</span>`;
     }
 
-    toast.innerHTML = `${iconHtml}<span>${message}</span>`;
+    toast.innerHTML = `${iconHtml}<span>${escapeHtml(message)}</span>`;
     region.appendChild(toast);
 
     if (navigator?.vibrate && (type === 'success' || type === 'danger')) {
@@ -345,11 +380,20 @@ export function showCoconutToast(message, { type = 'neutral', duration = 3200, i
 export function enhanceOpticalCentering(root = document) {
     if (typeof document === 'undefined') return;
 
-    // Center icon-text alignment on buttons and links
-    const iconButtons = root.querySelectorAll('.btn, button, .nav-link, .os-sb-link, .co-btn');
+    // Align inline icon-text buttons without disrupting block, hidden, stacked, or space-between controls
+    const skipClasses = [
+        'co-icon-aligned', 'd-none', 'd-block', 'd-grid', 'd-flex', 'flex-column',
+        'justify-content-between', 'justify-content-start', 'text-start', 'w-100',
+        'btn-close', 'dropdown-item', 'accordion-button', 'os-sb-link', 'nav-link',
+        'lobey-collapsible-trigger', 'co-disclosure-trigger', 'asanshay-command-bar',
+        'os-app-tile', 'theme-option', 'lobey-menu-item', 'sys-nav-item', 'wb-preset-card',
+        'wb-font-card', 'wb-section-card', 'wf-node'
+    ];
+    const iconButtons = root.querySelectorAll('.btn, .co-btn');
     iconButtons.forEach((btn) => {
-        const icon = btn.querySelector('i, svg');
-        if (icon && !btn.classList.contains('co-icon-aligned')) {
+        if (skipClasses.some((cls) => btn.classList.contains(cls))) return;
+        const icon = btn.querySelector(':scope > i, :scope > svg');
+        if (icon) {
             btn.classList.add('co-icon-aligned');
         }
     });
@@ -362,10 +406,11 @@ export function enhanceOpticalCentering(root = document) {
         }
     });
 
-    // Ensure modals have proper centered dialog class if flagged
+    // Ensure non-fullscreen modals have proper centered dialog class if not opted out
     const modals = root.querySelectorAll('.modal-dialog');
     modals.forEach((modal) => {
-        if (!modal.classList.contains('modal-dialog-centered') && !modal.dataset.noCenter) {
+        const isFullscreen = Array.from(modal.classList).some((c) => c.startsWith('modal-fullscreen'));
+        if (!isFullscreen && !modal.classList.contains('modal-dialog-centered') && !modal.dataset.noCenter) {
             modal.classList.add('modal-dialog-centered');
         }
     });
@@ -382,7 +427,31 @@ export function observeCoconutDynamicContent() {
 
     let debounceTimer = null;
 
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((mutations) => {
+        // Ignore ephemeral micro-interaction nodes (ripples, tooltips, particles, toasts)
+        let hasSubstantiveAddition = false;
+        for (const m of mutations) {
+            for (const node of m.addedNodes) {
+                if (node.nodeType !== 1) continue;
+                const cls = node.classList;
+                if (
+                    cls?.contains('micro-ripple') ||
+                    cls?.contains('micro-ripple-layer') ||
+                    cls?.contains('micro-copy-pill') ||
+                    cls?.contains('micro-particle-burst') ||
+                    cls?.contains('co-particle-burst') ||
+                    cls?.contains('tooltip') ||
+                    cls?.contains('co-toast')
+                ) {
+                    continue;
+                }
+                hasSubstantiveAddition = true;
+                break;
+            }
+            if (hasSubstantiveAddition) break;
+        }
+        if (!hasSubstantiveAddition) return;
+
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
             observeCoconutReveals(document);
@@ -409,10 +478,12 @@ export function initCoconutUI() {
     enhanceOpticalCentering(document);
     observeCoconutDynamicContent();
 
-    // Universal celebratory click listener
+    // Universal celebratory click listener (deduplicated against interactions.js)
     document.addEventListener('click', (e) => {
+        if (e.__lobeyBurstFired) return;
         const target = e.target?.closest?.('[data-co-celebrate="true"], .btn-celebrate, [data-celebrate="true"]');
         if (target) {
+            e.__lobeyBurstFired = true;
             triggerCoconutBurst(target);
         }
     });

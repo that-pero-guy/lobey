@@ -126,7 +126,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
             pending_local_changes: pendingCount,
             sync_errors_count: Array.isArray(syncErrs) ? syncErrs.length : 0,
             online: navigator.onLine,
-            viewport: `${window.innerWidth}Ã—${window.innerHeight}`,
+            viewport: `${window.innerWidth}×${window.innerHeight}`,
             captured_at: new Date().toISOString()
         };
     }
@@ -516,7 +516,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
             return `${t.ticket_no} ${t.subject} ${t.category} ${t.created_by_name}`.toLowerCase().includes(q);
         });
 
-        container.innerHTML = `
+        container.innerHTML = `<div id="support-workspace-root">
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
                     <p class="text-subtle-ink small mb-1">${escapeHtml(tenant.school_name)} · Direct Superadmin Relay</p>
@@ -642,6 +642,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
                     </div>
                 `}
             </div>
+        </div>
         `;
 
         container.querySelector('#sup-new-ticket-btn')?.addEventListener('click', (e) => openNewTicketDrawer(e.currentTarget));
@@ -676,19 +677,28 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
         });
     }
 
+    if (container.__supportPollTimer) {
+        clearInterval(container.__supportPollTimer);
+        container.__supportPollTimer = null;
+    }
+
     container.innerHTML = renderSupportWorkspaceSkeleton();
     await fetchTickets({ silent: true });
     draw();
 
-    // Gentle auto-relay poll while Support Workspace stays mounted
+    // Gentle auto-relay poll strictly while #support-workspace-root stays connected
     pollTimer = setInterval(async () => {
-        if (!document.contains(container)) {
+        const rootEl = container.querySelector('#support-workspace-root');
+        if (!rootEl || !rootEl.isConnected) {
             clearInterval(pollTimer);
+            if (container.__supportPollTimer === pollTimer) container.__supportPollTimer = null;
             return;
         }
         if (navigator.onLine && !activeThreadId) {
             await fetchTickets({ silent: true });
-            if (document.contains(container) && !activeThreadId) draw();
+            const stillMounted = container.querySelector('#support-workspace-root');
+            if (stillMounted && stillMounted.isConnected && !activeThreadId) draw();
         }
     }, 20000);
+    container.__supportPollTimer = pollTimer;
 }

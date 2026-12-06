@@ -1253,7 +1253,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                     <div class="small fw-semibold text-white">Reset Staff Credentials &amp; Terminal PIN</div>
                                     <div class="text-subtle-ink" style="font-size:0.72rem;">Sets temporary credentials and enforces First-Login Security on next sign in.</div>
                                 </div>
-                                ${selected.must_change_password ? `<span class="badge bg-warning bg-opacity-20 text-warning font-mono-subtle" style="font-size:0.68rem;">First-Login Setup Pending</span>` : ''}
+                                ${selected.must_change_password ? `<span class="badge bg-warning bg-opacity-25 text-warning font-mono-subtle" style="font-size:0.68rem;">First-Login Setup Pending</span>` : ''}
                             </div>
                             <form id="staff-admin-reset-form" class="row g-2 align-items-end">
                                 <div class="col-md-5">
@@ -1265,7 +1265,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                     <input name="offline_pin" type="password" inputmode="numeric" maxlength="6" placeholder="${selected.has_pin ? '•••• (Configured)' : 'Set 4–6 digit PIN'}" class="form-control form-control-sm lobey-input font-mono-subtle" />
                                 </div>
                                 <div class="col-md-3">
-                                    <button type="submit" id="staff-admin-reset-btn" class="btn btn-primary-minimal btn-sm w-100 py-1.5">
+                                    <button type="submit" id="staff-admin-reset-btn" class="btn btn-primary-minimal btn-sm w-100 py-2">
                                         <i class="fa-solid fa-key me-1"></i>Save &amp; Force Setup
                                     </button>
                                 </div>

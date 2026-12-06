@@ -392,7 +392,9 @@ export function renderCollapsibleSection({
 } = {}) {
     const safeId = escapeHtml(id || `col-${Math.random().toString(36).slice(2, 8)}`);
     const panelId = `${safeId}-panel`;
-    const cleanText = (s) => (typeof s === 'string' ? s.replace(/&amp;/g, '&') : '');
+    const cleanText = (s) => (typeof s === 'string'
+        ? s.replace(/&amp;/g, '&').replace(/&#39;|&#x27;/gi, "'").replace(/&quot;/g, '"')
+        : '');
     return `
         <section class="lobey-collapsible ${open ? 'is-open' : ''} ${extraClass}" data-collapsible-id="${safeId}">
             <button

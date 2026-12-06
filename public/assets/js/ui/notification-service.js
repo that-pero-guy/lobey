@@ -283,7 +283,6 @@ class LobeyNotificationService {
         const resolvedRoute = route !== undefined && route !== null ? route : inferRoute(resolvedCat, title, message);
         const id = dedupeKey ? `notif_${this.tenant.id}_${dedupeKey}` : `notif_${now}_${Math.random().toString(36).slice(2, 7)}`;
 
-        const existing = dedupeKey ? await db.notifications.get(id).catch(() => null) : null;
         const item = {
             id,
             tenant_id: this.tenant.id,
@@ -294,7 +293,7 @@ class LobeyNotificationService {
             category: resolvedCat,
             route: resolvedRoute,
             action_label: actionLabel || (resolvedRoute ? 'Open' : ''),
-            read: existing?.read ? 1 : 0,
+            read: 0,
             created_at: now
         };
 
@@ -462,15 +461,15 @@ class LobeyNotificationService {
                     label: 'Mark All as Read',
                     icon: 'check',
                     onSelect: () => {
-                        this.markAllAsRead?.();
+                        this.markAllRead();
                     }
                 },
                 {
                     label: 'Clear History',
-                    icon: 'trash-2',
+                    icon: 'trash',
                     danger: true,
                     onSelect: () => {
-                        this.clearHistory?.();
+                        this.clearAll();
                     }
                 }
             ],
@@ -489,7 +488,20 @@ class LobeyNotificationService {
                 const host = drawerEl.querySelector('#lobey-notif-center-host');
 
                 const renderFeed = async () => {
-                    if (!host) return;
+                    if (!host || !host.isConnected) return;
+                    // Preserve any open composer draft across background live feed refreshes
+                    const prevComposer = host.querySelector('.lobey-notif-composer');
+                    const composerWasOpen = Boolean(prevComposer?.open);
+                    const prevForm = host.querySelector('#notif-compose-form');
+                    const draftTitle = prevForm?.querySelector('[name="title"]')?.value || '';
+                    const draftMsg = prevForm?.querySelector('[name="message"]')?.value || '';
+                    const draftCat = prevForm?.querySelector('[name="category"]')?.value || 'system';
+                    const focusedFieldName = document.activeElement?.closest?.('#notif-compose-form')
+                        ? document.activeElement.getAttribute('name')
+                        : null;
+                    const selStart = focusedFieldName ? document.activeElement?.selectionStart : null;
+                    const selEnd = focusedFieldName ? document.activeElement?.selectionEnd : null;
+
                     const [allItems, visibleItems] = await Promise.all([
                         this.list({ filter: 'all' }),
                         this.list({ filter: this.activeFilter })
@@ -524,7 +536,7 @@ class LobeyNotificationService {
                         </div>
 
                         ${isAdmin ? `
-                            <details class="lobey-notif-composer mb-3">
+                            <details class="lobey-notif-composer mb-3" ${composerWasOpen ? 'open' : ''}>
                                 <summary class="small fw-medium text-white d-flex align-items-center justify-content-between">
                                     <span class="d-inline-flex align-items-center gap-2">
                                         ${renderIcon('megaphone', { size: 14 })}
@@ -533,14 +545,14 @@ class LobeyNotificationService {
                                     <span class="text-subtle-ink">${renderIcon('chevron-down', { size: 13 })}</span>
                                 </summary>
                                 <form id="notif-compose-form" class="mt-3 d-flex flex-column gap-2">
-                                    <input name="title" required maxlength="100" class="form-control form-control-sm lobey-input" placeholder="Reminder title (e.g. Staff briefing at 2:00 PM)" />
-                                    <textarea name="message" rows="2" maxlength="260" class="form-control form-control-sm lobey-input" placeholder="Optional details for operators on this terminal..."></textarea>
+                                    <input name="title" required maxlength="100" value="${escapeHtml(draftTitle)}" class="form-control form-control-sm lobey-input" placeholder="Reminder title (e.g. Staff briefing at 2:00 PM)" />
+                                    <textarea name="message" rows="2" maxlength="260" class="form-control form-control-sm lobey-input" placeholder="Optional details for operators on this terminal...">${escapeHtml(draftMsg)}</textarea>
                                     <div class="d-flex align-items-center justify-content-between gap-2">
                                         <select name="category" class="form-select form-select-sm lobey-input" style="max-width:160px;">
-                                            <option value="system">System</option>
-                                            <option value="academics">Academics</option>
-                                            <option value="bursary">Bursary</option>
-                                            <option value="security">Security</option>
+                                            <option value="system" ${draftCat === 'system' ? 'selected' : ''}>System</option>
+                                            <option value="academics" ${draftCat === 'academics' ? 'selected' : ''}>Academics</option>
+                                            <option value="bursary" ${draftCat === 'bursary' ? 'selected' : ''}>Bursary</option>
+                                            <option value="security" ${draftCat === 'security' ? 'selected' : ''}>Security</option>
                                         </select>
                                         <button type="submit" class="btn btn-primary-minimal btn-sm px-3">Send Notice</button>
                                     </div>
@@ -553,8 +565,9 @@ class LobeyNotificationService {
                             ${filters.map((key) => {
                                 const meta = CATEGORY_META[key];
                                 const cnt = key === 'unread' ? unreadCount : (key === 'all' ? allItems.length : 0);
+                                const isActive = this.activeFilter === key;
                                 return `
-                                    <button type="button" class="lobey-subtab notif-filter-btn ${this.activeFilter === key ? 'active' : ''}" data-nfilter="${key}">
+                                    <button type="button" class="lobey-subtab notif-filter-btn ${isActive ? 'active' : ''}" role="tab" aria-selected="${isActive}" data-nfilter="${key}">
                                         ${escapeHtml(meta.label)}${cnt > 0 && (key === 'unread' || key === 'all') ? ` (${cnt})` : ''}
                                     </button>
                                 `;
@@ -607,6 +620,16 @@ class LobeyNotificationService {
                             </div>
                         `}
                     `;
+
+                    if (focusedFieldName) {
+                        const restored = host.querySelector(`#notif-compose-form [name="${CSS.escape(focusedFieldName)}"]`);
+                        if (restored) {
+                            restored.focus({ preventScroll: true });
+                            if (typeof selStart === 'number' && typeof restored.setSelectionRange === 'function') {
+                                try { restored.setSelectionRange(selStart, selEnd ?? selStart); } catch {}
+                            }
+                        }
+                    }
 
                     host.querySelector('#notif-desktop-toggle')?.addEventListener('click', async () => {
                         if (this.isDesktopEnabled()) {

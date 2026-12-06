@@ -339,7 +339,7 @@ export function openMenu({
         if (item.submenu && Array.isArray(item.submenu) && item.submenu.length > 0) {
             // Desktop Hover Intent (150ms delay prevents accidental closes during diagonal mouse transit)
             btn.addEventListener('mouseenter', () => {
-                clearTimeout(hoverCloseTimer);
+                clearHoverTimers();
                 if (window.innerWidth >= 992) {
                     hoverOpenTimer = setTimeout(() => {
                         triggerSubmenu(btn, item.submenu);
@@ -348,6 +348,7 @@ export function openMenu({
             });
             btn.addEventListener('mouseleave', () => {
                 clearTimeout(hoverOpenTimer);
+                hoverOpenTimer = null;
                 if (window.innerWidth >= 992) {
                     hoverCloseTimer = setTimeout(() => {
                         if (!activeSubmenuEl || !activeSubmenuEl.matches(':hover')) {
@@ -401,8 +402,9 @@ export function openMenu({
         if (e.key === 'Escape') {
             e.preventDefault();
             if (activeSubmenuEl) {
+                const prevTrigger = activeSubmenuTrigger;
                 closeSubmenu();
-                activeSubmenuTrigger?.focus?.();
+                prevTrigger?.focus?.();
             } else {
                 closeActiveMenu();
                 trigger?.focus?.();
@@ -422,7 +424,7 @@ export function openMenu({
             const cur = buttons.indexOf(document.activeElement);
             const next = e.key === 'ArrowDown'
                 ? (cur + 1) % buttons.length
-                : (cur - 1 + buttons.length) % buttons.length;
+                : (cur <= 0 ? buttons.length - 1 : cur - 1);
             buttons[next]?.focus();
             return;
         }
@@ -451,8 +453,9 @@ export function openMenu({
         if (e.key === 'ArrowLeft') {
             if (activeSubmenuEl && activeSubmenuEl.contains(document.activeElement)) {
                 e.preventDefault();
+                const prevTrigger = activeSubmenuTrigger;
                 closeSubmenu();
-                activeSubmenuTrigger?.focus?.();
+                prevTrigger?.focus?.();
                 return;
             }
             // If inside an expanded mobile accordion item, return focus to parent
@@ -474,17 +477,23 @@ export function openMenu({
         positionMenu();
     };
 
-    setTimeout(() => {
+    let listenersAttached = false;
+    const bindTimer = setTimeout(() => {
+        listenersAttached = true;
         document.addEventListener('click', onDocClick);
         document.addEventListener('keydown', onKeyDown);
         window.addEventListener('resize', onResize);
     }, 0);
 
     const cleanup = () => {
+        clearTimeout(bindTimer);
         clearHoverTimers();
-        document.removeEventListener('click', onDocClick);
-        document.removeEventListener('keydown', onKeyDown);
-        window.removeEventListener('resize', onResize);
+        if (listenersAttached) {
+            document.removeEventListener('click', onDocClick);
+            document.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('resize', onResize);
+            listenersAttached = false;
+        }
     };
 
     activeMenuState = { el: menuEl, trigger, cleanup, onClose };
@@ -562,6 +571,8 @@ export function openDrawer(opts = {}) {
 // ============================================================================
 // 3. FLOATING APP LAUNCHER OVERLAY (Quick App Switcher from any page)
 // ============================================================================
+let activeLauncherClose = null;
+
 export function openAppLauncherOverlay({
     tenant,
     schoolApps = [],
@@ -573,7 +584,11 @@ export function openAppLauncherOverlay({
     closeActiveMenu();
     const existing = document.getElementById('lobey-launcher-overlay');
     if (existing) {
-        existing.remove();
+        if (typeof activeLauncherClose === 'function') {
+            activeLauncherClose();
+        } else {
+            existing.remove();
+        }
         return;
     }
 
@@ -589,9 +604,11 @@ export function openAppLauncherOverlay({
 
     const close = () => {
         document.removeEventListener('keydown', onKeyDown);
+        activeLauncherClose = null;
         overlay.classList.add('closing');
         setTimeout(() => overlay.remove(), 160);
     };
+    activeLauncherClose = close;
 
     const onKeyDown = (e) => {
         if (e.key === 'Escape') {
@@ -600,112 +617,95 @@ export function openAppLauncherOverlay({
         }
     };
 
-    const draw = () => {
+    const renderAppCard = (app) => {
+        const baseHref = app.href.split('?')[0];
+        const isCurrent = activePath === baseHref;
+        return `
+            <button type="button" class="lobey-ov-app-card ${isCurrent ? 'is-current' : ''}" data-ov-href="${escapeHtml(app.href)}">
+                <span class="lobey-ov-app-icon">${renderIcon(app.icon, { size: 22 })}</span>
+                <span class="min-w-0 text-start flex-grow-1">
+                    <span class="d-block small fw-semibold text-white text-truncate">${escapeHtml(app.name)}</span>
+                    <span class="d-block text-subtle-ink text-truncate" style="font-size:0.72rem;">${escapeHtml(app.caption || '')}</span>
+                </span>
+                ${isCurrent ? `<span class="lobey-pill text-white" style="font-size:0.65rem;">Active</span>` : ''}
+                ${!isCurrent && app.badge ? `<span class="section-badge-code">${escapeHtml(app.badge)}</span>` : ''}
+            </button>
+        `;
+    };
+
+    overlay.innerHTML = `
+        <div class="lobey-launcher-modal">
+            <div class="lobey-launcher-modal-head">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="lobey-drawer-icon" style="width:32px;height:32px;">${renderIcon('app-launcher', { size: 17 })}</span>
+                        <div>
+                            <div class="small fw-semibold text-white">${escapeHtml(tenant?.school_name || 'Workspace Apps')}</div>
+                            <div class="text-subtle-ink" style="font-size:0.72rem;">Switch workspace modules instantly</div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        ${onOpenNavigator ? `
+                            <button type="button" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-none d-sm-inline-flex align-items-center gap-1" id="ov-open-cmd">
+                                ${renderIcon('compass', { size: 14 })} <span>Command Palette</span> <span class="sys-nav-kbd">Ctrl K</span>
+                            </button>
+                        ` : ''}
+                        <button type="button" class="lobey-icon-btn lobey-modal-close-btn" id="ov-close-btn" aria-label="Close app launcher" title="Close (Esc)">
+                            ${renderIcon('x', { size: 16 })}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="lobey-search-pill flex-grow-1" style="max-width:340px;">
+                        ${renderIcon('search', { size: 15, className: 'text-subtle-ink' })}
+                        <input id="ov-app-search" type="search" value="" placeholder="Filter apps..." autocomplete="off" />
+                    </div>
+                    <div class="lobey-subtabs" role="tablist">
+                        <button type="button" class="lobey-subtab active" role="tab" aria-selected="true" data-ov-tab="all">All (${schoolApps.length + systemApps.length})</button>
+                        <button type="button" class="lobey-subtab" role="tab" aria-selected="false" data-ov-tab="school">School (${schoolApps.length})</button>
+                        ${systemApps.length > 0 ? `<button type="button" class="lobey-subtab" role="tab" aria-selected="false" data-ov-tab="system">System (${systemApps.length})</button>` : ''}
+                    </div>
+                </div>
+            </div>
+
+            <div class="lobey-launcher-modal-body" id="ov-app-grid-body"></div>
+        </div>
+    `;
+
+    const drawGrid = () => {
+        const body = overlay.querySelector('#ov-app-grid-body');
+        if (!body) return;
         const q = query.trim().toLowerCase();
         const match = (app) => !q || `${app.name} ${app.caption || ''}`.toLowerCase().includes(q);
         const visibleSchool = (filterTab === 'all' || filterTab === 'school') ? schoolApps.filter(match) : [];
         const visibleSystem = (filterTab === 'all' || filterTab === 'system') ? systemApps.filter(match) : [];
 
-        const renderAppCard = (app) => {
-            const baseHref = app.href.split('?')[0];
-            const isCurrent = activePath === baseHref;
-            return `
-                <button type="button" class="lobey-ov-app-card ${isCurrent ? 'is-current' : ''}" data-ov-href="${escapeHtml(app.href)}">
-                    <span class="lobey-ov-app-icon">${renderIcon(app.icon, { size: 22 })}</span>
-                    <span class="min-w-0 text-start flex-grow-1">
-                        <span class="d-block small fw-semibold text-white text-truncate">${escapeHtml(app.name)}</span>
-                        <span class="d-block text-subtle-ink text-truncate" style="font-size:0.72rem;">${escapeHtml(app.caption || '')}</span>
-                    </span>
-                    ${isCurrent ? `<span class="lobey-pill text-white" style="font-size:0.65rem;">Active</span>` : ''}
-                    ${!isCurrent && app.badge ? `<span class="section-badge-code">${escapeHtml(app.badge)}</span>` : ''}
-                </button>
-            `;
-        };
+        body.innerHTML = `
+            ${visibleSchool.length === 0 && visibleSystem.length === 0 ? `
+                <div class="text-center py-5 text-muted-ink small">No apps match "${escapeHtml(query)}".</div>
+            ` : ''}
 
-        overlay.innerHTML = `
-            <div class="lobey-launcher-modal">
-                <div class="lobey-launcher-modal-head">
-                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="lobey-drawer-icon" style="width:32px;height:32px;">${renderIcon('app-launcher', { size: 17 })}</span>
-                            <div>
-                                <div class="small fw-semibold text-white">${escapeHtml(tenant?.school_name || 'Workspace Apps')}</div>
-                                <div class="text-subtle-ink" style="font-size:0.72rem;">Switch workspace modules instantly</div>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            ${onOpenNavigator ? `
-                                <button type="button" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-none d-sm-inline-flex align-items-center gap-1" id="ov-open-cmd">
-                                    ${renderIcon('compass', { size: 14 })} <span>Command Palette</span> <span class="sys-nav-kbd">Ctrl K</span>
-                                </button>
-                            ` : ''}
-                            <button type="button" class="lobey-icon-btn" id="ov-close-btn" aria-label="Close app launcher">
-                                ${renderIcon('x', { size: 16 })}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div class="lobey-search-pill flex-grow-1" style="max-width:340px;">
-                            ${renderIcon('search', { size: 15, className: 'text-subtle-ink' })}
-                            <input id="ov-app-search" type="search" value="${escapeHtml(query)}" placeholder="Filter apps..." autocomplete="off" />
-                        </div>
-                        <div class="lobey-subtabs" role="tablist">
-                            <button type="button" class="lobey-subtab ${filterTab === 'all' ? 'active' : ''}" data-ov-tab="all">All (${schoolApps.length + systemApps.length})</button>
-                            <button type="button" class="lobey-subtab ${filterTab === 'school' ? 'active' : ''}" data-ov-tab="school">School (${schoolApps.length})</button>
-                            ${systemApps.length > 0 ? `<button type="button" class="lobey-subtab ${filterTab === 'system' ? 'active' : ''}" data-ov-tab="system">System (${systemApps.length})</button>` : ''}
-                        </div>
+            ${visibleSchool.length > 0 ? `
+                <div class="mb-4">
+                    <div class="lobey-menu-label px-0 mb-2">School Modules</div>
+                    <div class="lobey-ov-app-grid">
+                        ${visibleSchool.map(renderAppCard).join('')}
                     </div>
                 </div>
+            ` : ''}
 
-                <div class="lobey-launcher-modal-body">
-                    ${visibleSchool.length === 0 && visibleSystem.length === 0 ? `
-                        <div class="text-center py-5 text-muted-ink small">No apps match "${escapeHtml(query)}".</div>
-                    ` : ''}
-
-                    ${visibleSchool.length > 0 ? `
-                        <div class="mb-4">
-                            <div class="lobey-menu-label px-0 mb-2">School Modules</div>
-                            <div class="lobey-ov-app-grid">
-                                ${visibleSchool.map(renderAppCard).join('')}
-                            </div>
-                        </div>
-                    ` : ''}
-
-                    ${visibleSystem.length > 0 ? `
-                        <div>
-                            <div class="lobey-menu-label px-0 mb-2">System &amp; Studio</div>
-                            <div class="lobey-ov-app-grid">
-                                ${visibleSystem.map(renderAppCard).join('')}
-                            </div>
-                        </div>
-                    ` : ''}
+            ${visibleSystem.length > 0 ? `
+                <div>
+                    <div class="lobey-menu-label px-0 mb-2">System &amp; Studio</div>
+                    <div class="lobey-ov-app-grid">
+                        ${visibleSystem.map(renderAppCard).join('')}
+                    </div>
                 </div>
-            </div>
+            ` : ''}
         `;
 
-        overlay.querySelector('#ov-close-btn')?.addEventListener('click', close);
-        overlay.querySelector('#ov-open-cmd')?.addEventListener('click', () => {
-            close();
-            onOpenNavigator?.();
-        });
-        overlay.querySelectorAll('[data-ov-tab]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                filterTab = btn.dataset.ovTab;
-                draw();
-            });
-        });
-        const searchInput = overlay.querySelector('#ov-app-search');
-        searchInput?.addEventListener('input', (e) => {
-            query = e.target.value;
-            draw();
-            const next = overlay.querySelector('#ov-app-search');
-            if (next) {
-                next.focus();
-                next.setSelectionRange(next.value.length, next.value.length);
-            }
-        });
-        overlay.querySelectorAll('[data-ov-href]').forEach((btn) => {
+        body.querySelectorAll('[data-ov-href]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const href = btn.dataset.ovHref;
                 close();
@@ -714,11 +714,32 @@ export function openAppLauncherOverlay({
         });
     };
 
+    overlay.querySelector('#ov-close-btn')?.addEventListener('click', close);
+    overlay.querySelector('#ov-open-cmd')?.addEventListener('click', () => {
+        close();
+        onOpenNavigator?.();
+    });
+    overlay.querySelectorAll('[data-ov-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            filterTab = btn.dataset.ovTab;
+            overlay.querySelectorAll('[data-ov-tab]').forEach((b) => {
+                const isAct = b === btn;
+                b.classList.toggle('active', isAct);
+                b.setAttribute('aria-selected', String(isAct));
+            });
+            drawGrid();
+        });
+    });
+    overlay.querySelector('#ov-app-search')?.addEventListener('input', (e) => {
+        query = e.target.value;
+        drawGrid();
+    });
+
     overlay.addEventListener('click', (e) => {
         if (e.target === overlay) close();
     });
     document.addEventListener('keydown', onKeyDown);
     document.body.appendChild(overlay);
-    draw();
+    drawGrid();
     requestAnimationFrame(() => overlay.querySelector('#ov-app-search')?.focus());
 }

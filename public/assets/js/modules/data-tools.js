@@ -537,7 +537,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                     <div class="lobey-collapsible-stack mb-4">
                         ${renderCollapsibleSection({
                             id: 'dt-sec-mapping',
-                            title: `Schema &amp; Column Mapping — ${escapeHtml(curDataset.name)}`,
+                            title: `Schema & Column Mapping — ${curDataset.name}`,
                             subtitle: `Auto-classified as ${escapeHtml(curSchema.label)} (${Math.round((curState.confidence || 0.8) * 100)}% match)${curState.aiNote ? ` · ${escapeHtml(curState.aiNote)}` : ''}`,
                             icon: 'fa-solid fa-table-columns',
                             open: true,
@@ -571,7 +571,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
 
                         ${renderCollapsibleSection({
                             id: 'dt-sec-preview',
-                            title: `Validation Preview &amp; Staged Commit (${validationRows.length} rows)`,
+                            title: `Validation Preview & Staged Commit (${validationRows.length} rows)`,
                             subtitle: `${readyCount} ready · ${issueCount} warning(s) in ${escapeHtml(curDataset.name)}`,
                             icon: 'fa-solid fa-list-check',
                             open: true,
@@ -631,7 +631,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
 
                 ${renderCollapsibleSection({
                     id: 'dt-sec-batches',
-                    title: `Migration Batch History &amp; Rollback (${migrationBatches.length})`,
+                    title: `Migration Batch History & Rollback (${migrationBatches.length})`,
                     subtitle: 'Audit log and atomic rollback of all server-committed migration runs',
                     icon: 'fa-solid fa-clock-rotate-left',
                     open: migrationBatches.length > 0,
@@ -956,7 +956,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                 <div class="col-md-4">
                                     <div class="surface-inset p-3 h-100 d-flex flex-column justify-content-between">
                                         <div class="mb-3">
-                                            <div class="small fw-semibold text-white mb-1"><i class="fa-solid fa-brackets-curly me-2 text-success"></i>Complete Lobey JSON Archive</div>
+                                            <div class="small fw-semibold text-white mb-1"><i class="fa-solid fa-code me-2 text-success"></i>Complete Lobey JSON Archive</div>
                                             <div class="text-subtle-ink" style="font-size:0.75rem;">Versioned Lobey Archive including school profile, branding, academic config, and all tables—1-click re-importable.</div>
                                         </div>
                                         <button type="button" class="btn btn-ghost-minimal btn-sm w-100 dt-srv-export" data-fmt="json" ${!isOnline ? 'disabled' : ''}>
@@ -1022,7 +1022,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                         </div>
                                         <div class="d-flex flex-wrap gap-2">
                                             <button type="button" id="exp-led-csv" class="btn btn-primary-minimal btn-sm">Ledger CSV</button>
-                                            <button type="button" id="exp-burs-more-btn" class="btn btn-ghost-minimal btn-sm d-inline-flex align-items-center gap-1.5" aria-haspopup="menu" aria-expanded="false" data-tooltip="More Bursary export options">
+                                            <button type="button" id="exp-burs-more-btn" class="btn btn-ghost-minimal btn-sm d-inline-flex align-items-center gap-2" aria-haspopup="menu" aria-expanded="false" data-tooltip="More Bursary export options">
                                                 <span>More Exports</span>
                                                 <i class="fa-solid fa-chevron-down" style="font-size:0.65rem;" aria-hidden="true"></i>
                                             </button>
@@ -1275,7 +1275,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
             <div class="lobey-collapsible-stack mb-4">
                 ${renderCollapsibleSection({
                     id: 'dt-sec-sync-conflicts',
-                    title: `Conflict &amp; Error Resolution Queue (${syncErrors.length})`,
+                    title: `Conflict & Error Resolution Queue (${syncErrors.length})`,
                     subtitle: syncErrors.length === 0 ? 'No merge conflicts or server rejections detected' : 'Action required to reconcile divergent local mutations',
                     icon: 'fa-solid fa-triangle-exclamation',
                     open: syncErrors.length > 0,

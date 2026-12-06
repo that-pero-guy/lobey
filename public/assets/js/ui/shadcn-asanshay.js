@@ -78,29 +78,45 @@ export function renderMorphingTextInString(text, opts = {}) {
 
 export function bindMorphingText(containerEl) {
     if (!containerEl) return () => {};
+    const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
     const morphs = containerEl.querySelectorAll?.('[data-asanshay-morph]') || [];
     const timers = [];
 
     morphs.forEach((el) => {
+        if (el.dataset.morphBound) return;
         try {
             const texts = JSON.parse(el.dataset.texts || '[]');
-            if (texts.length <= 1) return;
-            const interval = Number(el.dataset.interval) || 3000;
-            const morphTime = Number(el.dataset.morphTime) || 650;
-            let curIdx = 0;
             const w1 = el.querySelector('.asanshay-morph-word--1');
             const w2 = el.querySelector('.asanshay-morph-word--2');
             if (!w1 || !w2) return;
 
+            w1.style.opacity = '1';
+            w2.style.opacity = '0';
+            if (texts.length <= 1 || reduced) return;
+
+            el.dataset.morphBound = '1';
+            const interval = Number(el.dataset.interval) || 3000;
+            const morphTime = Number(el.dataset.morphTime) || 650;
+            let curIdx = 0;
+            let swapTimeout = null;
+
             const timer = setInterval(() => {
+                if (!el.isConnected) {
+                    clearInterval(timer);
+                    if (swapTimeout) clearTimeout(swapTimeout);
+                    return;
+                }
                 const nextIdx = (curIdx + 1) % texts.length;
                 w2.textContent = texts[nextIdx];
+                el.classList.add('is-morphing');
                 w1.style.opacity = '0';
                 w2.style.opacity = '1';
-                setTimeout(() => {
+                swapTimeout = setTimeout(() => {
+                    if (!el.isConnected) return;
                     w1.textContent = texts[nextIdx];
                     w1.style.opacity = '1';
                     w2.style.opacity = '0';
+                    el.classList.remove('is-morphing');
                     curIdx = nextIdx;
                 }, morphTime);
             }, interval);
@@ -171,10 +187,11 @@ export function renderHoldToDeleteButton({ id = '', label = 'Hold to Delete', ic
     });
 }
 
-export function bindLongPressButton(btnEl, onComplete) {
+export function bindLongPressButton(btnEl, onComplete, { resetAfterMs = 1400 } = {}) {
     if (!btnEl) return () => {};
     let pressTimer = null;
     let tickerInterval = null;
+    let resetTimer = null;
     let isCompleted = false;
     let isHolding = false;
     const duration = Number(btnEl.dataset.duration) || 1200;
@@ -193,10 +210,23 @@ export function bindLongPressButton(btnEl, onComplete) {
         }
     };
 
+    const resetVisual = () => {
+        isCompleted = false;
+        isHolding = false;
+        btnEl.classList.remove('is-pressing', 'is-completed', 'is-triggered');
+        btnEl.removeAttribute('aria-pressed');
+        if (fillEl) {
+            fillEl.style.transition = 'transform 0.18s ease-out';
+            fillEl.style.transform = 'scaleX(0)';
+        }
+        if (timerEl) {
+            timerEl.textContent = originalTimerText;
+        }
+    };
+
     const start = (e) => {
         if (btnEl.disabled || btnEl.classList.contains('disabled') || isCompleted || isHolding) return;
-        if (e && e.type === 'pointerdown' && e.button !== 0) return;
-        if (e && e.type === 'mousedown' && e.button !== 0) return;
+        if (e && (e.type === 'pointerdown' || e.type === 'mousedown') && e.button !== 0) return;
 
         isHolding = true;
         btnEl.classList.add('is-pressing');
@@ -207,11 +237,11 @@ export function bindLongPressButton(btnEl, onComplete) {
             try { navigator.vibrate(12); } catch { /* noop */ }
         }
 
-        // Animate fill smoothly across duration
+        // Single-axis GPU transform scaleX (avoids quadratic width * scaleX compounding)
         if (fillEl) {
             fillEl.style.transformOrigin = 'left center';
-            fillEl.style.transition = `transform ${duration}ms cubic-bezier(0.1, 0.7, 0.2, 1), width ${duration}ms cubic-bezier(0.1, 0.7, 0.2, 1)`;
             fillEl.style.width = '100%';
+            fillEl.style.transition = `transform ${duration}ms linear`;
             fillEl.style.transform = 'scaleX(1)';
         }
 
@@ -240,6 +270,13 @@ export function bindLongPressButton(btnEl, onComplete) {
             if (typeof onComplete === 'function') {
                 onComplete(btnEl);
             }
+
+            // Allow non-destructive repeatable long-press actions to reset cleanly if still mounted
+            if (resetAfterMs > 0 && !btnEl.classList.contains('lobey-hold-to-delete')) {
+                resetTimer = setTimeout(() => {
+                    if (btnEl.isConnected) resetVisual();
+                }, resetAfterMs);
+            }
         }, duration);
     };
 
@@ -251,8 +288,7 @@ export function bindLongPressButton(btnEl, onComplete) {
         btnEl.removeAttribute('aria-pressed');
 
         if (fillEl) {
-            fillEl.style.transition = 'transform 0.18s ease-out, width 0.18s ease-out';
-            fillEl.style.width = '0%';
+            fillEl.style.transition = 'transform 0.18s ease-out';
             fillEl.style.transform = 'scaleX(0)';
         }
         if (timerEl) {
@@ -272,10 +308,14 @@ export function bindLongPressButton(btnEl, onComplete) {
     };
 
     const onKeyUp = (e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && isHolding) {
             e.preventDefault();
             cancel();
         }
+    };
+
+    const onContextMenu = (e) => {
+        if (btnEl.classList.contains('is-pressing')) e.preventDefault();
     };
 
     // Pointer events (modern unified mouse/touch)
@@ -295,12 +335,14 @@ export function bindLongPressButton(btnEl, onComplete) {
 
     btnEl.addEventListener('keydown', onKeyDown);
     btnEl.addEventListener('keyup', onKeyUp);
-    btnEl.addEventListener('contextmenu', (e) => {
-        if (btnEl.classList.contains('is-pressing')) e.preventDefault();
-    });
+    btnEl.addEventListener('contextmenu', onContextMenu);
+    if (typeof window !== 'undefined') {
+        window.addEventListener('blur', cancel);
+    }
 
     return () => {
         cancel();
+        if (resetTimer) clearTimeout(resetTimer);
         if (typeof window !== 'undefined' && window.PointerEvent) {
             btnEl.removeEventListener('pointerdown', start);
             btnEl.removeEventListener('pointerup', cancel);
@@ -316,16 +358,20 @@ export function bindLongPressButton(btnEl, onComplete) {
         }
         btnEl.removeEventListener('keydown', onKeyDown);
         btnEl.removeEventListener('keyup', onKeyUp);
+        btnEl.removeEventListener('contextmenu', onContextMenu);
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('blur', cancel);
+        }
     };
 }
 
 export function bindHoldToDelete(btnEl, onComplete) {
-    return bindLongPressButton(btnEl, onComplete);
+    return bindLongPressButton(btnEl, onComplete, { resetAfterMs: 0 });
 }
 
 // 7. NUMBER INPUT & DRAG SCRUBBER
 export function renderNumberInput({ id = '', label = '', value = 0, min = 0, max = 100, step = 1, unit = '', className = '' } = {}) {
-    return `<div class="asanshay-number-scrubber ${escapeHtml(className)}" id="${escapeHtml(id)}" data-asanshay-number data-min="${min}" data-max="${max}" data-step="${step}">
+    return `<div class="asanshay-number-input asanshay-number-scrubber ${escapeHtml(className)}" id="${escapeHtml(id)}" data-asanshay-number data-min="${min}" data-max="${max}" data-step="${step}">
         ${label ? `<span class="asanshay-number-label small text-muted-ink">${escapeHtml(label)}</span>` : ''}
         <div class="asanshay-number-controls d-inline-flex align-items-center">
             <button type="button" class="asanshay-number-btn" data-step-down aria-label="Decrease value">−</button>
@@ -339,32 +385,97 @@ export function renderNumberInput({ id = '', label = '', value = 0, min = 0, max
 }
 
 export function bindNumberInput(containerEl, onChange) {
-    if (!containerEl) return () => {};
+    if (!containerEl || containerEl.dataset.numberBound) return () => {};
+    containerEl.dataset.numberBound = '1';
     const valEl = containerEl.querySelector('.asanshay-number-val');
     const spinEl = containerEl.querySelector('[role="spinbutton"]');
     const min = Number(containerEl.dataset.min ?? 0);
     const max = Number(containerEl.dataset.max ?? 100);
-    const step = Number(containerEl.dataset.step ?? 1);
+    const step = Number(containerEl.dataset.step ?? 1) || 1;
+
+    const normalize = (v) => {
+        const clamped = Math.max(min, Math.min(max, v));
+        return Math.round(clamped * 1e6) / 1e6;
+    };
+
+    const getVal = () => Number(valEl?.textContent || 0);
 
     const update = (newVal) => {
-        const clamped = Math.max(min, Math.min(max, newVal));
-        if (valEl) valEl.textContent = clamped;
-        if (spinEl) spinEl.setAttribute('aria-valuenow', clamped);
+        const clamped = normalize(newVal);
+        if (valEl) valEl.textContent = String(clamped);
+        if (spinEl) spinEl.setAttribute('aria-valuenow', String(clamped));
         if (typeof onChange === 'function') onChange(clamped);
     };
 
     const downBtn = containerEl.querySelector('[data-step-down]');
     const upBtn = containerEl.querySelector('[data-step-up]');
 
-    const onDown = () => update(Number(valEl?.textContent || 0) - step);
-    const onUp = () => update(Number(valEl?.textContent || 0) + step);
+    const onDown = () => update(getVal() - step);
+    const onUp = () => update(getVal() + step);
+
+    const onSpinKeyDown = (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            update(getVal() + (e.shiftKey ? step * 10 : step));
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            update(getVal() - (e.shiftKey ? step * 10 : step));
+        } else if (e.key === 'PageUp') {
+            e.preventDefault();
+            update(getVal() + step * 10);
+        } else if (e.key === 'PageDown') {
+            e.preventDefault();
+            update(getVal() - step * 10);
+        } else if (e.key === 'Home') {
+            e.preventDefault();
+            update(min);
+        } else if (e.key === 'End') {
+            e.preventDefault();
+            update(max);
+        }
+    };
+
+    // Horizontal pointer drag scrubbing on spinbutton readout
+    let scrubbing = false;
+    let startX = 0;
+    let startVal = 0;
+    const onScrubDown = (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        scrubbing = true;
+        startX = e.clientX;
+        startVal = getVal();
+        spinEl?.classList.add('is-scrubbing');
+        try { spinEl?.setPointerCapture?.(e.pointerId); } catch {}
+    };
+    const onScrubMove = (e) => {
+        if (!scrubbing) return;
+        const deltaSteps = Math.round((e.clientX - startX) / 8);
+        update(startVal + deltaSteps * step);
+    };
+    const onScrubUp = (e) => {
+        if (!scrubbing) return;
+        scrubbing = false;
+        spinEl?.classList.remove('is-scrubbing');
+        try { spinEl?.releasePointerCapture?.(e.pointerId); } catch {}
+    };
 
     downBtn?.addEventListener('click', onDown);
     upBtn?.addEventListener('click', onUp);
+    spinEl?.addEventListener('keydown', onSpinKeyDown);
+    spinEl?.addEventListener('pointerdown', onScrubDown);
+    spinEl?.addEventListener('pointermove', onScrubMove);
+    spinEl?.addEventListener('pointerup', onScrubUp);
+    spinEl?.addEventListener('pointercancel', onScrubUp);
 
     return () => {
+        delete containerEl.dataset.numberBound;
         downBtn?.removeEventListener('click', onDown);
         upBtn?.removeEventListener('click', onUp);
+        spinEl?.removeEventListener('keydown', onSpinKeyDown);
+        spinEl?.removeEventListener('pointerdown', onScrubDown);
+        spinEl?.removeEventListener('pointermove', onScrubMove);
+        spinEl?.removeEventListener('pointerup', onScrubUp);
+        spinEl?.removeEventListener('pointercancel', onScrubUp);
     };
 }
 
@@ -381,7 +492,9 @@ export function bindReveal(containerEl) {
             if (e.isIntersecting) {
                 const el = e.target;
                 const delay = Number(el.dataset.revealDelay) || 0;
-                setTimeout(() => el.classList.add('is-revealed'), delay);
+                setTimeout(() => {
+                    el.classList.add('is-revealed', 'is-in-view');
+                }, delay);
                 observer.unobserve(el);
             }
         });
@@ -392,25 +505,31 @@ export function bindReveal(containerEl) {
 }
 
 // 9. AI REASONING BLOCK
-export function renderReasoningBlock({ id = '', durationSec = 1.5, summary = 'Reasoning', steps = [], className = '' } = {}) {
+export function renderReasoningBlock({ id = '', durationSec = 1.5, summary = 'Reasoning', steps = [], open = false, className = '' } = {}) {
     const idAttr = id ? ` id="${escapeHtml(id)}"` : '';
-    return `<div${idAttr} class="asanshay-reasoning ${escapeHtml(className)} " data-asanshay-reasoning>
-        <div class="asanshay-reasoning-header d-flex align-items-center justify-content-between p-3 cursor-pointer">
+    const stateCls = open ? 'is-open' : '';
+    return `<div${idAttr} class="asanshay-reasoning ${stateCls} ${escapeHtml(className)}" data-asanshay-reasoning>
+        <div class="asanshay-reasoning-header asanshay-reasoning-head d-flex align-items-center justify-content-between p-3 cursor-pointer" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}">
             <span class="d-flex align-items-center gap-2 small fw-semibold text-white">
                 <span class="asanshay-reasoning-icon">${renderIcon('sparkles', { size: 14 })}</span>
                 <span class="asanshay-reasoning-summary">${escapeHtml(summary)}</span>
             </span>
-            <span class="asanshay-reasoning-timer">${durationSec}s</span>
+            <span class="d-inline-flex align-items-center gap-2">
+                <span class="asanshay-reasoning-timer">${durationSec}s</span>
+                <span class="asanshay-reasoning-chevron" aria-hidden="true">${renderIcon('chevron-down', { size: 13 })}</span>
+            </span>
         </div>
-        <div class="asanshay-reasoning-body px-3 pb-3">
-            <ul class="list-unstyled mb-0 d-flex flex-column gap-1 small text-muted-ink">
-                ${steps.map((s) => `
-                    <li class="d-flex align-items-center gap-2">
-                        <span class="text-success">${renderIcon('check', { size: 12 })}</span>
-                        <span>${escapeHtml(s.label || s)}</span>
-                    </li>
-                `).join('')}
-            </ul>
+        <div class="asanshay-reasoning-body">
+            <div class="asanshay-reasoning-inner px-3 pb-3">
+                <ul class="list-unstyled mb-0 d-flex flex-column gap-1 small text-muted-ink">
+                    ${steps.map((s) => `
+                        <li class="d-flex align-items-center gap-2">
+                            <span class="text-success">${renderIcon('check', { size: 12 })}</span>
+                            <span>${escapeHtml(s.label || s)}</span>
+                        </li>
+                    `).join('')}
+                </ul>
+            </div>
         </div>
     </div>`;
 }
@@ -418,11 +537,33 @@ export function renderReasoningBlock({ id = '', durationSec = 1.5, summary = 'Re
 export function bindReasoningBlock(containerEl) {
     if (!containerEl) return () => {};
     const blocks = containerEl.querySelectorAll?.('[data-asanshay-reasoning]') || [];
+    const cleanups = [];
     blocks.forEach((b) => {
-        const header = b.querySelector('.asanshay-reasoning-header');
-        header?.addEventListener('click', () => b.classList.toggle('is-collapsed'));
+        if (b.dataset.reasoningBound) return;
+        b.dataset.reasoningBound = '1';
+        const header = b.querySelector('.asanshay-reasoning-header, .asanshay-reasoning-head');
+        if (!header) return;
+        const toggle = () => {
+            const nextOpen = b.classList.contains('is-collapsed') || !b.classList.contains('is-open');
+            b.classList.toggle('is-open', nextOpen);
+            b.classList.toggle('is-collapsed', !nextOpen);
+            header.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        };
+        const onKey = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggle();
+            }
+        };
+        header.addEventListener('click', toggle);
+        header.addEventListener('keydown', onKey);
+        cleanups.push(() => {
+            delete b.dataset.reasoningBound;
+            header.removeEventListener('click', toggle);
+            header.removeEventListener('keydown', onKey);
+        });
     });
-    return () => {};
+    return () => cleanups.forEach((fn) => fn());
 }
 
 // 10. AI TOOL CALL CARD
@@ -436,12 +577,12 @@ export function renderToolCallCard({ toolName = '', status = 'running', inputJso
         </div>
         <div class="asanshay-tool-input mb-2">
             <span class="text-subtle-ink small d-block mb-1">Input Arguments:</span>
-            <pre class="surface-inset p-2 rounded small font-mono-subtle text-muted-ink mb-0">${inpStr}</pre>
+            <pre class="asanshay-tool-pre surface-inset p-2 rounded small font-mono-subtle text-muted-ink mb-0">${inpStr}</pre>
         </div>
         ${outputJson ? `
             <div class="asanshay-tool-output">
                 <span class="text-subtle-ink small d-block mb-1">Result:</span>
-                <pre class="surface-inset p-2 rounded small font-mono-subtle text-success mb-0">${outStr}</pre>
+                <pre class="asanshay-tool-pre surface-inset p-2 rounded small font-mono-subtle text-success mb-0">${outStr}</pre>
             </div>
         ` : ''}
     </div>`;
@@ -453,30 +594,53 @@ export function renderChatInput({ id = 'chat-input', placeholder = 'Type a messa
         <textarea class="asanshay-chat-textarea" placeholder="${escapeHtml(placeholder)}" rows="1"></textarea>
         <div class="asanshay-chat-actions d-flex align-items-center justify-content-between p-2">
             <div class="d-flex gap-1">
-                <button type="button" class="btn btn-ghost-minimal btn-sm p-1" data-action="attach">${renderIcon('paperclip', { size: 14 })}</button>
+                <button type="button" class="btn btn-ghost-minimal btn-sm p-1" data-action="attach" aria-label="Attach file">${renderIcon('paperclip', { size: 14 })}</button>
             </div>
-            <button type="button" class="btn btn-primary-minimal btn-sm px-3" data-action="send">${renderIcon('arrow-up', { size: 14 })}</button>
+            <button type="button" class="btn btn-primary-minimal btn-sm px-3" data-action="send" aria-label="Send message">${renderIcon('arrow-up', { size: 14 })}</button>
         </div>
     </div>`;
 }
 
 export function bindChatInput(containerEl, onSend) {
-    if (!containerEl) return () => {};
+    if (!containerEl || containerEl.dataset.chatBound) return () => {};
+    containerEl.dataset.chatBound = '1';
     const sendBtn = containerEl.querySelector('[data-action="send"]');
     const textarea = containerEl.querySelector('textarea');
+    const autoResize = () => {
+        if (!textarea) return;
+        textarea.style.height = 'auto';
+        textarea.style.height = `${Math.min(180, textarea.scrollHeight)}px`;
+    };
     const send = () => {
         const val = textarea?.value?.trim() || '';
         if (val && typeof onSend === 'function') {
             onSend(val);
-            if (textarea) textarea.value = '';
+            if (textarea) {
+                textarea.value = '';
+                textarea.style.height = 'auto';
+            }
+        }
+    };
+    const onKeyDown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            send();
         }
     };
     sendBtn?.addEventListener('click', send);
-    return () => sendBtn?.removeEventListener('click', send);
+    textarea?.addEventListener('keydown', onKeyDown);
+    textarea?.addEventListener('input', autoResize);
+    return () => {
+        delete containerEl.dataset.chatBound;
+        sendBtn?.removeEventListener('click', send);
+        textarea?.removeEventListener('keydown', onKeyDown);
+        textarea?.removeEventListener('input', autoResize);
+    };
 }
 
 export function renderCommandPrompt({ id = 'cmd-bar', placeholder = 'Type a command or search...', shortcut = '⌘K', className = '' } = {}) {
-    return `<button type="button" class="asanshay-command-bar" id="${escapeHtml(id)}">
+    const cls = className ? `asanshay-command-bar ${escapeHtml(className)}` : 'asanshay-command-bar';
+    return `<button type="button" class="${cls}" id="${escapeHtml(id)}">
         <span class="d-flex align-items-center gap-2">
             ${renderIcon('search', { size: 14 })}
             <span class="asanshay-command-placeholder text-muted-ink">${escapeHtml(placeholder)}</span>
@@ -486,11 +650,95 @@ export function renderCommandPrompt({ id = 'cmd-bar', placeholder = 'Type a comm
 }
 
 export function openAsanshayShowcaseModal() {
-    // Zero-dependency playground trigger
+    if (typeof document === 'undefined') return;
+    const existing = document.getElementById('asanshay-showcase-modal');
+    if (existing) {
+        existing.remove();
+        return;
+    }
+
+    ensureAsanshaySvgFilters();
+    const overlay = document.createElement('div');
+    overlay.id = 'asanshay-showcase-modal';
+    overlay.className = 'asanshay-showcase-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Lobey OS UI Primitives Playground');
+    overlay.innerHTML = `
+        <div class="surface-card lobey-popup-modal p-4 w-100" style="max-width: 680px; max-height: 88dvh; overflow-y: auto;">
+            <div class="d-flex align-items-center justify-content-between gap-3 mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <span class="lobey-modal-icon-wrap">${renderIcon('sparkles', { size: 17 })}</span>
+                    <div>
+                        <div class="lobey-modal-kicker">INTERACTIVE COMPONENT PRIMITIVES</div>
+                        <h2 class="h5 fw-semibold text-white mb-0">UI Micro-Interaction Playground</h2>
+                    </div>
+                </div>
+                <button type="button" id="asanshay-showcase-close" class="lobey-icon-btn lobey-modal-close-btn flex-shrink-0" aria-label="Close playground" title="Close playground (Esc)">
+                    ${renderIcon('x', { size: 16 })}
+                </button>
+            </div>
+            <div class="d-flex flex-column gap-3">
+                <div class="surface-inset p-3 rounded">
+                    <div class="small text-subtle-ink mb-2">Morphing Headline &amp; Window Badges</div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="h5 mb-0 text-white">${renderMorphingTextInString('Built for [Clarity|Speed|Precision|Excellence]')}</div>
+                        ${renderWindowBadge({ label: 'Live Preview', dots: true, pip: true, status: 'live' })}
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="surface-inset p-3 rounded h-100 d-flex flex-column justify-content-between gap-2">
+                            <div class="small text-subtle-ink">Hold-to-Confirm Button</div>
+                            ${renderLongPressButton({ id: 'asanshay-demo-hold', label: 'Hold to Confirm', icon: 'check', durationMs: 900, variant: 'primary' })}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="surface-inset p-3 rounded h-100 d-flex flex-column justify-content-between gap-2">
+                            <div class="small text-subtle-ink">Drag / Keyboard Number Scrubber</div>
+                            ${renderNumberInput({ id: 'asanshay-demo-num', label: 'Spacing', value: 16, min: 4, max: 64, step: 2, unit: 'px' })}
+                        </div>
+                    </div>
+                </div>
+                ${renderReasoningBlock({
+                    id: 'asanshay-demo-reasoning',
+                    durationSec: 1.2,
+                    summary: 'Inspecting monochrome tokens & contrast',
+                    steps: ['Verified WCAG contrast across 7 themes', 'Validated spring timing curves', 'Confirmed keyboard accessibility']
+                })}
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const stopMorph = bindMorphingText(overlay);
+    const stopReasoning = bindReasoningBlock(overlay);
+    const holdBtn = overlay.querySelector('#asanshay-demo-hold');
+    const stopHold = bindLongPressButton(holdBtn, () => {});
+    const numEl = overlay.querySelector('#asanshay-demo-num');
+    const stopNum = bindNumberInput(numEl, () => {});
+
+    const onKeyDown = (e) => {
+        if (e.key === 'Escape') close();
+    };
+    const close = () => {
+        document.removeEventListener('keydown', onKeyDown);
+        stopMorph();
+        stopReasoning();
+        stopHold();
+        stopNum();
+        overlay.remove();
+    };
+
+    overlay.querySelector('#asanshay-showcase-close')?.addEventListener('click', close);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', onKeyDown);
+    overlay.querySelector('#asanshay-showcase-close')?.focus();
 }
 
 export function initShadcnAsanshay(root = document) {
     ensureAsanshaySvgFilters();
     bindMorphingText(root);
     bindReveal(root);
+    bindReasoningBlock(root);
 }

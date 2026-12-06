@@ -290,7 +290,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                                     <textarea id="ob-ai-prompt" rows="2" class="form-control form-control-sm lobey-input mb-2"
                                         placeholder="e.g. Nursery 1-3, Primary 1-6 Arms A & B, 30% CA + 70% Exam, NGN 85k tuition">${escapeHtml(state.quickStartPrompt || '')}</textarea>
                                     <button type="button" id="ob-ai-run-btn" class="btn btn-primary-minimal btn-sm w-100" ${!navigator.onLine ? 'disabled' : ''}>
-                                        <i class="fa-solid fa-sparkles me-1" aria-hidden="true"></i>Auto-Configure Steps 1â€“4
+                                        <i class="fa-solid fa-sparkles me-1" aria-hidden="true"></i>Auto-Configure Steps 1–4
                                     </button>
                                 </div>
                             </div>
@@ -306,7 +306,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                                     subtitle: 'Class levels, arm labels, and capacity limits',
                                     badge: 'Step 2',
                                     expanded: true,
-                                    bodyHtml: '<p class="small text-muted-ink mb-0" style="line-height:1.6;">Automatically seeds your schoolâ€™s curriculum class levels into offline-ready class arms so teachers can admit students immediately without internet.</p>'
+                                    bodyHtml: '<p class="small text-muted-ink mb-0" style="line-height:1.6;">Automatically seeds your school’s curriculum class levels into offline-ready class arms so teachers can admit students immediately without internet.</p>'
                                 },
                                 {
                                     title: 'Core Academics & Assessment Rubric',
@@ -501,7 +501,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                             const cfg = data.config || {};
                             const patch = {
                                 quickStartPrompt: prompt,
-                                quickStartSummary: cfg.summary || data.note || 'Pre-filled Steps 1â€“4 from your description.'
+                                quickStartSummary: cfg.summary || data.note || 'Pre-filled Steps 1–4 from your description.'
                             };
                             if (cfg.motto) patch.motto = cfg.motto;
                             if (cfg.address) patch.address = cfg.address;

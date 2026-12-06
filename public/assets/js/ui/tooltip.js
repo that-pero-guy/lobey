@@ -116,6 +116,13 @@ class TooltipManager {
         this.pendingElement = null;
         this.showTimer = null;
         this.activeInstances = new Map(); // Map<Element, bootstrap.Tooltip>
+        this.disposeTimers = new WeakMap();
+    }
+
+    _isTouchOnlyDevice() {
+        if (typeof window === 'undefined') return false;
+        const coarseNoHover = Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches);
+        return coarseNoHover || window.innerWidth < 992;
     }
 
     init() {
@@ -124,25 +131,26 @@ class TooltipManager {
 
         patchBootstrapTooltip();
 
-        // Delegated pointerover + mouseover (lazy-initialized only on hover/focusin; zero eager DOM instances)
-        document.addEventListener('pointerover', (e) => {
-            if (e.pointerType === 'touch') return;
-            this._handlePointerEnter(e);
-        }, { passive: true });
+        // Delegated pointer events (fallback to mouseover/mouseout only when PointerEvent is unavailable)
+        if (typeof window !== 'undefined' && window.PointerEvent) {
+            document.addEventListener('pointerover', (e) => {
+                if (e.pointerType === 'touch') return;
+                this._handlePointerEnter(e);
+            }, { passive: true });
 
-        document.addEventListener('mouseover', (e) => {
-            this._handlePointerEnter(e);
-        }, { passive: true });
+            document.addEventListener('pointerout', (e) => {
+                if (e.pointerType === 'touch') return;
+                this._handlePointerLeave(e);
+            }, { passive: true });
+        } else {
+            document.addEventListener('mouseover', (e) => {
+                this._handlePointerEnter(e);
+            }, { passive: true });
 
-        // Delegated pointerout + mouseout
-        document.addEventListener('pointerout', (e) => {
-            if (e.pointerType === 'touch') return;
-            this._handlePointerLeave(e);
-        }, { passive: true });
-
-        document.addEventListener('mouseout', (e) => {
-            this._handlePointerLeave(e);
-        }, { passive: true });
+            document.addEventListener('mouseout', (e) => {
+                this._handlePointerLeave(e);
+            }, { passive: true });
+        }
 
         // Delegated keyboard focusin
         document.addEventListener('focusin', (e) => {
@@ -184,7 +192,14 @@ class TooltipManager {
      */
     _findTarget(el) {
         if (!el || !el.closest) return null;
-        return el.closest('[data-lobey-tooltip="true"], [data-tooltip], [data-bs-toggle="tooltip"], [data-tip], [title]');
+        const found = el.closest('[data-lobey-tooltip="true"], [data-tooltip], [data-bs-toggle="tooltip"], [data-tip], [title]');
+        if (!found) return null;
+        const tag = (found.tagName || '').toLowerCase();
+        // Never hijack accessible title attributes on embedded frames or SVG title elements
+        if (tag === 'iframe' || tag === 'object' || tag === 'embed' || tag === 'title') {
+            return null;
+        }
+        return found;
     }
 
     /**
@@ -192,7 +207,8 @@ class TooltipManager {
      */
     _upgradeTarget(target) {
         if (!target || !target.getAttribute) return;
-        if (target.tagName && target.tagName.toLowerCase() === 'title') return;
+        const tag = (target.tagName || '').toLowerCase();
+        if (tag === 'title' || tag === 'iframe' || tag === 'object' || tag === 'embed') return;
 
         if (target.hasAttribute('title')) {
             const rawTitle = target.getAttribute('title')?.trim();
@@ -233,14 +249,14 @@ class TooltipManager {
             }
         }
 
-        // Mobile / Touch check
-        const isTouchScreen = window.innerWidth < 992 || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        // Mobile / Touch-only check (does not disable mouse hover tooltips on touchscreen laptops!)
+        const isTouchScreen = this._isTouchOnlyDevice();
         const isCritical = target.hasAttribute('data-tooltip-critical') ||
                            target.getAttribute('data-tooltip-critical') === 'true' ||
                            target.hasAttribute('data-lobey-tooltip-touch') ||
                            target.classList.contains('tooltip-critical');
 
-        // On small / touch screens, disable informational tooltips entirely unless marked critical
+        // On small / touch-only screens, disable informational tooltips entirely unless marked critical
         if (isTouchScreen && !isCritical && !isTouchInteraction) {
             return true;
         }
@@ -398,7 +414,7 @@ class TooltipManager {
      */
     _handleClick(e) {
         const target = this._findTarget(e.target);
-        const isTouchScreen = window.innerWidth < 992 || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        const isTouchScreen = this._isTouchOnlyDevice();
 
         if (target) {
             this._upgradeTarget(target);
@@ -430,6 +446,13 @@ class TooltipManager {
     _instantiateAndShow(target) {
         if (!target || !document.contains(target)) return;
 
+        // Cancel any pending disposal for this target before re-showing
+        const pendingDispose = this.disposeTimers.get(target);
+        if (pendingDispose) {
+            clearTimeout(pendingDispose);
+            this.disposeTimers.delete(target);
+        }
+
         // Dismiss any existing active tooltip
         if (this.activeElement && this.activeElement !== target) {
             this.dismissActive();
@@ -445,48 +468,51 @@ class TooltipManager {
             return;
         }
 
-        let instance = window.bootstrap.Tooltip.getInstance(target);
-        if (!instance) {
-            try {
-                instance = new window.bootstrap.Tooltip(target, {
-                    title: contentHtml,
-                    html: true,
-                    placement: placement,
-                    fallbackPlacements: ['top', 'bottom', 'right', 'left'],
-                    container: 'body',
-                    trigger: 'manual', // Controlled explicitly for zero-lag and zero-leak lifecycle
-                    delay: { show: 400, hide: 50 },
-                    animation: true,
-                    customClass: customClass,
-                    offset: [0, 8],
-                    popperConfig(defaultConfig) {
-                        return {
-                            ...(defaultConfig && typeof defaultConfig === 'object' ? defaultConfig : {}),
-                            strategy: 'fixed'
-                        };
-                    }
-                });
-            } catch (err) {
-                console.warn('[TooltipManager] Failed to instantiate Bootstrap Tooltip:', err);
-                return;
-            }
+        // Always rebuild cleanly if an existing instance had stale theme/title
+        const existing = window.bootstrap.Tooltip.getInstance(target);
+        if (existing) {
+            try { existing.dispose(); } catch (_) {}
+        }
+
+        let instance;
+        try {
+            instance = new window.bootstrap.Tooltip(target, {
+                title: contentHtml,
+                html: true,
+                placement: placement,
+                fallbackPlacements: ['top', 'bottom', 'right', 'left'],
+                container: 'body',
+                trigger: 'manual', // Controlled explicitly for zero-lag and zero-leak lifecycle
+                delay: { show: 400, hide: 50 },
+                animation: true,
+                customClass: customClass,
+                offset: [0, 8],
+                popperConfig(defaultConfig) {
+                    return {
+                        ...(defaultConfig && typeof defaultConfig === 'object' ? defaultConfig : {}),
+                        strategy: 'fixed'
+                    };
+                }
+            });
+        } catch (err) {
+            console.warn('[TooltipManager] Failed to instantiate Bootstrap Tooltip:', err);
+            return;
         }
 
         this.activeElement = target;
         this.activeInstances.set(target, instance);
 
-        // Attach one-time garbage collection on hidden event
+        // Attach one-time garbage collection on hidden event (scoped to this exact instance)
         const onHidden = () => {
             target.removeEventListener('hidden.bs.tooltip', onHidden);
-            try {
-                const inst = window.bootstrap?.Tooltip?.getInstance(target);
-                if (inst) {
-                    inst.dispose();
+            if (this.activeInstances.get(target) === instance) {
+                try {
+                    instance.dispose();
+                } catch (_) {}
+                this.activeInstances.delete(target);
+                if (this.activeElement === target) {
+                    this.activeElement = null;
                 }
-            } catch (_) {}
-            this.activeInstances.delete(target);
-            if (this.activeElement === target) {
-                this.activeElement = null;
             }
         };
 
@@ -516,7 +542,7 @@ class TooltipManager {
         if (this.activeElement) {
             const target = this.activeElement;
             this.activeElement = null;
-            const instance = window.bootstrap?.Tooltip?.getInstance(target) || this.activeInstances.get(target);
+            const instance = this.activeInstances.get(target) || window.bootstrap?.Tooltip?.getInstance(target);
             if (instance) {
                 try {
                     if (!document.contains(target)) {
@@ -526,12 +552,21 @@ class TooltipManager {
                         this.activeInstances.delete(target);
                     } else {
                         instance.hide();
-                        setTimeout(() => {
-                            try {
-                                instance.dispose();
-                            } catch (_) {}
-                            this.activeInstances.delete(target);
+                        const prevTimer = this.disposeTimers.get(target);
+                        if (prevTimer) clearTimeout(prevTimer);
+                        const timer = setTimeout(() => {
+                            this.disposeTimers.delete(target);
+                            if (this.activeElement === target) return;
+                            if (this.activeInstances.get(target) === instance || !this.activeInstances.has(target)) {
+                                try {
+                                    instance.dispose();
+                                } catch (_) {}
+                                if (this.activeInstances.get(target) === instance) {
+                                    this.activeInstances.delete(target);
+                                }
+                            }
                         }, 250);
+                        this.disposeTimers.set(target, timer);
                     }
                 } catch (_) {}
             }
@@ -545,9 +580,14 @@ class TooltipManager {
         this._clearPending();
         this.dismissActive();
 
-        // Dispose all tracked instances in scope
+        // Dispose all tracked instances in scope (or any detached trigger anywhere)
         this.activeInstances.forEach((instance, target) => {
-            if (!container || container === document || container.contains(target)) {
+            if (!container || container === document || !document.contains(target) || container.contains(target)) {
+                const pending = this.disposeTimers.get(target);
+                if (pending) {
+                    clearTimeout(pending);
+                    this.disposeTimers.delete(target);
+                }
                 try {
                     instance.dispose();
                 } catch (_) {}
@@ -571,12 +611,20 @@ class TooltipManager {
             } catch (_) {}
         }
 
-        // Clean any zombie .tooltip DOM elements left in body
-        if (container === document || container === document.body) {
-            try {
-                document.querySelectorAll('.tooltip').forEach((tip) => tip.remove());
-            } catch (_) {}
-        }
+        // Clean any zombie .tooltip DOM elements left in body (including orphaned ones after partial re-render)
+        try {
+            document.querySelectorAll('.tooltip').forEach((tip) => {
+                if (container === document || container === document.body) {
+                    tip.remove();
+                    return;
+                }
+                const tipId = tip.id;
+                const owner = tipId ? document.querySelector(`[aria-describedby~="${CSS.escape(tipId)}"]`) : null;
+                if (!owner || !document.contains(owner) || container?.contains?.(owner)) {
+                    tip.remove();
+                }
+            });
+        } catch (_) {}
     }
 
     /**

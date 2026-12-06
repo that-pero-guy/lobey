@@ -69,7 +69,9 @@ export function applyWorkspaceNavLayout(prefs = getDockPreferences()) {
     document.body.classList.toggle('os-dock-size-lg', prefs.dockSize === 'lg');
     document.body.classList.toggle('os-dock-autohide', Boolean(prefs.autoHide) && !dockHidden);
 
-    localStorage.setItem('lobey-dock-hidden', dockHidden ? '1' : '0');
+    try {
+        localStorage.setItem('lobey-dock-hidden', dockHidden ? '1' : '0');
+    } catch { /* ignore restricted storage */ }
 }
 
 export function saveDockPreferences(patch = {}) {
@@ -437,7 +439,7 @@ export function openDockCustomizer({ schoolApps = [], systemApps = [] } = {}) {
         menuItems: [
             {
                 label: 'Reset to Defaults',
-                icon: 'rotate-ccw',
+                icon: 'refresh',
                 danger: true,
                 onSelect: () => {
                     const btn = document.querySelector('#dock-cust-reset-btn');
@@ -503,7 +505,7 @@ export function openDockCustomizer({ schoolApps = [], systemApps = [] } = {}) {
                                     { id: 'md', label: 'Standard' },
                                     { id: 'lg', label: 'Large' }
                                 ].map((s) => `
-                                    <button type="button" class="lobey-subtab ${prefs.dockSize === s.id ? 'active' : ''}" data-dc-size="${s.id}" style="padding:0.24rem 0.65rem;font-size:0.74rem;">
+                                    <button type="button" class="lobey-subtab ${prefs.dockSize === s.id ? 'active' : ''}" role="radio" aria-checked="${prefs.dockSize === s.id}" data-dc-size="${s.id}" style="padding:0.24rem 0.65rem;font-size:0.74rem;">
                                         ${s.label}
                                     </button>
                                 `).join('')}

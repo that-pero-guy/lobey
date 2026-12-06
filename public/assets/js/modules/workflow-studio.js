@@ -381,6 +381,339 @@ export const COMPONENT_TYPES = [
     }
 ];
 
+// ============================================================================
+// 1B. ALL 20 SCHOOL MODULES AS N8N WORKFLOW STUDIO INTEGRATIONS
+// ============================================================================
+export const SCHOOL_MODULE_INTEGRATIONS = [
+    {
+        module_slug: 'core_directory',
+        app_id: 'directory',
+        name: 'Students & Directory',
+        route: '/directory',
+        category: 'core',
+        icon: 'directory',
+        color: '#10b981',
+        description: 'Offline-first student admissions, guardian contacts, and class arm rosters.',
+        default_resource: 'student',
+        default_operation: 'admit_student',
+        trigger_event: 'student_admitted',
+        resources: ['student', 'guardian', 'roster'],
+        operations: ['admit_student', 'get_student', 'update_status', 'list_class_roster', 'link_guardian']
+    },
+    {
+        module_slug: 'core_academics',
+        app_id: 'academics',
+        name: 'Academics & Gradebook',
+        route: '/academics',
+        category: 'academics',
+        icon: 'academics',
+        color: '#3b82f6',
+        description: 'Continuous assessment CA/Exam score pipelines, daily attendance roll-call, and GPA calculation.',
+        default_resource: 'assessment',
+        default_operation: 'record_scores',
+        trigger_event: 'term_results_locked',
+        resources: ['assessment', 'attendance', 'broadsheet', 'subject'],
+        operations: ['record_scores', 'mark_attendance', 'compute_grades', 'fetch_broadsheet']
+    },
+    {
+        module_slug: 'report_cards',
+        app_id: 'report_cards',
+        name: 'Report Cards Studio',
+        route: '/report-cards',
+        category: 'academics',
+        icon: 'report-cards',
+        color: '#8b5cf6',
+        description: 'Automated termly report card compilation, AI teacher/principal remarks, and digital seal stamping.',
+        default_resource: 'report_card',
+        default_operation: 'generate_term_sheet',
+        trigger_event: 'term_results_locked',
+        resources: ['report_card', 'remarks', 'broadsheet_seal'],
+        operations: ['generate_term_sheet', 'attach_ai_remarks', 'publish_to_portal', 'export_duplex_pdf']
+    },
+    {
+        module_slug: 'sections',
+        app_id: 'sections',
+        name: 'Sections & Promotions',
+        route: '/sections',
+        category: 'academics',
+        icon: 'sections',
+        color: '#f59e0b',
+        description: 'Class arm promotion mapping matrix, session cutoff evaluation, and automated arm progression.',
+        default_resource: 'promotion_matrix',
+        default_operation: 'evaluate_promotions',
+        trigger_event: 'term_results_locked',
+        resources: ['promotion_matrix', 'class_arm', 'cutoff_rule'],
+        operations: ['evaluate_promotions', 'execute_arm_transfer', 'map_next_class']
+    },
+    {
+        module_slug: 'bursary_ledger',
+        app_id: 'bursary',
+        name: 'Bursary & Fee Ledger',
+        route: '/bursary',
+        category: 'finance',
+        icon: 'bursary',
+        color: '#10b981',
+        description: 'Append-only debit/credit student fee ledgers, bulk termly billing, and instant receipt minting.',
+        default_resource: 'ledger_entry',
+        default_operation: 'post_credit_receipt',
+        trigger_event: 'fee_receipt_minted',
+        resources: ['ledger_entry', 'invoice', 'receipt', 'debtor_list'],
+        operations: ['post_credit_receipt', 'post_debit_invoice', 'bulk_term_billing', 'check_balance']
+    },
+    {
+        module_slug: 'paystack_gateway',
+        app_id: 'checkout',
+        name: 'Paystack Collections',
+        route: '/checkout',
+        category: 'finance',
+        icon: 'checkout',
+        color: '#06b6d4',
+        description: 'Online tuition checkout, Paystack split-subaccount settlement verification, and ledger reconciliation.',
+        default_resource: 'transaction',
+        default_operation: 'verify_webhook_charge',
+        trigger_event: 'paystack_webhook_verified',
+        resources: ['transaction', 'split_subaccount', 'checkout_session'],
+        operations: ['verify_webhook_charge', 'initialize_checkout', 'reconcile_settlement']
+    },
+    {
+        module_slug: 'mono_direct_debit',
+        app_id: 'mono',
+        name: 'Mono Direct Debit',
+        route: '/checkout',
+        category: 'finance',
+        icon: 'direct-debit',
+        color: '#3b82f6',
+        description: 'Automated 2, 3, or 4-month installment tuition direct debit mandates and scheduled collections.',
+        default_resource: 'mandate',
+        default_operation: 'execute_installment_debit',
+        trigger_event: 'scheduled_cron',
+        resources: ['mandate', 'installment_schedule', 'bank_lookup'],
+        operations: ['create_mandate', 'execute_installment_debit', 'check_mandate_status']
+    },
+    {
+        module_slug: 'custom_smtp_mailer',
+        app_id: 'smtp',
+        name: 'School Mailer (SMTP)',
+        route: '/settings?tab=credentials',
+        category: 'communications',
+        icon: 'mailer',
+        color: '#ec4899',
+        description: 'Custom school domain SMTP dispatch for fee receipts, absence alerts, and report card notices.',
+        default_resource: 'email',
+        default_operation: 'send_transactional_email',
+        trigger_event: 'manual_trigger',
+        resources: ['email', 'broadcast_campaign', 'smtp_transport'],
+        operations: ['send_transactional_email', 'dispatch_bulk_notice', 'verify_smtp_vault']
+    },
+    {
+        module_slug: 'cbt_exams',
+        app_id: 'cbt',
+        name: 'CBT & Offline Exams',
+        route: '/cbt',
+        category: 'academics',
+        icon: 'cbt',
+        color: '#8b5cf6',
+        description: 'Timed computer-based testing question banks, AI question generation, and auto-grading pipelines.',
+        default_resource: 'cbt_attempt',
+        default_operation: 'auto_grade_and_push',
+        trigger_event: 'manual_trigger',
+        resources: ['question_bank', 'exam_paper', 'cbt_attempt'],
+        operations: ['auto_grade_and_push', 'generate_ai_questions', 'publish_exam_window']
+    },
+    {
+        module_slug: 'teacher_portal',
+        app_id: 'teacher_portal',
+        name: 'Teacher Portal',
+        route: '/teacher-portal',
+        category: 'portals',
+        icon: 'academics',
+        color: '#14b8a6',
+        description: 'Assigned class arm & subject teacher desk workflows, morning registers, and grading progress.',
+        default_resource: 'teacher_desk',
+        default_operation: 'sync_grading_progress',
+        trigger_event: 'scheduled_cron',
+        resources: ['teacher_desk', 'roll_call_sheet', 'subject_assignment'],
+        operations: ['sync_grading_progress', 'submit_morning_register', 'notify_ungraded_subjects']
+    },
+    {
+        module_slug: 'student_portal',
+        app_id: 'portal',
+        name: 'Student Self-Service Portal',
+        route: '/portal',
+        category: 'portals',
+        icon: 'students',
+        color: '#3b82f6',
+        description: 'Student dashboard provisioning, live CBT exam portal toggle, and termly result visibility.',
+        default_resource: 'student_session',
+        default_operation: 'toggle_cbt_access',
+        trigger_event: 'student_admitted',
+        resources: ['student_session', 'cbt_gate', 'result_view'],
+        operations: ['toggle_cbt_access', 'provision_student_login', 'publish_term_dashboard']
+    },
+    {
+        module_slug: 'parent_portal',
+        app_id: 'parent_portal',
+        name: 'Parent & Guardian Portal',
+        route: '/portal',
+        category: 'portals',
+        icon: 'users',
+        color: '#10b981',
+        description: 'Multi-child sibling linkage, real-time guardian attendance & fee alerts, and family checkout.',
+        default_resource: 'family_account',
+        default_operation: 'dispatch_family_statement',
+        trigger_event: 'fee_receipt_minted',
+        resources: ['family_account', 'sibling_link', 'guardian_alert'],
+        operations: ['dispatch_family_statement', 'link_sibling_profile', 'send_absence_alert']
+    },
+    {
+        module_slug: 'result_pin_checker',
+        app_id: 'result_checker',
+        name: 'Result PIN Checker',
+        route: '/result-checker',
+        category: 'academics',
+        icon: 'ticket',
+        color: '#f59e0b',
+        description: 'Batch scratch-card Result PIN minting, student first-use binding, and usage cap verification.',
+        default_resource: 'result_pin',
+        default_operation: 'mint_pin_batch',
+        trigger_event: 'term_results_locked',
+        resources: ['result_pin', 'verification_log', 'pin_batch'],
+        operations: ['mint_pin_batch', 'verify_and_bind_pin', 'revoke_pin_serial']
+    },
+    {
+        module_slug: 'ai_migration_copilot',
+        app_id: 'ai_copilot',
+        name: 'AI Copilot & Migration',
+        route: '/data-tools',
+        category: 'integrations',
+        icon: 'sparkles',
+        color: '#8b5cf6',
+        description: 'Privacy-safe CSV schema mapping, natural-language config diffs, and pedagogical insights.',
+        default_resource: 'ai_planner',
+        default_operation: 'synthesize_school_insights',
+        trigger_event: 'manual_trigger',
+        resources: ['ai_planner', 'schema_mapper', 'token_ledger'],
+        operations: ['synthesize_school_insights', 'map_legacy_columns', 'generate_config_diff']
+    },
+    {
+        module_slug: 'overview_analytics',
+        app_id: 'overview',
+        name: 'Executive Analytics',
+        route: '/overview',
+        category: 'operations',
+        icon: 'analytics',
+        color: '#06b6d4',
+        description: 'School-wide enrollment, attendance, collection velocity, and subject performance telemetry.',
+        default_resource: 'kpi_snapshot',
+        default_operation: 'compile_executive_digest',
+        trigger_event: 'scheduled_cron',
+        resources: ['kpi_snapshot', 'revenue_trend', 'attendance_pulse'],
+        operations: ['compile_executive_digest', 'detect_revenue_anomalies', 'broadcast_owner_report']
+    },
+    {
+        module_slug: 'website_builder',
+        app_id: 'website',
+        name: 'School Website Builder',
+        route: '/settings?tab=website',
+        category: 'communications',
+        icon: 'website',
+        color: '#3b82f6',
+        description: 'Public school website theme publishing, admission inquiry capture, and event syndication.',
+        default_resource: 'cms_page',
+        default_operation: 'capture_admission_lead',
+        trigger_event: 'webhook_trigger',
+        resources: ['cms_page', 'admission_inquiry', 'theme_preset'],
+        operations: ['capture_admission_lead', 'publish_announcement', 'sync_calendar_events']
+    },
+    {
+        module_slug: 'branding_studio',
+        app_id: 'branding',
+        name: 'Brand & Doc Studio',
+        route: '/settings?tab=branding',
+        category: 'operations',
+        icon: 'branding',
+        color: '#ec4899',
+        description: 'School crest, digital watermark seal, principal signature stamp, and letterhead templates.',
+        default_resource: 'document_template',
+        default_operation: 'stamp_official_document',
+        trigger_event: 'fee_receipt_minted',
+        resources: ['document_template', 'crest_asset', 'signatory_seal'],
+        operations: ['stamp_official_document', 'render_duplex_header', 'rotate_verification_qr']
+    },
+    {
+        module_slug: 'staff_rbac',
+        app_id: 'staff',
+        name: 'User Config & Roles (RBAC)',
+        route: '/users',
+        category: 'operations',
+        icon: 'staff-rbac',
+        color: '#14b8a6',
+        description: 'Staff onboarding, granular role-based permission guards, and class/subject scoping.',
+        default_resource: 'staff_member',
+        default_operation: 'provision_role_scope',
+        trigger_event: 'manual_trigger',
+        resources: ['staff_member', 'role_policy', 'parent_account'],
+        operations: ['provision_role_scope', 'audit_capability_grants', 'enforce_password_rotation']
+    },
+    {
+        module_slug: 'data_sync_tools',
+        app_id: 'datatools',
+        name: 'Data & Sync Tools',
+        route: '/data-tools',
+        category: 'operations',
+        icon: 'data-tools',
+        color: '#06b6d4',
+        description: 'Bulk CSV student/ledger import pipelines, offline outbox delta sync, and snapshot exports.',
+        default_resource: 'sync_outbox',
+        default_operation: 'flush_delta_batch',
+        trigger_event: 'webhook_trigger',
+        resources: ['sync_outbox', 'csv_importer', 'tenant_archive'],
+        operations: ['flush_delta_batch', 'import_roster_csv', 'export_portable_snapshot']
+    },
+    {
+        module_slug: 'shared_terminals',
+        app_id: 'terminals',
+        name: 'Shared Terminals',
+        route: '/terminals',
+        category: 'operations',
+        icon: 'terminals',
+        color: '#f59e0b',
+        description: 'Offline Web-Crypto PIN device provisioning, fast operator terminal switching, and device locks.',
+        default_resource: 'terminal_device',
+        default_operation: 'verify_terminal_pin',
+        trigger_event: 'manual_trigger',
+        resources: ['terminal_device', 'operator_pin', 'device_session'],
+        operations: ['verify_terminal_pin', 'register_kiosk_device', 'revoke_offline_token']
+    }
+];
+
+SCHOOL_MODULE_INTEGRATIONS.forEach((mod) => {
+    COMPONENT_TYPES.push({
+        type: `module_${mod.module_slug}`,
+        moduleSlug: mod.module_slug,
+        appId: mod.app_id,
+        route: mod.route,
+        category: 'school_module',
+        categoryLabel: 'School Module',
+        label: mod.name,
+        subtitle: mod.description,
+        icon: mod.icon,
+        color: mod.color,
+        resources: mod.resources,
+        operations: mod.operations,
+        defaultConfig: {
+            module_slug: mod.module_slug,
+            resource: mod.default_resource,
+            operation: mod.default_operation,
+            target_id: '{{ $json.id }}',
+            auto_sync: true,
+            audit_trail: true,
+            params_json: '{}'
+        },
+        ports: { in: true, out: [{ id: 'out', label: 'Output' }] }
+    });
+});
+
 const COMPONENT_BY_TYPE = new Map(COMPONENT_TYPES.map((c) => [c.type, c]));
 
 function getComponentSpec(node) {
@@ -666,10 +999,22 @@ function findNonOverlappingSlot(nodes, desiredX, desiredY) {
 // ============================================================================
 // 4. MAIN WORKFLOW STUDIO CONTROLLER
 // ============================================================================
-export function renderWorkflowStudio(container, { tenant, operator, navigateTo, officeFetch } = {}) {
+export function renderWorkflowStudio(container, {
+    tenant,
+    operator,
+    navigateTo,
+    officeFetch,
+    initialModuleSlug = '',
+    onOpenStandaloneApp = null
+} = {}) {
     let activeView = 'catalog'; // 'catalog' | 'canvas'
     let editorSubTab = 'editor'; // 'editor' | 'executions'
     let apps = [];
+    let moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((m) => ({
+        ...m,
+        runtime_mode: 'workflow_integration',
+        allow_native_fallback: true
+    }));
     let kpis = { total_apps: 0, active_apps: 0, draft_apps: 0, total_runs: 0, success_rate: 100 };
     let currentApp = null;
     let selectedCategory = 'all';
@@ -969,7 +1314,30 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
             const endpoint = isTenantWorkspace ? '/api/v1/workflows/list' : '/api/v1/superadmin/workflows';
             const res = await apiCall(endpoint);
             apps = (res.workflows || res.apps || []).map(hydrateAppRecord);
+            if (Array.isArray(res.module_integrations) && res.module_integrations.length) {
+                const bySlug = new Map(res.module_integrations.map((m) => [m.module_slug, m]));
+                moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((base) => ({
+                    ...base,
+                    ...(bySlug.get(base.module_slug) || {}),
+                    runtime_mode: bySlug.get(base.module_slug)?.runtime_mode || 'workflow_integration',
+                    allow_native_fallback: bySlug.get(base.module_slug)?.allow_native_fallback !== false
+                }));
+            }
             recomputeKpis(res.kpis || null);
+
+            if (initialModuleSlug) {
+                const targetSlug = String(initialModuleSlug);
+                const expectedWfSlug = `integration-${targetSlug.replace(/_/g, '-')}`;
+                const matchedApp = apps.find((a) =>
+                    a.settings?.module_slug === targetSlug
+                    || a.slug === expectedWfSlug
+                    || a.settings?.app_id === targetSlug
+                );
+                if (matchedApp) {
+                    await openAppCanvas(matchedApp.id);
+                    return;
+                }
+            }
             renderView();
         } catch (err) {
             container.innerHTML = `<div class="p-5 text-center text-danger">Failed to load workflows: ${escapeHtml(err.message)}</div>`;
@@ -1000,7 +1368,107 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         });
     }
 
+    function renderModuleIntegrationsHubHtml() {
+        const q = searchQuery.toLowerCase();
+        const filteredMods = moduleIntegrations.filter((m) =>
+            !q
+            || (m.name || '').toLowerCase().includes(q)
+            || (m.module_slug || '').toLowerCase().includes(q)
+            || (m.description || '').toLowerCase().includes(q)
+            || (m.route || '').toLowerCase().includes(q)
+        );
+        const integrationCount = moduleIntegrations.filter((m) => m.runtime_mode !== 'standalone').length;
+        const standaloneCount = moduleIntegrations.length - integrationCount;
+
+        return `
+            <div class="p-3.5 rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3" style="background:var(--n8n-chrome-bg); border:1px solid var(--n8n-border-strong);">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="wf-brand-pill">${MICRO_SVG.bolt}<span>SCHOOL MODULE INTEGRATIONS REGISTRY</span></span>
+                        <span class="wf-mono small" style="color:var(--n8n-ink-muted);">${integrationCount} Workflow Integrations · ${standaloneCount} Standalone Native</span>
+                    </div>
+                    <div class="small" style="color:var(--n8n-ink-muted);">
+                        All 20 school modules are available as configurable n8n Workflow Studio integrations. Superadmins can configure default resources, operations, and triggers—or revert any module back to its retained standalone native code with 1 click.
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" id="wf-bulk-convert-all-btn" class="wf-btn-n8n" style="padding:0.4rem 0.85rem;">
+                        ${renderIcon('workflow', { size: 14 })}
+                        <span>Convert All to Integrations</span>
+                    </button>
+                    <button type="button" id="wf-bulk-revert-all-btn" class="wf-btn-ghost" style="padding:0.4rem 0.85rem;">
+                        ${renderIcon('undo', { size: 14 })}
+                        <span>Revert All to Standalone Code</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                ${filteredMods.map((mod) => {
+                    const isIntegration = mod.runtime_mode !== 'standalone';
+                    const expectedWfSlug = `integration-${mod.module_slug.replace(/_/g, '-')}`;
+                    const linkedApp = apps.find((a) => a.id === mod.workflow_app_id || a.slug === expectedWfSlug || a.settings?.module_slug === mod.module_slug);
+                    return `
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <div class="wf-app-card" data-mod-card="${escapeHtml(mod.module_slug)}">
+                                <div>
+                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                            <div class="wf-app-icon-badge" style="background:${escapeHtml(mod.color || '#ff6d5a')};">
+                                                ${renderIcon(mod.icon || 'workflow', { size: 19 })}
+                                            </div>
+                                            <div class="min-w-0">
+                                                <h6 class="fw-bold mb-0 text-truncate" style="color:var(--n8n-ink); max-width:205px;">${escapeHtml(mod.name)}</h6>
+                                                <span class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-faint);">${escapeHtml(mod.route)} · ${escapeHtml(mod.module_slug)}</span>
+                                            </div>
+                                        </div>
+
+                                        <span class="badge ${isIntegration ? 'bg-success bg-opacity-25 text-success border border-success border-opacity-25' : 'bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25'} px-2 py-1 wf-mono flex-shrink-0" style="font-size:0.62rem;">
+                                            ${isIntegration ? 'N8N INTEGRATION' : 'STANDALONE CODE'}
+                                        </span>
+                                    </div>
+
+                                    <p class="small mb-2.5" style="color:var(--n8n-ink-muted); font-size:0.76rem; min-height:2.3em;">
+                                        ${escapeHtml(mod.description)}
+                                    </p>
+
+                                    <div class="p-2 rounded-2 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-1 wf-mono" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border); font-size:0.68rem;">
+                                        <span style="color:var(--n8n-ink);">${escapeHtml(mod.default_resource)} → <strong>${escapeHtml(mod.default_operation)}</strong></span>
+                                        <span style="color:var(--n8n-brand);">${escapeHtml(mod.trigger_event)}</span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between py-2 mb-2.5 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.69rem; color:var(--n8n-ink-muted);">
+                                        <span>${(mod.resources || []).length} resources · ${(mod.operations || []).length} ops</span>
+                                        <span>${mod.allow_native_fallback !== false ? 'Native fallback: ON' : 'Strict workflow'}</span>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" class="wf-btn-n8n flex-grow-1 wf-open-mod-wf-btn" data-mslug="${escapeHtml(mod.module_slug)}" data-wfid="${escapeHtml(linkedApp?.id || mod.workflow_app_id || '')}" style="padding:0.38rem 0.65rem; font-size:0.76rem;">
+                                            ${renderIcon('workflow', { size: 13 })}
+                                            <span>Open Canvas</span>
+                                        </button>
+                                        <button type="button" class="wf-btn-ghost wf-config-mod-btn" data-mslug="${escapeHtml(mod.module_slug)}" title="Superadmin Configure Integration" style="padding:0.38rem 0.6rem;">
+                                            ${renderIcon('sliders', { size: 13 })}
+                                        </button>
+                                        <button type="button" class="wf-btn-ghost wf-toggle-mod-mode-btn" data-mslug="${escapeHtml(mod.module_slug)}" title="${isIntegration ? 'Revert to Standalone Native Code' : 'Convert to Workflow Studio Integration'}" style="padding:0.38rem 0.6rem;">
+                                            ${renderIcon(isIntegration ? 'undo' : 'zap', { size: 13 })}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
     function renderCatalogGridHtml() {
+        if (selectedCategory === 'school_modules_hub') {
+            return renderModuleIntegrationsHubHtml();
+        }
         const filtered = getFilteredApps();
         if (filtered.length === 0) {
             return `
@@ -1032,7 +1500,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                             <div class="wf-app-card" data-open-aid="${escapeHtml(app.id)}">
                                 <div>
                                     <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                        <div class="d-flex align-items-center gap-2.5 min-w-0">
+                                        <div class="d-flex align-items-center gap-2 min-w-0">
                                             <div class="wf-app-icon-badge" style="background:${escapeHtml(app.color || '#ff6d5a')};">
                                                 ${renderIcon(app.icon || 'workflow', { size: 19 })}
                                             </div>
@@ -1043,7 +1511,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                                         </div>
 
                                         <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                            <span class="badge ${isActive ? 'bg-success bg-opacity-20 text-success border border-success border-opacity-25' : 'bg-secondary bg-opacity-20 border border-secondary border-opacity-25'} px-2 py-1 wf-mono" style="font-size:0.64rem; ${isActive ? '' : 'color:var(--n8n-ink-muted);'}">
+                                            <span class="badge ${isActive ? 'bg-success bg-opacity-25 text-success border border-success border-opacity-25' : 'bg-secondary bg-opacity-25 border border-secondary border-opacity-25'} px-2 py-1 wf-mono" style="font-size:0.64rem; ${isActive ? '' : 'color:var(--n8n-ink-muted);'}">
                                                 ${isActive ? 'Active' : 'Draft'}
                                             </span>
                                             <button type="button" class="wf-canvas-btn wf-card-menu-btn" data-aid="${escapeHtml(app.id)}" aria-label="Workflow options">
@@ -1094,6 +1562,324 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 }).join('')}
             </div>
         `;
+    }
+
+    function renderSchoolModulesIntegrationsHtml() {
+        const q = searchQuery.toLowerCase();
+        const filteredMods = moduleIntegrations.filter((m) =>
+            !q
+            || (m.name || '').toLowerCase().includes(q)
+            || (m.module_slug || '').toLowerCase().includes(q)
+            || (m.description || '').toLowerCase().includes(q)
+            || (m.route || '').toLowerCase().includes(q)
+        );
+
+        const activeIntCount = moduleIntegrations.filter((m) => m.runtime_mode === 'workflow_integration').length;
+        const standaloneCount = moduleIntegrations.length - activeIntCount;
+
+        return `
+            <!-- Superadmin Bulk Integration vs. Standalone Revert Control Bar -->
+            <div class="p-3 rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3" style="background:var(--n8n-chrome-bg); border:1px solid var(--n8n-border-strong);">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="wf-brand-pill">${MICRO_SVG.bolt}<span>SCHOOL MODULE INTEGRATIONS</span></span>
+                        <span class="wf-mono small" style="color:var(--n8n-ink-muted);">${activeIntCount} in Workflow Studio Mode · ${standaloneCount} in Standalone Native Mode</span>
+                    </div>
+                    <div class="small" style="color:var(--n8n-ink-muted);">
+                        All 20 school modules are available as configurable n8n integrations while retaining 100% of their standalone native module code for instant 1-click revert.
+                    </div>
+                </div>
+                ${isSuperadminMode ? `
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" id="wf-bulk-convert-all-btn" class="wf-btn-n8n" style="padding:0.4rem 0.85rem;">
+                            ${renderIcon('workflow', { size: 14 })}
+                            <span>Convert All to Workflow Integrations</span>
+                        </button>
+                        <button type="button" id="wf-bulk-revert-all-btn" class="wf-btn-ghost" style="padding:0.4rem 0.85rem;">
+                            ${renderIcon('undo', { size: 14 })}
+                            <span>Revert All to Standalone Native Code</span>
+                        </button>
+                    </div>
+                ` : ''}
+            </div>
+
+            <div class="row g-3">
+                ${filteredMods.map((mod) => {
+                    const isWfMode = mod.runtime_mode !== 'standalone';
+                    const linkedApp = findWorkflowAppForModule(mod.module_slug);
+                    return `
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <div class="wf-app-card" data-mod-card="${escapeHtml(mod.module_slug)}">
+                                <div>
+                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                            <div class="wf-app-icon-badge" style="background:${escapeHtml(mod.color || '#ff6d5a')};">
+                                                ${renderIcon(mod.icon || 'workflow', { size: 19 })}
+                                            </div>
+                                            <div class="min-w-0">
+                                                <h6 class="fw-bold mb-0 text-truncate" style="color:var(--n8n-ink); max-width:205px;">${escapeHtml(mod.name)}</h6>
+                                                <span class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-faint);">${escapeHtml(mod.route)} · ${escapeHtml(mod.module_slug)}</span>
+                                            </div>
+                                        </div>
+                                        <span class="badge ${isWfMode ? 'bg-success bg-opacity-25 text-success border border-success border-opacity-25' : 'bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25'} px-2 py-1 wf-mono" style="font-size:0.62rem;">
+                                            ${isWfMode ? 'n8n Integration' : 'Standalone Code'}
+                                        </span>
+                                    </div>
+
+                                    <p class="small mb-2.5" style="color:var(--n8n-ink-muted); font-size:0.76rem; min-height:2.3em;">
+                                        ${escapeHtml(mod.description)}
+                                    </p>
+
+                                    <div class="p-2 rounded-2 mb-2.5 wf-mono d-flex flex-wrap align-items-center justify-content-between gap-1" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border); font-size:0.68rem;">
+                                        <span style="color:var(--n8n-ink);">${escapeHtml(mod.default_resource)} → <strong>${escapeHtml(mod.default_operation)}</strong></span>
+                                        <span style="color:var(--n8n-brand);">${escapeHtml(mod.trigger_event)}</span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between py-2 mb-2 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.69rem; color:var(--n8n-ink-muted);">
+                                        <span>Mode: <strong style="color:${isWfMode ? '#22c55e' : '#f59e0b'};">${isWfMode ? 'Workflow Studio' : 'Native App (Reverted)'}</strong></span>
+                                        ${isSuperadminMode ? `
+                                            <button type="button" class="wf-btn-ghost wf-toggle-mod-mode-btn" data-mslug="${escapeHtml(mod.module_slug)}" style="padding:0.15rem 0.5rem; font-size:0.66rem;">
+                                                ${isWfMode ? 'Revert to Native' : 'Use Integration'}
+                                            </button>
+                                        ` : ''}
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" class="wf-btn-n8n flex-grow-1 wf-open-mod-canvas-btn" data-mslug="${escapeHtml(mod.module_slug)}" style="padding:0.38rem 0.7rem;">
+                                            ${renderIcon('workflow', { size: 13 })}
+                                            <span>${linkedApp ? 'Open Flow' : 'Build Flow'}</span>
+                                        </button>
+                                        <button type="button" class="wf-btn-ghost wf-config-mod-btn" data-mslug="${escapeHtml(mod.module_slug)}" style="padding:0.38rem 0.65rem;" title="Configure Module Integration">
+                                            ${renderIcon('sliders', { size: 13 })}
+                                            <span>Configure</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
+    function openModuleIntegrationConfigDrawer(moduleSlug) {
+        const mod = moduleIntegrations.find((m) => m.module_slug === moduleSlug);
+        if (!mod) return;
+        const cfg = mod.config || {};
+        const resources = Array.isArray(mod.resources) && mod.resources.length ? mod.resources : ['record'];
+        const operations = Array.isArray(mod.operations) && mod.operations.length ? mod.operations : ['sync'];
+        const triggers = [
+            'student_admitted',
+            'fee_receipt_minted',
+            'paystack_webhook_verified',
+            'student_marked_absent',
+            'term_results_locked',
+            'scheduled_cron',
+            'webhook_trigger',
+            'manual_trigger'
+        ];
+
+        openSlideOver({
+            title: `${mod.name} — Integration Config`,
+            subtitle: `Configure n8n workflow integration parameters or revert to standalone module code`,
+            kicker: 'SUPERADMIN MODULE INTEGRATION',
+            icon: mod.icon || 'sliders',
+            size: 'md',
+            bodyHtml: `
+                <div class="p-3 rounded-3 mb-3" style="background:var(--bg-elevated); border:1px solid var(--border-subtle);">
+                    <div class="wf-field-label mb-1">Execution Runtime Mode</div>
+                    <select id="wf-mod-cfg-mode" class="wf-select mb-2" ${isSuperadminMode ? '' : 'disabled'}>
+                        <option value="workflow_integration" ${mod.runtime_mode !== 'standalone' ? 'selected' : ''}>N8N Workflow Studio Integration (Active)</option>
+                        <option value="standalone" ${mod.runtime_mode === 'standalone' ? 'selected' : ''}>Standalone Native App Code (Instant Revert)</option>
+                    </select>
+                    <label class="d-flex align-items-center gap-2 small" style="color:var(--ink-secondary); cursor:pointer;">
+                        <input type="checkbox" id="wf-mod-cfg-fallback" ${mod.allow_native_fallback !== false ? 'checked' : ''} ${isSuperadminMode ? '' : 'disabled'} />
+                        <span>Retain "Switch to Classic Native View" button for school operators</span>
+                    </label>
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-6">
+                        <div class="wf-field-group">
+                            <label class="wf-field-label">Default Resource</label>
+                            <select id="wf-mod-cfg-resource" class="wf-select wf-mono">
+                                ${resources.map((r) => `<option value="${escapeHtml(r)}" ${mod.default_resource === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="wf-field-group">
+                            <label class="wf-field-label">Default Operation</label>
+                            <select id="wf-mod-cfg-operation" class="wf-select wf-mono">
+                                ${operations.map((op) => `<option value="${escapeHtml(op)}" ${mod.default_operation === op ? 'selected' : ''}>${escapeHtml(op)}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wf-field-group">
+                    <label class="wf-field-label">Primary Trigger Event</label>
+                    <select id="wf-mod-cfg-trigger" class="wf-select wf-mono">
+                        ${triggers.map((t) => `<option value="${t}" ${mod.trigger_event === t ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select>
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-6">
+                        <div class="wf-field-group">
+                            <label class="wf-field-label">Rate Limit (req/min)</label>
+                            <input type="number" id="wf-mod-cfg-rate" class="wf-input wf-mono" value="${cfg.rate_limit_per_min ?? 120}" />
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="wf-field-group">
+                            <label class="wf-field-label">Timeout (seconds)</label>
+                            <input type="number" id="wf-mod-cfg-timeout" class="wf-input wf-mono" value="${cfg.timeout_seconds ?? 15}" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wf-field-group">
+                    <label class="d-flex align-items-center gap-2 small mb-1.5" style="cursor:pointer;">
+                        <input type="checkbox" id="wf-mod-cfg-autosync" ${cfg.auto_sync !== false ? 'checked' : ''} />
+                        <span>Auto-sync mutations with offline Dexie outbox &amp; tenant ledger</span>
+                    </label>
+                    <label class="d-flex align-items-center gap-2 small" style="cursor:pointer;">
+                        <input type="checkbox" id="wf-mod-cfg-audit" ${cfg.audit_trail !== false ? 'checked' : ''} />
+                        <span>Record immutable execution audit trail</span>
+                    </label>
+                </div>
+            `,
+            footerHtml: `
+                <button type="button" class="wf-btn-ghost" data-drawer-close>Cancel</button>
+                <button type="button" id="wf-mod-cfg-open-canvas" class="wf-btn-ghost">Open in Canvas</button>
+                <button type="button" id="wf-mod-cfg-save" class="wf-btn-n8n">Save Integration Config</button>
+            `,
+            onMount: ({ bodyEl, footerEl }) => {
+                footerEl.querySelector('#wf-mod-cfg-open-canvas')?.addEventListener('click', () => {
+                    closeAllSlideOvers();
+                    openOrCreateModuleWorkflow(mod.module_slug);
+                });
+
+                footerEl.querySelector('#wf-mod-cfg-save')?.addEventListener('click', async () => {
+                    const saveBtn = footerEl.querySelector('#wf-mod-cfg-save');
+                    setButtonLoading(saveBtn, true);
+                    const nextMode = bodyEl.querySelector('#wf-mod-cfg-mode')?.value || 'workflow_integration';
+                    const allowFallback = bodyEl.querySelector('#wf-mod-cfg-fallback')?.checked ?? true;
+                    const defaultResource = bodyEl.querySelector('#wf-mod-cfg-resource')?.value || mod.default_resource;
+                    const defaultOperation = bodyEl.querySelector('#wf-mod-cfg-operation')?.value || mod.default_operation;
+                    const triggerEvent = bodyEl.querySelector('#wf-mod-cfg-trigger')?.value || mod.trigger_event;
+                    const nextCfg = {
+                        ...cfg,
+                        rate_limit_per_min: Number(bodyEl.querySelector('#wf-mod-cfg-rate')?.value || 120),
+                        timeout_seconds: Number(bodyEl.querySelector('#wf-mod-cfg-timeout')?.value || 15),
+                        auto_sync: Boolean(bodyEl.querySelector('#wf-mod-cfg-autosync')?.checked),
+                        audit_trail: Boolean(bodyEl.querySelector('#wf-mod-cfg-audit')?.checked)
+                    };
+
+                    try {
+                        if (isSuperadminMode) {
+                            const res = await apiCall('/api/v1/superadmin/module-integrations/save', {
+                                method: 'POST',
+                                body: {
+                                    module_slug: mod.module_slug,
+                                    runtime_mode: nextMode,
+                                    allow_native_fallback: allowFallback,
+                                    default_resource: defaultResource,
+                                    default_operation: defaultOperation,
+                                    trigger_event: triggerEvent,
+                                    config: nextCfg
+                                }
+                            });
+                            if (Array.isArray(res.integrations)) {
+                                const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
+                                moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
+                            }
+                        } else {
+                            Object.assign(mod, {
+                                runtime_mode: nextMode,
+                                allow_native_fallback: allowFallback,
+                                default_resource: defaultResource,
+                                default_operation: defaultOperation,
+                                trigger_event: triggerEvent,
+                                config: nextCfg
+                            });
+                        }
+                        closeAllSlideOvers();
+                        toast.success('Integration Saved', `${mod.name} updated (${nextMode === 'standalone' ? 'Standalone Native App' : 'n8n Workflow Integration'}).`);
+                        const grid = container.querySelector('#wf-catalog-grid');
+                        if (grid) {
+                            grid.innerHTML = renderCatalogGridHtml();
+                            bindCatalogGridEvents();
+                        }
+                    } catch (err) {
+                        toast.error('Save Failed', err.message);
+                    } finally {
+                        setButtonLoading(saveBtn, false);
+                    }
+                });
+            }
+        });
+    }
+
+    async function openOrCreateModuleWorkflow(moduleSlug) {
+        const existing = findWorkflowAppForModule(moduleSlug);
+        if (existing) {
+            await openAppCanvas(existing.id);
+            return;
+        }
+        const mod = moduleIntegrations.find((m) => m.module_slug === moduleSlug) || SCHOOL_MODULE_INTEGRATIONS[0];
+        const trigType = mod.trigger_event || 'manual_trigger';
+        const trigSpec = COMPONENT_BY_TYPE.get(trigType) || COMPONENT_TYPES[0];
+        const modSpec = COMPONENT_BY_TYPE.get(`module_${mod.module_slug}`);
+        const auditSpec = COMPONENT_BY_TYPE.get('db_action');
+        const respSpec = COMPONENT_BY_TYPE.get('response_view');
+
+        const n1 = createNodeObj('node_trigger', trigSpec, 100, 220);
+        const n2 = createNodeObj('node_module', modSpec, 360, 220);
+        n2.config.resource = mod.default_resource;
+        n2.config.operation = mod.default_operation;
+        const n3 = createNodeObj('node_audit', auditSpec, 620, 220);
+        const n4 = createNodeObj('node_resp', respSpec, 880, 220);
+
+        const draft = hydrateAppRecord({
+            id: '',
+            name: `${mod.name} Integration`,
+            slug: `integration-${mod.module_slug.replace(/_/g, '-')}`,
+            description: mod.description,
+            category: 'school_module',
+            icon: mod.icon,
+            color: mod.color,
+            status: 'active',
+            nodes: [n1, n2, n3, n4],
+            edges: [
+                { id: 'e_m1', from_node: 'node_trigger', from_port: 'out', to_node: 'node_module', to_port: 'in' },
+                { id: 'e_m2', from_node: 'node_module', from_port: 'out', to_node: 'node_audit', to_port: 'in' },
+                { id: 'e_m3', from_node: 'node_audit', from_port: 'out', to_node: 'node_resp', to_port: 'in' }
+            ],
+            settings: {
+                is_module_integration: true,
+                module_slug: mod.module_slug,
+                app_id: mod.app_id,
+                route: mod.route
+            }
+        });
+
+        try {
+            const endpoint = isTenantWorkspace ? '/api/v1/workflows/save' : '/api/v1/superadmin/workflows/save';
+            const res = await apiCall(endpoint, {
+                method: 'POST',
+                body: buildSaveBody(draft, { isNew: true })
+            });
+            const created = hydrateAppRecord(res.workflow || res.app || draft);
+            apps.unshift(created);
+            await openAppCanvas(created.id);
+        } catch (err) {
+            toast.error('Failed to initialize integration workflow', err.message);
+        }
     }
 
     function bindCatalogGridEvents() {
@@ -1147,6 +1933,97 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 });
             });
         });
+
+        container.querySelectorAll('.wf-open-mod-canvas-btn').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openOrCreateModuleWorkflow(btn.dataset.mslug);
+            });
+        });
+
+        container.querySelectorAll('.wf-config-mod-btn').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openModuleIntegrationConfigDrawer(btn.dataset.mslug);
+            });
+        });
+
+        container.querySelectorAll('.wf-toggle-mod-mode-btn').forEach((btn) => {
+            btn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                const slug = btn.dataset.mslug;
+                const mod = moduleIntegrations.find((m) => m.module_slug === slug);
+                if (!mod) return;
+                const nextMode = mod.runtime_mode === 'standalone' ? 'workflow_integration' : 'standalone';
+                try {
+                    if (isSuperadminMode) {
+                        const res = await apiCall('/api/v1/superadmin/module-integrations/save', {
+                            method: 'POST',
+                            body: { module_slug: slug, runtime_mode: nextMode }
+                        });
+                        if (Array.isArray(res.integrations)) {
+                            const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
+                            moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
+                        }
+                    } else {
+                        mod.runtime_mode = nextMode;
+                    }
+                    toast.success(
+                        nextMode === 'standalone' ? 'Reverted to Standalone Native App' : 'Converted to Workflow Integration',
+                        `${mod.name} is now running in ${nextMode === 'standalone' ? 'Standalone Native Code' : 'n8n Workflow Studio'} mode.`
+                    );
+                    const grid = container.querySelector('#wf-catalog-grid');
+                    if (grid) {
+                        grid.innerHTML = renderCatalogGridHtml();
+                        bindCatalogGridEvents();
+                    }
+                } catch (err) {
+                    toast.error('Mode Switch Failed', err.message);
+                }
+            });
+        });
+
+        container.querySelector('#wf-bulk-convert-all-btn')?.addEventListener('click', async () => {
+            try {
+                const res = await apiCall('/api/v1/superadmin/module-integrations/bulk-mode', {
+                    method: 'POST',
+                    body: { runtime_mode: 'workflow_integration', allow_native_fallback: true }
+                });
+                if (Array.isArray(res.integrations)) {
+                    const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
+                    moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
+                }
+                toast.success('All Modules Converted', 'All 20 school modules are now active n8n Workflow Studio integrations.');
+                const grid = container.querySelector('#wf-catalog-grid');
+                if (grid) {
+                    grid.innerHTML = renderCatalogGridHtml();
+                    bindCatalogGridEvents();
+                }
+            } catch (err) {
+                toast.error('Bulk Convert Failed', err.message);
+            }
+        });
+
+        container.querySelector('#wf-bulk-revert-all-btn')?.addEventListener('click', async () => {
+            try {
+                const res = await apiCall('/api/v1/superadmin/module-integrations/bulk-mode', {
+                    method: 'POST',
+                    body: { runtime_mode: 'standalone', allow_native_fallback: true }
+                });
+                if (Array.isArray(res.integrations)) {
+                    const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
+                    moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
+                }
+                toast.info('All Modules Reverted', 'All 20 school modules reverted to their original standalone native code.');
+                const grid = container.querySelector('#wf-catalog-grid');
+                if (grid) {
+                    grid.innerHTML = renderCatalogGridHtml();
+                    bindCatalogGridEvents();
+                }
+            } catch (err) {
+                toast.error('Bulk Revert Failed', err.message);
+            }
+        });
     }
 
     function renderCatalogView() {
@@ -1164,6 +2041,10 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                     </div>
 
                     <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" id="wf-btn-module-hub" class="wf-btn-ghost">
+                            ${renderIcon('sliders', { size: 14 })}
+                            <span>School Module Integrations (${moduleIntegrations.length})</span>
+                        </button>
                         <button type="button" id="wf-btn-import" class="wf-btn-ghost">
                             ${renderIcon('upload', { size: 14 })}
                             <span>Import JSON</span>
@@ -1227,9 +2108,16 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 <!-- Filter & Search -->
                 <div class="wf-filter-bar">
                     <div class="wf-filter-pills">
-                        ${['all', 'automation', 'integration', 'ai_assistant'].map((cat) => `
-                            <button type="button" class="wf-filter-pill ${selectedCategory === cat ? 'is-active' : ''}" data-cat="${cat}">
-                                ${cat === 'all' ? 'All Workflows' : cat.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                        ${[
+                            { key: 'all', label: 'All Workflows' },
+                            { key: 'school_modules_hub', label: `School Apps Config (${moduleIntegrations.length})` },
+                            { key: 'school_module', label: 'Module Workflows' },
+                            { key: 'automation', label: 'Automation' },
+                            { key: 'integration', label: 'Integration' },
+                            { key: 'ai_assistant', label: 'AI Assistant' }
+                        ].map((cat) => `
+                            <button type="button" class="wf-filter-pill ${selectedCategory === cat.key ? 'is-active' : ''}" data-cat="${cat.key}">
+                                ${escapeHtml(cat.label)}
                             </button>
                         `).join('')}
                     </div>
@@ -1345,6 +2233,12 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                     </div>
 
                     <div class="wf-header-right">
+                        ${typeof onOpenStandaloneApp === 'function' ? `
+                            <button type="button" id="wf-open-native-app-btn" class="wf-btn-ghost" style="padding:0.3rem 0.7rem; font-size:0.74rem;" title="Switch to retained standalone native module UI">
+                                ${renderIcon('undo', { size: 13 })}
+                                <span>Open Classic Native App</span>
+                            </button>
+                        ` : ''}
                         ${webhookNode ? `
                             <div class="wf-webhook-chip d-none d-xl-inline-flex" title="${escapeHtml(`${window.location.origin}/api/v1/webhook/app/${webhookSlug}`)}">
                                 <span>POST</span>
@@ -1531,6 +2425,9 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         });
 
         container.querySelector('#wf-save-app-btn')?.addEventListener('click', () => saveCurrentApp());
+        container.querySelector('#wf-open-native-app-btn')?.addEventListener('click', () => {
+            if (typeof onOpenStandaloneApp === 'function') onOpenStandaloneApp();
+        });
 
         container.querySelector('#wf-copy-webhook-btn')?.addEventListener('click', () => {
             const wh = currentApp.nodes.find((n) => n.type === 'webhook_trigger');
@@ -1725,7 +2622,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
         // Window MouseMove
         window.addEventListener('mousemove', (e) => {
-            if (!container.isConnected) {
+            if (!container.isConnected || !canvasEl.isConnected) {
                 cleanupCanvasListeners();
                 return;
             }
@@ -1786,6 +2683,10 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
         // Window MouseUp
         window.addEventListener('mouseup', (e) => {
+            if (!container.isConnected || !canvasEl.isConnected) {
+                cleanupCanvasListeners();
+                return;
+            }
             if (isPanning) {
                 isPanning = false;
                 canvasEl.classList.remove('panning');
@@ -1807,7 +2708,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
         // Global Keyboard Shortcuts (scoped to canvas, disabled while typing in inputs)
         window.addEventListener('keydown', (e) => {
-            if (!container.isConnected) {
+            if (!container.isConnected || !canvasEl.isConnected) {
                 cleanupCanvasListeners();
                 return;
             }
@@ -1919,6 +2820,10 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         }, { signal });
 
         window.addEventListener('keyup', (e) => {
+            if (!container.isConnected || !canvasEl.isConnected) {
+                cleanupCanvasListeners();
+                return;
+            }
             if (e.code === 'Space') {
                 spacePressed = false;
                 if (!isPanning) canvasEl.style.cursor = '';
@@ -2205,6 +3110,9 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
             case 'response_view':
                 return c.title || 'App card';
             default:
+                if (String(node.type || '').startsWith('module_')) {
+                    return `${c.resource || 'record'} : ${c.operation || 'sync'}`;
+                }
                 return spec.categoryLabel || 'Step';
         }
     }
@@ -2849,6 +3757,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
 
         const cats = [
             { key: 'all', label: 'All' },
+            { key: 'school_module', label: 'School Apps' },
             { key: 'trigger', label: 'Triggers' },
             { key: 'action', label: 'Actions' },
             { key: 'logic', label: 'Flow' },
@@ -2909,6 +3818,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         const needsInput = Boolean(pendingConnection?.fromNode || pendingConnection?.insertEdgeId);
 
         const groups = [
+            { key: 'school_module', label: 'School Module Integrations (20 Apps)' },
             { key: 'trigger', label: 'Triggers' },
             { key: 'logic', label: 'Flow & Data Transform' },
             { key: 'action', label: 'Core Actions & School Integrations' },
@@ -3157,7 +4067,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 <div class="wf-ndv-shell" role="dialog" aria-modal="true" aria-label="${escapeHtml(node.label || spec.label)}">
                     <!-- Top Bar -->
                     <div class="wf-ndv-topbar">
-                        <div class="d-flex align-items-center gap-2.5 min-w-0">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
                             <span class="wf-palette-ico ${isTriggerNode(node) ? 'is-trigger' : ''}" style="background:${escapeHtml(spec.color)}22; color:${escapeHtml(spec.color)}; border:1px solid ${escapeHtml(spec.color)}44;">
                                 ${renderIcon(spec.icon, { size: 17 })}
                             </span>
@@ -3209,7 +4119,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                                     <span>Expression Tokens</span>
                                     <span class="wf-mono" style="font-size:0.65rem; color:var(--n8n-ink-faint);">Click to insert</span>
                                 </div>
-                                <div class="d-flex flex-wrap gap-1.5">
+                                <div class="d-flex flex-wrap gap-2">
                                     ${variables.map((v) => `
                                         <button type="button" class="wf-var-chip" data-var-token="${escapeHtml(v.token)}" title="${escapeHtml(v.desc)}">
                                             ${escapeHtml(v.token)}
@@ -3256,7 +4166,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                             <div class="wf-ndv-col-head">
                                 <span>Output</span>
                                 ${nodeResult ? `
-                                    <span class="badge ${nodeResult.status === 'success' ? 'bg-success bg-opacity-20 text-success' : (nodeResult.status === 'skipped' ? 'bg-secondary bg-opacity-25 text-muted' : 'bg-danger bg-opacity-20 text-danger')} wf-mono" style="font-size:0.64rem;">
+                                    <span class="badge ${nodeResult.status === 'success' ? 'bg-success bg-opacity-25 text-success' : (nodeResult.status === 'skipped' ? 'bg-secondary bg-opacity-25 text-muted' : 'bg-danger bg-opacity-25 text-danger')} wf-mono" style="font-size:0.64rem;">
                                         ${nodeResult.status === 'success' ? `✓ ${nodeResult.duration_ms || 1}ms` : nodeResult.status}
                                     </span>
                                 ` : `<span class="wf-mono" style="font-size:0.66rem; color:var(--n8n-ink-faint);">Not executed</span>`}
@@ -3264,7 +4174,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                             <div class="wf-ndv-col-body">
                                 ${nodeResult ? `
                                     ${nodeResult.error ? `
-                                        <div class="p-2.5 rounded-3 mb-3 small text-danger" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3);">
+                                        <div class="p-2 rounded-3 mb-3 small text-danger" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3);">
                                             <strong>Execution Error:</strong> ${escapeHtml(nodeResult.error)}
                                         </div>
                                     ` : ''}
@@ -3474,7 +4384,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                         <label class="wf-field-label">Form Input Fields</label>
                         <div class="d-flex flex-column gap-2" id="wf-cfg-fields-wrap">
                             ${fields.map((f, idx) => `
-                                <div class="p-2 rounded-3 d-flex align-items-center gap-1.5" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border);">
+                                <div class="p-2 rounded-3 d-flex align-items-center gap-2" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border);">
                                     <input type="text" class="wf-input wf-mono wf-f-key" value="${escapeHtml(f.key)}" placeholder="key" style="width:95px;" data-fidx="${idx}" />
                                     <input type="text" class="wf-input wf-f-lbl" value="${escapeHtml(f.label)}" placeholder="Label" data-fidx="${idx}" />
                                     <input type="text" class="wf-input wf-f-def" value="${escapeHtml(String(f.default ?? ''))}" placeholder="Default" style="width:95px;" data-fidx="${idx}" />
@@ -3754,8 +4664,49 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                     </div>
                 `;
 
-            default:
+            default: {
+                if (String(node.type || '').startsWith('module_')) {
+                    const spec = getComponentSpec(node);
+                    const resources = Array.isArray(spec.resources) && spec.resources.length ? spec.resources : ['record', 'config', 'sync'];
+                    const operations = Array.isArray(spec.operations) && spec.operations.length ? spec.operations : ['execute', 'sync', 'query'];
+                    return `
+                        <div class="p-2 rounded-3 mb-3 d-flex align-items-center justify-content-between" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border);">
+                            <div>
+                                <div class="small fw-semibold" style="color:var(--n8n-ink);">${escapeHtml(spec.label)} Integration</div>
+                                <div class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-muted);">Route: ${escapeHtml(spec.route || '/')} · Module: ${escapeHtml(spec.moduleSlug || node.type)}</div>
+                            </div>
+                            <span class="wf-brand-pill">N8N MODULE</span>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <div class="wf-field-group">
+                                    <label class="wf-field-label">Resource</label>
+                                    <select class="wf-select wf-mono" data-config-key="resource">
+                                        ${resources.map((r) => `<option value="${escapeHtml(r)}" ${config.resource === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="wf-field-group">
+                                    <label class="wf-field-label">Operation</label>
+                                    <select class="wf-select wf-mono" data-config-key="operation">
+                                        ${operations.map((op) => `<option value="${escapeHtml(op)}" ${config.operation === op ? 'selected' : ''}>${escapeHtml(op)}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="wf-field-group">
+                            <label class="wf-field-label">Target Entity / Record Expression</label>
+                            <input type="text" class="wf-input wf-mono" data-config-key="target_id" placeholder="{{ $json.id }} or {{ $trigger.student.id }}" value="${escapeHtml(config.target_id || '{{ $json.id }}')}" />
+                        </div>
+                        <div class="wf-field-group">
+                            <label class="wf-field-label">Integration Parameters (JSON / Expressions)</label>
+                            <textarea class="wf-textarea wf-mono" data-config-key="params_json" rows="4">${escapeHtml(typeof config.params_json === 'object' ? JSON.stringify(config.params_json, null, 2) : (config.params_json || '{\n  "sync_immediately": true\n}'))}</textarea>
+                        </div>
+                    `;
+                }
                 return `<div class="small" style="color:var(--n8n-ink-muted);">No extra parameters required for this component.</div>`;
+            }
         }
     }
 
@@ -4054,7 +5005,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
         dock.innerHTML = `
             <div class="wf-exec-dock-head">
                 <div class="d-flex align-items-center gap-2">
-                    <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono" style="font-size:0.66rem;">
+                    <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono" style="font-size:0.66rem;">
                         ${ok ? '✓ SUCCEEDED' : '✕ FAILED'}
                     </span>
                     <span class="fw-semibold" style="color:var(--n8n-ink);">${executedNids.length} steps executed</span>
@@ -4178,7 +5129,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                     <div class="wf-run-list-item ${r.id === selectedRunId ? 'is-selected' : ''}" data-rid="${escapeHtml(r.id)}">
                         <div class="d-flex align-items-center justify-content-between mb-1">
                             <span class="small fw-semibold" style="color:var(--n8n-ink);">${escapeHtml((r.trigger_event || r.trigger_type || 'manual').toUpperCase())}</span>
-                            <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono" style="font-size:0.64rem;">${escapeHtml(r.status)}</span>
+                            <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono" style="font-size:0.64rem;">${escapeHtml(r.status)}</span>
                         </div>
                         <div class="wf-mono" style="font-size:0.69rem; color:var(--n8n-ink-muted);">${ts.toLocaleString()} · ${r.duration_ms || 1}ms</div>
                     </div>
@@ -4224,7 +5175,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--n8n-border);">
                     <div>
                         <div class="d-flex align-items-center gap-2 mb-1">
-                            <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono">${escapeHtml(run.status)}</span>
+                            <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono">${escapeHtml(run.status)}</span>
                             <span class="fw-bold" style="color:var(--n8n-ink);">Run ${escapeHtml(String(run.id || '').slice(0, 8))}</span>
                         </div>
                         <div class="wf-mono small" style="color:var(--n8n-ink-muted);">Trigger: ${escapeHtml(run.trigger_event || run.trigger_type || 'manual')} · Duration: ${run.duration_ms || 1}ms</div>
@@ -4353,7 +5304,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                             <div class="mt-3 pt-3" style="border-top:1px solid var(--border-subtle);">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <span class="wf-field-label mb-0">Execution Result (${runRes.duration_ms || 1}ms)</span>
-                                    <span class="badge ${ok ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} wf-mono" style="font-size:0.65rem;">${escapeHtml(runRes.status)}</span>
+                                    <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono" style="font-size:0.65rem;">${escapeHtml(runRes.status)}</span>
                                 </div>
                                 <pre class="wf-json-viewer">${escapeHtml(JSON.stringify(runRes.final_output ?? runRes.node_results ?? runRes, null, 2))}</pre>
                             </div>
@@ -4438,7 +5389,7 @@ export function renderWorkflowStudio(container, { tenant, operator, navigateTo, 
                 <div class="d-flex flex-column gap-3">
                     ${blueprints.map((bp, idx) => `
                         <div class="p-3 rounded-3 d-flex flex-column gap-2" style="background:var(--bg-elevated); border:1px solid var(--border-subtle);">
-                            <div class="d-flex align-items-center gap-2.5">
+                            <div class="d-flex align-items-center gap-2">
                                 <span class="wf-app-icon-badge" style="width:36px;height:36px;background:${bp.color};">
                                     ${renderIcon(bp.icon, { size: 16 })}
                                 </span>

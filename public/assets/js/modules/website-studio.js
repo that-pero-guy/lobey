@@ -470,7 +470,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
 
             ${section('Headline', `
                 ${field('Eyebrow label', 'hero_eyebrow', draft.hero_eyebrow, 'e.g. Est. 1998 · Excellence and character')}
-                ${field('Headline', 'hero_title', draft.hero_title, 'e.g. Welcome to St Judeâ€™s Academy', 'Required')}
+                ${field('Headline', 'hero_title', draft.hero_title, 'e.g. Welcome to St Jude’s Academy', 'Required')}
                 <div class="wb-field">
                     <span class="wb-field__label">Mission statement</span>
                     <div id="wb-rte-hero-subtitle"></div>
@@ -605,7 +605,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
         return `
             ${section('Sections', `
                 <div class="lobey-sortable-list wb-list" data-sortable="section_order" id="wb-section-list">${rows}</div>
-            `, 'Drag or use the arrows to reorder. Switch off anything you donâ€™t need.')}
+            `, 'Drag or use the arrows to reorder. Switch off anything you don’t need.')}
             ${section('Extras', `
                 ${toggle('show_admissions', 'Admissions banner', draft.sections.show_admissions)}
                 ${toggle('show_principal', 'Head of school welcome', draft.sections.show_principal)}
@@ -648,7 +648,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
 
             ${section('Contact', `
                 ${field('Heading', 'contact_heading', draft.contact_heading, 'Visit our campus')}
-                ${field('Opening hours', 'contact_hours', draft.contact_hours, 'Monday â€“ Friday, 7:30 AM â€“ 4:00 PM')}
+                ${field('Opening hours', 'contact_hours', draft.contact_hours, 'Monday – Friday, 7:30 AM – 4:00 PM')}
                 ${field('Address', 'contact_address', draft.contact_address, 'Leave blank to use school branding')}
                 <div class="wb-grid-2">
                     ${field('Phone', 'contact_phone', draft.contact_phone, 'Leave blank to use branding')}
@@ -924,22 +924,22 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
 
         mount('#wb-rte-hero-subtitle', {
             value: draft.hero_subtitle, preset: 'compact', minHeight: '72px',
-            placeholder: 'Share your school mission or taglineâ€¦', ariaLabel: 'Mission statement',
+            placeholder: 'Share your school mission or tagline…', ariaLabel: 'Mission statement',
             onChange: (html) => { draft.hero_subtitle = html; schedulePreview(); }
         });
         mount('#wb-rte-about-text', {
             value: draft.about_text, preset: 'full', minHeight: '148px',
-            placeholder: 'Tell families about your history, values and academic cultureâ€¦', ariaLabel: 'Story and values',
+            placeholder: 'Tell families about your history, values and academic culture…', ariaLabel: 'Story and values',
             onChange: (html) => { draft.about_text = html; schedulePreview(); }
         });
         mount('#wb-rte-principal-quote', {
             value: draft.principal_quote, preset: 'full', minHeight: '112px',
-            placeholder: 'A short welcome from school leadershipâ€¦', ariaLabel: 'Welcome message',
+            placeholder: 'A short welcome from school leadership…', ariaLabel: 'Welcome message',
             onChange: (html) => { draft.principal_quote = html; schedulePreview(); }
         });
         mount('#wb-rte-admissions-note', {
             value: draft.admissions_note, preset: 'compact', minHeight: '68px',
-            placeholder: 'Dates, requirements or how to book a tourâ€¦', ariaLabel: 'Admissions notice',
+            placeholder: 'Dates, requirements or how to book a tour…', ariaLabel: 'Admissions notice',
             onChange: (html) => { draft.admissions_note = html; schedulePreview(); }
         });
         mount('#wb-rte-footer-note', {
@@ -954,7 +954,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             if (!item) return;
             editors.push(mountRichTextEditor(host, {
                 value: item.summary, preset: 'compact', minHeight: '72px',
-                placeholder: 'Brief detailsâ€¦', ariaLabel: `Notice ${idx + 1} details`,
+                placeholder: 'Brief details…', ariaLabel: `Notice ${idx + 1} details`,
                 onChange: (html) => { item.summary = html; schedulePreview(); }
             }));
         });
@@ -1017,7 +1017,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
         });
         renderPanel();
         renderPreview();
-        toast.info('Theme reset', 'Styling is back to this themeâ€™s defaults.');
+        toast.info('Theme reset', 'Styling is back to this theme’s defaults.');
     }
 
     async function saveWebsite(saveBtn) {
@@ -1028,7 +1028,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             return;
         }
 
-        setButtonLoading(saveBtn, true, draft.is_published ? 'Publishingâ€¦' : 'Savingâ€¦');
+        setButtonLoading(saveBtn, true, draft.is_published ? 'Publishing…' : 'Saving…');
         try {
             const payload = {
                 ...draft,
@@ -1060,7 +1060,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             toast.success(
                 draft.is_published ? 'Website published' : 'Draft saved',
                 draft.is_published
-                    ? `${preset().name} is live at ${tenant.subdomain}.lobey.local.`
+                    ? `${preset().name} is live at ${tenant.subdomain}.${tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local'}.`
                     : `${preset().name} is saved and hidden until you publish.`
             );
         } catch (err) {
@@ -1085,7 +1085,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             <div class="wb-fs__bar">
                 <div class="wb-fs__title">
                     <span class="wb-status" data-state="${draft.is_published ? 'live' : 'draft'}">${draft.is_published ? 'Live' : 'Draft'}</span>
-                    <span class="wb-fs__name">${escapeHtml(preset().name)} · ${escapeHtml(tenant.subdomain)}.lobey.local</span>
+                    <span class="wb-fs__name">${escapeHtml(preset().name)} · ${escapeHtml(tenant.subdomain)}.${escapeHtml(tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local')}</span>
                     ${isDirty() ? `<span class="wb-fs__dirty">Unsaved changes</span>` : ''}
                 </div>
                 <div class="wb-fs__actions">
@@ -1183,7 +1183,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
 
                 <div class="wb-preview">
                     <div class="wb-preview__bar">
-                        <span class="wb-preview__url">${escapeHtml(tenant.subdomain)}.lobey.local</span>
+                        <span class="wb-preview__url">${escapeHtml(tenant.subdomain)}.${escapeHtml(tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local')}</span>
                         <span class="wb-preview__preset" data-wb="preset-name">${escapeHtml(preset().name)}</span>
                         <span id="wb-preview-badge"></span>
                         <div class="wb-seg" role="radiogroup" aria-label="Preview size">
@@ -1249,6 +1249,10 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
 
     // Warn before leaving with unsaved changes
     const onBeforeUnload = (e) => {
+        if (!bodyEl.isConnected) {
+            window.removeEventListener('beforeunload', onBeforeUnload);
+            return;
+        }
         if (isDirty()) {
             e.preventDefault();
             e.returnValue = '';

@@ -464,6 +464,22 @@ class WorkflowExecutionEngine {
                 break;
 
             default:
+                if (str_starts_with($type, 'module_')) {
+                    $modSlug = substr($type, 7);
+                    $resource = $this->interpolateString((string)($config['resource'] ?? 'record'), $input, $context);
+                    $operation = $this->interpolateString((string)($config['operation'] ?? 'sync'), $input, $context);
+                    $output = array_merge($input, [
+                        'module_integration' => [
+                            'module_slug' => $modSlug,
+                            'resource' => $resource,
+                            'operation' => $operation,
+                            'status' => 'executed',
+                            'auto_sync' => !empty($config['auto_sync']),
+                            'executed_at' => date('Y-m-d H:i:s'),
+                        ]
+                    ]);
+                    break;
+                }
                 // Pass-through
                 $output = $input;
                 break;

@@ -26,6 +26,21 @@ export async function markPageTourCompleted(tenantId, route) {
     await setMeta(PAGE_TOUR_META_KEY(tenantId, route), { completed: true, at: Date.now() });
 }
 
+let activeTourInstance = null;
+let pendingTourLaunchTimer = null;
+
+function stopAnyActiveTour() {
+    if (pendingTourLaunchTimer) {
+        clearTimeout(pendingTourLaunchTimer);
+        pendingTourLaunchTimer = null;
+    }
+    if (activeTourInstance) {
+        activeTourInstance.stop(false, { silent: true });
+        activeTourInstance = null;
+    }
+    document.querySelectorAll('#lobey-tour-root').forEach((n) => n.remove());
+}
+
 /**
  * Lobey OS — Adaptive Spotlight Tour Engine
  * Supports two distinct modes:
@@ -45,6 +60,7 @@ export class TourGuide {
         this.visitedSteps = new Set();
         this.tocOpen = false;
         this.isActive = false;
+        this._stepToken = 0;
         this.layerEl = null;
         this.spotlightEl = null;
         this.cardEl = null;
@@ -63,6 +79,19 @@ export class TourGuide {
                     this._renderCard();
                 } else {
                     this.stop(false);
+                }
+            } else if (e.key === 'Tab' && this.cardEl) {
+                const focusables = Array.from(this.cardEl.querySelectorAll('button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null);
+                if (focusables.length > 0) {
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && (!this.cardEl.contains(document.activeElement) || document.activeElement === first)) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && (!this.cardEl.contains(document.activeElement) || document.activeElement === last)) {
+                        e.preventDefault();
+                        first.focus();
+                    }
                 }
             } else if (e.key === 'ArrowRight') {
                 e.preventDefault();
@@ -83,9 +112,12 @@ export class TourGuide {
 
     async start(startIndex = 0) {
         if (this.steps.length === 0) return;
+        stopAnyActiveTour();
         this.stop(false, { silent: true });
 
+        activeTourInstance = this;
         this.isActive = true;
+        this._stepToken += 1;
         this.tocOpen = false;
         this.visitedSteps.clear();
         this.currentIndex = Math.max(0, Math.min(this.steps.length - 1, startIndex));
@@ -182,6 +214,8 @@ export class TourGuide {
     stop(completed = false, { silent = false } = {}) {
         if (!this.isActive) return;
         this.isActive = false;
+        this._stepToken += 1;
+        if (activeTourInstance === this) activeTourInstance = null;
         window.removeEventListener('resize', this._onReposition);
         window.removeEventListener('scroll', this._onReposition, true);
         window.visualViewport?.removeEventListener('resize', this._onReposition);
@@ -189,6 +223,8 @@ export class TourGuide {
         document.removeEventListener('keydown', this._onKeyDown);
         this.layerEl?.remove();
         this.layerEl = null;
+        this.spotlightEl = null;
+        this.cardEl = null;
 
         if (!silent) {
             if (completed) this.onFinish?.();
@@ -273,12 +309,14 @@ export class TourGuide {
 
     async _showStep(idx) {
         const step = this.steps[idx];
-        if (!step || !this.cardEl) return;
+        if (!step || !this.cardEl || !this.isActive) return;
+        const token = ++this._stepToken;
 
         this.visitedSteps.add(idx);
 
         if (typeof step.onBeforeEnter === 'function') {
             await step.onBeforeEnter();
+            if (!this.isActive || this._stepToken !== token) return;
         }
 
         const targetEl = this._resolveTarget(step);
@@ -288,7 +326,7 @@ export class TourGuide {
                 const startTs = performance.now();
                 await new Promise((resolve) => {
                     const tick = (now) => {
-                        if (!this.isActive) return resolve();
+                        if (!this.isActive || this._stepToken !== token) return resolve();
                         this._positionActiveStep();
                         if (now - startTs < 280) requestAnimationFrame(tick);
                         else resolve();
@@ -322,8 +360,9 @@ export class TourGuide {
             }
         }
 
+        if (!this.isActive || this._stepToken !== token || !this.cardEl) return;
         this._renderCard();
-        this.cardEl.querySelector('#tour-next-btn')?.focus({ preventScroll: true });
+        this.cardEl?.querySelector('#tour-next-btn')?.focus({ preventScroll: true });
     }
 
     _renderCard() {
@@ -363,7 +402,7 @@ export class TourGuide {
                     </div>
                 </div>
 
-                <div class="d-flex align-items-start gap-2.5 mb-2 mt-1">
+                <div class="d-flex align-items-start gap-2 mb-2 mt-1">
                     ${step.icon ? `
                         <div class="lobey-tour-icon flex-shrink-0" style="width:34px;height:34px;">
                             ${renderIcon(step.icon, { size: 16 })}
@@ -400,7 +439,7 @@ export class TourGuide {
                     </div>
                 ` : ''}
 
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2.5 mt-2.5 border-top border-secondary border-opacity-15">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 mt-2 border-top border-secondary border-opacity-25">
                     <div class="d-flex align-items-center gap-2">
                         ${step.route && typeof this.navigateTo === 'function' ? `
                             <button type="button" id="tour-open-route-btn" class="btn btn-ghost-minimal btn-sm px-2 d-inline-flex align-items-center gap-1" style="font-size:0.72rem;">
@@ -415,7 +454,7 @@ export class TourGuide {
                     </div>
                     <div class="d-flex align-items-center gap-2 ms-auto">
                         ${!isFirst ? `
-                            <button type="button" id="tour-prev-btn" class="btn btn-ghost-minimal btn-sm px-2.5 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.75rem;">
+                            <button type="button" id="tour-prev-btn" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.75rem;">
                                 ${renderIcon('arrow-left', { size: 12 })}
                                 <span>Back</span>
                             </button>
@@ -481,6 +520,7 @@ export class TourGuide {
             </div>
 
             ${this.tocOpen ? `
+                <h3 class="visually-hidden" id="tour-step-title">Tour Chapters</h3>
                 <div class="lobey-tour-toc" role="navigation" aria-label="Tour chapters">
                     ${chapters.map((ch) => `
                         <div class="lobey-tour-toc-group">
@@ -533,7 +573,7 @@ export class TourGuide {
                 ` : ''}
             `}
 
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 mt-3 border-top border-secondary border-opacity-15">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 mt-3 border-top border-secondary border-opacity-25">
                 <div class="d-flex align-items-center gap-2">
                     ${step.route && typeof this.navigateTo === 'function' ? `
                         <button type="button" id="tour-open-route-btn" class="btn btn-ghost-minimal btn-sm px-2 d-inline-flex align-items-center gap-1" style="font-size:0.75rem;">
@@ -754,8 +794,8 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             chapter: '1 · OS Workspace',
             icon: 'school',
             target: null,
-            title: `Welcome to ${tenant.school_name}`,
-            description: `A fast, calm operating system running locally on your device (${tenant.subdomain}.lobey.app) with zero internet dependency.`,
+            title: `Welcome to ${tenant?.school_name || 'Lobey OS'}`,
+            description: `A fast, calm operating system running locally on your device (${tenant?.subdomain || 'workspace'}.lobey.app) with zero internet dependency.`,
             highlights: [
                 `Active curriculum: ${currName} with automated grading scales and termly broadsheets.`,
                 '0ms local storage in IndexedDB — admit students, enter grades, and issue receipts offline.'
@@ -1001,7 +1041,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             route: '/settings',
             routeLabel: 'Open Settings Studio',
             title: 'Controls Suite, Website & Branding',
-            description: `Manage school rules, public website (${tenant.subdomain}.lobey.app), and ${planName} subscription.`,
+            description: `Manage school rules, public website (${tenant?.subdomain || 'workspace'}.lobey.app), and ${planName} subscription.`,
             highlights: [
                 'Public Website Builder: choose from visual presets and preview live in Desktop/Mobile.',
                 'Document Branding: upload your school crest and signatory signature for report cards.'
@@ -1036,7 +1076,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             description: 'Personalize your workspace, select dark monochrome themes, and switch operators offline.',
             highlights: [
                 'Profile Setup: upload your profile photo and manage your Offline PIN in collapsible sections.',
-                'Choose from 6 calm dark themes (Obsidian, Midnight, Slate, Pine, Umber, Plum).'
+                'Choose from 7 workspace themes (Obsidian, Midnight, Ocean, Forest, Sunset, Rose, and Daylight).'
             ],
             tip: 'Replay this complete guide anytime from the sidebar or the help icon in the topbar.'
         }
@@ -1048,21 +1088,23 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
         );
     }
 
+    stopAnyActiveTour();
     const tour = new TourGuide({
         steps,
         navigateTo,
         mode: 'app',
         pageTitle: 'Lobey OS Guide',
         onFinish: async () => {
-            await markTourCompleted(tenant.id);
+            await markTourCompleted(tenant?.id);
             toast.success('Complete tour finished', 'You have explored all Lobey OS workspaces. Replay anytime via Guide Me or Ctrl+K.');
         },
         onSkip: async () => {
-            await markTourCompleted(tenant.id);
+            await markTourCompleted(tenant?.id);
         }
     });
 
     const launchTour = () => {
+        pendingTourLaunchTimer = null;
         const allCatBtn = document.querySelector('[data-launcher-cat="all"]');
         if (allCatBtn && !allCatBtn.classList.contains('active')) {
             allCatBtn.click();
@@ -1072,7 +1114,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
 
     if (window.location.pathname !== '/' && typeof navigateTo === 'function') {
         navigateTo('/');
-        setTimeout(launchTour, 260);
+        pendingTourLaunchTimer = setTimeout(launchTour, 260);
     } else {
         launchTour();
     }
@@ -1485,8 +1527,8 @@ export const PAGE_TOUR_REGISTRY = {
                 target: ['.sys-nav-swatch'],
                 icon: 'sparkles',
                 iconOnly: true,
-                title: 'Dark Monochrome Theme Swatches',
-                description: 'Select from 6 calm dark monochrome themes (Obsidian, Midnight, Slate, Pine, Umber, Plum) with instant preview.'
+                title: 'Workspace Theme Swatches',
+                description: 'Select from 7 workspace themes (Obsidian, Midnight, Ocean, Forest, Sunset, Rose, and Daylight) with instant preview.'
             },
             {
                 target: ['.lobey-subtab[data-menu-layout]', '.lobey-subtabs'],
@@ -1529,7 +1571,7 @@ export const PAGE_TOUR_REGISTRY = {
                 icon: 'analytics',
                 title: 'Executive Real-Time KPIs',
                 description: 'High-level institutional pulse tracking student enrollment, daily attendance rate, and termly collections directly from IndexedDB.',
-                configNotice: `Institution: ${tenant.school_name}. Loads instantaneously even offline.`
+                configNotice: `Institution: ${tenant?.school_name || 'School Workspace'}. Loads instantaneously even offline.`
             }
         ];
     }
@@ -1554,27 +1596,17 @@ export function startPageTour({ route = window.location.pathname, tenant, operat
     const rawSteps = generator({ tenant, operator });
     if (!Array.isArray(rawSteps) || rawSteps.length === 0) return null;
 
-    // Filter steps to those that have a matching target element in the DOM or have null target
+    stopAnyActiveTour();
+    const probe = new TourGuide({ steps: [] });
+
+    // Filter steps to those that have an actually visible matching target element in the DOM or have null target
     const resolvedSteps = [];
     for (const step of rawSteps) {
         if (!step.target) {
             resolvedSteps.push(step);
             continue;
         }
-        const selectors = Array.isArray(step.target) ? step.target : [step.target];
-        let found = false;
-        for (const sel of selectors) {
-            try {
-                const el = document.querySelector(sel);
-                if (el) {
-                    found = true;
-                    break;
-                }
-            } catch {
-                // Ignore selector syntax error safely
-            }
-        }
-        if (found) {
+        if (probe._resolveTarget(step)) {
             resolvedSteps.push(step);
         }
     }

@@ -149,7 +149,7 @@ function formatMarkdown(text) {
         return escapeHtml(str)
             .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white fw-semibold">$1</strong>')
             .replace(/\*(.*?)\*/g, '<em class="text-light opacity-75">$1</em>')
-            .replace(/`([^`]+)`/g, '<code class="font-mono-subtle px-1.5 py-0.5 rounded bg-black bg-opacity-40 text-info" style="font-size:0.8em;">$1</code>');
+            .replace(/`([^`]+)`/g, '<code class="font-mono-subtle px-1.5 py-0.5 rounded bg-black bg-opacity-50 text-info" style="font-size:0.8em;">$1</code>');
     }
 
     while (i < lines.length) {
@@ -757,7 +757,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                 </span>
                                             ` : ''}
                                         </div>
-                                        <div class="d-flex align-items-center gap-1.5 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
+                                        <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                             <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
                                             <span>·</span>
                                             <span>${escapeHtml(dateStr)}</span>
@@ -770,8 +770,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                         <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                             ${isActive ? '<span class="text-success fw-medium"><span class="lobey-ai-pulse-dot me-1"></span>Active Thread</span>' : 'Saved Thread'}
                                         </span>
-                                        <div class="d-flex align-items-center gap-1.5">
-                                            <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-2.5 ai-drawer-load-session-btn d-inline-flex align-items-center gap-1.5" data-session-id="${s.id}" style="font-size:0.75rem;">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-3 ai-drawer-load-session-btn d-inline-flex align-items-center gap-2" data-session-id="${s.id}" style="font-size:0.75rem;">
                                                 <i class="fa-solid ${isActive ? 'fa-comments' : 'fa-arrow-right-to-bracket'}"></i>
                                                 <span>${isActive ? 'Active' : 'Resume'}</span>
                                             </button>
@@ -788,7 +788,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             `,
             footerHtml: `
                 <div class="d-flex justify-content-between align-items-center w-100">
-                    <button type="button" class="btn btn-primary-minimal btn-sm py-1.5 px-3 d-inline-flex align-items-center gap-1.5" id="ai-drawer-new-chat-btn">
+                    <button type="button" class="btn btn-primary-minimal btn-sm py-2 px-3 d-inline-flex align-items-center gap-2" id="ai-drawer-new-chat-btn">
                         <i class="fa-solid fa-plus"></i>
                         <span>Start New Chat</span>
                     </button>
@@ -1059,12 +1059,20 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         enterSession(newSession.id);
     }
 
+    if (container.__aiEscHandler) {
+        window.removeEventListener('keydown', container.__aiEscHandler);
+    }
     const handleEscKey = (e) => {
+        if (!container.isConnected) {
+            window.removeEventListener('keydown', handleEscKey);
+            return;
+        }
         if (e.key === 'Escape' && isDetached) {
             isDetached = false;
             draw();
         }
     };
+    container.__aiEscHandler = handleEscKey;
     window.addEventListener('keydown', handleEscKey);
 
     function draw() {
@@ -1181,11 +1189,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-chat-thread lobey-ai-chat-thread" id="ai-chat-thread">
                     <!-- Minimalist Hero Greeting (when starting or few messages) -->
                     ${messages.length <= 1 ? `
-                        <div class="gemini-hero-box lobey-ai-hero-box p-3.5 mb-2 bg-surface-2 rounded-3 border border-secondary border-opacity-15">
+                        <div class="gemini-hero-box lobey-ai-hero-box p-3.5 mb-2 bg-surface-2 rounded-3 border border-secondary border-opacity-25">
                             <div class="d-flex align-items-center justify-content-between gap-2 mb-1.5">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="text-white fw-semibold small">What would you like to configure today?</span>
-                                    <span class="badge bg-secondary bg-opacity-20 text-muted font-mono-subtle" style="font-size:0.65rem;">Copilot Ready</span>
+                                    <span class="badge bg-secondary bg-opacity-25 text-muted font-mono-subtle" style="font-size:0.65rem;">Copilot Ready</span>
                                 </div>
                                 <span class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">NERDC / WAEC Compliant</span>
                             </div>
@@ -1201,13 +1209,13 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                             return `
                                 <div class="gemini-msg ${isUser ? 'gemini-msg--user' : 'gemini-msg--assistant'} lobey-ai-msg ${isUser ? 'lobey-ai-msg--user' : 'lobey-ai-msg--assistant'} ${msg.isOptimistic ? 'is-optimistic' : ''}">
                                     ${isUser ? `
-                                        <div class="d-flex align-items-center justify-content-end gap-1.5 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
+                                        <div class="d-flex align-items-center justify-content-end gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
                                             <span class="text-white fw-medium">${escapeHtml(operator?.name?.split(' ')[0] || 'Admin')}</span>
                                             <span>·</span>
                                             <span>${escapeHtml(msg.time || 'Just now')}</span>
                                         </div>
                                     ` : `
-                                        <div class="d-flex align-items-center justify-content-start gap-1.5 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
+                                        <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
                                             <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
                                             <span class="text-white fw-medium">Lobey Copilot</span>
                                             <span>·</span>
@@ -1221,7 +1229,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                         ` : `
                                             <div class="gemini-prose">${formatMarkdown(cleanText)}</div>
 
-                                            <div class="gemini-msg-actions pt-2 d-flex align-items-center gap-1.5">
+                                            <div class="gemini-msg-actions pt-2 d-flex align-items-center gap-2">
                                                 <button type="button" class="gemini-icon-btn ai-copy-msg-btn lobey-ai-btn-icon lobey-ai-copy-btn" data-msg-id="${msg.id}" data-tooltip="Copy response" aria-label="Copy response">
                                                     <i class="fa-regular fa-copy"></i>
                                                 </button>
@@ -1299,7 +1307,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                     <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--sm ai-dismiss-plan-btn" data-tooltip="Dismiss verified plan" data-tooltip-variant="danger" data-tooltip-pos="top" aria-label="Dismiss plan">
                                                         <i class="fa-solid fa-xmark"></i>
                                                     </button>
-                                                    <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-3.5 ai-execute-plan-btn d-inline-flex align-items-center gap-1.5" data-tooltip="Apply ${selectedIndices.size} verified configuration action(s)" data-tooltip-variant="success" data-tooltip-pos="top" style="font-size:0.78rem;" ${selectedIndices.size === 0 ? 'disabled' : ''}>
+                                                    <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-3 ai-execute-plan-btn d-inline-flex align-items-center gap-2" data-tooltip="Apply ${selectedIndices.size} verified configuration action(s)" data-tooltip-variant="success" data-tooltip-pos="top" style="font-size:0.78rem;" ${selectedIndices.size === 0 ? 'disabled' : ''}>
                                                         <i class="fa-solid fa-bolt"></i>
                                                         <span>Approve &amp; Execute (${selectedIndices.size})</span>
                                                     </button>
@@ -1323,7 +1331,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                         <!-- Live Thinking / Reasoning State -->
                         ${isThinking ? `
                             <div class="gemini-msg gemini-msg--assistant lobey-ai-msg lobey-ai-msg--assistant">
-                                <div class="d-flex align-items-center justify-content-start gap-1.5 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
+                                <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
                                     <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
                                     <span class="text-white fw-medium">Lobey Copilot</span>
                                     <span>·</span>
@@ -1332,7 +1340,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                 <div class="gemini-assistant-body lobey-ai-bubble">
                                     <div class="gemini-thinking-wrap">
                                         <div class="gemini-thinking-shimmer">
-                                            <i class="fa-solid fa-circle-notch fa-spin me-1.5" style="font-size:0.8rem;"></i>
+                                            <i class="fa-solid fa-circle-notch fa-spin me-2" style="font-size:0.8rem;"></i>
                                             <span>Synthesizing plan...</span>
                                         </div>
                                         <div class="gemini-thinking-step text-subtle-ink font-mono-subtle" id="ai-thinking-step-text">
@@ -1347,7 +1355,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     <!-- Staged File Bar -->
                     ${stagedFileName ? `
                         <div class="lobey-ai-staging-bar">
-                            <span class="d-inline-flex align-items-center gap-1.5 font-mono-subtle">
+                            <span class="d-inline-flex align-items-center gap-2 font-mono-subtle">
                                 <i class="fa-solid fa-file-lines text-info"></i>
                                 <span>Staged file:</span>
                                 <strong class="text-white">${escapeHtml(stagedFileName)}</strong>
@@ -1381,7 +1389,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     <div class="lobey-ai-history-panel" id="ai-past-chats-panel">
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 border-bottom border-secondary border-opacity-10">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="fw-semibold text-white small"><i class="fa-solid fa-clock-rotate-left text-info me-1.5"></i>Saved Chat Threads</span>
+                                <span class="fw-semibold text-white small"><i class="fa-solid fa-clock-rotate-left text-info me-2"></i>Saved Chat Threads</span>
                                 <span class="lobey-pill text-info font-mono-subtle" style="font-size:0.68rem;">${chatSessions.length} Available</span>
                             </div>
                             <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--primary ai-new-chat-inline-btn" data-tooltip="Start New Chat" aria-label="Start New Chat">
@@ -1396,7 +1404,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                 <div class="font-mono-subtle" style="font-size:0.75rem;">All your conversations and configuration runs are automatically preserved here.</div>
                             </div>
                         ` : `
-                            <div class="d-flex flex-column gap-2.5">
+                            <div class="d-flex flex-column gap-2">
                                 ${chatSessions.map((s) => {
                                     const isActive = s.id === activeSessionId;
                                     const msgCount = (s.messages || []).length;
@@ -1420,7 +1428,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                         </span>
                                                     ` : ''}
                                                 </div>
-                                                <div class="d-flex align-items-center gap-1.5 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
+                                                <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                                     <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
                                                     <span>·</span>
                                                     <span>${escapeHtml(dateStr)}</span>
@@ -1433,8 +1441,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                 <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                                     ${isActive ? '<span class="text-success fw-medium"><span class="lobey-ai-pulse-dot me-1"></span>Active Thread</span>' : 'Saved Thread'}
                                                 </span>
-                                                <div class="d-flex align-items-center gap-1.5">
-                                                    <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-2.5 ai-load-session-btn d-inline-flex align-items-center gap-1.5" data-session-id="${s.id}" style="font-size:0.75rem;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-3 ai-load-session-btn d-inline-flex align-items-center gap-2" data-session-id="${s.id}" style="font-size:0.75rem;">
                                                         <i class="fa-solid ${isActive ? 'fa-comments' : 'fa-arrow-right-to-bracket'}"></i>
                                                         <span>${isActive ? 'Active' : 'Resume'}</span>
                                                     </button>
@@ -1454,13 +1462,13 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     <div class="lobey-ai-history-panel" id="ai-history-panel">
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 border-bottom border-secondary border-opacity-10">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="fw-semibold text-white small"><i class="fa-solid fa-shield-halved text-info me-1.5"></i>Cryptographic Execution Log</span>
+                                <span class="fw-semibold text-white small"><i class="fa-solid fa-shield-halved text-info me-2"></i>Cryptographic Execution Log</span>
                                 <span class="lobey-pill text-info font-mono-subtle" style="font-size:0.68rem;">${recentRuns.length} Total Runs</span>
                             </div>
-                            <div class="d-flex align-items-center gap-1.5">
-                                <button type="button" class="btn btn-sm ${historyFilter === 'all' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-2.5 ai-hist-filter-btn" data-filter="all" style="font-size:0.72rem;">All (${recentRuns.length})</button>
-                                <button type="button" class="btn btn-sm ${historyFilter === 'applied' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-2.5 ai-hist-filter-btn" data-filter="applied" style="font-size:0.72rem;">Applied (${appliedCount})</button>
-                                <button type="button" class="btn btn-sm ${historyFilter === 'rolled_back' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-2.5 ai-hist-filter-btn" data-filter="rolled_back" style="font-size:0.72rem;">Rolled Back (${rolledBackCount})</button>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" class="btn btn-sm ${historyFilter === 'all' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-3 ai-hist-filter-btn" data-filter="all" style="font-size:0.72rem;">All (${recentRuns.length})</button>
+                                <button type="button" class="btn btn-sm ${historyFilter === 'applied' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-3 ai-hist-filter-btn" data-filter="applied" style="font-size:0.72rem;">Applied (${appliedCount})</button>
+                                <button type="button" class="btn btn-sm ${historyFilter === 'rolled_back' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-3 ai-hist-filter-btn" data-filter="rolled_back" style="font-size:0.72rem;">Rolled Back (${rolledBackCount})</button>
                             </div>
                         </div>
 
@@ -1471,7 +1479,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                 <div class="font-mono-subtle" style="font-size:0.75rem;">Executed AI configuration plans and audit rollbacks will appear here.</div>
                             </div>
                         ` : `
-                            <div class="d-flex flex-column gap-2.5">
+                            <div class="d-flex flex-column gap-2">
                                 ${filteredRuns.map((run) => {
                                     const isRolledBack = run.status === 'rolled_back' || Boolean(run.rolled_back_at);
                                     const isApplied = run.status === 'applied';
@@ -1490,7 +1498,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                         ${isRolledBack ? 'Rolled Back' : (isApplied ? 'Applied' : escapeHtml(run.status || 'Planned'))}
                                                     </span>
                                                 </div>
-                                                <div class="d-flex align-items-center gap-1.5 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
+                                                <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                                     <i class="fa-regular fa-clock"></i>
                                                     <span>${escapeHtml(run.created_at || 'Recently')}</span>
                                                 </div>
@@ -1504,7 +1512,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                     <span>·</span>
                                                     <span>${escapeHtml(run.model_used || 'gemini')}</span>
                                                 </div>
-                                                <div class="d-flex align-items-center gap-1.5">
+                                                <div class="d-flex align-items-center gap-2">
                                                     ${actions.length > 0 ? `
                                                         <button type="button" class="lobey-ai-btn-icon ai-toggle-hist-details" data-run-id="${run.id}" data-tooltip="${isExpanded ? 'Collapse changes breakdown' : 'View before / after changes breakdown'}" aria-label="Toggle changes breakdown">
                                                             <i class="fa-solid ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
@@ -1514,7 +1522,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                         <i class="fa-solid fa-ellipsis-vertical"></i>
                                                     </button>
                                                     ${(isApplied && !isRolledBack) ? `
-                                                        <button type="button" class="btn btn-warning-minimal btn-sm py-1 px-2.5 ai-hist-rollback-btn d-inline-flex align-items-center gap-1.5" data-run-id="${run.id}" style="font-size:0.75rem;">
+                                                        <button type="button" class="btn btn-warning-minimal btn-sm py-1 px-3 ai-hist-rollback-btn d-inline-flex align-items-center gap-2" data-run-id="${run.id}" style="font-size:0.75rem;">
                                                             <i class="fa-solid fa-rotate-left"></i>
                                                             <span>Undo</span>
                                                         </button>
@@ -1753,6 +1761,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 if (detailsEl) {
                     detailsEl.classList.toggle('is-open', willExpand);
                 }
+                btn.classList.toggle('is-expanded', willExpand);
+                btn.setAttribute('aria-expanded', String(willExpand));
                 if (icon) {
                     icon.classList.toggle('fa-chevron-up', willExpand);
                     icon.classList.toggle('fa-chevron-down', !willExpand);

@@ -1,5 +1,6 @@
 import { getMeta, setMeta, deleteMeta } from '../db.js';
 import { escapeHtml, clearFormErrors, setButtonLoading, bindPasswordToggles } from './components.js';
+import { renderIcon } from './icons.js';
 
 /**
  * Reusable Multi-Step Wizard State Machine (WizardEngine)
@@ -276,7 +277,7 @@ export class WizardEngine {
         const pillsHtml = this.steps.map((s, idx) => {
             const isCompleted = idx < this.currentIndex;
             const isActive = idx === this.currentIndex;
-            const canClick = idx < this.currentIndex || idx <= this.highestVisited && idx !== this.currentIndex;
+            const canClick = idx < this.currentIndex || (idx <= this.highestVisited && idx !== this.currentIndex);
             const stateClass = isActive ? 'active' : (isCompleted ? 'completed' : '');
             const sep = idx < this.steps.length - 1 ? '<span class="step-pill-sep" aria-hidden="true">—</span>' : '';
             return `
@@ -285,10 +286,10 @@ export class WizardEngine {
                     class="step-pill ${stateClass}"
                     data-wizard-step-pill="${idx}"
                     ${isActive ? 'aria-current="step"' : ''}
-                    ${!canClick ? 'disabled' : ''}
+                    ${!canClick && !isActive ? 'disabled' : ''}
                 >
                     <span class="step-num" aria-hidden="true">
-                        ${isCompleted ? '<i class="fa-solid fa-check" style="font-size:0.65rem;"></i>' : (idx + 1)}
+                        ${isCompleted ? renderIcon('check', { size: 11 }) : (idx + 1)}
                     </span>
                     <span>${escapeHtml(s.label)}</span>
                 </button>
@@ -350,10 +351,16 @@ export class WizardEngine {
         this.container.querySelector('[data-wizard-prev]')?.addEventListener('click', () => this.prev());
         this.container.querySelector('[data-wizard-next]')?.addEventListener('click', () => this.next());
 
-        // Support pressing Enter inside single-line form inputs to advance cleanly
+        // Support pressing Enter inside primary single-line form inputs to advance cleanly when step actions are enabled
         const bodyEl = this.container.querySelector('[data-wizard-body]');
         bodyEl?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
+            if (step.hideActions || e.defaultPrevented) return;
+            if (
+                e.key === 'Enter' &&
+                e.target.tagName === 'INPUT' &&
+                !['checkbox', 'radio', 'search', 'button', 'submit'].includes(e.target.type) &&
+                !e.target.hasAttribute('data-no-wizard-enter')
+            ) {
                 e.preventDefault();
                 this.next();
             }

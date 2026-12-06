@@ -73,12 +73,19 @@ class ModalManagerClass {
                 <div class="modal-dialog modal-dialog-centered lobey-modal-dialog--md">
                     <div class="modal-content lobey-modal-surface">
                         <div class="modal-header lobey-modal-header">
-                            <div class="min-w-0">
-                                <h2 class="modal-title h6 fw-semibold text-white mb-0 text-truncate" id="${MODAL_ID}-title"></h2>
-                                <div class="text-subtle-ink small text-truncate" id="${MODAL_ID}-subtitle"></div>
+                            <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
+                                <span class="lobey-modal-icon-wrap d-none" id="${MODAL_ID}-icon" aria-hidden="true"></span>
+                                <div class="min-w-0 flex-grow-1">
+                                    <div class="lobey-modal-kicker d-none" id="${MODAL_ID}-kicker"></div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <h2 class="modal-title h6 fw-semibold text-white mb-0 text-truncate" id="${MODAL_ID}-title"></h2>
+                                        <span class="lobey-pill d-none" id="${MODAL_ID}-badge"></span>
+                                    </div>
+                                    <div class="text-subtle-ink small text-truncate" id="${MODAL_ID}-subtitle"></div>
+                                </div>
                             </div>
-                            <button type="button" class="lobey-icon-btn lobey-close-btn flex-shrink-0" data-bs-dismiss="modal" aria-label="Close dialog">
-                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            <button type="button" class="lobey-icon-btn lobey-modal-close-btn flex-shrink-0" data-bs-dismiss="modal" aria-label="Close dialog" title="Close dialog (Esc)">
+                                ${renderIcon('x', { size: 16 })}
                             </button>
                         </div>
                         <div class="modal-body lobey-modal-body" id="${MODAL_ID}-body"></div>
@@ -107,8 +114,10 @@ class ModalManagerClass {
                 }
                 const prevState = this._state;
                 this._state = null;
-                document.body.classList.remove('lobey-overlay-lock');
-                restoreFocusSafe(prevState?.prevFocus);
+                if (!DrawerManager.isOpen()) {
+                    document.body.classList.remove('lobey-overlay-lock');
+                    restoreFocusSafe(prevState?.prevFocus);
+                }
                 prevState?.onClose?.();
             });
         }
@@ -129,10 +138,57 @@ class ModalManagerClass {
 
     _buildApi() {
         const el = this._el;
+        const bodyEl = el?.querySelector(`#${MODAL_ID}-body`);
+        const footerEl = el?.querySelector(`#${MODAL_ID}-footer`);
         return {
             el,
-            bodyEl: el?.querySelector(`#${MODAL_ID}-body`),
-            footerEl: el?.querySelector(`#${MODAL_ID}-footer`),
+            bodyEl,
+            footerEl,
+            setTitle(title, subtitle = null) {
+                const tEl = el?.querySelector(`#${MODAL_ID}-title`);
+                const sEl = el?.querySelector(`#${MODAL_ID}-subtitle`);
+                const hEl = el?.querySelector('.lobey-modal-header');
+                if (tEl && title != null) tEl.textContent = title;
+                if (sEl && subtitle != null) {
+                    sEl.textContent = subtitle;
+                    sEl.classList.toggle('d-none', !subtitle);
+                }
+                if (hEl && tEl) {
+                    const hasContent = Boolean(tEl.textContent || (sEl && !sEl.classList.contains('d-none')));
+                    hEl.classList.toggle('lobey-modal-header--floating', !hasContent);
+                }
+            },
+            setKicker(kicker) {
+                const kEl = el?.querySelector(`#${MODAL_ID}-kicker`);
+                if (kEl) {
+                    kEl.textContent = kicker || '';
+                    kEl.classList.toggle('d-none', !kicker);
+                }
+            },
+            setBadge(badge, cls = '') {
+                const bEl = el?.querySelector(`#${MODAL_ID}-badge`);
+                if (bEl) {
+                    bEl.textContent = badge || '';
+                    bEl.className = `lobey-pill ${cls}`.trim();
+                    bEl.classList.toggle('d-none', !badge);
+                }
+            },
+            setBody(html) {
+                if (!bodyEl) return;
+                bodyEl.innerHTML = normalizeMonochromeContent(html);
+                bindPasswordToggles(bodyEl);
+                bindPinKeypad(bodyEl);
+            },
+            setFooter(html) {
+                if (!footerEl) return;
+                if (html) {
+                    footerEl.innerHTML = html;
+                    footerEl.classList.remove('d-none');
+                } else {
+                    footerEl.innerHTML = '';
+                    footerEl.classList.add('d-none');
+                }
+            },
             close: () => this.close()
         };
     }
@@ -166,11 +222,16 @@ class ModalManagerClass {
     open({
         title = '',
         subtitle = '',
+        kicker = '',
+        icon = '',
+        iconTone = '', // '' | 'danger' | 'warning' | 'success' | 'sync'
+        badge = '',
         bodyHtml = '',
         footerHtml = '',
-        size = 'sm', // 'sm' (460px) | 'md' (520px) | 'lg' (560px)
+        size = 'sm', // 'sm' (460px) | 'md' (520px) | 'lg' (560px) | 'xl' (680px)
         scrollable = false,
         staticBackdrop = false,
+        hideHeader = false,
         trigger = null,
         onMount = null,
         onShown = null,
@@ -180,27 +241,72 @@ class ModalManagerClass {
         const prevFocus = trigger || document.activeElement;
         const savedScrollY = window.scrollY;
 
+        // Notify previous modal state if replacing an already-open singleton modal
+        const replacedState = this._state;
+        if (replacedState) {
+            this._state = null;
+            try { replacedState.onClose?.(); } catch {}
+        }
+
         // Enforce zero modal-on-modal stacking: close any open drawer first if needed
         if (DrawerManager.isOpen() && !this.isOpen()) {
             DrawerManager.forceClose();
         }
 
         const dialog = el.querySelector('.modal-dialog');
+        const sizeCls = size === 'xl'
+            ? 'lobey-modal-dialog--xl'
+            : (size === 'lg' ? 'lobey-modal-dialog--lg' : (size === 'md' ? 'lobey-modal-dialog--md' : 'lobey-modal-dialog--sm'));
         dialog.className = [
             'modal-dialog',
             'modal-dialog-centered',
             scrollable ? 'modal-dialog-scrollable' : '',
-            size === 'lg' ? 'lobey-modal-dialog--lg' : (size === 'md' ? 'lobey-modal-dialog--md' : 'lobey-modal-dialog--sm')
+            sizeCls
         ].filter(Boolean).join(' ');
 
+        const headerEl = el.querySelector('.lobey-modal-header');
+        const iconEl = el.querySelector(`#${MODAL_ID}-icon`);
+        const kickerEl = el.querySelector(`#${MODAL_ID}-kicker`);
         const titleEl = el.querySelector(`#${MODAL_ID}-title`);
+        const badgeEl = el.querySelector(`#${MODAL_ID}-badge`);
         const subtitleEl = el.querySelector(`#${MODAL_ID}-subtitle`);
         const bodyEl = el.querySelector(`#${MODAL_ID}-body`);
         const footerEl = el.querySelector(`#${MODAL_ID}-footer`);
+        const closeBtn = el.querySelector('[data-bs-dismiss="modal"]');
+
+        if (kickerEl) {
+            kickerEl.textContent = kicker || '';
+            kickerEl.classList.toggle('d-none', !kicker);
+        }
+
+        if (iconEl) {
+            if (icon) {
+                iconEl.innerHTML = renderIcon(icon, { size: 17 });
+                iconEl.className = `lobey-modal-icon-wrap ${iconTone ? `is-${escapeHtml(iconTone)}` : ''}`.trim();
+            } else {
+                iconEl.innerHTML = '';
+                iconEl.className = 'lobey-modal-icon-wrap d-none';
+            }
+        }
+
+        if (badgeEl) {
+            badgeEl.textContent = badge || '';
+            badgeEl.classList.toggle('d-none', !badge);
+        }
 
         titleEl.textContent = title;
         subtitleEl.textContent = subtitle;
         subtitleEl.classList.toggle('d-none', !subtitle);
+
+        const isFloatingHeader = Boolean(hideHeader || (!title && !subtitle && !kicker && !icon && !badge));
+        if (headerEl) {
+            headerEl.classList.toggle('lobey-modal-header--floating', isFloatingHeader);
+        }
+
+        if (closeBtn) {
+            closeBtn.classList.toggle('d-none', Boolean(staticBackdrop));
+            closeBtn.disabled = Boolean(staticBackdrop);
+        }
         bodyEl.innerHTML = normalizeMonochromeContent(bodyHtml);
         el.scrollTop = 0;
         bodyEl.scrollTop = 0;
@@ -213,12 +319,13 @@ class ModalManagerClass {
             footerEl.classList.add('d-none');
         }
 
-        // Update backdrop option if needed
+        // Update backdrop & keyboard Escape options strictly
         if (this._bsModal?._config) {
             this._bsModal._config.backdrop = staticBackdrop ? 'static' : true;
+            this._bsModal._config.keyboard = !staticBackdrop;
         }
 
-        this._state = { prevFocus, savedScrollY, onShown, onClose };
+        this._state = { prevFocus, savedScrollY, staticBackdrop: Boolean(staticBackdrop), onShown, onClose };
         const api = this._buildApi();
 
         bindPasswordToggles(el);
@@ -286,20 +393,20 @@ class DrawerManagerClass {
                         </div>
                     </div>
                     <div class="lobey-drawer-actions d-flex align-items-center gap-1 flex-shrink-0">
-                        <button type="button" class="lobey-icon-btn lobey-drawer-action-btn" id="${DRAWER_ID}-expand-btn" data-drawer-expand title="Toggle wide view" aria-label="Toggle wide view">
-                            <i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i>
+                        <button type="button" class="lobey-icon-btn lobey-drawer-action-btn" id="${DRAWER_ID}-expand-btn" data-drawer-expand data-tooltip="Expand width" aria-label="Expand width">
+                            ${renderIcon('arrows-left-right', { size: 15 })}
                         </button>
                         <div class="position-relative" id="${DRAWER_ID}-menu-wrap">
-                            <button type="button" class="lobey-icon-btn lobey-drawer-action-btn" id="${DRAWER_ID}-menu-btn" data-drawer-menu title="More actions" aria-label="More actions" aria-expanded="false">
-                                <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                            <button type="button" class="lobey-icon-btn lobey-drawer-action-btn" id="${DRAWER_ID}-menu-btn" data-drawer-menu data-tooltip="More actions" aria-label="More actions" aria-expanded="false">
+                                ${renderIcon('more-vertical', { size: 15 })}
                             </button>
                             <div class="lobey-drawer-menu-dropdown d-none" id="${DRAWER_ID}-menu-dropdown" role="menu">
                                 <div class="lobey-drawer-menu-header small text-subtle-ink px-3 py-1 font-mono" style="font-size:0.68rem;">DRAWER ACTIONS</div>
                                 <div id="${DRAWER_ID}-menu-items" class="d-flex flex-column py-1"></div>
                             </div>
                         </div>
-                        <button type="button" class="lobey-icon-btn lobey-close-btn flex-shrink-0" data-drawer-close aria-label="Close panel" title="Close panel (Esc)">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        <button type="button" class="lobey-icon-btn lobey-drawer-close-btn flex-shrink-0" data-drawer-close aria-label="Close panel" data-tooltip="Close panel" data-tooltip-kbd="Esc">
+                            ${renderIcon('x', { size: 16 })}
                         </button>
                     </div>
                 </div>
@@ -330,9 +437,14 @@ class DrawerManagerClass {
             el.addEventListener('hidden.bs.offcanvas', () => {
                 this._bypassDirtyCheck = false;
                 el.classList.remove('lobey-offcanvas--expanded');
-                const expIcon = el.querySelector(`#${DRAWER_ID}-expand-btn i`);
-                if (expIcon) expIcon.className = 'fa-solid fa-arrows-left-right';
+                const expandBtn = el.querySelector(`#${DRAWER_ID}-expand-btn`);
+                if (expandBtn) {
+                    expandBtn.innerHTML = renderIcon('arrows-left-right', { size: 15 });
+                    expandBtn.setAttribute('data-tooltip', 'Expand width');
+                    expandBtn.setAttribute('aria-label', 'Expand width');
+                }
                 el.querySelector(`#${DRAWER_ID}-menu-dropdown`)?.classList.add('d-none');
+                el.querySelector(`#${DRAWER_ID}-menu-btn`)?.setAttribute('aria-expanded', 'false');
                 if (this._pendingShow) {
                     this._pendingShow = false;
                     this._bsOffcanvas?.show();
@@ -340,8 +452,11 @@ class DrawerManagerClass {
                 }
                 const prevState = this._state;
                 this._state = null;
-                document.body.classList.remove('lobey-overlay-lock');
-                restoreFocusSafe(prevState?.prevFocus);
+                if (!ModalManager.isOpen()) {
+                    document.body.classList.remove('lobey-overlay-lock');
+                    restoreFocusSafe(prevState?.prevFocus);
+                }
+                prevState?.cancelFooterConfirm?.();
                 prevState?.onClose?.();
             });
 
@@ -425,13 +540,10 @@ class DrawerManagerClass {
         if (!this._el) return;
         const willExpand = forceState !== null ? Boolean(forceState) : !this._el.classList.contains('lobey-offcanvas--expanded');
         this._el.classList.toggle('lobey-offcanvas--expanded', willExpand);
-        const icon = this._el.querySelector(`#${DRAWER_ID}-expand-btn i`);
-        if (icon) {
-            icon.className = willExpand ? 'fa-solid fa-compress' : 'fa-solid fa-arrows-left-right';
-        }
         const expandBtn = this._el.querySelector(`#${DRAWER_ID}-expand-btn`);
         if (expandBtn) {
-            expandBtn.title = willExpand ? 'Contract width' : 'Expand width';
+            expandBtn.innerHTML = renderIcon(willExpand ? 'minimize' : 'arrows-left-right', { size: 15 });
+            expandBtn.setAttribute('data-tooltip', willExpand ? 'Contract width' : 'Expand width');
             expandBtn.setAttribute('aria-label', willExpand ? 'Contract width' : 'Expand width');
         }
         this._state?.onExpandChange?.(willExpand);
@@ -455,8 +567,8 @@ class DrawerManagerClass {
 
         subnav.innerHTML = tabs.map((t) => {
             const isActive = t.id === effectiveActive;
-            const iconHtml = t.icon ? `<i class="fa-solid fa-${escapeHtml(t.icon)} me-1" aria-hidden="true"></i>` : '';
-            const countHtml = t.count !== undefined ? `<span class="badge bg-secondary bg-opacity-25 ms-1" style="font-size:0.68rem;">${escapeHtml(t.count)}</span>` : '';
+            const iconHtml = t.icon ? renderIcon(t.icon, { size: 14 }) : '';
+            const countHtml = t.count !== undefined ? `<span class="badge bg-secondary bg-opacity-25" style="font-size:0.68rem;">${escapeHtml(t.count)}</span>` : '';
             return `
                 <button type="button" class="lobey-drawer-tab-btn ${isActive ? 'active' : ''}" data-drawer-tab="${escapeHtml(t.id)}" role="tab" aria-selected="${isActive}">
                     ${iconHtml}
@@ -507,32 +619,35 @@ class DrawerManagerClass {
             {
                 label: 'Toggle Wide View',
                 icon: 'arrows-left-right',
-                shortcut: 'W',
                 onClick: () => this._toggleExpand()
             },
             {
                 label: 'Print Drawer View',
-                icon: 'print',
+                icon: 'printer',
                 shortcut: '⌘P',
                 onClick: () => window.print()
             },
             {
                 label: 'Copy Details',
                 icon: 'copy',
-                shortcut: '⌘C',
-                onClick: () => {
-                    const title = this._el.querySelector(`#${DRAWER_ID}-title`)?.textContent || '';
-                    const subtitle = this._el.querySelector(`#${DRAWER_ID}-subtitle`)?.textContent || '';
-                    const text = `${title} — ${subtitle}\n${window.location.href}`;
-                    navigator.clipboard?.writeText(text);
-                    import('./notifications.js').then(({ toast }) => {
+                onClick: async () => {
+                    const title = (this._el.querySelector(`#${DRAWER_ID}-title`)?.textContent || '').trim();
+                    const subtitle = (this._el.querySelector(`#${DRAWER_ID}-subtitle`)?.textContent || '').trim();
+                    const headerLine = subtitle ? `${title} — ${subtitle}` : title;
+                    const text = `${headerLine}\n${window.location.href}`;
+                    try {
+                        await navigator.clipboard?.writeText(text);
+                        const { toast } = await import('./notifications.js');
                         toast.success('Copied', 'Drawer summary copied to clipboard');
-                    }).catch(() => {});
+                    } catch {
+                        const { toast } = await import('./notifications.js').catch(() => ({ toast: null }));
+                        toast?.warning?.('Copy unavailable', 'Clipboard permission was denied by the browser.');
+                    }
                 }
             },
             {
                 label: 'Close Drawer',
-                icon: 'xmark',
+                icon: 'x',
                 shortcut: 'Esc',
                 destructive: true,
                 onClick: () => this.close()
@@ -545,11 +660,14 @@ class DrawerManagerClass {
             if (item.divider) {
                 return '<div class="dropdown-divider my-1 border-secondary border-opacity-10"></div>';
             }
-            const iconHtml = item.icon ? `<i class="fa-solid fa-${escapeHtml(item.icon)} me-2 text-subtle-ink" style="width:14px; text-align:center;"></i>` : '';
+            const isDanger = Boolean(item.destructive || item.danger);
+            const iconHtml = item.icon
+                ? `<span class="lobey-drawer-menu-icon text-subtle-ink d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:16px;">${renderIcon(item.icon, { size: 14 })}</span>`
+                : '';
             const shortcutHtml = item.shortcut ? `<span class="sys-nav-kbd ms-auto">${escapeHtml(item.shortcut)}</span>` : '';
-            const textCls = item.destructive ? 'text-danger' : 'text-white';
+            const textCls = isDanger ? 'danger text-danger' : 'text-white';
             return `
-                <button type="button" class="lobey-drawer-menu-item ${textCls}" data-drawer-menu-idx="${idx}">
+                <button type="button" class="lobey-drawer-menu-item ${textCls}" role="menuitem" data-drawer-menu-idx="${idx}">
                     ${iconHtml}
                     <span class="flex-grow-1 text-truncate">${escapeHtml(item.label)}</span>
                     ${shortcutHtml}
@@ -562,7 +680,13 @@ class DrawerManagerClass {
                 const idx = Number(btn.dataset.drawerMenuIdx);
                 const item = allItems[idx];
                 this._el?.querySelector(`#${DRAWER_ID}-menu-dropdown`)?.classList.add('d-none');
-                item?.onClick?.(this._buildApi());
+                this._el?.querySelector(`#${DRAWER_ID}-menu-btn`)?.setAttribute('aria-expanded', 'false');
+                const api = this._buildApi();
+                if (typeof item?.onSelect === 'function') {
+                    item.onSelect(api);
+                } else if (typeof item?.onClick === 'function') {
+                    item.onClick(api);
+                }
             });
         });
     }
@@ -650,6 +774,18 @@ class DrawerManagerClass {
                 }
 
                 return new Promise((resolve) => {
+                    let settled = false;
+                    const settle = (val) => {
+                        if (settled) return;
+                        settled = true;
+                        if (self._state) self._state.cancelFooterConfirm = null;
+                        resolve(val);
+                    };
+
+                    if (self._state) {
+                        self._state.cancelFooterConfirm = () => settle(false);
+                    }
+
                     const restoreFooter = () => {
                         if (prevHtml) {
                             footerEl.innerHTML = prevHtml;
@@ -671,7 +807,7 @@ class DrawerManagerClass {
                         confirmBtnHtml = `
                             <button type="button" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-1" data-inline-confirm data-asanshay-longpress data-duration="${Number(durationMs)}">
                                 <span class="asanshay-long-press-fill" aria-hidden="true"></span>
-                                <span class="asanshay-long-press-content d-inline-flex align-items-center gap-1.5">
+                                <span class="asanshay-long-press-content d-inline-flex align-items-center gap-2">
                                     <span class="asanshay-long-press-icon">${renderIcon('trash', { size: 13 })}</span>
                                     <span class="asanshay-long-press-label" style="font-size:0.75rem;">${escapeHtml(rawLabel)}</span>
                                     <span class="asanshay-long-press-timer small text-muted-ink" aria-hidden="true" style="font-size:0.68rem;">Hold</span>
@@ -699,7 +835,7 @@ class DrawerManagerClass {
                     cancelBtn?.addEventListener('click', () => {
                         restoreFooter();
                         onCancel?.();
-                        resolve(false);
+                        settle(false);
                     });
 
                     if (isCritical && confirmBtn) {
@@ -707,14 +843,14 @@ class DrawerManagerClass {
                             if (onConfirm) {
                                 await onConfirm(confirmBtn, restoreFooter);
                             }
-                            resolve(true);
+                            settle(true);
                         });
                     } else {
                         confirmBtn?.addEventListener('click', async () => {
                             if (onConfirm) {
                                 await onConfirm(confirmBtn, restoreFooter);
                             }
-                            resolve(true);
+                            settle(true);
                         });
                     }
 
@@ -789,6 +925,14 @@ class DrawerManagerClass {
         const prevFocus = trigger || document.activeElement;
         const savedScrollY = window.scrollY;
 
+        // Notify previous drawer owner before replacing singleton state so stale drawers never hijack new ones
+        const replacedState = this._state;
+        if (replacedState) {
+            this._state = null;
+            try { replacedState.cancelFooterConfirm?.(); } catch {}
+            try { replacedState.onClose?.(); } catch {}
+        }
+
         // Close any centered modal before opening a drawer
         if (ModalManager.isOpen()) {
             ModalManager.close();
@@ -813,10 +957,12 @@ class DrawerManagerClass {
 
         if (expandBtn) {
             expandBtn.classList.toggle('d-none', !expandable);
-            const icon = expandBtn.querySelector('i');
-            if (icon) icon.className = 'fa-solid fa-arrows-left-right';
-            expandBtn.title = 'Expand width';
+            expandBtn.innerHTML = renderIcon('arrows-left-right', { size: 15 });
+            expandBtn.setAttribute('data-tooltip', 'Expand width');
+            expandBtn.setAttribute('aria-label', 'Expand width');
         }
+        el.querySelector(`#${DRAWER_ID}-menu-dropdown`)?.classList.add('d-none');
+        el.querySelector(`#${DRAWER_ID}-menu-btn`)?.setAttribute('aria-expanded', 'false');
 
         if (kicker) {
             kickerEl.textContent = kicker;
@@ -950,7 +1096,7 @@ export function confirmAction({
                     : `Hold to ${confirmLabel}`);
 
             confirmBtnHtml = `
-                <button type="button" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-1.5" id="modal-confirm-destructive" data-confirm-ok data-asanshay-longpress data-duration="${Number(durationMs)}" autofocus>
+                <button type="button" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-1" id="modal-confirm-destructive" data-confirm-ok data-asanshay-longpress data-duration="${Number(durationMs)}" autofocus>
                     <span class="asanshay-long-press-fill" aria-hidden="true"></span>
                     <span class="asanshay-long-press-content d-inline-flex align-items-center gap-2">
                         <span class="asanshay-long-press-icon">${renderIcon('trash', { size: 14 })}</span>
@@ -965,12 +1111,14 @@ export function confirmAction({
 
         ModalManager.open({
             title,
+            icon: isCritical || destructive ? 'alert-triangle' : 'info',
+            iconTone: isCritical || destructive ? 'danger' : '',
             size: 'sm',
             trigger,
             bodyHtml: `
                 <p class="small text-muted-ink mb-0" style="line-height: 1.65;">${escapeHtml(message)}</p>
                 ${detail ? `<div class="surface-inset p-2 px-3 mt-3 font-mono-subtle text-white small">${escapeHtml(detail)}</div>` : ''}
-                ${isCritical ? `<div class="d-flex align-items-center gap-1.5 mt-3 small text-subtle-ink" style="font-size:0.75rem;"><span class="text-danger">${renderIcon('alert-triangle', { size: 13 })}</span><span>Press and hold button for ${(Number(durationMs) / 1000).toFixed(1)}s to permanently execute</span></div>` : ''}
+                ${isCritical ? `<div class="lobey-modal-critical-hint mt-3"><span class="text-danger flex-shrink-0">${renderIcon('alert-triangle', { size: 13 })}</span><span>Press and hold button for ${(Number(durationMs) / 1000).toFixed(1)}s to permanently execute</span></div>` : ''}
             `,
             footerHtml: `
                 <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-confirm-cancel>${escapeHtml(cancelLabel)}</button>
@@ -1020,6 +1168,8 @@ export function openTerminalPinSwitchModal({
     ModalManager.open({
         title: initialStaff ? `Unlock ${initialStaff.full_name}` : 'Switch Staff Operator',
         subtitle: `${tenant?.school_name || 'Shared Terminal'} · 0ms Offline PIN unlock`,
+        kicker: 'SHARED TERMINAL',
+        icon: 'lock',
         size: 'sm',
         trigger,
         bodyHtml: `
@@ -1117,12 +1267,15 @@ export function openFirstLoginPasswordResetModal({
     ModalManager.open({
         title: 'First-Login Security Setup',
         subtitle: `Welcome ${user?.full_name || 'Staff'} · Please configure your permanent credentials`,
+        kicker: 'SECURITY SETUP',
+        icon: 'shield-check',
+        iconTone: 'warning',
         size: 'sm',
         staticBackdrop: true,
         bodyHtml: `
-            <div class="mb-3 p-2.5 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25 text-warning small">
-                <i class="fa-solid fa-shield-halved me-1.5"></i>
-                You were assigned a temporary password. Please set your own private password and a 4–6 digit offline terminal PIN.
+            <div class="mb-3 p-2 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25 text-warning small d-flex align-items-start gap-2">
+                <span class="flex-shrink-0 mt-1" aria-hidden="true">${renderIcon('shield-check', { size: 14 })}</span>
+                <span>You were assigned a temporary password. Please set your own private password and a 4–6 digit offline terminal PIN.</span>
             </div>
             <form id="${formId}" novalidate>
                 <div class="mb-3">
@@ -1230,8 +1383,12 @@ export function openFirstLoginPasswordResetModal({
 // ============================================================================
 // 5. INLINE COLLAPSIBLE & ACCORDION MARKUP HELPERS (Bootstrap 5 Collapse)
 // ============================================================================
+const cleanDisclosureText = (s) => (typeof s === 'string'
+    ? s.replace(/&amp;/g, '&').replace(/&#39;|&#x27;/gi, "'").replace(/&quot;/g, '"')
+    : '');
+
 /**
- * Render an inline Bootstrap 5 collapsible section with a smoothly rotating fa-chevron-down.
+ * Render an inline Bootstrap 5 collapsible section with a smoothly rotating chevron.
  * Preserves form state when toggled closed.
  */
 export function renderBsCollapse({
@@ -1244,7 +1401,6 @@ export function renderBsCollapse({
     className = ''
 } = {}) {
     const safeId = escapeHtml(id || `lobey-col-${Math.random().toString(36).slice(2, 8)}`);
-    const cleanText = (s) => (typeof s === 'string' ? s.replace(/&amp;/g, '&') : '');
     return `
         <div class="lobey-bs-collapse-card ${className}">
             <button
@@ -1257,12 +1413,12 @@ export function renderBsCollapse({
             >
                 <span class="min-w-0 text-start flex-grow-1">
                     <span class="d-flex align-items-center gap-2">
-                        <span class="small fw-semibold text-white">${escapeHtml(cleanText(title))}</span>
-                        ${badge ? `<span class="lobey-pill">${escapeHtml(badge)}</span>` : ''}
+                        <span class="small fw-semibold text-white">${escapeHtml(cleanDisclosureText(title))}</span>
+                        ${badge ? `<span class="lobey-pill">${escapeHtml(cleanDisclosureText(badge))}</span>` : ''}
                     </span>
-                    ${subtitle ? `<span class="d-block text-subtle-ink" style="font-size:0.75rem;">${escapeHtml(cleanText(subtitle))}</span>` : ''}
+                    ${subtitle ? `<span class="d-block text-subtle-ink" style="font-size:0.75rem;">${escapeHtml(cleanDisclosureText(subtitle))}</span>` : ''}
                 </span>
-                <i class="fa-solid fa-chevron-down lobey-chevron" aria-hidden="true"></i>
+                ${renderIcon('chevron-down', { size: 15, className: 'lobey-chevron' })}
             </button>
             <div class="collapse ${expanded ? 'show' : ''}" id="${safeId}">
                 <div class="lobey-collapse-body">
@@ -1296,12 +1452,12 @@ export function renderFlushAccordion({ id = 'lobey-accordion', items = [] } = {}
                             >
                                 <span class="min-w-0 flex-grow-1 text-start">
                                     <span class="d-flex align-items-center gap-2">
-                                        <span class="small fw-semibold text-white">${escapeHtml(cleanText(item.title))}</span>
-                                        ${item.badge ? `<span class="lobey-pill">${escapeHtml(cleanText(item.badge))}</span>` : ''}
+                                        <span class="small fw-semibold text-white">${escapeHtml(cleanDisclosureText(item.title))}</span>
+                                        ${item.badge ? `<span class="lobey-pill">${escapeHtml(cleanDisclosureText(item.badge))}</span>` : ''}
                                     </span>
-                                    ${item.subtitle ? `<span class="d-block text-subtle-ink fw-normal" style="font-size:0.75rem;">${escapeHtml(cleanText(item.subtitle))}</span>` : ''}
+                                    ${item.subtitle ? `<span class="d-block text-subtle-ink fw-normal" style="font-size:0.75rem;">${escapeHtml(cleanDisclosureText(item.subtitle))}</span>` : ''}
                                 </span>
-                                <i class="fa-solid fa-chevron-down lobey-chevron ms-2" aria-hidden="true"></i>
+                                ${renderIcon('chevron-down', { size: 15, className: 'lobey-chevron' })}
                             </button>
                         </h3>
                         <div id="${itemId}" class="accordion-collapse collapse ${expanded ? 'show' : ''}" data-bs-parent="#${accId}">

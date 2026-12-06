@@ -959,13 +959,12 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
         // Live countdown tick
         stopTimer();
         timerInterval = setInterval(() => {
-            if (!activeSession) return stopTimer();
-            const rem = activeSession.endsAtMs - Date.now();
+            if (!activeSession || !container.isConnected) return stopTimer();
             const el = container.querySelector('#cbt-timer-display');
-            if (el) {
-                el.textContent = formatCountdown(rem);
-                el.classList.toggle('text-danger', rem < 60000);
-            }
+            if (!el) return stopTimer();
+            const rem = activeSession.endsAtMs - Date.now();
+            el.textContent = formatCountdown(rem);
+            el.classList.toggle('text-danger', rem < 60000);
             if (rem <= 0) {
                 submitActiveExam(true);
             }

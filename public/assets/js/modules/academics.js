@@ -370,7 +370,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                     { divider: true },
                     {
                         label: 'Clear Form Fields',
-                        icon: 'trash-2',
+                        icon: 'trash',
                         danger: true,
                         onSelect: () => {
                             const form = document.querySelector('#admit-student-form');
@@ -1185,7 +1185,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                                 ${gradingScale.map((band) => `
                                     <div class="surface-inset px-3 py-2 small d-inline-flex align-items-center gap-2 tabular-nums">
                                         <span class="fw-semibold text-white font-mono-subtle">${esc(band.grade)}</span>
-                                        <span class="text-muted-ink font-mono-subtle" style="font-size:0.75rem;">${Number(band.min ?? 0)}â€“${Number(band.max ?? 100)}</span>
+                                        <span class="text-muted-ink font-mono-subtle" style="font-size:0.75rem;">${Number(band.min ?? 0)}–${Number(band.max ?? 100)}</span>
                                         ${band.remark ? `<span class="text-subtle-ink" style="font-size:0.74rem;">${esc(band.remark)}</span>` : ''}
                                     </div>
                                 `).join('') || '<span class="small text-subtle-ink">Standard curriculum grading bands active.</span>'}
@@ -1243,7 +1243,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                 ` : `
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <div class="small text-muted-ink">
-                            Press <span class="sys-nav-kbd">Enter</span> or <span class="sys-nav-kbd">â†‘</span><span class="sys-nav-kbd">â†“</span> for students, <span class="sys-nav-kbd">Tab</span> or <span class="sys-nav-kbd">â†</span><span class="sys-nav-kbd">→</span> across score columns.
+                            Press <span class="sys-nav-kbd">Enter</span> or <span class="sys-nav-kbd">↑</span><span class="sys-nav-kbd">↓</span> for students, <span class="sys-nav-kbd">Tab</span> or <span class="sys-nav-kbd">←</span><span class="sys-nav-kbd">→</span> across score columns.
                         </div>
                         <span id="grid-save-status" class="lobey-pill tabular-nums">${navigator.onLine ? 'All changes saved' : 'Offline · Saves to device'}</span>
                     </div>

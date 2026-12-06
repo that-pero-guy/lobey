@@ -145,7 +145,10 @@ export function computeStudentWaterfallStatement({
             const feeCode = linked?.fee_code || CATEGORY_GL[category] || '4010-TUI';
             const isMandatory = linked ? Number(linked.is_mandatory ?? 1) === 1 : true;
             const dueDate = d.due_date || linked?.due_date || null;
-            const dueMs = dueDate ? new Date(`${dueDate}T23:59:59`).getTime() : d.created_at_ms;
+            const rawDueMs = dueDate
+                ? new Date(String(dueDate).includes('T') ? dueDate : `${dueDate}T23:59:59`).getTime()
+                : NaN;
+            const dueMs = Number.isFinite(rawDueMs) ? rawDueMs : d.created_at_ms;
             return {
                 id: d.id,
                 title: d.title || 'Fee Charge',
@@ -383,7 +386,7 @@ export async function openStudentFinancialStatementDrawer({
                         w.statusLabel, w.allocations.map((a) => `${a.ref}:${a.amount.toFixed(2)}`).join(' | ')
                     ]);
                     downloadCsv(
-                        `statement-${(student.admission_no || student.id.slice(0, 6)).toLowerCase()}.csv`,
+                        `statement-${String(student.admission_no || String(student.id || 'stu').slice(0, 6)).toLowerCase()}.csv`,
                         ['Step', 'Session', 'Term', 'GL Code', 'Fee Item', 'Due Date', 'Billed', 'Waterfall Allocated', 'Remaining', 'Status', 'Funded By'],
                         rows
                     );
@@ -409,8 +412,13 @@ export async function openStudentFinancialStatementDrawer({
                 label: 'Copy Admission No.',
                 icon: 'copy',
                 onSelect: () => {
-                    navigator.clipboard?.writeText(student.admission_no || '');
-                    toast.success('Copied', `Admission no ${student.admission_no} copied to clipboard.`);
+                    const adm = String(student.admission_no || '').trim();
+                    if (!adm) {
+                        toast.warning('Unavailable', 'No admission number is assigned to this student.');
+                        return;
+                    }
+                    navigator.clipboard?.writeText(adm);
+                    toast.success('Copied', `Admission no ${adm} copied to clipboard.`);
                 }
             },
             ...(onPrintInvoice ? [{
@@ -421,8 +429,8 @@ export async function openStudentFinancialStatementDrawer({
             ...(onRecordPayment ? [{
                 label: 'Record Payment',
                 icon: 'plus',
-                onSelect: () => {
-                    DrawerManager.close();
+                onSelect: (api) => {
+                    api?.close?.();
                     onRecordPayment(student.id);
                 }
             }] : [])
@@ -504,10 +512,10 @@ export async function openStudentFinancialStatementDrawer({
                     <!-- View & Waterfall Mode Switcher -->
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <div class="lobey-subtabs" role="tablist">
-                            <button type="button" class="lobey-subtab ${activePanel === 'waterfall' ? 'active' : ''}" data-fs-panel="waterfall">
+                            <button type="button" class="lobey-subtab ${activePanel === 'waterfall' ? 'active' : ''}" role="tab" aria-selected="${activePanel === 'waterfall'}" data-fs-panel="waterfall">
                                 ${renderIcon('layers', { size: 13 })} Waterfall Allocation (${waterfallItems.length})
                             </button>
-                            <button type="button" class="lobey-subtab ${activePanel === 'journal' ? 'active' : ''}" data-fs-panel="journal">
+                            <button type="button" class="lobey-subtab ${activePanel === 'journal' ? 'active' : ''}" role="tab" aria-selected="${activePanel === 'journal'}" data-fs-panel="journal">
                                 ${renderIcon('file-text', { size: 13 })} Running Ledger (${journal.length})
                             </button>
                         </div>
@@ -540,8 +548,7 @@ export async function openStudentFinancialStatementDrawer({
                                                         ${!item.isMandatory ? '<span class="lobey-pill text-subtle-ink" style="font-size:0.64rem;">Optional</span>' : ''}
                                                     </div>
                                                     <div class="text-subtle-ink" style="font-size:0.72rem;">
-                                                        ${escapeHtml(item.academicYear)} · ${escapeHtml(item.termLabel)}
-                                                        ${item.dueDate ? ` · Due ${escapeHtml(item.dueDate)}` : ''}
+                                                        ${escapeHtml([item.academicYear, item.termLabel, item.dueDate ? `Due ${item.dueDate}` : ''].filter(Boolean).join(' · '))}
                                                     </div>
                                                 </div>
                                                 <span class="lobey-pill font-mono-subtle ${pillCls}" style="font-size:0.68rem;">${escapeHtml(item.statusLabel)}</span>
@@ -620,7 +627,7 @@ export async function openStudentFinancialStatementDrawer({
                                             </td>
                                             <td class="small">
                                                 <div class="text-white">${escapeHtml(row.title)}</div>
-                                                <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(row.academicYear)} · ${escapeHtml(row.termLabel)}</div>
+                                                <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml([row.academicYear, row.termLabel].filter(Boolean).join(' · '))}</div>
                                             </td>
                                             <td class="text-end font-mono-subtle small text-warning">${row.debit > 0 ? escapeHtml(disp(row.debit)) : '—'}</td>
                                             <td class="text-end font-mono-subtle small text-success">${row.credit > 0 ? escapeHtml(disp(row.credit)) : '—'}</td>
@@ -679,7 +686,7 @@ export async function openStudentFinancialStatementDrawer({
                     w.statusLabel, w.allocations.map((a) => `${a.ref}:${a.amount.toFixed(2)}`).join(' | ')
                 ]);
                 downloadCsv(
-                    `statement-${(student.admission_no || student.id.slice(0, 6)).toLowerCase()}.csv`,
+                    `statement-${String(student.admission_no || String(student.id || 'stu').slice(0, 6)).toLowerCase()}.csv`,
                     ['Step', 'Session', 'Term', 'GL Code', 'Fee Item', 'Due Date', 'Billed', 'Waterfall Allocated', 'Remaining', 'Status', 'Funded By'],
                     rows
                 );

@@ -7,6 +7,7 @@ use Lobey\Core\Env;
 use Lobey\Core\Mailer;
 use Lobey\Core\PermissionGuard;
 use Lobey\Core\AIEducationalEngine;
+use Lobey\Database\Phase14Migrator;
 use Lobey\Database\Phase15Migrator;
 use PDO;
 use RuntimeException;
@@ -27,13 +28,77 @@ class WorkflowEngine {
     public function __construct(PDO $pdo, ?string $masterKey = null) {
         $this->pdo = $pdo;
         $this->masterKey = $masterKey;
+        Phase14Migrator::ensure($pdo);
         Phase15Migrator::ensure($pdo);
     }
 
     /**
-     * List all workflows for a tenant.
+     * Returns all 20 school module integrations with their active Superadmin runtime_mode.
+     */
+    public function listModuleIntegrations(): array {
+        Phase14Migrator::ensure($this->pdo);
+        Phase14Migrator::seedSchoolModuleIntegrations($this->pdo);
+
+        try {
+            $stmt = $this->pdo->query("SELECT * FROM platform_module_integrations ORDER BY category ASC, name ASC");
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            return array_map(function (array $r): array {
+                return [
+                    'module_slug'           => $r['module_slug'],
+                    'app_id'                => $r['app_id'],
+                    'name'                  => $r['name'],
+                    'route'                 => $r['route'],
+                    'category'              => $r['category'],
+                    'icon'                  => $r['icon'],
+                    'color'                 => $r['color'],
+                    'description'           => $r['description'] ?? '',
+                    'runtime_mode'          => in_array($r['runtime_mode'] ?? '', ['workflow_integration', 'standalone'], true)
+                        ? $r['runtime_mode']
+                        : 'workflow_integration',
+                    'allow_native_fallback' => (int)($r['allow_native_fallback'] ?? 1) === 1,
+                    'default_resource'      => $r['default_resource'] ?? 'record',
+                    'default_operation'     => $r['default_operation'] ?? 'sync',
+                    'trigger_event'         => $r['trigger_event'] ?? 'manual_trigger',
+                    'resources'             => json_decode((string)($r['resources_json'] ?? '[]'), true) ?: [],
+                    'operations'            => json_decode((string)($r['operations_json'] ?? '[]'), true) ?: [],
+                    'config'                => json_decode((string)($r['config_json'] ?? '{}'), true) ?: [],
+                    'workflow_app_id'       => $r['workflow_app_id'] ?? null,
+                ];
+            }, $rows);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Keyed lookup map by module_slug and app_id for fast frontend routing checks.
+     */
+    public function getModuleIntegrationsMap(): array {
+        $list = $this->listModuleIntegrations();
+        $bySlug = [];
+        $byAppId = [];
+        $byRoute = [];
+        foreach ($list as $item) {
+            $bySlug[$item['module_slug']] = $item;
+            $byAppId[$item['app_id']] = $item;
+            $baseRoute = explode('?', (string)$item['route'])[0];
+            if ($baseRoute !== '' && !isset($byRoute[$baseRoute])) {
+                $byRoute[$baseRoute] = $item;
+            }
+        }
+        return [
+            'items'      => $list,
+            'by_slug'    => $bySlug,
+            'by_app_id'  => $byAppId,
+            'by_route'   => $byRoute,
+        ];
+    }
+
+    /**
+     * List all workflows for a tenant (auto-seeding school module integration workflows if not yet present).
      */
     public function listWorkflows(string $tenantId): array {
+        $this->ensureTenantModuleWorkflows($tenantId);
         $stmt = $this->pdo->prepare("
             SELECT w.id, w.tenant_id, w.name, w.slug, w.description, w.category, w.status,
                    w.definition_json, w.created_by, w.created_at, w.updated_at,
@@ -856,11 +921,78 @@ class WorkflowEngine {
                 ];
 
             default:
+                if (str_starts_with($type, 'module_')) {
+                    $modSlug = substr($type, 7);
+                    $resource = (string)($resolvedConfig['resource'] ?? 'record');
+                    $operation = (string)($resolvedConfig['operation'] ?? 'sync');
+                    return [
+                        'output' => array_merge($inputData, [
+                            '_module_integration' => [
+                                'module_slug' => $modSlug,
+                                'resource'    => $resource,
+                                'operation'   => $operation,
+                                'status'      => 'executed',
+                                'mode'        => $isDryRun ? 'dry_run_verified' : 'live',
+                                'executed_at' => date('c'),
+                                'config'      => $resolvedConfig,
+                            ],
+                        ]),
+                        'active_port' => 'out',
+                        'notes'       => "Module integration [{$modSlug}] executed {$resource}.{$operation}",
+                    ];
+                }
                 return [
                     'output'      => $inputData,
                     'active_port' => 'out',
                     'notes'       => "Pass-through execution for {$type}",
                 ];
+        }
+    }
+
+    private function ensureTenantModuleWorkflows(string $tenantId): void {
+        try {
+            $chk = $this->pdo->prepare("SELECT COUNT(*) FROM tenant_workflows WHERE tenant_id = :tid AND category = 'school_module'");
+            $chk->execute([':tid' => $tenantId]);
+            if ((int)$chk->fetchColumn() > 0) {
+                return;
+            }
+            $catalog = Phase14Migrator::getCanonicalSchoolModuleCatalog();
+            $now = (int)round(microtime(true) * 1000);
+            $ins = $this->pdo->prepare("
+                INSERT IGNORE INTO tenant_workflows
+                (id, tenant_id, name, slug, description, category, status, definition_json, created_by, created_at, updated_at, is_deleted)
+                VALUES (:id, :tid, :name, :slug, :desc, 'school_module', 'active', :def, 'system_seed', :cat_time, :upd_time, 0)
+            ");
+            foreach ($catalog as $mod) {
+                $graph = Phase14Migrator::buildModuleIntegrationWorkflowGraph($mod);
+                $def = [
+                    'nodes'         => $graph['nodes'],
+                    'edges'         => $graph['edges'],
+                    'icon'          => $mod['icon'],
+                    'color'         => $mod['color'],
+                    'trigger_event' => $mod['trigger_event'],
+                    'settings'      => [
+                        'is_module_integration' => true,
+                        'module_slug'           => $mod['module_slug'],
+                        'app_id'                => $mod['app_id'],
+                        'route'                 => $mod['route'],
+                    ],
+                ];
+                $detId = substr(md5($tenantId . ':' . $mod['module_slug']), 0, 8)
+                    . '-' . substr($mod['workflow_app_id'], 9);
+                $ins->execute([
+                    ':id'       => $detId,
+                    ':tid'      => $tenantId,
+                    ':name'     => $mod['name'],
+                    ':slug'     => 'integration-' . str_replace('_', '-', $mod['module_slug']),
+                    ':desc'     => $mod['description'],
+                    ':def'      => json_encode($def, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                    ':cat_time' => $now,
+                    ':upd_time' => $now,
+                ]);
+            }
+        } catch (Throwable) {
+            // Non-fatal if tenant doesn't exist in tenants table during unit tests
         }
     }
 

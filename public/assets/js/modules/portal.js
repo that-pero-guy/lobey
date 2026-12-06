@@ -63,7 +63,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
         } catch {
             // Continue loading portal
         }
-        window.history.replaceState({}, '', '/');
+        window.history.replaceState({}, '', embedded ? '/portal' : '/');
     }
 
     // 2. Fetch live portal data (fallback gracefully to Dexie offline cache)
@@ -582,7 +582,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                                     }).join('')}
                                                 </div>
                                             `}
-                                            <div class="d-flex justify-content-end gap-2 pt-3 border-top border-secondary border-opacity-15">
+                                            <div class="d-flex justify-content-end gap-2 pt-3 border-top border-secondary border-opacity-25">
                                                 <button type="button" id="portal-save-subjects-btn" class="btn btn-primary-minimal px-4 py-2" ${!navigator.onLine ? 'disabled' : ''}>
                                                     Save ${escapeHtml(state.termLabel)} Subjects (${selectedSubjectSet.size})
                                                 </button>
@@ -633,7 +633,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
 
                                 ${renderCollapsibleSection({
                                     id: 'portal-sec-broadsheet',
-                                    title: 'Continuous Assessment &amp; Examination Broadsheet',
+                                    title: 'Continuous Assessment & Examination Broadsheet',
                                     subtitle: `Term academic scores and performance analytics (${escapeHtml(state.termLabel)} ${escapeHtml(state.academicYear)})`,
                                     icon: 'fa-solid fa-graduation-cap',
                                     open: true,
@@ -736,7 +736,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
 
                                 ${renderCollapsibleSection({
                                     id: 'portal-sec-fees-ledger',
-                                    title: 'Statement of Account &amp; Transaction Ledger',
+                                    title: 'Statement of Account & Transaction Ledger',
                                     subtitle: `${stuLedger.length} billing items and payment transaction entries`,
                                     icon: 'fa-solid fa-receipt',
                                     open: true,
@@ -990,7 +990,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                         academic_year: state.academicYear,
                         term_label: state.termLabel,
                         title: `${state.termLabel} Fee Settlement (${student.admission_no})`,
-                        callback_url: `${window.location.origin}/`
+                        callback_url: `${window.location.origin}${embedded ? '/portal' : '/'}`
                     })
                 });
                 const data = await res.json();
