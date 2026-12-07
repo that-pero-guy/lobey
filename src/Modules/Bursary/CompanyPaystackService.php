@@ -220,7 +220,8 @@ class CompanyPaystackService {
             ];
         }
 
-        throw new RuntimeException($decoded['message'] ?? 'Paystack initialization failed: ' . ($curlErr ?: 'HTTP ' . $httpCode));
+        error_log('[CompanyPaystack] initialize failed: ' . ($curlErr ?: 'HTTP ' . $httpCode) . ' ' . (string)($decoded['message'] ?? ''));
+        throw new RuntimeException('Payment gateway initialization failed. Please try again later.', 502);
     }
 
     /**

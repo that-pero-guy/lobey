@@ -57,7 +57,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v104';
+const LOBEY_OS_KERNEL_VERSION = 'v106';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -73,6 +73,18 @@ function lobey_uuid_v4(): string {
  */
 function lobey_strip_internal_fields(mixed $data, array $preserveKeys = []): mixed {
     return \Lobey\Core\PayloadSerializer::stripInternalFields($data, $preserveKeys);
+}
+
+/**
+ * Client-safe exception message: domain/validation exceptions keep their message,
+ * while database/engine errors are logged server-side and replaced by a generic one.
+ */
+function lobey_public_error(Throwable $e, string $generic = 'An internal error occurred. Please try again.'): string {
+    if ($e instanceof PDOException || $e instanceof Error) {
+        error_log('[lobey] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+        return $generic;
+    }
+    return $e->getMessage();
 }
 
 function lobey_json(array $payload, int $status = 200, array $preserveKeys = []): never {
@@ -974,7 +986,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             ]);
             lobey_json($hb, !empty($hb['session_valid']) ? 200 : 401);
         } catch (Throwable $e) {
-            lobey_json(['session_valid' => false, 'reason' => 'session_expired', 'error' => $e->getMessage()], 401);
+            lobey_json(['session_valid' => false, 'reason' => 'session_expired', 'error' => lobey_public_error($e)], 401);
         }
     }
 
@@ -1143,7 +1155,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            lobey_json(['error' => 'Provisioning failed: ' . $e->getMessage()], 500);
+            lobey_json(['error' => 'Provisioning failed: ' . lobey_public_error($e, 'internal error')], 500);
         }
 
         lobey_json([
@@ -1180,7 +1192,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['status' => 'authenticated'] + $auth);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 401);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 401);
         }
     }
 
@@ -1207,7 +1219,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             $officeAdmin = $svc->requireAuthenticatedAdmin();
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 401);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 401);
         }
 
         try {
@@ -1482,7 +1494,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             }
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -1560,7 +1573,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 lobey_json(['status' => 'deleted', 'id' => $id]);
             }
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 422);
+            lobey_json(['error' => lobey_public_error($e)], 422);
         }
     }
 
@@ -1630,7 +1643,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             }
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -1691,7 +1705,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
             $statusCode = ($code >= 400 && $code < 600) ? $code : 400;
-            lobey_json(['error' => $e->getMessage()], $statusCode);
+            lobey_json(['error' => lobey_public_error($e)], $statusCode);
         }
     }
 
@@ -1723,7 +1737,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
             $statusCode = ($code >= 400 && $code < 600) ? $code : 400;
-            lobey_json(['error' => $e->getMessage()], $statusCode);
+            lobey_json(['error' => lobey_public_error($e)], $statusCode);
         }
     }
 
@@ -1776,7 +1790,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'restored_modules' => $updatedPlan['restored_modules'] ?? [],
             ]);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 400);
+            lobey_json(['error' => lobey_public_error($e)], 400);
         }
     }
 
@@ -1793,7 +1807,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             $cfgService->updateInstitutionalSettings($body);
             lobey_json(['status' => 'settings_saved']);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 422);
+            lobey_json(['error' => lobey_public_error($e)], 422);
         }
     }
 
@@ -1887,7 +1901,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['status' => 'enrollment_saved', 'enrollment' => $saved]);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -1922,7 +1937,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['status' => 'bulk_assigned'] + $res);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -1963,7 +1979,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'terms'      => $terms,
             ]);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 422);
+            lobey_json(['error' => lobey_public_error($e)], 422);
         }
     }
 
@@ -2289,7 +2305,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'roles' => PermissionGuard::ensureDefaultRolesForTenant($pdo, $tid),
             ]);
         } catch (Throwable $e) {
-            lobey_json(['error' => 'Could not save role: ' . $e->getMessage()], 422);
+            lobey_json(['error' => 'Could not save role: ' . lobey_public_error($e)], 422);
         }
     }
 
@@ -2568,7 +2584,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($bursaryCtrl->getSnapshot($sinceMs, $requestClaims, $currency));
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
-            lobey_json(['error' => $e->getMessage()], $code);
+            lobey_json(['error' => lobey_public_error($e)], $code);
         }
     }
 
@@ -2582,7 +2598,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($bursaryCtrl->syncMutations($mutations, $lastSyncMs, $requestClaims));
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
-            lobey_json(['error' => $e->getMessage()], $code);
+            lobey_json(['error' => lobey_public_error($e)], $code);
         }
     }
 
@@ -2596,7 +2612,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'templates' => $snap['bursary_document_templates'],
             ]);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 400);
+            lobey_json(['error' => lobey_public_error($e)], 400);
         }
     }
 
@@ -2607,7 +2623,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($bursaryCtrl->saveTemplate($body, $requestClaims));
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 422;
-            lobey_json(['error' => $e->getMessage()], $code);
+            lobey_json(['error' => lobey_public_error($e)], $code);
         }
     }
 
@@ -2635,7 +2651,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['status' => 'ok'] + $result);
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
-            lobey_json(['error' => $e->getMessage()], $code);
+            lobey_json(['error' => lobey_public_error($e)], $code);
         }
     }
 
@@ -2658,7 +2674,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($bursaryCtrl->verifyPaystack($body, $requestClaims, $vault));
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
-            lobey_json(['error' => $e->getMessage()], $code);
+            lobey_json(['error' => lobey_public_error($e)], $code);
         }
     }
 
@@ -2680,7 +2696,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($bursaryCtrl->initializeMonoMandate($body, $requestClaims, $vault, $expectedHost));
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
-            lobey_json(['error' => $e->getMessage()], $code);
+            lobey_json(['error' => lobey_public_error($e)], $code);
         }
     }
 
@@ -2700,7 +2716,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($bursaryCtrl->verifyMonoMandate($body, $requestClaims, $vault));
         } catch (Throwable $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int)$e->getCode() : 400;
-            lobey_json(['error' => $e->getMessage()], $code);
+            lobey_json(['error' => lobey_public_error($e)], $code);
         }
     }
 
@@ -2858,7 +2874,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             );
             lobey_json($result);
         } catch (Throwable $e) {
-            lobey_json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            lobey_json(['status' => 'error', 'message' => lobey_public_error($e)], 500);
         }
     }
 
@@ -3102,7 +3118,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'modules'            => $vault->listCatalogForTenant(),
             ]);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 422);
+            lobey_json(['error' => lobey_public_error($e)], 422);
         }
     }
 
@@ -3338,18 +3354,25 @@ if (str_starts_with($uri, '/api/v1/')) {
         // Bind PIN to student on first use & increment usage count
         $nextUses = (int)$pin['uses_count'] + 1;
         $nextStatus = $nextUses >= (int)$pin['max_uses'] ? 'exhausted' : 'active';
-        $pdo->prepare("
+        $consume = $pdo->prepare("
             UPDATE result_checker_pins
-            SET student_id = :sid, uses_count = :uses, status = :st, last_used_at = NOW(), updated_at = :now
+            SET student_id = :sid, uses_count = uses_count + 1,
+                status = IF(uses_count + 1 >= max_uses, 'exhausted', 'active'),
+                last_used_at = NOW(), updated_at = :now
             WHERE id = :id AND tenant_id = :tid
-        ")->execute([
+              AND uses_count < max_uses AND status <> 'exhausted'
+              AND (student_id IS NULL OR student_id = :sid2)
+        ");
+        $consume->execute([
             ':sid'  => $student['id'],
-            ':uses' => $nextUses,
-            ':st'   => $nextStatus,
+            ':sid2' => $student['id'],
             ':now'  => (int)round(microtime(true) * 1000),
             ':id'   => $pin['id'],
             ':tid'  => $tid,
         ]);
+        if ($consume->rowCount() === 0) {
+            lobey_json(['error' => 'This PIN has been exhausted or is already in use.'], 403);
+        }
 
         // Fetch student's termly assessments, subjects, class arm, and remarks
         $armStmt = $pdo->prepare("SELECT * FROM class_arms WHERE id = :cid AND tenant_id = :tid LIMIT 1");
@@ -3394,7 +3417,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($result, 200);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 400);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 400);
         }
     }
 
@@ -3410,7 +3433,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($result, 200);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 400);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 400);
         }
     }
 
@@ -3679,7 +3702,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(array_merge(['status' => 'ok'], $remarks));
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3709,7 +3733,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($cbt);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3739,7 +3764,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($insights);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3772,7 +3798,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($chat);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3797,7 +3824,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             ]);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3830,7 +3858,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(array_merge(['status' => 'ok'], $res));
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 500);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 500);
         }
     }
 
@@ -3852,7 +3880,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($result);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3887,7 +3916,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($result);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3921,7 +3951,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(array_merge(['status' => 'ok'], $result));
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3963,7 +3994,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             ]);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -3998,7 +4030,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(array_merge(['status' => 'ok', 'plan' => $plan], $plan));
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -4027,7 +4060,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($result);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -4053,7 +4087,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($result);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -4142,7 +4177,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             exit;
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 500);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 500);
         }
     }
 
@@ -4207,7 +4242,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             }
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 500);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 500);
         }
     }
 
@@ -4291,7 +4326,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             );
             lobey_json($result);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 400);
+            lobey_json(['error' => lobey_public_error($e)], 400);
         }
     }
 
@@ -4319,7 +4354,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             $result = $companyPaystack->verifyPurchase($reference, $tid);
             lobey_json($result);
         } catch (Throwable $e) {
-            lobey_json(['error' => $e->getMessage()], 400);
+            lobey_json(['error' => lobey_public_error($e)], 400);
         }
     }
 
@@ -4369,7 +4404,8 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($result);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+            $status = ($e instanceof PDOException || $e instanceof Error) ? 500 : (($code >= 400 && $code < 600) ? $code : 422);
+            lobey_json(['error' => lobey_public_error($e, 'Server error while loading data.')], $status);
         }
     }
 
@@ -4426,7 +4462,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json($res);
         } catch (Throwable $e) {
             $code = (int)$e->getCode();
-            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 401);
+            lobey_json(['error' => lobey_public_error($e)], ($code >= 400 && $code < 600) ? $code : 401);
         }
     }
 

@@ -210,10 +210,10 @@ class WebhookHandler {
     ): void {
         $exists = $this->pdo->prepare("
             SELECT 1 FROM bursary_ledger_entries
-            WHERE external_reference = :ref OR receipt_no = :rct
+            WHERE external_reference = :ref
             LIMIT 1
         ");
-        $exists->execute([':ref' => $externalRef, ':rct' => $receiptNo]);
+        $exists->execute([':ref' => $externalRef]);
         if ($exists->fetchColumn()) {
             return;
         }
@@ -243,6 +243,31 @@ class WebhookHandler {
             ':now1'  => $nowMs,
             ':now2'  => $nowMs,
         ]);
+
+        // INSERT IGNORE + UNIQUE(receipt_no) makes concurrent duplicate deliveries safe. If nothing was
+        // inserted but no entry carries this external reference, the 8-char receipt suffix collided with a
+        // different transaction: retry once with a reference-hash derived receipt so the payment is not lost.
+        if ($ins->rowCount() === 0) {
+            $byRef = $this->pdo->prepare("SELECT 1 FROM bursary_ledger_entries WHERE external_reference = :ref LIMIT 1");
+            $byRef->execute([':ref' => $externalRef]);
+            if (!$byRef->fetchColumn()) {
+                $prefix = strstr($receiptNo, '-', true) ?: 'WHK';
+                $ins->execute([
+                    ':id'    => BursaryController::uuidV4(),
+                    ':sid'   => $studentId,
+                    ':amt'   => $normalizedAmount,
+                    ':yr'    => $academicYear,
+                    ':term'  => $termLabel,
+                    ':title' => $title,
+                    ':rct'   => $prefix . '-' . strtoupper(substr(hash('sha256', $externalRef), 0, 16)),
+                    ':chan'  => $channel,
+                    ':ref'   => $externalRef,
+                    ':rec'   => $channel . '_webhook',
+                    ':now1'  => $nowMs,
+                    ':now2'  => $nowMs,
+                ]);
+            }
+        }
     }
 
     private function auditEvent(string $provider, string $eventType, string $reference, bool $valid, string $rawPayload, ?string $contextId = null): void {

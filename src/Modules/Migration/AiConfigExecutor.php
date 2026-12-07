@@ -372,7 +372,7 @@ class AiConfigExecutor {
                     'action' => $type,
                     'title'  => $act['title'] ?? $type,
                     'status' => 'failed',
-                    'detail' => $e->getMessage(),
+                    'detail' => (($e instanceof \PDOException) ? (error_log('[Migration/AiConfigExecutor.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage()),
                 ];
             }
         }

@@ -99,6 +99,14 @@ class RateLimiter {
             }
         }
 
+        // Re-count after recording to close the check-then-insert race window:
+        // concurrent requests that all passed the pre-check are rejected here.
+        $recheck = $this->pdo->prepare("SELECT COUNT(*) FROM rate_limits WHERE `key` = :k AND ts >= :ws");
+        $recheck->execute([':k' => $key, ':ws' => $windowStart]);
+        if ((int)$recheck->fetchColumn() > $max) {
+            throw new RuntimeException('Rate limit exceeded', 429);
+        }
+
         // Periodic probabilistic garbage collection to keep rate_limits table bounded
         if (random_int(1, 50) === 1) {
             $this->prune(86400);
@@ -174,41 +182,36 @@ class RateLimiter {
     public function hit(string $scope, string $identifier, int $maxAttempts = 5, int $windowSec = 900, int $lockoutSec = 900): array {
         $keyHash = hash('sha256', strtolower($scope . '|' . $identifier));
         $nowMs = (int)round(microtime(true) * 1000);
-        $row = $this->fetchAuthRow($keyHash);
-
-        $attempts = 1;
-        $windowStart = $nowMs;
-        if ($row && ($nowMs - (int)$row['window_start_ms']) <= ($windowSec * 1000)) {
-            $attempts = (int)$row['attempts'] + 1;
-            $windowStart = (int)$row['window_start_ms'];
-        }
-
-        $lockedUntil = $attempts >= $maxAttempts ? ($nowMs + ($lockoutSec * 1000)) : 0;
-
+        $winMs  = $windowSec * 1000;
+        $lockMs = $lockoutSec * 1000;
+        $sql = "
+            INSERT INTO auth_rate_limits (key_hash, scope, attempts, window_start_ms, locked_until_ms, updated_at_ms)
+            VALUES (:kh, :sc, 1, :now1, :lu1, :now2)
+            ON DUPLICATE KEY UPDATE
+                attempts        = IF(:now3 - window_start_ms <= :win1, attempts + 1, 1),
+                window_start_ms = IF(:now4 - window_start_ms <= :win2, window_start_ms, :now5),
+                locked_until_ms = IF(attempts >= :max1, :now6 + :lock1, 0),
+                updated_at_ms   = :now7
+        ";
+        $params = [
+            ':kh' => $keyHash, ':sc' => $scope,
+            ':now1' => $nowMs, ':now2' => $nowMs, ':now3' => $nowMs, ':now4' => $nowMs,
+            ':now5' => $nowMs, ':now6' => $nowMs, ':now7' => $nowMs,
+            ':lu1' => $maxAttempts <= 1 ? ($nowMs + $lockMs) : 0,
+            ':win1' => $winMs, ':win2' => $winMs, ':max1' => $maxAttempts, ':lock1' => $lockMs,
+        ];
+        // Atomic upsert: concurrent failed attempts can no longer overwrite each other's counts.
         try {
-            $stmt = $this->pdo->prepare("
-                INSERT INTO auth_rate_limits (key_hash, scope, attempts, window_start_ms, locked_until_ms, updated_at_ms)
-                VALUES (:kh, :sc, :att, :ws, :lu, :now)
-                ON DUPLICATE KEY UPDATE
-                    attempts        = VALUES(attempts),
-                    window_start_ms = VALUES(window_start_ms),
-                    locked_until_ms = VALUES(locked_until_ms),
-                    updated_at_ms   = VALUES(updated_at_ms)
-            ");
-            $stmt->execute([
-                ':kh'  => $keyHash,
-                ':sc'  => $scope,
-                ':att' => $attempts,
-                ':ws'  => $windowStart,
-                ':lu'  => $lockedUntil,
-                ':now' => $nowMs,
-            ]);
+            $this->pdo->prepare($sql)->execute($params);
         } catch (PDOException $e) {
             if ((string)$e->getCode() === '42S02') {
                 Phase7Migrator::ensure($this->pdo);
+                try { $this->pdo->prepare($sql)->execute($params); } catch (PDOException) {}
             }
         }
-
+        $row = $this->fetchAuthRow($keyHash);
+        $attempts    = $row ? (int)$row['attempts'] : 1;
+        $lockedUntil = $row ? (int)$row['locked_until_ms'] : 0;
         return [
             'blocked'         => $lockedUntil > $nowMs,
             'attempts'        => $attempts,

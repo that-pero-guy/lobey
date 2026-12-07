@@ -1005,6 +1005,7 @@ export function renderWorkflowStudio(container, {
     navigateTo,
     officeFetch,
     initialModuleSlug = '',
+    initialCategory = '',
     onOpenStandaloneApp = null
 } = {}) {
     let activeView = 'catalog'; // 'catalog' | 'canvas'
@@ -1017,10 +1018,12 @@ export function renderWorkflowStudio(container, {
     }));
     let kpis = { total_apps: 0, active_apps: 0, draft_apps: 0, total_runs: 0, success_rate: 100 };
     let currentApp = null;
-    let selectedCategory = 'all';
+    let selectedCategory = initialCategory || 'all';
+    let selectedModuleGroup = 'all';
     let searchQuery = '';
 
     const isTenantWorkspace = Boolean(tenant?.id || !officeFetch);
+    const isSuperadminMode = Boolean(typeof officeFetch === 'function');
 
     // Canvas Viewport & Interaction State
     let canvasPan = { x: 80, y: 60 };
@@ -1302,6 +1305,39 @@ export function renderWorkflowStudio(container, {
     // ========================================================================
     // 5. INITIALIZATION & VIEW ROUTER
     // ========================================================================
+    function findWorkflowAppForModule(modSlug) {
+        const target = String(modSlug || '').trim();
+        if (!target) return null;
+        const expectedWfSlug = `integration-${target.replace(/_/g, '-')}`;
+        return apps.find((a) =>
+            a.settings?.module_slug === target
+            || a.slug === expectedWfSlug
+            || a.settings?.app_id === target
+        ) || null;
+    }
+
+    function syncModuleIntegrationsFromServer(list) {
+        if (!Array.isArray(list) || !list.length) return;
+        const bySlug = new Map(list.map((m) => [m.module_slug, m]));
+        moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((base) => {
+            const ov = bySlug.get(base.module_slug) || {};
+            return {
+                ...base,
+                ...ov,
+                runtime_mode: ov.runtime_mode || 'workflow_integration',
+                allow_native_fallback: ov.allow_native_fallback !== false
+            };
+        });
+    }
+
+    function refreshCatalogGridDom() {
+        const grid = container.querySelector('#wf-catalog-grid');
+        if (grid) {
+            grid.innerHTML = renderCatalogGridHtml();
+            bindCatalogGridEvents();
+        }
+    }
+
     async function init() {
         cleanupCanvasListeners();
         container.innerHTML = `
@@ -1314,27 +1350,19 @@ export function renderWorkflowStudio(container, {
             const endpoint = isTenantWorkspace ? '/api/v1/workflows/list' : '/api/v1/superadmin/workflows';
             const res = await apiCall(endpoint);
             apps = (res.workflows || res.apps || []).map(hydrateAppRecord);
-            if (Array.isArray(res.module_integrations) && res.module_integrations.length) {
-                const bySlug = new Map(res.module_integrations.map((m) => [m.module_slug, m]));
-                moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((base) => ({
-                    ...base,
-                    ...(bySlug.get(base.module_slug) || {}),
-                    runtime_mode: bySlug.get(base.module_slug)?.runtime_mode || 'workflow_integration',
-                    allow_native_fallback: bySlug.get(base.module_slug)?.allow_native_fallback !== false
-                }));
-            }
+            syncModuleIntegrationsFromServer(res.module_integrations);
             recomputeKpis(res.kpis || null);
 
             if (initialModuleSlug) {
-                const targetSlug = String(initialModuleSlug);
-                const expectedWfSlug = `integration-${targetSlug.replace(/_/g, '-')}`;
-                const matchedApp = apps.find((a) =>
-                    a.settings?.module_slug === targetSlug
-                    || a.slug === expectedWfSlug
-                    || a.settings?.app_id === targetSlug
-                );
+                const matchedApp = findWorkflowAppForModule(initialModuleSlug);
                 if (matchedApp) {
                     await openAppCanvas(matchedApp.id);
+                    return;
+                }
+                const targetSlug = String(initialModuleSlug);
+                const fallbackMod = moduleIntegrations.find((m) => m.module_slug === targetSlug || m.app_id === targetSlug);
+                if (fallbackMod) {
+                    await openOrCreateModuleWorkflow(fallbackMod.module_slug);
                     return;
                 }
             }
@@ -1370,13 +1398,25 @@ export function renderWorkflowStudio(container, {
 
     function renderModuleIntegrationsHubHtml() {
         const q = searchQuery.toLowerCase();
-        const filteredMods = moduleIntegrations.filter((m) =>
-            !q
-            || (m.name || '').toLowerCase().includes(q)
-            || (m.module_slug || '').toLowerCase().includes(q)
-            || (m.description || '').toLowerCase().includes(q)
-            || (m.route || '').toLowerCase().includes(q)
-        );
+        const groups = [
+            { key: 'all', label: `All (${moduleIntegrations.length})` },
+            { key: 'core', label: 'Core & Directory' },
+            { key: 'academics', label: 'Academics & CBT' },
+            { key: 'finance', label: 'Bursary & Finance' },
+            { key: 'portals', label: 'Portals' },
+            { key: 'communications', label: 'Comms & Mailer' },
+            { key: 'operations', label: 'Operations' },
+            { key: 'integrations', label: 'AI & Data Sync' }
+        ];
+        const filteredMods = moduleIntegrations.filter((m) => {
+            const matchesGroup = selectedModuleGroup === 'all' || m.category === selectedModuleGroup;
+            const matchesQuery = !q
+                || (m.name || '').toLowerCase().includes(q)
+                || (m.module_slug || '').toLowerCase().includes(q)
+                || (m.description || '').toLowerCase().includes(q)
+                || (m.route || '').toLowerCase().includes(q);
+            return matchesGroup && matchesQuery;
+        });
         const integrationCount = moduleIntegrations.filter((m) => m.runtime_mode !== 'standalone').length;
         const standaloneCount = moduleIntegrations.length - integrationCount;
 
@@ -1388,26 +1428,39 @@ export function renderWorkflowStudio(container, {
                         <span class="wf-mono small" style="color:var(--n8n-ink-muted);">${integrationCount} Workflow Integrations · ${standaloneCount} Standalone Native</span>
                     </div>
                     <div class="small" style="color:var(--n8n-ink-muted);">
-                        All 20 school modules are available as configurable n8n Workflow Studio integrations. Superadmins can configure default resources, operations, and triggers—or revert any module back to its retained standalone native code with 1 click.
+                        All 20 school modules are available as configurable n8n Workflow Studio integrations while retaining 100% of their standalone native code for instant 1-click revert.
                     </div>
                 </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <button type="button" id="wf-bulk-convert-all-btn" class="wf-btn-n8n" style="padding:0.4rem 0.85rem;">
-                        ${renderIcon('workflow', { size: 14 })}
-                        <span>Convert All to Integrations</span>
+                ${isSuperadminMode ? `
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" id="wf-bulk-convert-all-btn" class="wf-btn-n8n" style="padding:0.4rem 0.85rem;">
+                            ${renderIcon('workflow', { size: 14 })}
+                            <span>Convert All to Integrations</span>
+                        </button>
+                        <button type="button" id="wf-bulk-revert-all-btn" class="wf-btn-ghost" style="padding:0.4rem 0.85rem;">
+                            ${renderIcon('undo', { size: 14 })}
+                            <span>Revert All to Standalone Code</span>
+                        </button>
+                    </div>
+                ` : `
+                    <span class="wf-mono small px-2.5 py-1 rounded-2" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border); color:var(--n8n-ink-muted);">
+                        ${renderIcon('lock', { size: 12 })} Runtime Mode Managed by Superadmin
+                    </span>
+                `}
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-1.5 mb-3">
+                ${groups.map((grp) => `
+                    <button type="button" class="wf-filter-pill wf-mod-group-pill ${selectedModuleGroup === grp.key ? 'is-active' : ''}" data-mod-group="${grp.key}" style="padding:0.28rem 0.72rem; font-size:0.74rem;">
+                        ${escapeHtml(grp.label)}
                     </button>
-                    <button type="button" id="wf-bulk-revert-all-btn" class="wf-btn-ghost" style="padding:0.4rem 0.85rem;">
-                        ${renderIcon('undo', { size: 14 })}
-                        <span>Revert All to Standalone Code</span>
-                    </button>
-                </div>
+                `).join('')}
             </div>
 
             <div class="row g-3">
                 ${filteredMods.map((mod) => {
                     const isIntegration = mod.runtime_mode !== 'standalone';
-                    const expectedWfSlug = `integration-${mod.module_slug.replace(/_/g, '-')}`;
-                    const linkedApp = apps.find((a) => a.id === mod.workflow_app_id || a.slug === expectedWfSlug || a.settings?.module_slug === mod.module_slug);
+                    const linkedApp = findWorkflowAppForModule(mod.module_slug);
                     return `
                         <div class="col-12 col-md-6 col-lg-4">
                             <div class="wf-app-card" data-mod-card="${escapeHtml(mod.module_slug)}">
@@ -1445,16 +1498,18 @@ export function renderWorkflowStudio(container, {
                                     </div>
 
                                     <div class="d-flex align-items-center gap-2">
-                                        <button type="button" class="wf-btn-n8n flex-grow-1 wf-open-mod-wf-btn" data-mslug="${escapeHtml(mod.module_slug)}" data-wfid="${escapeHtml(linkedApp?.id || mod.workflow_app_id || '')}" style="padding:0.38rem 0.65rem; font-size:0.76rem;">
+                                        <button type="button" class="wf-btn-n8n flex-grow-1 wf-open-mod-canvas-btn" data-mslug="${escapeHtml(mod.module_slug)}" data-wfid="${escapeHtml(linkedApp?.id || mod.workflow_app_id || '')}" style="padding:0.38rem 0.65rem; font-size:0.76rem;">
                                             ${renderIcon('workflow', { size: 13 })}
-                                            <span>Open Canvas</span>
+                                            <span>${linkedApp ? 'Open Canvas' : 'Build Flow'}</span>
                                         </button>
-                                        <button type="button" class="wf-btn-ghost wf-config-mod-btn" data-mslug="${escapeHtml(mod.module_slug)}" title="Superadmin Configure Integration" style="padding:0.38rem 0.6rem;">
+                                        <button type="button" class="wf-btn-ghost wf-config-mod-btn" data-mslug="${escapeHtml(mod.module_slug)}" title="${isSuperadminMode ? 'Superadmin Configure Integration' : 'Inspect Integration Config'}" style="padding:0.38rem 0.6rem;">
                                             ${renderIcon('sliders', { size: 13 })}
                                         </button>
-                                        <button type="button" class="wf-btn-ghost wf-toggle-mod-mode-btn" data-mslug="${escapeHtml(mod.module_slug)}" title="${isIntegration ? 'Revert to Standalone Native Code' : 'Convert to Workflow Studio Integration'}" style="padding:0.38rem 0.6rem;">
-                                            ${renderIcon(isIntegration ? 'undo' : 'zap', { size: 13 })}
-                                        </button>
+                                        ${isSuperadminMode ? `
+                                            <button type="button" class="wf-btn-ghost wf-toggle-mod-mode-btn" data-mslug="${escapeHtml(mod.module_slug)}" title="${isIntegration ? 'Revert to Standalone Native Code' : 'Convert to Workflow Studio Integration'}" style="padding:0.38rem 0.6rem;">
+                                                ${renderIcon(isIntegration ? 'undo' : 'zap', { size: 13 })}
+                                            </button>
+                                        ` : ''}
                                     </div>
                                 </div>
                             </div>
@@ -1553,107 +1608,6 @@ export function renderWorkflowStudio(container, {
                                         </button>
                                         <button type="button" class="wf-btn-ghost wf-run-app-btn" data-aid="${escapeHtml(app.id)}" data-tooltip="Run Mini-App" data-tooltip-pos="top" style="padding:0.4rem 0.65rem;">
                                             ${renderIcon('play', { size: 14 })}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }).join('')}
-            </div>
-        `;
-    }
-
-    function renderSchoolModulesIntegrationsHtml() {
-        const q = searchQuery.toLowerCase();
-        const filteredMods = moduleIntegrations.filter((m) =>
-            !q
-            || (m.name || '').toLowerCase().includes(q)
-            || (m.module_slug || '').toLowerCase().includes(q)
-            || (m.description || '').toLowerCase().includes(q)
-            || (m.route || '').toLowerCase().includes(q)
-        );
-
-        const activeIntCount = moduleIntegrations.filter((m) => m.runtime_mode === 'workflow_integration').length;
-        const standaloneCount = moduleIntegrations.length - activeIntCount;
-
-        return `
-            <!-- Superadmin Bulk Integration vs. Standalone Revert Control Bar -->
-            <div class="p-3 rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3" style="background:var(--n8n-chrome-bg); border:1px solid var(--n8n-border-strong);">
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                        <span class="wf-brand-pill">${MICRO_SVG.bolt}<span>SCHOOL MODULE INTEGRATIONS</span></span>
-                        <span class="wf-mono small" style="color:var(--n8n-ink-muted);">${activeIntCount} in Workflow Studio Mode · ${standaloneCount} in Standalone Native Mode</span>
-                    </div>
-                    <div class="small" style="color:var(--n8n-ink-muted);">
-                        All 20 school modules are available as configurable n8n integrations while retaining 100% of their standalone native module code for instant 1-click revert.
-                    </div>
-                </div>
-                ${isSuperadminMode ? `
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        <button type="button" id="wf-bulk-convert-all-btn" class="wf-btn-n8n" style="padding:0.4rem 0.85rem;">
-                            ${renderIcon('workflow', { size: 14 })}
-                            <span>Convert All to Workflow Integrations</span>
-                        </button>
-                        <button type="button" id="wf-bulk-revert-all-btn" class="wf-btn-ghost" style="padding:0.4rem 0.85rem;">
-                            ${renderIcon('undo', { size: 14 })}
-                            <span>Revert All to Standalone Native Code</span>
-                        </button>
-                    </div>
-                ` : ''}
-            </div>
-
-            <div class="row g-3">
-                ${filteredMods.map((mod) => {
-                    const isWfMode = mod.runtime_mode !== 'standalone';
-                    const linkedApp = findWorkflowAppForModule(mod.module_slug);
-                    return `
-                        <div class="col-12 col-md-6 col-lg-4">
-                            <div class="wf-app-card" data-mod-card="${escapeHtml(mod.module_slug)}">
-                                <div>
-                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                        <div class="d-flex align-items-center gap-2 min-w-0">
-                                            <div class="wf-app-icon-badge" style="background:${escapeHtml(mod.color || '#ff6d5a')};">
-                                                ${renderIcon(mod.icon || 'workflow', { size: 19 })}
-                                            </div>
-                                            <div class="min-w-0">
-                                                <h6 class="fw-bold mb-0 text-truncate" style="color:var(--n8n-ink); max-width:205px;">${escapeHtml(mod.name)}</h6>
-                                                <span class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-faint);">${escapeHtml(mod.route)} · ${escapeHtml(mod.module_slug)}</span>
-                                            </div>
-                                        </div>
-                                        <span class="badge ${isWfMode ? 'bg-success bg-opacity-25 text-success border border-success border-opacity-25' : 'bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25'} px-2 py-1 wf-mono" style="font-size:0.62rem;">
-                                            ${isWfMode ? 'n8n Integration' : 'Standalone Code'}
-                                        </span>
-                                    </div>
-
-                                    <p class="small mb-2.5" style="color:var(--n8n-ink-muted); font-size:0.76rem; min-height:2.3em;">
-                                        ${escapeHtml(mod.description)}
-                                    </p>
-
-                                    <div class="p-2 rounded-2 mb-2.5 wf-mono d-flex flex-wrap align-items-center justify-content-between gap-1" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border); font-size:0.68rem;">
-                                        <span style="color:var(--n8n-ink);">${escapeHtml(mod.default_resource)} → <strong>${escapeHtml(mod.default_operation)}</strong></span>
-                                        <span style="color:var(--n8n-brand);">${escapeHtml(mod.trigger_event)}</span>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between py-2 mb-2 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.69rem; color:var(--n8n-ink-muted);">
-                                        <span>Mode: <strong style="color:${isWfMode ? '#22c55e' : '#f59e0b'};">${isWfMode ? 'Workflow Studio' : 'Native App (Reverted)'}</strong></span>
-                                        ${isSuperadminMode ? `
-                                            <button type="button" class="wf-btn-ghost wf-toggle-mod-mode-btn" data-mslug="${escapeHtml(mod.module_slug)}" style="padding:0.15rem 0.5rem; font-size:0.66rem;">
-                                                ${isWfMode ? 'Revert to Native' : 'Use Integration'}
-                                            </button>
-                                        ` : ''}
-                                    </div>
-
-                                    <div class="d-flex align-items-center gap-2">
-                                        <button type="button" class="wf-btn-n8n flex-grow-1 wf-open-mod-canvas-btn" data-mslug="${escapeHtml(mod.module_slug)}" style="padding:0.38rem 0.7rem;">
-                                            ${renderIcon('workflow', { size: 13 })}
-                                            <span>${linkedApp ? 'Open Flow' : 'Build Flow'}</span>
-                                        </button>
-                                        <button type="button" class="wf-btn-ghost wf-config-mod-btn" data-mslug="${escapeHtml(mod.module_slug)}" style="padding:0.38rem 0.65rem;" title="Configure Module Integration">
-                                            ${renderIcon('sliders', { size: 13 })}
-                                            <span>Configure</span>
                                         </button>
                                     </div>
                                 </div>
@@ -1794,10 +1748,7 @@ export function renderWorkflowStudio(container, {
                                     config: nextCfg
                                 }
                             });
-                            if (Array.isArray(res.integrations)) {
-                                const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
-                                moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
-                            }
+                            syncModuleIntegrationsFromServer(res.integrations);
                         } else {
                             Object.assign(mod, {
                                 runtime_mode: nextMode,
@@ -1808,12 +1759,46 @@ export function renderWorkflowStudio(container, {
                                 config: nextCfg
                             });
                         }
+
+                        const moduleNodeType = `module_${mod.module_slug}`;
+                        const syncAppSettings = (targetApp) => {
+                            if (!targetApp) return;
+                            targetApp.settings = {
+                                ...(targetApp.settings || {}),
+                                runtime_mode: nextMode,
+                                allow_native_fallback: allowFallback,
+                                default_resource: defaultResource,
+                                default_operation: defaultOperation,
+                                trigger_event: triggerEvent,
+                                module_config: nextCfg
+                            };
+                            (targetApp.nodes || []).forEach((n) => {
+                                if (n.type === moduleNodeType) {
+                                    n.config = {
+                                        ...(n.config || {}),
+                                        resource: defaultResource,
+                                        operation: defaultOperation,
+                                        rate_limit_per_min: nextCfg.rate_limit_per_min,
+                                        timeout_seconds: nextCfg.timeout_seconds
+                                    };
+                                }
+                            });
+                        };
+                        apps.forEach((a) => {
+                            if (a.settings?.module_slug === mod.module_slug || a.slug === `integration-${mod.module_slug.replace(/_/g, '-')}`) {
+                                syncAppSettings(a);
+                            }
+                        });
+                        if (currentApp && (currentApp.settings?.module_slug === mod.module_slug || currentApp.slug === `integration-${mod.module_slug.replace(/_/g, '-')}`)) {
+                            syncAppSettings(currentApp);
+                        }
+
                         closeAllSlideOvers();
                         toast.success('Integration Saved', `${mod.name} updated (${nextMode === 'standalone' ? 'Standalone Native App' : 'n8n Workflow Integration'}).`);
-                        const grid = container.querySelector('#wf-catalog-grid');
-                        if (grid) {
-                            grid.innerHTML = renderCatalogGridHtml();
-                            bindCatalogGridEvents();
+                        if (activeView === 'canvas' && currentApp) {
+                            renderCanvasView();
+                        } else {
+                            refreshCatalogGridDom();
                         }
                     } catch (err) {
                         toast.error('Save Failed', err.message);
@@ -1889,7 +1874,20 @@ export function renderWorkflowStudio(container, {
         container.querySelectorAll('.wf-app-card').forEach((card) => {
             card.addEventListener('click', (e) => {
                 if (e.target.closest('button')) return;
-                openAppCanvas(card.dataset.openAid);
+                if (card.dataset.modCard) {
+                    openOrCreateModuleWorkflow(card.dataset.modCard);
+                    return;
+                }
+                if (card.dataset.openAid) {
+                    openAppCanvas(card.dataset.openAid);
+                }
+            });
+        });
+
+        container.querySelectorAll('.wf-mod-group-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                selectedModuleGroup = btn.dataset.modGroup || 'all';
+                refreshCatalogGridDom();
             });
         });
 
@@ -1961,10 +1959,7 @@ export function renderWorkflowStudio(container, {
                             method: 'POST',
                             body: { module_slug: slug, runtime_mode: nextMode }
                         });
-                        if (Array.isArray(res.integrations)) {
-                            const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
-                            moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
-                        }
+                        syncModuleIntegrationsFromServer(res.integrations);
                     } else {
                         mod.runtime_mode = nextMode;
                     }
@@ -1972,11 +1967,7 @@ export function renderWorkflowStudio(container, {
                         nextMode === 'standalone' ? 'Reverted to Standalone Native App' : 'Converted to Workflow Integration',
                         `${mod.name} is now running in ${nextMode === 'standalone' ? 'Standalone Native Code' : 'n8n Workflow Studio'} mode.`
                     );
-                    const grid = container.querySelector('#wf-catalog-grid');
-                    if (grid) {
-                        grid.innerHTML = renderCatalogGridHtml();
-                        bindCatalogGridEvents();
-                    }
+                    refreshCatalogGridDom();
                 } catch (err) {
                     toast.error('Mode Switch Failed', err.message);
                 }
@@ -1989,16 +1980,9 @@ export function renderWorkflowStudio(container, {
                     method: 'POST',
                     body: { runtime_mode: 'workflow_integration', allow_native_fallback: true }
                 });
-                if (Array.isArray(res.integrations)) {
-                    const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
-                    moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
-                }
+                syncModuleIntegrationsFromServer(res.integrations);
                 toast.success('All Modules Converted', 'All 20 school modules are now active n8n Workflow Studio integrations.');
-                const grid = container.querySelector('#wf-catalog-grid');
-                if (grid) {
-                    grid.innerHTML = renderCatalogGridHtml();
-                    bindCatalogGridEvents();
-                }
+                refreshCatalogGridDom();
             } catch (err) {
                 toast.error('Bulk Convert Failed', err.message);
             }
@@ -2010,16 +1994,9 @@ export function renderWorkflowStudio(container, {
                     method: 'POST',
                     body: { runtime_mode: 'standalone', allow_native_fallback: true }
                 });
-                if (Array.isArray(res.integrations)) {
-                    const bySlug = new Map(res.integrations.map((m) => [m.module_slug, m]));
-                    moduleIntegrations = SCHOOL_MODULE_INTEGRATIONS.map((b) => ({ ...b, ...(bySlug.get(b.module_slug) || {}) }));
-                }
+                syncModuleIntegrationsFromServer(res.integrations);
                 toast.info('All Modules Reverted', 'All 20 school modules reverted to their original standalone native code.');
-                const grid = container.querySelector('#wf-catalog-grid');
-                if (grid) {
-                    grid.innerHTML = renderCatalogGridHtml();
-                    bindCatalogGridEvents();
-                }
+                refreshCatalogGridDom();
             } catch (err) {
                 toast.error('Bulk Revert Failed', err.message);
             }
@@ -2155,6 +2132,12 @@ export function renderWorkflowStudio(container, {
             }
         });
 
+        container.querySelector('#wf-btn-module-hub')?.addEventListener('click', () => {
+            selectedCategory = 'school_modules_hub';
+            container.querySelectorAll('.wf-filter-pill').forEach((b) => b.classList.toggle('is-active', b.dataset.cat === 'school_modules_hub'));
+            refreshCatalogGridDom();
+            container.querySelector('#wf-catalog-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
         container.querySelector('#wf-btn-create-app')?.addEventListener('click', openCreateAppModal);
         container.querySelector('#wf-btn-templates')?.addEventListener('click', openTemplatesDrawer);
 
@@ -2233,6 +2216,12 @@ export function renderWorkflowStudio(container, {
                     </div>
 
                     <div class="wf-header-right">
+                        ${isSuperadminMode && currentApp?.settings?.module_slug ? `
+                            <button type="button" id="wf-canvas-mod-cfg-btn" class="wf-btn-ghost" style="padding:0.3rem 0.7rem; font-size:0.74rem;" title="Configure linked school module integration & revert mode">
+                                ${renderIcon('sliders', { size: 13 })}
+                                <span>Configure Module</span>
+                            </button>
+                        ` : ''}
                         ${typeof onOpenStandaloneApp === 'function' ? `
                             <button type="button" id="wf-open-native-app-btn" class="wf-btn-ghost" style="padding:0.3rem 0.7rem; font-size:0.74rem;" title="Switch to retained standalone native module UI">
                                 ${renderIcon('undo', { size: 13 })}
@@ -2425,6 +2414,11 @@ export function renderWorkflowStudio(container, {
         });
 
         container.querySelector('#wf-save-app-btn')?.addEventListener('click', () => saveCurrentApp());
+        container.querySelector('#wf-canvas-mod-cfg-btn')?.addEventListener('click', () => {
+            if (currentApp?.settings?.module_slug) {
+                openModuleIntegrationConfigDrawer(currentApp.settings.module_slug);
+            }
+        });
         container.querySelector('#wf-open-native-app-btn')?.addEventListener('click', () => {
             if (typeof onOpenStandaloneApp === 'function') onOpenStandaloneApp();
         });
@@ -5462,6 +5456,9 @@ export function renderWorkflowStudio(container, {
             redoStack = [];
 
             renderView();
+            const vp = container.closest('.os-viewport');
+            if (vp) vp.scrollTop = 0;
+            if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
             requestAnimationFrame(() => fitViewToNodes());
         } catch (err) {
             toast.error('Load Error', err.message);

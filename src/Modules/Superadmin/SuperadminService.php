@@ -455,14 +455,17 @@ class SuperadminService {
                     WHERE tenant_id = :tid AND is_enabled = 0 AND revoked_reason IN ('plan_expired', 'plan_downgraded', 'plan_ineligible')
                 ");
                 $revStmt->execute([':tid' => $tenantId]);
-                foreach ($revStmt->fetchAll(PDO::FETCH_COLUMN) as $revSlug) {
-                    if (in_array((string)$revSlug, $allowed, true)) {
-                        $this->pdo->prepare("
-                            UPDATE tenant_modules
-                            SET is_enabled = 1, revoked_reason = NULL, revoked_at = NULL, updated_at = :now
-                            WHERE tenant_id = :tid AND module_slug = :slug
-                        ")->execute([':now' => $nowMs, ':tid' => $tenantId, ':slug' => (string)$revSlug]);
-                    }
+                $toRestore = array_values(array_filter(
+                    array_map('strval', $revStmt->fetchAll(PDO::FETCH_COLUMN)),
+                    static fn(string $s): bool => in_array($s, $allowed, true)
+                ));
+                if (!empty($toRestore)) {
+                    $ph = implode(',', array_fill(0, count($toRestore), '?'));
+                    $this->pdo->prepare("
+                        UPDATE tenant_modules
+                        SET is_enabled = 1, revoked_reason = NULL, revoked_at = NULL, updated_at = ?
+                        WHERE tenant_id = ? AND module_slug IN ({$ph})
+                    ")->execute(array_merge([$nowMs, $tenantId], $toRestore));
                 }
             } catch (Throwable) {
                 // Non-fatal
@@ -1087,14 +1090,20 @@ class SuperadminService {
     // 4. GLOBAL REGISTRY MANAGERS (CURRICULA, APP STORE, PLANS)
     // ========================================================================
     public function listRegistries(): array {
-        $curricula = $this->pdo->query("SELECT * FROM curriculum_presets ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($curricula as &$c) {
+        $rawCurricula = $this->pdo->query("SELECT * FROM curriculum_presets ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $curriculaByCode = [];
+        foreach ($rawCurricula as $c) {
+            $cKey = strtoupper(trim((string)($c['code'] ?? $c['id'] ?? '')));
+            if ($cKey !== '' && isset($curriculaByCode[$cKey])) {
+                continue;
+            }
             $c['calendar_structure'] = json_decode((string)$c['calendar_structure'], true) ?: [];
             $c['level_hierarchy'] = json_decode((string)$c['level_hierarchy'], true) ?: [];
             $c['assessment_schema'] = json_decode((string)$c['assessment_schema'], true) ?: [];
             $c['grading_scale'] = json_decode((string)$c['grading_scale'], true) ?: [];
+            $curriculaByCode[$cKey ?: (string)count($curriculaByCode)] = $c;
         }
-        unset($c);
+        $curricula = array_values($curriculaByCode);
 
         $hierarchy = PlanEntitlementGuard::getPlanHierarchy($this->pdo);
         Phase14Migrator::ensure($this->pdo);
@@ -1107,8 +1116,14 @@ class SuperadminService {
             }
         } catch (Throwable) {}
 
-        $modules = $this->pdo->query("SELECT * FROM marketplace_modules ORDER BY is_core_mandatory DESC, category ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($modules as &$m) {
+        $rawModules = $this->pdo->query("SELECT * FROM marketplace_modules ORDER BY is_core_mandatory DESC, category ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $modulesBySlug = [];
+        foreach ($rawModules as $m) {
+            $mSlug = strtolower(trim((string)($m['slug'] ?? '')));
+            if ($mSlug === '' || isset($modulesBySlug[$mSlug])) {
+                continue;
+            }
+            $m['slug'] = $mSlug;
             $m['is_core_mandatory'] = (int)$m['is_core_mandatory'] === 1;
             $m['offline_capable'] = isset($m['offline_capable']) ? ((int)$m['offline_capable'] === 1) : true;
             $m['config_fields_schema'] = json_decode((string)($m['config_fields_schema'] ?? '[]'), true) ?: [];
@@ -1117,15 +1132,22 @@ class SuperadminService {
             $m['min_plan_slug'] = $minSlug;
             $m['min_plan_rank'] = $m['is_core_mandatory'] ? 1 : ($hierarchy[$minSlug]['rank'] ?? 1);
             $m['min_plan_name'] = $hierarchy[$minSlug]['name'] ?? ucfirst($minSlug);
-            $pmi = $pmiMap[$m['slug']] ?? null;
+            $pmi = $pmiMap[$mSlug] ?? null;
             $m['runtime_mode'] = $pmi['runtime_mode'] ?? ($m['runtime_mode'] ?? 'workflow_integration');
             $m['workflow_app_id'] = $pmi['workflow_app_id'] ?? null;
             $m['allow_native_fallback'] = isset($pmi['allow_native_fallback']) ? ((int)$pmi['allow_native_fallback'] === 1) : true;
+            $modulesBySlug[$mSlug] = $m;
         }
-        unset($m);
+        $modules = array_values($modulesBySlug);
 
-        $plans = $this->pdo->query("SELECT * FROM subscription_plans ORDER BY sort_order ASC, price_termly ASC")->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($plans as &$p) {
+        $rawPlans = $this->pdo->query("SELECT * FROM subscription_plans ORDER BY sort_order ASC, price_termly ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $plansBySlug = [];
+        foreach ($rawPlans as $p) {
+            $pSlug = strtolower(trim((string)($p['slug'] ?? '')));
+            if ($pSlug === '' || isset($plansBySlug[$pSlug])) {
+                continue;
+            }
+            $p['slug'] = $pSlug;
             $p['price_termly'] = (float)$p['price_termly'];
             $p['annual_discount_pct'] = max(0, min(50, (int)($p['annual_discount_pct'] ?? 10)));
             $p['max_students'] = $p['max_students'] !== null ? (int)$p['max_students'] : null;
@@ -1133,14 +1155,15 @@ class SuperadminService {
             $p['is_featured'] = (int)($p['is_featured'] ?? 0) === 1;
             $p['is_public'] = isset($p['is_public']) ? ((int)$p['is_public'] === 1) : true;
             $p['badge_label'] = $p['badge_label'] ?? null;
-            $hier = PlanEntitlementGuard::resolveHierarchicalModulesForPlan($this->pdo, (string)$p['slug']);
+            $hier = PlanEntitlementGuard::resolveHierarchicalModulesForPlan($this->pdo, $pSlug);
             $p['tier_rank'] = $hier['tier_rank'];
             $p['allowed_modules'] = $hier['allowed_modules'];
             $p['inherited_modules'] = $hier['inherited_modules'];
             $p['tier_exclusive_modules'] = $hier['tier_exclusive_modules'];
             $p['highlights'] = json_decode((string)($p['highlights_json'] ?? '[]'), true) ?: [];
+            $plansBySlug[$pSlug] = $p;
         }
-        unset($p);
+        $plans = array_values($plansBySlug);
 
         return [
             'curricula' => $curricula,

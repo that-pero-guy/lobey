@@ -3,6 +3,10 @@
 # ============================================================================
 
 Options -Indexes +FollowSymLinks
+AddDefaultCharset UTF-8
+<IfModule mod_mime.c>
+    AddCharset UTF-8 .js .mjs .css .json .html
+</IfModule>
 
 # Block direct access to sensitive dotfiles, backups, and env files
 <FilesMatch "(^\.env|^\.git|composer\.json|composer\.lock|\.sql|\.gz|\.log)$">

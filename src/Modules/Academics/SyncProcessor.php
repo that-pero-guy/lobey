@@ -70,11 +70,16 @@ class SyncProcessor {
                 // Resolve acting user if mutation carries user_id and no session actor was supplied
                 $mutActor = $actor;
                 if ($mutActor === null && $userId !== '' && $userId !== 'terminal' && $userId !== 'system') {
-                    $uStmt = $pdo->prepare("SELECT id, tenant_id, full_name, email, role, role_id, permissions_json, is_active FROM users WHERE id = :uid AND tenant_id = :tid AND is_deleted = 0 LIMIT 1");
-                    $uStmt->execute([':uid' => $userId, ':tid' => $tenantId]);
-                    $foundUser = $uStmt->fetch(PDO::FETCH_ASSOC);
-                    if ($foundUser) {
-                        $mutActor = $foundUser;
+                    // Memoize per-user lookups so a batch of N mutations from one user costs 1 query
+                    static $actorCache = [];
+                    $cacheKey = $tenantId . '|' . $userId;
+                    if (!array_key_exists($cacheKey, $actorCache)) {
+                        $uStmt = $pdo->prepare("SELECT id, tenant_id, full_name, email, role, role_id, permissions_json, is_active FROM users WHERE id = :uid AND tenant_id = :tid AND is_deleted = 0 LIMIT 1");
+                        $uStmt->execute([':uid' => $userId, ':tid' => $tenantId]);
+                        $actorCache[$cacheKey] = $uStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+                    }
+                    if ($actorCache[$cacheKey]) {
+                        $mutActor = $actorCache[$cacheKey];
                     }
                 }
 
@@ -194,7 +199,7 @@ class SyncProcessor {
             $errors[] = [
                 'mutation_id'  => $mutationId ?? '',
                 'entity_table' => $entity ?? '',
-                'message'      => $e->getMessage(),
+                'message'      => (($e instanceof \PDOException) ? (error_log('[Academics/SyncProcessor.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage()),
             ];
         }
 

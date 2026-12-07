@@ -778,6 +778,12 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
 
                 bodyEl.querySelector('#ctrl-quick-add-subj-form')?.addEventListener('submit', async (e) => {
                     e.preventDefault();
+                    const submitForm = e.currentTarget;
+                    if (submitForm.dataset.submitting === '1') return;
+                    submitForm.dataset.submitting = '1';
+                    const submitBtn = submitForm.querySelector('[type="submit"]');
+                    if (submitBtn) submitBtn.disabled = true;
+                    try {
                     const inp = bodyEl.querySelector('#ctrl-new-subj-name');
                     const name = (inp?.value || '').trim();
                     if (!name) return;
@@ -803,6 +809,10 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                     subjects.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
                     toast.success('Subject added', `${name} (${code}) added to your school catalog.`);
                     draw();
+                    } finally {
+                        delete submitForm.dataset.submitting;
+                        if (submitBtn) submitBtn.disabled = false;
+                    }
                 });
             }
             return;

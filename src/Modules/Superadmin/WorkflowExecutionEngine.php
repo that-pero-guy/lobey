@@ -207,7 +207,7 @@ class WorkflowExecutionEngine {
                     'duration_ms' => $nodeDurMs,
                     'input' => $nodeInput,
                     'output' => null,
-                    'error' => $e->getMessage()
+                    'error' => (($e instanceof \PDOException) ? (error_log('[Superadmin/WorkflowExecutionEngine.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage())
                 ];
                 break; // halt on unhandled error
             }
@@ -236,7 +236,7 @@ class WorkflowExecutionEngine {
                     'duration_ms' => max(1, (int)(microtime(true) * 1000) - $nodeStartMs),
                     'input' => $cleanPayload,
                     'output' => null,
-                    'error' => $e->getMessage(),
+                    'error' => (($e instanceof \PDOException) ? (error_log('[Superadmin/WorkflowExecutionEngine.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage()),
                 ];
             }
         }

@@ -505,7 +505,7 @@ class BursaryController {
                     $errors[] = [
                         'mutation_id'  => $mutationId,
                         'entity_table' => $entity,
-                        'message'      => $itemErr->getMessage(),
+                        'message'      => (($itemErr instanceof \PDOException) ? (error_log('[Bursary/BursaryController.php] ' . $itemErr->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $itemErr->getMessage()),
                     ];
                 }
             }

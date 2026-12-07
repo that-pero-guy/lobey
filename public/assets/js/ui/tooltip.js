@@ -243,7 +243,7 @@ class TooltipManager {
 
         // Skip redundant tooltips on expanded desktop sidebar links where text is already visible
         if (target.classList.contains('os-sb-link')) {
-            const sidebar = target.closest('#os-sidebar');
+            const sidebar = target.closest('.os-sidebar');
             if (sidebar && !sidebar.classList.contains('collapsed') && window.innerWidth >= 992) {
                 return true;
             }

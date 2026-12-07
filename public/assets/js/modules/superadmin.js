@@ -149,6 +149,22 @@ function fmtDate(val) {
     return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+function dedupeByKey(items, key = 'slug') {
+    if (!Array.isArray(items)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const val = String(item[key] ?? '').trim().toLowerCase();
+        if (val) {
+            if (seen.has(val)) continue;
+            seen.add(val);
+        }
+        out.push(item);
+    }
+    return out;
+}
+
 function downloadCsv(filename, headers, rows) {
     const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
@@ -246,6 +262,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
     let activeTab = 'overview';      // overview | tenants | registries | banners | audit
     let overviewLens = 'overview';   // overview | revenue | sync
     let registrySubtab = 'curricula';// curricula | modules | plans
+    let pendingWorkflowModuleSlug = '';
+    let pendingWorkflowCategory = '';
     let lastLoadedAt = null;
     let shellMounted = false;
 
@@ -321,19 +339,20 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
     function renderOfficeLogin() {
         presenceTracker.stop({ silent: true });
+        document.body.classList.remove('os-authenticated-shell');
         shellMounted = false;
         closeAllSlideOvers();
         root.innerHTML = `
             <div class="min-vh-100 d-flex flex-column justify-content-between p-4" style="background: var(--bg-canvas);">
-                <div class="container d-flex justify-content-between align-items-center">
-                    <a href="/" data-spa-link class="d-flex align-items-center gap-2 text-white fw-semibold text-decoration-none">
-                        <div class="lobey-brand-monogram" style="width:30px;height:30px;font-size:0.95rem;">L</div>
-                        <span>Lobey <span class="text-subtle-ink fw-normal small ms-1">Office Operations</span></span>
+                <header class="container d-flex justify-content-between align-items-center gap-2">
+                    <a href="/" data-spa-link class="d-flex align-items-center gap-2 text-white fw-semibold text-decoration-none text-nowrap">
+                        <div class="lobey-brand-monogram flex-shrink-0" style="width:30px;height:30px;font-size:0.95rem;">L</div>
+                        <span>Lobey <span class="text-subtle-ink fw-normal small ms-1 d-none d-sm-inline">Office Operations</span></span>
                     </a>
-                    <a href="/" data-spa-link class="btn btn-ghost-minimal btn-sm px-3">Back to Platform</a>
-                </div>
+                    <a href="/" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 text-nowrap">Back to Platform</a>
+                </header>
 
-                <div class="lobey-form-narrow my-auto py-4">
+                <main class="lobey-form-narrow my-auto py-4">
                     <div class="surface-card lp-liquid-glass p-4 p-md-5">
                         <div class="d-inline-flex align-items-center gap-2 lobey-pill mb-3">
                             ${renderIcon('shield-check', { size: 13 })}
@@ -368,13 +387,10 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 <span>Enter Command Center</span>
                             </button>
                         </form>
-
-                        
-                        </div>
                     </div>
-                </div>
+                </main>
 
-                <div class="text-center small text-subtle-ink">Lobey Technologies · Internal Operations</div>
+                <footer class="text-center small text-subtle-ink">Lobey Technologies · Internal Operations</footer>
             </div>
         `;
 
@@ -441,15 +457,27 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     officeFetch('/api/v1/superadmin/registries'),
                     telemetry ? Promise.resolve(telemetry) : officeFetch('/api/v1/superadmin/telemetry').catch(() => null)
                 ]);
-                registries = rRes;
+                if (rRes) {
+                    registries = {
+                        curricula: dedupeByKey(rRes.curricula, 'code'),
+                        modules: dedupeByKey(rRes.modules, 'slug'),
+                        plans: dedupeByKey(rRes.plans, 'slug')
+                    };
+                }
                 if (tRes) telemetry = tRes;
             } else if (activeTab === 'banners') {
                 const [bRes, rRes] = await Promise.all([
                     officeFetch('/api/v1/superadmin/banners'),
-                    registries.plans.length ? Promise.resolve(registries) : officeFetch('/api/v1/superadmin/registries').catch(() => registries)
+                    registries.plans?.length ? Promise.resolve(registries) : officeFetch('/api/v1/superadmin/registries').catch(() => registries)
                 ]);
-                banners = bRes.banners || [];
-                if (rRes) registries = rRes;
+                banners = Array.isArray(bRes?.banners) ? bRes.banners : [];
+                if (rRes && Array.isArray(rRes.plans)) {
+                    registries = {
+                        curricula: dedupeByKey(rRes.curricula, 'code'),
+                        modules: dedupeByKey(rRes.modules, 'slug'),
+                        plans: dedupeByKey(rRes.plans, 'slug')
+                    };
+                }
             } else if (activeTab === 'audit') {
                 const aRes = await officeFetch('/api/v1/superadmin/audit-logs?limit=200');
                 auditLogs = aRes.logs || [];
@@ -504,6 +532,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             { group: 'Platform', label: 'Executive Overview', subtitle: 'Telemetry, KPIs & sync health', icon: 'analytics', run: () => switchOfficeSection('overview') },
             { group: 'Platform', label: 'Schools & Verification Queue', subtitle: 'Approve, suspend, impersonate & override plans', icon: 'students', run: () => switchOfficeSection('tenants') },
             { group: 'Automation', label: 'Workflow App Studio (N8N)', subtitle: 'Visual component builder, webhooks & AI automations', icon: 'zap', run: () => switchOfficeSection('workflows') },
+            { group: 'Automation', label: 'School Module Integrations (20 Apps)', subtitle: 'Configure modules as n8n integrations or revert to native code', icon: 'workflow', run: () => { pendingWorkflowCategory = 'school_modules_hub'; switchOfficeSection('workflows'); } },
             { group: 'Operations', label: 'Support Relay Desk', subtitle: 'Answer school support tickets & live relays', icon: 'help-circle', run: () => switchOfficeSection('support') },
             { group: 'Registries', label: 'Curriculum Blueprints', subtitle: 'Global WAEC, IGCSE, IB & US presets', icon: 'academics', run: () => switchOfficeSection('registries', { subtab: 'curricula' }) },
             { group: 'Registries', label: 'App Store Catalog', subtitle: 'Manage global installable modules', icon: 'appstore', run: () => switchOfficeSection('registries', { subtab: 'modules' }) },
@@ -1008,6 +1037,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
         const sidebarCollapsed = localStorage.getItem('lobey-office-sidebar-collapsed') === '1';
         const dockHidden = localStorage.getItem('lobey-dock-hidden') === '1';
+        document.body.classList.add('os-authenticated-shell');
         document.body.classList.toggle('os-dock-hidden', dockHidden);
         const initials = getAdminInitials();
         const firstName = String(admin?.full_name || 'Superadmin').split(' ')[0];
@@ -1382,15 +1412,32 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         bodyEl.classList.add('os-view-enter');
         bodyEl.addEventListener('animationend', () => bodyEl.classList.remove('os-view-enter'), { once: true });
 
-        if (activeTab === 'overview') renderOverviewTab(bodyEl);
-        else if (activeTab === 'tenants') renderTenantsTab(bodyEl);
-        else if (activeTab === 'workflows') renderWorkflowStudio(bodyEl, { officeFetch, navigateTo });
-        else if (activeTab === 'registries') renderRegistriesTab(bodyEl);
-        else if (activeTab === 'banners') renderBannersTab(bodyEl);
-        else if (activeTab === 'support') renderSupportRelayTab(bodyEl);
-        else if (activeTab === 'content') renderPlatformContentTab(bodyEl);
-        else if (activeTab === 'changelogs') renderChangelogsTab(bodyEl);
-        else if (activeTab === 'audit') renderAuditTab(bodyEl);
+        try {
+            if (activeTab === 'overview') renderOverviewTab(bodyEl);
+            else if (activeTab === 'tenants') renderTenantsTab(bodyEl);
+            else if (activeTab === 'workflows') {
+                const initialModuleSlug = pendingWorkflowModuleSlug;
+                const initialCategory = pendingWorkflowCategory;
+                pendingWorkflowModuleSlug = '';
+                pendingWorkflowCategory = '';
+                renderWorkflowStudio(bodyEl, { officeFetch, navigateTo, initialModuleSlug, initialCategory });
+            }
+            else if (activeTab === 'registries') renderRegistriesTab(bodyEl);
+            else if (activeTab === 'banners') renderBannersTab(bodyEl);
+            else if (activeTab === 'support') renderSupportRelayTab(bodyEl);
+            else if (activeTab === 'content') renderPlatformContentTab(bodyEl);
+            else if (activeTab === 'changelogs') renderChangelogsTab(bodyEl);
+            else if (activeTab === 'audit') renderAuditTab(bodyEl);
+        } catch (err) {
+            console.error('[Lobey Office] View render error:', err);
+            bodyEl.innerHTML = renderEmptyState({
+                icon: 'alert-triangle',
+                title: 'Unable to render this view',
+                description: err?.message || 'An unexpected rendering error occurred.',
+                actionHtml: `<button type="button" id="office-retry-view-btn" class="btn btn-primary-minimal btn-sm px-3">Reload View</button>`
+            });
+            bodyEl.querySelector('#office-retry-view-btn')?.addEventListener('click', () => loadAllAndDraw({ showTabSkeleton: true }));
+        }
     }
 
     async function loadAllAndDraw({ showTabSkeleton = true } = {}) {
@@ -1549,12 +1596,12 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                             const share = totalPlans > 0 ? Math.round((cnt / totalPlans) * 100) : 0;
                             return `
                                 <button type="button" class="lobey-interactive-row text-start border-0 bg-transparent p-1 rounded ov-pick-plan" data-plan-slug="${escapeHtml(row.slug)}">
-                                    <div class="d-flex justify-content-between align-items-center small mb-1">
-                                        <span class="d-flex align-items-center gap-2 text-white">
-                                            <span style="width:8px;height:8px;border-radius:2px;background:${shades[i % shades.length]};display:inline-block;"></span>
-                                            <span>${escapeHtml(row.name)}</span>
+                                    <div class="d-flex justify-content-between align-items-center gap-2 small mb-1 min-w-0">
+                                        <span class="d-flex align-items-center gap-2 text-white min-w-0">
+                                            <span class="flex-shrink-0" style="width:8px;height:8px;border-radius:2px;background:${shades[i % shades.length]};display:inline-block;"></span>
+                                            <span class="text-nowrap">${escapeHtml(row.name)}</span>
                                         </span>
-                                        <span class="text-muted-ink tabular-nums">
+                                        <span class="text-muted-ink tabular-nums text-nowrap flex-shrink-0">
                                             ${cnt} <span class="text-subtle-ink">(${share}%)</span>
                                         </span>
                                     </div>
@@ -2668,9 +2715,9 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
     // TAB 3: GLOBAL REGISTRY MANAGERS (CURRICULA, APP STORE, PLANS & DISCOUNTS)
     // ========================================================================
     function renderRegistriesTab(el) {
-        const curricula = registries.curricula || [];
-        const modules = registries.modules || [];
-        const plans = registries.plans || [];
+        const curricula = dedupeByKey(registries.curricula, 'code');
+        const modules = dedupeByKey(registries.modules, 'slug');
+        const plans = dedupeByKey(registries.plans, 'slug');
         const planCounts = telemetry?.kpis?.plan_breakdown || {};
 
         el.innerHTML = `
@@ -2902,6 +2949,19 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 </div>
                                 <textarea id="mod-schema-ta" name="config_fields_schema" rows="5" class="form-control form-control-sm lobey-input font-mono-subtle">${escapeHtml(JSON.stringify(active.config_fields_schema || [], null, 2))}</textarea>
                             </div>
+                            <div class="row g-2 mb-3 align-items-end">
+                                <div class="col-md-6">
+                                    <label class="lobey-label">Runtime Mode</label>
+                                    <select name="runtime_mode" class="form-select form-select-sm lobey-input">
+                                        <option value="workflow_integration" ${(active.runtime_mode || 'workflow_integration') !== 'standalone' ? 'selected' : ''}>n8n Workflow Studio Integration</option>
+                                        <option value="standalone" ${active.runtime_mode === 'standalone' ? 'selected' : ''}>Standalone Native App (retained code)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 d-flex gap-2 align-items-center">
+                                    <span class="lobey-pill" style="font-size:0.65rem;">${active.runtime_mode === 'standalone' ? 'STANDALONE CODE' : 'N8N INTEGRATION'}</span>
+                                    ${active.slug ? `<button type="button" id="mod-open-wf-btn" class="btn btn-sm btn-outline-light">Open in Workflow Studio</button>` : ''}
+                                </div>
+                            </div>
                             <div class="d-flex justify-content-between align-items-center">
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input" type="checkbox" role="switch" id="mod-off-cap" name="offline_capable" ${active.offline_capable ? 'checked' : ''} />
@@ -2934,6 +2994,10 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
             subEl.querySelectorAll('.pick-mod-btn').forEach((b) => b.addEventListener('click', () => { editingModuleSlug = b.dataset.slug; renderRegistriesTab(el); }));
             subEl.querySelector('#new-mod-btn')?.addEventListener('click', () => { editingModuleSlug = '__new__'; renderRegistriesTab(el); });
+            subEl.querySelector('#mod-open-wf-btn')?.addEventListener('click', () => {
+                pendingWorkflowModuleSlug = active.slug;
+                switchOfficeSection('workflows');
+            });
             subEl.querySelector('#mod-save-form')?.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const btn = subEl.querySelector('#save-mod-btn');
@@ -2949,6 +3013,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         description: fd.get('description'),
                         short_tagline: fd.get('description'),
                         offline_capable: subEl.querySelector('#mod-off-cap')?.checked || false,
+                        runtime_mode: fd.get('runtime_mode') || 'workflow_integration',
                         config_fields_schema: JSON.parse(String(fd.get('config_fields_schema') || '[]'))
                     };
                     setButtonLoading(btn, true, 'Saving...');
@@ -3186,8 +3251,9 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
     // ========================================================================
     function renderBannersTab(el) {
         const editing = editingBannerId ? banners.find((b) => b.id === editingBannerId) : null;
-        const planSlugs = registries.plans?.length
-            ? registries.plans.map((p) => ({ slug: p.slug, name: p.name }))
+        const uniquePlans = dedupeByKey(registries.plans, 'slug');
+        const planSlugs = uniquePlans.length
+            ? uniquePlans.map((p) => ({ slug: p.slug, name: p.name }))
             : [{ slug: 'starter', name: 'Starter' }, { slug: 'growth', name: 'Growth' }, { slug: 'enterprise', name: 'Enterprise' }];
 
         el.innerHTML = `

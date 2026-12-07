@@ -487,9 +487,9 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                 <div class="lp-hero-stagger mb-4" style="--stagger: 3;">
                                     <form id="hero-claim-form" class="hero-claim-bar lp-liquid-glass mb-2" autocomplete="off">
                                         <div class="hero-claim-input-wrap">
-                                            <span class="text-subtle-ink small ps-3 pe-1 d-none d-sm-inline">https://</span>
+                                            <span class="text-subtle-ink small ps-3 pe-1 d-none d-sm-inline text-nowrap">https://</span>
                                             <input id="hero-sub-input" type="text" placeholder="your-school" maxlength="32" class="hero-claim-input font-mono-subtle" aria-label="Desired school subdomain" />
-                                            <span class="font-mono-subtle text-subtle-ink pe-3" style="font-size:0.82rem;">.${escapeHtml(baseDomain)}</span>
+                                            <span class="font-mono-subtle text-subtle-ink pe-3 text-nowrap flex-shrink-0" style="font-size:0.82rem;white-space:nowrap;">.${escapeHtml(baseDomain)}</span>
                                         </div>
                                         <button type="submit" class="btn btn-primary-minimal px-4 py-2 text-nowrap d-inline-flex align-items-center gap-2 lp-magnetic">
                                             <span>Claim Workspace</span> ${renderIcon('arrow-right', { size: 15 })}
@@ -1098,9 +1098,9 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                     return `
                                         <tr>
                                             <td class="text-white fw-medium text-nowrap">${escapeHtml(s.name)}</td>
-                                            <td class="text-center"><input type="number" min="0" max="20" value="${s.ca1}" data-idx="${i}" data-fld="ca1" class="form-control form-control-sm lobey-input text-center font-mono-subtle sb-score-inp mx-auto" style="width:52px;padding:0.18rem;" /></td>
-                                            <td class="text-center"><input type="number" min="0" max="20" value="${s.ca2}" data-idx="${i}" data-fld="ca2" class="form-control form-control-sm lobey-input text-center font-mono-subtle sb-score-inp mx-auto" style="width:52px;padding:0.18rem;" /></td>
-                                            <td class="text-center"><input type="number" min="0" max="60" value="${s.exam}" data-idx="${i}" data-fld="exam" class="form-control form-control-sm lobey-input text-center font-mono-subtle sb-score-inp mx-auto" style="width:56px;padding:0.18rem;" /></td>
+                                            <td class="text-center"><input type="number" min="0" max="20" value="${s.ca1}" data-idx="${i}" data-fld="ca1" class="form-control form-control-sm lobey-input text-center font-mono-subtle sb-score-inp mx-auto" style="width:64px;padding:0.18rem 0.25rem;" /></td>
+                                            <td class="text-center"><input type="number" min="0" max="20" value="${s.ca2}" data-idx="${i}" data-fld="ca2" class="form-control form-control-sm lobey-input text-center font-mono-subtle sb-score-inp mx-auto" style="width:64px;padding:0.18rem 0.25rem;" /></td>
+                                            <td class="text-center"><input type="number" min="0" max="60" value="${s.exam}" data-idx="${i}" data-fld="exam" class="form-control form-control-sm lobey-input text-center font-mono-subtle sb-score-inp mx-auto" style="width:64px;padding:0.18rem 0.25rem;" /></td>
                                             <td class="text-center font-mono-subtle fw-semibold text-white sb-tot-${i}">${tot}</td>
                                             <td class="text-end"><span class="lobey-pill font-mono-subtle text-white sb-grd-${i}">${g.grade}</span></td>
                                         </tr>

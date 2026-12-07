@@ -642,8 +642,9 @@ async function renderPlatformHome() {
 // VIEW B: Dedicated 4-Step Onboarding Wizard (/register)
 async function renderRegisterPage() {
     const root = document.getElementById('app-root');
+    const hostFallback = window.location.hostname || 'lobey.local';
     root.innerHTML = renderPlatformFrame({
-        baseDomain: 'lobey.local',
+        baseDomain: hostFallback,
         rightActionHtml: `<span class="small text-muted-ink">Already registered? <a href="/login" data-spa-link class="text-white text-decoration-underline ms-1">Sign in</a></span>`,
         bodyHtml: renderRegisterWizardSkeleton()
     });
@@ -676,8 +677,9 @@ async function renderRegisterPage() {
 // VIEW C: Dedicated Platform Login / Workspace Finder (/login)
 async function renderPlatformLoginPage() {
     const root = document.getElementById('app-root');
+    const hostFallback = window.location.hostname || 'lobey.local';
     root.innerHTML = renderPlatformFrame({
-        baseDomain: 'lobey.local',
+        baseDomain: hostFallback,
         rightActionHtml: `<span class="small text-muted-ink">New school? <a href="/register" data-spa-link class="text-white text-decoration-underline ms-1">Register</a></span>`,
         bodyHtml: renderPlatformLoginSkeleton()
     });
@@ -699,7 +701,6 @@ async function renderPlatformLoginPage() {
     });
 
     bindGlobalLinksAndLegals();
-    mountSyncStatusInto('platform-sync-slot', null);
     mountPlatformLoginPage({
         mountEl: document.getElementById('platform-login-mount'),
         baseDomain: data.base_domain,
@@ -710,8 +711,9 @@ async function renderPlatformLoginPage() {
 // VIEW D: Dedicated Verification Status Tracker (/verify)
 async function renderVerifyPage() {
     const root = document.getElementById('app-root');
+    const hostFallback = window.location.hostname || 'lobey.local';
     root.innerHTML = renderPlatformFrame({
-        baseDomain: 'lobey.local',
+        baseDomain: hostFallback,
         rightActionHtml: `<a href="/login" data-spa-link class="btn btn-ghost-minimal btn-sm px-3">Sign In</a>`,
         bodyHtml: renderVerifyPageSkeleton()
     });
@@ -2070,7 +2072,7 @@ async function renderTenantShell(tenant) {
             });
         };
 
-        // ── Legacy quick-create (kept for any residual HTML references; delegates to Workspace menu)
+        // ── Tools / quick-create triggers (both open the Workspace menu)
         document.getElementById('os-tools-menu-btn')?.addEventListener('click', (e) => openToolsMenu(e.currentTarget));
         document.getElementById('os-quick-create-btn')?.addEventListener('click', (e) => openToolsMenu(e.currentTarget));
 
@@ -2640,6 +2642,44 @@ async function renderTenantShell(tenant) {
         bindGlobalLinksAndLegals();
     };
 
+    // Workflow-integration bridge: when Superadmin set a module to `workflow_integration`,
+    // school admins land on its n8n canvas. Standalone native renderers below are fully retained
+    // and reachable with ?native=1 (or by reverting the module to `standalone`).
+    const resolveModuleIntegrationForRoute = () => {
+        const map = tenant?.module_integrations;
+        if (!map || !map.by_route) return null;
+        let entry = map.by_route[effectivePath] || null;
+        if (effectivePath === '/settings') {
+            const tabSlug = { website: 'website_builder', branding: 'branding_studio', credentials: 'custom_smtp_mailer' }[urlParams.get('tab') || ''];
+            entry = tabSlug ? (map.by_slug?.[tabSlug] || null) : null;
+        }
+        if (!entry || entry.runtime_mode !== 'workflow_integration') return null;
+        const coreSlugs = ['core_directory', 'core_academics', 'overview_analytics'];
+        if (!coreSlugs.includes(entry.module_slug) && installedModuleSlugs.size && !installedModuleSlugs.has(entry.module_slug)) return null;
+        return entry;
+    };
+    const buildRouteWithNativeFlag = () => {
+        const p = new URLSearchParams(urlParams.toString());
+        p.set('native', '1');
+        return `${effectivePath}?${p.toString()}`;
+    };
+    const opRoleForBridge = String(operator?.role_slug || operator?.role || '');
+    const bridgeEligible = ['school_owner', 'principal'].includes(opRoleForBridge) || ['school_owner', 'principal'].includes(String(operator?.role || ''));
+    const bridgeEntry = (bridgeEligible && urlParams.get('native') !== '1' && !['/', '/workflows', '/support', '/marketplace'].includes(effectivePath))
+        ? resolveModuleIntegrationForRoute()
+        : null;
+
+    if (bridgeEntry) {
+        renderWorkflowStudio(workspaceMain, {
+            tenant,
+            operator,
+            navigateTo,
+            initialModuleSlug: bridgeEntry.module_slug,
+            onOpenStandaloneApp: bridgeEntry.allow_native_fallback !== false ? () => navigateTo(buildRouteWithNativeFlag()) : null
+        });
+        return;
+    }
+
     if (effectivePath === '/') {
         await renderOsHomeLauncher({
             mountEl: workspaceMain,
@@ -2818,7 +2858,13 @@ async function renderTenantShell(tenant) {
     } else if (effectivePath === '/terminals') {
         await mountTerminalsView({ mountEl: workspaceMain, tenant, operator, navigateTo });
     } else if (effectivePath === '/workflows') {
-        renderWorkflowStudio(workspaceMain, { tenant, operator, navigateTo });
+        renderWorkflowStudio(workspaceMain, {
+            tenant,
+            operator,
+            navigateTo,
+            initialModuleSlug: urlParams.get('module') || '',
+            initialCategory: urlParams.get('tab') === 'modules' ? 'school_modules_hub' : ''
+        });
     } else if (effectivePath === '/support') {
         await renderSupportWorkspace(workspaceMain, { tenant, operator });
     } else {

@@ -113,64 +113,96 @@ class TokenPurchaseService {
 
         $tracker = new AIUsageTracker($this->pdo);
 
-        // 1. Idempotency check: check token_purchases table for existing successful order
-        $checkStmt = $this->pdo->prepare("
-            SELECT * FROM token_purchases
-            WHERE (order_id = :oid OR paystack_reference = :ref) AND status = 'success'
-            LIMIT 1
-        ");
-        $checkStmt->execute([':oid' => $orderId, ':ref' => $orderId]);
-        $existing = $checkStmt->fetch(PDO::FETCH_ASSOC);
-
-        if ($existing) {
-            $usage = $tracker->getUsage($tenantId);
-            return [
-                'status'           => 'ok',
-                'already_credited' => true,
-                'tenant_id'        => $tenantId,
-                'order_id'         => $orderId,
-                'tokens_added'     => (int)$existing['tokens'],
-                'new_balance'      => $tracker->getRemaining($tenantId),
-                'tokens_used'      => $usage['tokens_used'],
-                'tokens_purchased' => $usage['tokens_purchased'],
-                'year_month'       => $usage['year_month'],
-            ];
-        }
-
         if ($amountNgn <= 0.0) {
             $calc = $this->calculatePrice($tokens);
             $amountNgn = $calc['price_ngn'];
         }
-
-        // 2. Credit tokens in ai_usage atomically
-        $tracker->addPurchasedTokens($tenantId, $tokens);
-
-        // 3. Persist / update record in token_purchases
         $actorEmail = $actor ?: 'school_admin';
-        $upsertStmt = $this->pdo->prepare("
-            INSERT INTO token_purchases
-            (id, tenant_id, order_id, tokens, amount_ngn, payment_provider, paystack_reference, status, actor, raw_metadata)
-            VALUES (:id, :tid, :oid, :tokens, :amt, :prov, :ref, 'success', :actor, :meta)
-            ON DUPLICATE KEY UPDATE status = 'success', tokens = VALUES(tokens), amount_ngn = VALUES(amount_ngn), updated_at = CURRENT_TIMESTAMP
-        ");
-        $upsertStmt->execute([
-            ':id'     => PermissionGuard::uuidv4(),
-            ':tid'    => $tenantId,
-            ':oid'    => $orderId,
-            ':tokens' => $tokens,
-            ':amt'    => $amountNgn,
-            ':prov'   => $paymentProvider,
-            ':ref'    => $orderId,
-            ':actor'  => $actorEmail,
-            ':meta'   => json_encode([
-                'payment_provider' => $paymentProvider,
-                'order_id'         => $orderId,
-                'tokens'           => $tokens,
-                'amount_ngn'       => $amountNgn,
-                'actor'            => $actorEmail,
-                'purchased_at'     => date('c'),
-            ], JSON_UNESCAPED_SLASHES),
-        ]);
+
+        // 1-3. Atomic claim: ensure a row exists for this order (UNIQUE order_id), lock it,
+        // and only credit if it has not yet transitioned to 'success'. Prevents double-credit
+        // when webhook + client verify race each other.
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->pdo->prepare("
+                INSERT INTO token_purchases
+                (id, tenant_id, order_id, tokens, amount_ngn, payment_provider, paystack_reference, status, actor, raw_metadata)
+                VALUES (:id, :tid, :oid, :tokens, :amt, :prov, :ref, 'pending', :actor, NULL)
+                ON DUPLICATE KEY UPDATE id = id
+            ")->execute([
+                ':id'     => PermissionGuard::uuidv4(),
+                ':tid'    => $tenantId,
+                ':oid'    => $orderId,
+                ':tokens' => $tokens,
+                ':amt'    => $amountNgn,
+                ':prov'   => $paymentProvider,
+                ':ref'    => $orderId,
+                ':actor'  => $actorEmail,
+            ]);
+
+            $lock = $this->pdo->prepare("
+                SELECT * FROM token_purchases
+                WHERE order_id = :oid OR paystack_reference = :ref
+                ORDER BY (status = 'success') DESC
+                LIMIT 1 FOR UPDATE
+            ");
+            $lock->execute([':oid' => $orderId, ':ref' => $orderId]);
+            $existing = $lock->fetch(PDO::FETCH_ASSOC);
+
+            if ($existing && $existing['status'] === 'success') {
+                if ($ownTx) {
+                    $this->pdo->commit();
+                }
+                $usage = $tracker->getUsage($tenantId);
+                return [
+                    'status'           => 'ok',
+                    'already_credited' => true,
+                    'tenant_id'        => $tenantId,
+                    'order_id'         => $orderId,
+                    'tokens_added'     => (int)$existing['tokens'],
+                    'new_balance'      => $tracker->getRemaining($tenantId),
+                    'tokens_used'      => $usage['tokens_used'],
+                    'tokens_purchased' => $usage['tokens_purchased'],
+                    'year_month'       => $usage['year_month'],
+                ];
+            }
+
+            // Credit tokens in ai_usage atomically (same transaction as the status flip)
+            $tracker->addPurchasedTokens($tenantId, $tokens);
+
+            $this->pdo->prepare("
+                UPDATE token_purchases
+                SET status = 'success', tokens = :tokens, amount_ngn = :amt, payment_provider = :prov,
+                    actor = :actor, raw_metadata = :meta, updated_at = CURRENT_TIMESTAMP
+                WHERE order_id = :oid
+            ")->execute([
+                ':tokens' => $tokens,
+                ':amt'    => $amountNgn,
+                ':prov'   => $paymentProvider,
+                ':actor'  => $actorEmail,
+                ':oid'    => $orderId,
+                ':meta'   => json_encode([
+                    'payment_provider' => $paymentProvider,
+                    'order_id'         => $orderId,
+                    'tokens'           => $tokens,
+                    'amount_ngn'       => $amountNgn,
+                    'actor'            => $actorEmail,
+                    'purchased_at'     => date('c'),
+                ], JSON_UNESCAPED_SLASHES),
+            ]);
+
+            if ($ownTx) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
 
         // 4. Log immutable audit trail entry
         PermissionGuard::logAudit($this->pdo, $tenantId, $actorEmail, 'ai_tokens_purchased', [

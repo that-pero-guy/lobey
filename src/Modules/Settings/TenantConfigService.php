@@ -153,14 +153,19 @@ class TenantConfigService {
                 continue;
             }
             if (!in_array($slug, $targetAllowed, true)) {
-                try {
-                    $pdo->prepare("UPDATE tenant_modules SET is_enabled = 0, revoked_reason = 'plan_downgraded', revoked_at = NOW(), updated_at = :now WHERE tenant_id = :tid AND module_slug = :slug")
-                        ->execute([':now' => $nowMs, ':tid' => $tid, ':slug' => $slug]);
-                } catch (Throwable) {
-                    $pdo->prepare("UPDATE tenant_modules SET is_enabled = 0, updated_at = :now WHERE tenant_id = :tid AND module_slug = :slug")
-                        ->execute([':now' => $nowMs, ':tid' => $tid, ':slug' => $slug]);
-                }
                 $disabledModules[] = $slug;
+            }
+        }
+        if (!empty($disabledModules)) {
+            // Single batched UPDATE instead of one query per module
+            $ph = implode(',', array_fill(0, count($disabledModules), '?'));
+            $params = array_merge([$nowMs, $tid], $disabledModules);
+            try {
+                $pdo->prepare("UPDATE tenant_modules SET is_enabled = 0, revoked_reason = 'plan_downgraded', revoked_at = NOW(), updated_at = ? WHERE tenant_id = ? AND module_slug IN ({$ph})")
+                    ->execute($params);
+            } catch (Throwable) {
+                $pdo->prepare("UPDATE tenant_modules SET is_enabled = 0, updated_at = ? WHERE tenant_id = ? AND module_slug IN ({$ph})")
+                    ->execute($params);
             }
         }
 
@@ -177,13 +182,16 @@ class TenantConfigService {
             foreach ($revStmt->fetchAll(PDO::FETCH_COLUMN) as $revSlug) {
                 $rSlug = (string)$revSlug;
                 if (in_array($rSlug, $targetAllowed, true)) {
-                    $pdo->prepare("
-                        UPDATE tenant_modules
-                        SET is_enabled = 1, revoked_reason = NULL, revoked_at = NULL, updated_at = :now
-                        WHERE tenant_id = :tid AND module_slug = :slug
-                    ")->execute([':now' => $nowMs, ':tid' => $tid, ':slug' => $rSlug]);
                     $restoredModules[] = $rSlug;
                 }
+            }
+            if (!empty($restoredModules)) {
+                $ph = implode(',', array_fill(0, count($restoredModules), '?'));
+                $pdo->prepare("
+                    UPDATE tenant_modules
+                    SET is_enabled = 1, revoked_reason = NULL, revoked_at = NULL, updated_at = ?
+                    WHERE tenant_id = ? AND module_slug IN ({$ph})
+                ")->execute(array_merge([$nowMs, $tid], $restoredModules));
             }
         } catch (Throwable) {
             // Non-fatal if revocation columns do not exist

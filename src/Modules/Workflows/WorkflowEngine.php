@@ -522,7 +522,7 @@ class WorkflowEngine {
                     'output'         => null,
                     'input_payload'  => $nodeInput,
                     'output_payload' => null,
-                    'error'          => $e->getMessage(),
+                    'error'          => (($e instanceof \PDOException) ? (error_log('[Workflows/WorkflowEngine.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage()),
                 ];
                 break; // Stop downstream execution on error
             }
@@ -566,7 +566,7 @@ class WorkflowEngine {
                     'output'         => null,
                     'input_payload'  => $cleanInitialPayload,
                     'output_payload' => null,
-                    'error'          => $e->getMessage(),
+                    'error'          => (($e instanceof \PDOException) ? (error_log('[Workflows/WorkflowEngine.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage()),
                 ];
             }
         }
@@ -1027,7 +1027,28 @@ class WorkflowEngine {
 
             if ($matches) {
                 $wf['definition'] = $def;
-                $results[] = $this->execute($tenantId, $wf, $payload, $eventName, false, $actorId);
+                // Guard against concurrent double-execution of the same workflow for the same event payload
+                // (e.g. retried sync batch / duplicate webhook delivered in parallel). Advisory lock is
+                // connection-scoped and released immediately after the run.
+                $lockName = 'lbywf:' . substr(sha1($tenantId . '|' . $wf['id'] . '|' . $eventName . '|' . json_encode($payload)), 0, 40);
+                $gotLock = true;
+                try {
+                    $lk = $this->pdo->prepare('SELECT GET_LOCK(:n, 0)');
+                    $lk->execute([':n' => $lockName]);
+                    $gotLock = (int)$lk->fetchColumn() === 1;
+                } catch (\Throwable) {
+                    $gotLock = true; // lock facility unavailable (non-MySQL); fall through
+                }
+                if (!$gotLock) {
+                    continue;
+                }
+                try {
+                    $results[] = $this->execute($tenantId, $wf, $payload, $eventName, false, $actorId);
+                } finally {
+                    try {
+                        $this->pdo->prepare('SELECT RELEASE_LOCK(:n)')->execute([':n' => $lockName]);
+                    } catch (\Throwable) {}
+                }
             }
         }
 

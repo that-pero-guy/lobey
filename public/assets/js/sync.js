@@ -1,7 +1,8 @@
 import { db, applyServerDeltas, getMeta, setMeta } from './db.js';
 
 let syncInFlight = false;
-let syncQueuedAgain = false;
+const syncQueuedTenants = new Set();
+const SYNC_TIMEOUT_MS = 45000;
 
 export function isSyncInProgress() {
     return syncInFlight;
@@ -79,11 +80,13 @@ export async function flushSyncQueue(tenantId) {
     if (!navigator.onLine || !tenantId) return null;
 
     if (syncInFlight) {
-        syncQueuedAgain = true;
+        syncQueuedTenants.add(tenantId);
         return null;
     }
 
     syncInFlight = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), SYNC_TIMEOUT_MS) : null;
     try {
         const pending = await db.sync_outbox
             .where('tenant_id')
@@ -99,6 +102,7 @@ export async function flushSyncQueue(tenantId) {
 
         const res = await fetch('/api/v1/sync', {
             method: 'POST',
+            ...(controller ? { signal: controller.signal } : {}),
             headers: {
                 'Content-Type': 'application/json',
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -156,10 +160,12 @@ export async function flushSyncQueue(tenantId) {
         window.dispatchEvent(new CustomEvent('lobey:sync-error', { detail: { message: err.message } }));
         return null;
     } finally {
+        if (timeoutId) clearTimeout(timeoutId);
         syncInFlight = false;
-        if (syncQueuedAgain) {
-            syncQueuedAgain = false;
-            setTimeout(() => flushSyncQueue(tenantId), 250);
+        if (syncQueuedTenants.size > 0) {
+            const queued = [...syncQueuedTenants];
+            syncQueuedTenants.clear();
+            setTimeout(() => queued.forEach((t) => flushSyncQueue(t)), 250);
         }
     }
 }

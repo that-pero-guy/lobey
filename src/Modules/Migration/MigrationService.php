@@ -298,18 +298,18 @@ class MigrationService {
                     continue;
                 }
                 $count = 0;
-                if (\Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id')) {
-                    $upd = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id AND tenant_id = :tid");
-                    foreach ($ids as $id) {
-                        $upd->execute([':now' => $nowMs, ':id' => $id, ':tid' => $tid]);
-                        $count += $upd->rowCount();
+                $hasTenantCol = \Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id');
+                // Batched IN(...) updates (chunks of 500) instead of one UPDATE per id
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    $ph = implode(',', array_fill(0, count($chunk), '?'));
+                    if ($hasTenantCol) {
+                        $upd = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = ? WHERE tenant_id = ? AND id IN ({$ph})");
+                        $upd->execute(array_merge([$nowMs, $tid], $chunk));
+                    } else {
+                        $upd = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = ? WHERE id IN ({$ph})");
+                        $upd->execute(array_merge([$nowMs], $chunk));
                     }
-                } else {
-                    $upd = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id");
-                    foreach ($ids as $id) {
-                        $upd->execute([':now' => $nowMs, ':id' => $id]);
-                        $count += $upd->rowCount();
-                    }
+                    $count += $upd->rowCount();
                 }
                 if ($count > 0) {
                     $reverted[$table] = $count;
@@ -321,7 +321,17 @@ class MigrationService {
             if (!empty($ledgerIds)) {
                 \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
                 $revCount = 0;
-                $sel = $pdo->prepare("SELECT * FROM bursary_ledger_entries WHERE id = :id LIMIT 1");
+                $ledgerIds = array_values(array_unique(array_filter(array_map('strval', $ledgerIds), static fn(string $v): bool => $v !== '')));
+                // Pre-fetch all original entries in batched IN(...) queries instead of one SELECT per id
+                $origById = [];
+                foreach (array_chunk($ledgerIds, 500) as $chunk) {
+                    $ph = implode(',', array_fill(0, count($chunk), '?'));
+                    $sel = $pdo->prepare("SELECT * FROM bursary_ledger_entries WHERE id IN ({$ph})");
+                    $sel->execute($chunk);
+                    foreach ($sel->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                        $origById[(string)$row['id']] = $row;
+                    }
+                }
                 $ins = $pdo->prepare("
                     INSERT INTO bursary_ledger_entries
                         (id, student_id, entry_type, amount, academic_year, term_label, title,
@@ -330,8 +340,7 @@ class MigrationService {
                         (:id, :sid, :etype, :amt, :ay, :tl, :title, NULL, 'reversal', :ext, :rec, :cms, :now)
                 ");
                 foreach ($ledgerIds as $lid) {
-                    $sel->execute([':id' => $lid]);
-                    $orig = $sel->fetch(PDO::FETCH_ASSOC);
+                    $orig = $origById[$lid] ?? null;
                     if (!$orig) {
                         continue;
                     }

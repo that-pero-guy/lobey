@@ -184,6 +184,7 @@ export function wireSessionTermSelects({
 
     let currentSession = initialSession || sessionSelect.value;
     let currentTerm = initialTerm || termSelect.value;
+    let loadSeq = 0;
 
     const loadTermsForSelectedSession = async (sid, targetTerm = '') => {
         if (!sid) {
@@ -191,11 +192,13 @@ export function wireSessionTermSelects({
             return;
         }
 
+        const reqId = ++loadSeq;
         termSelect.disabled = true;
-        termSelect.innerHTML = '<option value="">Loading terms for session...</option>';
+        termSelect.innerHTML = '<option value="">Loading terms…</option>';
 
         try {
             const terms = await fetchTermsForSession(tenant, sid);
+            if (reqId !== loadSeq) return; // stale response; a newer session was selected
             populateTermSelect(termSelect, terms, targetTerm || currentTerm);
             currentTerm = termSelect.value;
 
@@ -206,7 +209,8 @@ export function wireSessionTermSelects({
                 onTermChange(currentTerm, sid);
             }
         } catch (err) {
-            termSelect.innerHTML = `<option value="">Error loading terms</option>`;
+            if (reqId !== loadSeq) return;
+            termSelect.innerHTML = `<option value="">Could not load terms</option>`;
             termSelect.disabled = true;
             console.error('[Lobey AcademicSession]', err);
         }

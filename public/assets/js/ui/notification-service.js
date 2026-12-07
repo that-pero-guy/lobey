@@ -657,6 +657,12 @@ class LobeyNotificationService {
 
                     host.querySelector('#notif-compose-form')?.addEventListener('submit', async (e) => {
                         e.preventDefault();
+                        const submitForm = e.currentTarget;
+                        if (submitForm.dataset.submitting === '1') return;
+                        submitForm.dataset.submitting = '1';
+                        const submitBtn = submitForm.querySelector('[type="submit"]');
+                        if (submitBtn) submitBtn.disabled = true;
+                        try {
                         const fd = new FormData(e.target);
                         const title = String(fd.get('title') || '').trim();
                         const message = String(fd.get('message') || '').trim();
@@ -672,6 +678,10 @@ class LobeyNotificationService {
                             playSound: true
                         });
                         e.target.reset();
+                        } finally {
+                            delete submitForm.dataset.submitting;
+                            if (submitBtn) submitBtn.disabled = false;
+                        }
                     });
 
                     host.querySelectorAll('.notif-filter-btn').forEach((btn) => {

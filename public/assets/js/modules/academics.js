@@ -1355,6 +1355,12 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
         // Weights Override Handler
         body.querySelector('#override-weights-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+            const submitForm = e.currentTarget;
+            if (submitForm.dataset.submitting === '1') return;
+            submitForm.dataset.submitting = '1';
+            const submitBtn = submitForm.querySelector('[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
+            try {
             const fd = new FormData(e.target);
             const fb = body.querySelector('#weights-feedback');
             const newCols = columns.map((_, idx) => ({
@@ -1392,6 +1398,10 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
             state.showWeightsEditor = false;
             if (onTenantUpdated) onTenantUpdated(tenant);
             render();
+            } finally {
+                delete submitForm.dataset.submitting;
+                if (submitBtn) submitBtn.disabled = false;
+            }
         });
 
         // Live Score Calculation, Spreadsheet Keyboard Navigation & 1.2s Cell Save Pulse

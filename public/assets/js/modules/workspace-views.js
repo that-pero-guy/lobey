@@ -883,6 +883,12 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
                 onMount: ({ bodyEl, close }) => {
                     bodyEl.querySelector('#dir-add-arm-form')?.addEventListener('submit', async (e) => {
                         e.preventDefault();
+                        const submitForm = e.currentTarget;
+                        if (submitForm.dataset.submitting === '1') return;
+                        submitForm.dataset.submitting = '1';
+                        const submitBtn = submitForm.querySelector('[type="submit"]');
+                        if (submitBtn) submitBtn.disabled = true;
+                        try {
                         const lvlEl = bodyEl.querySelector('#arm-level');
                         const lblEl = bodyEl.querySelector('#arm-label');
                         const capEl = bodyEl.querySelector('#arm-capacity');
@@ -917,6 +923,10 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
                         toast.success('Class arm added', `${arm.level_name} ${arm.arm_label} saved locally.`);
                         close();
                         loadAndDraw();
+                        } finally {
+                            delete submitForm.dataset.submitting;
+                            if (submitBtn) submitBtn.disabled = false;
+                        }
                     });
                 }
             });
@@ -926,7 +936,7 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
             const nextAdm = `ADM-${new Date().getFullYear()}-${String(students.length + 1).padStart(3, '0')}`;
             openSlideOver({
                 title: 'Enroll New Student',
-                subtitle: 'Client-generated UUID · Instant offline enrollment',
+                subtitle: 'Works offline and syncs automatically',
                 kicker: 'NEW ENROLLMENT',
                 icon: 'user-plus',
                 size: 'md',
@@ -1742,6 +1752,12 @@ export async function mountTerminalsView({ mountEl, tenant, operator, navigateTo
             onMount: ({ bodyEl, close }) => {
                 bodyEl.querySelector('#term-register-form')?.addEventListener('submit', async (e) => {
                     e.preventDefault();
+                    const submitForm = e.currentTarget;
+                    if (submitForm.dataset.submitting === '1') return;
+                    submitForm.dataset.submitting = '1';
+                    const submitBtn = submitForm.querySelector('[type="submit"]');
+                    if (submitBtn) submitBtn.disabled = true;
+                    try {
                     const input = bodyEl.querySelector('#term-label-input');
                     const label = input.value.trim();
                     if (!label) {
@@ -1775,6 +1791,10 @@ export async function mountTerminalsView({ mountEl, tenant, operator, navigateTo
                     toast.success('Shared terminal authorized', `${label} is now active for offline PIN switching.`);
                     close();
                     mountTerminalsView({ mountEl, tenant, operator, navigateTo });
+                    } finally {
+                        delete submitForm.dataset.submitting;
+                        if (submitBtn) submitBtn.disabled = false;
+                    }
                 });
             }
         });
