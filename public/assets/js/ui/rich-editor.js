@@ -1,5 +1,5 @@
 /**
- * Lobey OS — Offline-First Rich Text Editor & Strict HTML Sanitizer
+ * Lobey OS - Offline-First Rich Text Editor & Strict HTML Sanitizer
  * Zero external dependencies. Designed for Document Templates, School Website
  * Templates, Letterheads, Receipts, and Report Card Branding.
  */
@@ -276,7 +276,7 @@ function getInitialEditorMarkup(value, preset) {
 export function mountRichTextEditor(hostEl, {
     value = '',
     name = '',
-    placeholder = 'Write formatted content…',
+    placeholder = 'Write formatted content...',
     preset = 'compact', // 'inline' | 'compact' | 'full'
     minHeight = null,
     mergeTokens = [],

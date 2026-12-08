@@ -1,5 +1,5 @@
 /**
- * Lobey OS — AI Token Manager & Purchase Modal (Vanilla ES Module)
+ * Lobey OS - AI Token Manager & Purchase Modal (Vanilla ES Module)
  *
  * Responsibilities:
  * 1. Fetch & cache per-tenant AI token usage and remaining quota (/api/v1/tokens/balance).
@@ -165,7 +165,7 @@ export async function initTokenCallbackHandler({ tenant = null, operator = null,
     const newQuery = params.toString() ? `?${params.toString()}` : '';
     window.history.replaceState({}, '', `${window.location.pathname}${newQuery}${window.location.hash}`);
 
-    toast.info('Verifying Token Top-Up', 'Verifying Company Paystack transaction…');
+    toast.info('Verifying Token Top-Up', 'Verifying Company Paystack transaction...');
     try {
         const result = await completeTokenVerification(tokenRef, tenant?.id || '');
         if (typeof onPurchased === 'function') {
@@ -213,7 +213,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
             tokens: 500,
             price_ngn: 2500,
             label: 'Starter Pack',
-            desc: '500 Tokens · Initial onboarding & basic CSV auto-mapping'
+            desc: '500 Tokens \u00b7 Initial onboarding & basic CSV auto-mapping'
         },
         {
             id: 'pack_2000',
@@ -221,14 +221,14 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
             price_ngn: 8000,
             label: 'Growth Pack',
             popular: true,
-            desc: '2,000 Tokens · Multi-term broadsheets, curriculum & schema migration'
+            desc: '2,000 Tokens \u00b7 Multi-term broadsheets, curriculum & schema migration'
         },
         {
             id: 'pack_10000',
             tokens: 10000,
             price_ngn: 30000,
             label: 'Enterprise Pack',
-            desc: '10,000 Tokens · Historical school migrations & autonomous workspace copilot'
+            desc: '10,000 Tokens \u00b7 Historical school migrations & autonomous workspace copilot'
         }
     ];
 
@@ -238,7 +238,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
 
     ModalManager.open({
         title: 'Purchase Platform AI Tokens',
-        subtitle: `${tenant?.school_name || 'Lobey OS'} · Natural Language Workspace & Copilot Quota`,
+        subtitle: `${tenant?.school_name || 'Lobey OS'} \u00b7 Natural Language Workspace & Copilot Quota`,
         kicker: 'AI COPILOT QUOTA',
         icon: 'sparkles',
         iconTone: 'warning',
@@ -355,7 +355,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         <p class="text-muted-ink small mb-3">${escapeHtml(subMsg)}</p>
 
                         <div class="surface-card p-3 mb-3 text-start">
-                            <div class="small fw-semibold text-white mb-1.5"><i class="fa-solid fa-circle-info text-warning me-2"></i>Suggestions:</div>
+                            <div class="small fw-semibold text-white mb-2"><i class="fa-solid fa-circle-info text-warning me-2"></i>Suggestions:</div>
                             <ul class="text-muted-ink small mb-0 ps-3">
                                 <li>Verify that your payment card has sufficient funds and active online banking.</li>
                                 <li>Ensure 3D-Secure / OTP verification was authorized.</li>
@@ -400,7 +400,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                                 <i class="fa-solid fa-bolt text-warning fs-5"></i>
                                 <div>
                                     <div class="small fw-semibold text-white">Current Token Balance</div>
-                                    <div class="text-muted-ink" style="font-size:0.75rem;">1 token ≈ 1 KB payload analysis / 1 AI prompt action</div>
+                                    <div class="text-muted-ink" style="font-size:0.75rem;">1 token \u2248 1 KB payload analysis / 1 AI prompt action</div>
                                 </div>
                             </div>
                             <div class="text-end">
@@ -412,7 +412,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         <!-- Package Selection Header -->
                         <div class="d-flex align-items-center justify-content-between mb-2">
                             <label class="form-label small fw-semibold text-white mb-0">Select Top-Up Package</label>
-                            <span class="badge border text-muted-ink font-mono-subtle" style="font-size:0.7rem; background: var(--bg-elevated); border-color: var(--border-subtle);">
+                            <span class="badge border text-muted-ink font-mono-subtle" style="font-size:0.7rem; background: var(--lobey-bg-elevated); border-color: var(--lobey-border-subtle);">
                                 <i class="fa-solid fa-building-shield me-1 text-warning"></i>Company Paystack
                             </span>
                         </div>
@@ -434,8 +434,8 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                                         </div>
                                     </div>
                                     <div class="text-end flex-shrink-0">
-                                        <div class="fw-semibold text-white font-mono-subtle">₦${pkg.price_ngn.toLocaleString()}</div>
-                                        <div class="text-muted-ink small font-mono-subtle" style="font-size: 0.72rem;">₦${(pkg.price_ngn / pkg.tokens).toFixed(1)}/token</div>
+                                        <div class="fw-semibold text-white font-mono-subtle">\u20a6${pkg.price_ngn.toLocaleString()}</div>
+                                        <div class="text-muted-ink small font-mono-subtle" style="font-size: 0.72rem;">\u20a6${(pkg.price_ngn / pkg.tokens).toFixed(1)}/token</div>
                                     </div>
                                 </div>
                             `).join('')}
@@ -447,7 +447,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                             <div class="input-group">
                                 <span class="input-group-text lobey-input-addon text-muted-ink"><i class="fa-solid fa-calculator"></i></span>
                                 <input type="number" id="custom-token-qty" class="form-control lobey-input" placeholder="Custom token amount (min 100)" min="100" step="100" />
-                                <span class="input-group-text lobey-input-addon font-mono-subtle text-white" id="custom-calc-price">₦0</span>
+                                <span class="input-group-text lobey-input-addon font-mono-subtle text-white" id="custom-calc-price">\u20a60</span>
                             </div>
                         </div>
 
@@ -458,7 +458,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                                 <option value="company_paystack" ${isOnline ? 'selected' : ''}>Company Paystack (Debit Card / USSD / Bank Transfer)</option>
                                 <option value="simulated" ${!isOnline ? 'selected' : ''}>Instant Verification (Offline / Test Sandbox)</option>
                             </select>
-                            <div class="form-text text-muted-ink small mt-1.5" style="font-size:0.75rem;">
+                            <div class="form-text text-muted-ink small mt-2" style="font-size:0.75rem;">
                                 <i class="fa-solid fa-shield-halved text-success me-1"></i>Direct company Paystack settlement into central platform account (zero school split).
                             </div>
                         </div>
@@ -470,7 +470,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                     <div class="d-flex align-items-center justify-content-between w-100">
                         <div>
                             <div class="text-muted-ink text-uppercase small" style="font-size: 0.7rem; letter-spacing: 0.05em;">Total Amount</div>
-                            <div id="purchase-total-price" class="fw-bold text-white font-mono-subtle fs-5">₦${Number(currentPrice).toLocaleString()}</div>
+                            <div id="purchase-total-price" class="fw-bold text-white font-mono-subtle fs-5">\u20a6${Number(currentPrice).toLocaleString()}</div>
                         </div>
                         <div class="d-flex align-items-center gap-2">
                             <button type="button" class="btn btn-ghost-minimal px-3 py-2" data-bs-dismiss="modal">Cancel</button>
@@ -492,7 +492,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
 
                 const updatePrice = () => {
                     if (totalPriceDisplay) {
-                        totalPriceDisplay.textContent = `₦${Number(currentPrice).toLocaleString()}`;
+                        totalPriceDisplay.textContent = `\u20a6${Number(currentPrice).toLocaleString()}`;
                     }
                 };
 
@@ -516,7 +516,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         selectedPackageIdx = parseInt(card.dataset.index, 10);
                         selectedTokens = parseInt(card.dataset.tokens, 10);
                         currentPrice = parseInt(card.dataset.price, 10);
-                        if (customPriceDisplay) customPriceDisplay.textContent = '₦0';
+                        if (customPriceDisplay) customPriceDisplay.textContent = '\u20a60';
                         updatePrice();
                     });
                 });
@@ -528,12 +528,12 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         selectedPackageIdx = -1;
                         selectedTokens = qty;
                         currentPrice = Math.round(qty * 4.5);
-                        if (customPriceDisplay) customPriceDisplay.textContent = `₦${currentPrice.toLocaleString()}`;
+                        if (customPriceDisplay) customPriceDisplay.textContent = `\u20a6${currentPrice.toLocaleString()}`;
                         updatePrice();
                     } else {
                         currentPrice = 0;
                         selectedTokens = 0;
-                        if (customPriceDisplay) customPriceDisplay.textContent = '₦0';
+                        if (customPriceDisplay) customPriceDisplay.textContent = '\u20a60';
                         updatePrice();
                     }
                 });
@@ -674,7 +674,7 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
 
                         if (!popupLaunched) {
                             if (initData.authorization_url && initData.mode !== 'sandbox_simulated') {
-                                toast.info('Launching Gateway', 'Redirecting to Paystack checkout…');
+                                toast.info('Launching Gateway', 'Redirecting to Paystack checkout...');
                                 window.location.href = initData.authorization_url;
                             } else if (initData.mode === 'sandbox_simulated' || initData.public_key?.includes('demo')) {
                                 // Direct instant simulation fallback if popup failed in sandbox/demo mode
@@ -712,7 +712,7 @@ export function mountTokenBadge(container, { tenant = null, operator = null } = 
     if (!container) return;
 
     container.innerHTML = `
-        <button type="button" id="os-ai-tokens-btn" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 px-2 py-1" style="font-size: 0.78rem; border-color: rgba(255,255,255,0.15);" data-tooltip="Company Paystack Token Balance · Click to Top-Up" data-tooltip-pos="bottom" aria-label="AI Token Balance">
+        <button type="button" id="os-ai-tokens-btn" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 px-2 py-1" style="font-size: 0.78rem; border-color: rgba(255,255,255,0.15);" data-tooltip="Company Paystack Token Balance \u00b7 Click to Top-Up" data-tooltip-pos="bottom" aria-label="AI Token Balance">
             <i class="fa-solid fa-bolt text-warning" style="font-size: 0.75rem;"></i>
             <span class="d-none d-sm-inline small">Tokens:</span>
             <span id="ai-token-count" class="fw-semibold text-white" data-ai-token-balance>--</span>

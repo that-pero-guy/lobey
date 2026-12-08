@@ -8,7 +8,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Automated Enterprise Backup Engine.
+ * Lobey OS - Automated Enterprise Backup Engine.
  * Implements a Dual-Layer Backup Strategy:
  *  1. Global mysqldump snapshot (compressed lobey_os.sql.gz via shell_exec if host permits).
  *  2. Native PHP chunked per-tenant JSON fallback & individual portability snapshots (school_slug_backup.json.gz).
@@ -370,7 +370,7 @@ class BackupEngine {
             $isFirstRow = true;
 
             // Stream table rows in discrete chunks (single-tenant Bursary tables have no tenant_id column)
-            $hasTenantCol = \Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($this->pdo, $table, 'tenant_id');
+            $hasTenantCol = !in_array($table, \Lobey\Database\TenantDB::SINGLE_TENANT_TABLES, true);
             while (true) {
                 if ($hasTenantCol) {
                     $stmt = $this->pdo->prepare("SELECT * FROM `{$table}` WHERE tenant_id = :tid LIMIT :limit OFFSET :offset");
@@ -482,35 +482,6 @@ class BackupEngine {
                         'age_days'=> round(($nowTs - $folderTs) / 86400, 1),
                     ];
                 }
-            }
-        }
-
-        // Also prune any legacy top-level date folders in backups/ older than 7 days
-        $legacyCutoff = $nowTs - ($dailyRetentionDays * 86400);
-        foreach (glob($this->backupRoot . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR) ?: [] as $topDir) {
-            $base = basename($topDir);
-            if (in_array($base, ['daily', 'weekly', 'monthly'], true)) {
-                continue;
-            }
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $base)) {
-                continue;
-            }
-            $ts = strtotime($base);
-            if ($ts !== false && $ts < $legacyCutoff) {
-                $deletedFiles = [];
-                foreach (glob($topDir . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
-                    if (is_file($file)) {
-                        @unlink($file);
-                        $deletedFiles[] = basename($file);
-                    }
-                }
-                @rmdir($topDir);
-                $pruned[] = [
-                    'tier'    => 'legacy_root',
-                    'folder'  => $base,
-                    'files'   => $deletedFiles,
-                    'age_days'=> round(($nowTs - $ts) / 86400, 1),
-                ];
             }
         }
 

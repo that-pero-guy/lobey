@@ -1,5 +1,5 @@
 /**
- * Lobey OS — Frontend Two-Tier Granular Permissions & Offline Data-Scoping Engine.
+ * Lobey OS - Frontend Two-Tier Granular Permissions & Offline Data-Scoping Engine.
  * Enforces Dimension A (App & Page Access) and Dimension B (Record Scope & Action Flags)
  * against the active operator's permissions_matrix cached in IndexedDB.
  */
@@ -298,10 +298,7 @@ export function shouldMaskFinance(operator) {
     if (role === 'school_owner' && !operator.is_support_read_only) {
         return Boolean(matrix.data_rules?.actions?.mask_financial_figures);
     }
-    if (!isBursaryOrExec && !matrix.pages?.['bursary.overview']) {
-        return true;
-    }
-    return !matrix.pages?.['bursary.overview'] && !isBursaryOrExec;
+    return !isBursaryOrExec && !matrix.pages?.['bursary.overview'];
 }
 
 export function filterScopedClassArms(classArms, operator) {

@@ -866,7 +866,7 @@ class TenantConfigService {
 
             $max = (int)round((float)($col['max'] ?? 0));
             if ($label === '' || $max <= 0 || $max > 100) {
-                throw new RuntimeException('Each assessment weight column must have a label and a positive score weight (1–100).');
+                throw new RuntimeException('Each assessment weight column must have a label and a positive score weight (1-100).');
             }
             $clean[] = ['key' => $key, 'label' => $label, 'max' => $max];
             $sum += $max;
@@ -1314,28 +1314,7 @@ class TenantConfigService {
             'regal_amethyst',
             'nordic_minimal'
         ];
-        $legacyMap = [
-            'editorial'  => 'obsidian_editorial',
-            'classic'    => 'heritage_ivory',
-            'modern'     => 'modern_campus',
-            'community'  => 'emerald_scholar',
-            'stem'       => 'sapphire_polytech',
-            'polytech'   => 'sapphire_polytech',
-            'early'      => 'pastel_montessori',
-            'montessori' => 'pastel_montessori',
-            'coastal'    => 'pacific_academy',
-            'ocean'      => 'pacific_academy',
-            'pacific'    => 'pacific_academy',
-            'arts'       => 'regal_amethyst',
-            'amethyst'   => 'regal_amethyst',
-            'minimal'    => 'nordic_minimal',
-            'nordic'     => 'nordic_minimal'
-        ];
-
         $preset = strtolower(trim((string)($raw['preset'] ?? 'heritage_ivory')));
-        if (isset($legacyMap[$preset])) {
-            $preset = $legacyMap[$preset];
-        }
         if (!in_array($preset, $allowedPresets, true)) {
             $preset = 'heritage_ivory';
         }

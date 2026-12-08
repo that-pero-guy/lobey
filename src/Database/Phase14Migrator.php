@@ -99,6 +99,8 @@ class Phase14Migrator {
 
             // Seed default starter templates if table is empty
             self::seedDefaultTemplates($pdo);
+            // Normalize legacy system-seeded templates to uniform n8n grid & visible node types
+            self::normalizeSeededPlatformTemplates($pdo);
             // Seed all 20 school module integrations & their corresponding n8n workflow apps
             self::seedSchoolModuleIntegrations($pdo);
 
@@ -611,22 +613,15 @@ class Phase14Migrator {
         }
     }
 
-    private static function seedDefaultTemplates(PDO $pdo): void {
-        $count = (int)$pdo->query("SELECT COUNT(*) FROM platform_workflow_apps")->fetchColumn();
-        if ($count > 0) {
-            return;
-        }
-
-        $now = (int)(microtime(true) * 1000);
-
-        $templates = [
+    private static function getCanonicalPlatformTemplates(): array {
+        return [
             [
                 'id' => '11111111-2222-3333-4444-555555555501',
                 'name' => 'School Provisioning & Onboarding Automation',
                 'slug' => 'school-onboarding-automation',
                 'description' => 'Automated workflow triggered upon new tenant registration: sanitizes payload, generates AI academic calendar blueprint, logs audit trail and dispatches welcome alert.',
                 'category' => 'automation',
-                'icon' => 'zap',
+                'icon' => 'workflow',
                 'color' => '#10b981',
                 'status' => 'active',
                 'nodes' => [
@@ -660,7 +655,7 @@ class Phase14Migrator {
                     ],
                     [
                         'id' => 'node_ai',
-                        'type' => 'ai_prompt',
+                        'type' => 'run_gemini_ai',
                         'label' => 'AI Curriculum & Calendar Generator',
                         'category' => 'ai',
                         'icon' => 'sparkles',
@@ -669,8 +664,8 @@ class Phase14Migrator {
                         'y' => 220,
                         'config' => [
                             'prompt' => 'Generate recommended 3-term academic dates, examination windows, and CA assessment weightings for school: {{$json.school_name}} in region: {{$json.region}} with plan {{$json.plan}}.',
-                            'temperature' => 0.4,
-                            'output_format' => 'json'
+                            'output_key' => 'ai_calendar',
+                            'temperature' => 0.4
                         ]
                     ],
                     [
@@ -686,7 +681,7 @@ class Phase14Migrator {
                             'action' => 'create_audit_log',
                             'table' => 'platform_audit_logs',
                             'event' => 'automated_school_provisioning',
-                            'notes' => 'Generated via N8N App Studio workflow'
+                            'notes' => 'Generated via Workflow Studio'
                         ]
                     ],
                     [
@@ -745,7 +740,7 @@ class Phase14Migrator {
                 'nodes' => [
                     [
                         'id' => 'node_cron',
-                        'type' => 'schedule_trigger',
+                        'type' => 'scheduled_cron',
                         'label' => 'Daily 07:00 AM Cron Watchdog',
                         'category' => 'trigger',
                         'icon' => 'clock',
@@ -773,7 +768,7 @@ class Phase14Migrator {
                     ],
                     [
                         'id' => 'node_cond',
-                        'type' => 'condition',
+                        'type' => 'if_else_condition',
                         'label' => 'Evaluate Arrears Threshold',
                         'category' => 'logic',
                         'icon' => 'filter',
@@ -781,9 +776,9 @@ class Phase14Migrator {
                         'x' => 620,
                         'y' => 220,
                         'config' => [
-                            'field' => '{{$json.total_debt}}',
-                            'operator' => 'greater_than',
-                            'value' => 50000
+                            'field' => '{{ $json.total_debt }}',
+                            'operator' => '>=',
+                            'value' => '50000'
                         ]
                     ],
                     [
@@ -845,8 +840,8 @@ class Phase14Migrator {
                         'category' => 'trigger',
                         'icon' => 'file-text',
                         'color' => '#10b981',
-                        'x' => 80,
-                        'y' => 180,
+                        'x' => 100,
+                        'y' => 220,
                         'config' => [
                             'fields' => [
                                 ['key' => 'class_name', 'label' => 'Target Class Arm', 'type' => 'text', 'default' => 'SS2 Diamond'],
@@ -862,8 +857,8 @@ class Phase14Migrator {
                         'category' => 'database',
                         'icon' => 'data-tools',
                         'color' => '#06b6d4',
-                        'x' => 380,
-                        'y' => 180,
+                        'x' => 360,
+                        'y' => 220,
                         'config' => [
                             'entity' => 'grades',
                             'query' => 'SELECT s.full_name, g.subject_name, g.ca1, g.ca2, g.exam, g.total, g.grade_letter FROM broadsheet_grades g JOIN students s ON s.id = g.student_id LIMIT 50'
@@ -871,15 +866,16 @@ class Phase14Migrator {
                     ],
                     [
                         'id' => 'node_ai_analyze',
-                        'type' => 'ai_prompt',
+                        'type' => 'run_gemini_ai',
                         'label' => 'Gemini Pedagogical Risk Evaluator',
                         'category' => 'ai',
                         'icon' => 'sparkles',
                         'color' => '#8b5cf6',
-                        'x' => 680,
-                        'y' => 180,
+                        'x' => 620,
+                        'y' => 220,
                         'config' => [
                             'prompt' => 'Evaluate student score trajectory for {{$form.class_name}} during {{$form.term_label}}. Pinpoint students who experienced an academic drop > {{$form.drop_tolerance}}%. Provide concrete remedial actions for educators.',
+                            'output_key' => 'ai_risk_report',
                             'temperature' => 0.3
                         ]
                     ],
@@ -890,8 +886,8 @@ class Phase14Migrator {
                         'category' => 'ui',
                         'icon' => 'check',
                         'color' => '#14b8a6',
-                        'x' => 980,
-                        'y' => 180,
+                        'x' => 880,
+                        'y' => 220,
                         'config' => [
                             'kicker' => 'AI RISK SCAN REPORT',
                             'title' => 'Class Intervention Assessment',
@@ -926,8 +922,8 @@ class Phase14Migrator {
                         'category' => 'trigger',
                         'icon' => 'zap',
                         'color' => '#10b981',
-                        'x' => 80,
-                        'y' => 180,
+                        'x' => 100,
+                        'y' => 220,
                         'config' => [
                             'path' => 'external-webhook-relay',
                             'method' => 'POST'
@@ -940,8 +936,8 @@ class Phase14Migrator {
                         'category' => 'logic',
                         'icon' => 'code',
                         'color' => '#f59e0b',
-                        'x' => 380,
-                        'y' => 180,
+                        'x' => 360,
+                        'y' => 220,
                         'config' => [
                             'code' => '// Attach system signature and timestamp' . "\n" . 'return {' . "\n" . '  relay_source: \'Lobey OS Superadmin\',' . "\n" . '  event: $input.event || \'telemetry.heartbeat\',' . "\n" . '  payload: $input,' . "\n" . '  dispatched_at: Date.now()' . "\n" . '};'
                         ]
@@ -953,8 +949,8 @@ class Phase14Migrator {
                         'category' => 'action',
                         'icon' => 'globe',
                         'color' => '#3b82f6',
-                        'x' => 680,
-                        'y' => 180,
+                        'x' => 620,
+                        'y' => 220,
                         'config' => [
                             'url' => 'https://httpbin.org/post',
                             'method' => 'POST',
@@ -968,8 +964,8 @@ class Phase14Migrator {
                         'category' => 'database',
                         'icon' => 'data-tools',
                         'color' => '#06b6d4',
-                        'x' => 980,
-                        'y' => 180,
+                        'x' => 880,
+                        'y' => 220,
                         'config' => [
                             'action' => 'create_audit_log',
                             'table' => 'platform_audit_logs',
@@ -988,6 +984,36 @@ class Phase14Migrator {
                 ]
             ]
         ];
+    }
+
+    private static function normalizeSeededPlatformTemplates(PDO $pdo): void {
+        try {
+            $upd = $pdo->prepare("
+                UPDATE platform_workflow_apps
+                SET icon = :icon, color = :color, nodes_json = :nodes
+                WHERE id = :id AND created_by = 'system_seed'
+                  AND (nodes_json LIKE '%\"x\":80%' OR nodes_json LIKE '%\"ai_prompt\"%' OR nodes_json LIKE '%\"schedule_trigger\"%' OR nodes_json LIKE '%\"type\":\"condition\"%' OR icon = 'zap')
+            ");
+            foreach (self::getCanonicalPlatformTemplates() as $t) {
+                $upd->execute([
+                    ':id' => $t['id'],
+                    ':icon' => $t['icon'],
+                    ':color' => $t['color'],
+                    ':nodes' => json_encode($t['nodes'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                ]);
+            }
+        } catch (Throwable) {
+        }
+    }
+
+    private static function seedDefaultTemplates(PDO $pdo): void {
+        $count = (int)$pdo->query("SELECT COUNT(*) FROM platform_workflow_apps")->fetchColumn();
+        if ($count > 0) {
+            return;
+        }
+
+        $now = (int)(microtime(true) * 1000);
+        $templates = self::getCanonicalPlatformTemplates();
 
         $stmt = $pdo->prepare("
             INSERT INTO platform_workflow_apps (id, name, slug, description, category, icon, color, status, nodes_json, edges_json, settings_json, created_by, created_at, updated_at)

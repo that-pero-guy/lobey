@@ -16,7 +16,7 @@ const THEMES = [
 ];
 
 /**
- * Lobey OS — Global Quick-Jump Command Palette (Ctrl+K / Cmd+K)
+ * Lobey OS - Global Quick-Jump Command Palette (Ctrl+K / Cmd+K)
  * Searches Installed Apps, Student Records, Class Arms, and Receipt Numbers
  * directly from local IndexedDB in under 10ms with zero input flicker.
  */
@@ -163,10 +163,10 @@ export class SystemNavigator {
 
         const syncSubtitle = !navigator.onLine
             ? (this.pendingOutbox > 0
-                ? `${this.pendingOutbox} change${this.pendingOutbox === 1 ? '' : 's'} saved offline — will sync automatically`
+                ? `${this.pendingOutbox} change${this.pendingOutbox === 1 ? '' : 's'} saved offline \u2014 will sync automatically`
                 : 'All changes saved on this device')
             : (this.pendingOutbox > 0
-                ? `${this.pendingOutbox} change${this.pendingOutbox === 1 ? '' : 's'} saved locally — ready to sync`
+                ? `${this.pendingOutbox} change${this.pendingOutbox === 1 ? '' : 's'} saved locally \u2014 ready to sync`
                 : 'All changes saved');
 
         const quickActions = [
@@ -321,7 +321,7 @@ export class SystemNavigator {
                     id: `arm-${a.id}`,
                     group: 'Class Arms',
                     label: `${a.level_name} ${a.arm_label}`,
-                    subtitle: `${a.stage_name || 'Class Arm'} · Open Gradebook`,
+                    subtitle: `${a.stage_name || 'Class Arm'} \u00b7 Open Gradebook`,
                     icon: 'layers',
                     badge: 'Gradebook',
                     run: () => this.onNavigate(`/academics?arm=${encodeURIComponent(a.id)}`)
@@ -344,7 +344,7 @@ export class SystemNavigator {
                         id: `stu-${s.id}`,
                         group: 'Students',
                         label: fullName,
-                        subtitle: adm ? `${adm} · ${armName}` : armName,
+                        subtitle: adm ? `${adm} \u00b7 ${armName}` : armName,
                         icon: 'students',
                         badge: adm,
                         monoBadge: true,
@@ -374,7 +374,7 @@ export class SystemNavigator {
                         id: `rct-${r.id}`,
                         group: 'Receipts',
                         label: r.receipt_no,
-                        subtitle: subParts.join(' · '),
+                        subtitle: subParts.join(' \u00b7 '),
                         icon: 'receipt',
                         badge: amt,
                         monoBadge: true,
@@ -439,8 +439,8 @@ export class SystemNavigator {
                             `).join('')}
                         </div>
                         <div class="d-none d-sm-flex align-items-center gap-2 text-subtle-ink" style="font-size:0.72rem;">
-                            <span><span class="sys-nav-kbd">↑</span> <span class="sys-nav-kbd">↓</span> navigate</span>
-                            <span><span class="sys-nav-kbd">↵</span> open</span>
+                            <span><span class="sys-nav-kbd">\u2191</span> <span class="sys-nav-kbd">\u2193</span> navigate</span>
+                            <span><span class="sys-nav-kbd">\u21b5</span> open</span>
                         </div>
                     </div>
                 </div>
@@ -476,7 +476,7 @@ export class SystemNavigator {
                     this.highlightIndex = (this.highlightIndex - 1 + results.length) % results.length;
                     this._updateHighlightDOM();
                 }
-            } else if (e.key === 'Enter' && (e.target === input || !e.target?.closest?.('[data-nav-theme], #sys-nav-close-btn'))) {
+            } else if (e.key === 'Enter' && !e.isComposing && (e.target === input || !e.target?.closest?.('[data-nav-theme], #sys-nav-close-btn'))) {
                 e.preventDefault();
                 const chosen = results[this.highlightIndex];
                 if (chosen) {

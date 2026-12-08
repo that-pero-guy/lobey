@@ -1,7 +1,7 @@
 import { db } from '../db.js';
 import { escapeHtml, buildMonogramFaviconUrl } from './components.js';
 import { renderIcon } from './icons.js';
-import { openDrawer } from './overlays.js';
+import { DrawerManager } from './disclosure.js';
 import { toast } from './notifications.js';
 
 const MAX_STORED_NOTIFICATIONS = 150;
@@ -82,7 +82,7 @@ function playSubtleChime() {
 
 /**
  * ============================================================================
- * LOBEY OS — OFFLINE-FIRST NOTIFICATION SERVICE & NOTIFICATION CENTER
+ * LOBEY OS - OFFLINE-FIRST NOTIFICATION SERVICE & NOTIFICATION CENTER
  * Persistent IndexedDB history, live unread badge sync, automatic toast capture,
  * desktop Browser Notifications (stamped with school crest), and slide-over UI.
  * ============================================================================
@@ -441,21 +441,20 @@ class LobeyNotificationService {
     async openCenter() {
         if (this._drawerController) {
             this._drawerController.close();
-            this._drawerController = null;
-            this._drawerRenderFn = null;
             return;
         }
 
         const schoolName = this.tenant?.school_name || 'Lobey OS';
         const isAdmin = ['school_owner', 'principal'].includes(String(this.operator?.role || ''));
 
-        const drawer = openDrawer({
+        const drawer = DrawerManager.open({
             title: 'Notification Center',
-            subtitle: `${schoolName} · Live & Offline Activity Feed`,
+            subtitle: `${schoolName} \u00b7 Live & Offline Activity Feed`,
             kicker: 'ACTIVITY & ALERTS',
             icon: 'bell',
             size: 'md',
             expandable: true,
+            trackDirty: false,
             menuItems: [
                 {
                     label: 'Mark All as Read',
@@ -484,7 +483,7 @@ class LobeyNotificationService {
                 this._drawerController = null;
                 this._drawerRenderFn = null;
             },
-            onMount: (drawerEl, ctrl) => {
+            onMount: ({ el: drawerEl, ...ctrl }) => {
                 const host = drawerEl.querySelector('#lobey-notif-center-host');
 
                 const renderFeed = async () => {
@@ -601,7 +600,7 @@ class LobeyNotificationService {
                                                 <div class="d-flex align-items-center gap-2">
                                                     ${n.route && typeof this.navigateTo === 'function' ? `
                                                         <button type="button" class="btn btn-link p-0 small text-white text-decoration-none notif-open-route" data-nid="${escapeHtml(n.id)}" data-route="${escapeHtml(n.route)}" style="font-size:0.74rem;">
-                                                            ${escapeHtml(n.action_label || 'Open')} →
+                                                            ${escapeHtml(n.action_label || 'Open')} \u2192
                                                         </button>
                                                     ` : ''}
                                                     ${!n.read ? `

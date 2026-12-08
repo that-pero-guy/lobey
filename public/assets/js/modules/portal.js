@@ -265,7 +265,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
         const outstanding = Math.max(0, totalBilled - totalPaid);
 
         root.innerHTML = `
-            <div class="${embedded ? '' : 'min-vh-100'} d-flex flex-column" style="background: ${embedded ? 'transparent' : 'var(--bg-canvas)'};">
+            <div class="${embedded ? '' : 'min-vh-100'} d-flex flex-column" style="background: ${embedded ? 'transparent' : 'var(--lobey-bg-canvas)'};">
                 ${embedded ? `
                     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                         <div>
@@ -274,7 +274,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             ${isAdminPreview && studentPortalMod ? `
-                                <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded border border-secondary border-opacity-25" style="background: var(--bg-surface);">
+                                <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded border border-secondary border-opacity-25" style="background: var(--lobey-bg-surface);">
                                     <div class="form-check form-switch mb-0 d-flex align-items-center gap-2">
                                         <input class="form-check-input mt-0" type="checkbox" role="switch" id="portal-admin-cbt-toggle" ${cbtPortalEnabled ? 'checked' : ''} />
                                         <label class="form-check-label small text-white text-nowrap" for="portal-admin-cbt-toggle">
@@ -312,7 +312,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
 
                         <div class="d-flex align-items-center gap-2 flex-shrink-0">
                             ${isAdminPreview && studentPortalMod ? `
-                                <div class="d-inline-flex align-items-center gap-2 px-2 py-1 rounded border border-secondary border-opacity-25" style="background: var(--bg-surface);">
+                                <div class="d-inline-flex align-items-center gap-2 px-2 py-1 rounded border border-secondary border-opacity-25" style="background: var(--lobey-bg-surface);">
                                     <div class="form-check form-switch mb-0 d-flex align-items-center gap-2">
                                         <input class="form-check-input mt-0" type="checkbox" role="switch" id="portal-admin-cbt-toggle" ${cbtPortalEnabled ? 'checked' : ''} />
                                         <label class="form-check-label small text-white text-nowrap" for="portal-admin-cbt-toggle" style="font-size:0.74rem;">
@@ -363,9 +363,9 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                     <h1 class="font-editorial h2 text-white mb-1">${escapeHtml(student.first_name)} ${escapeHtml(student.last_name)}</h1>
                                     <div class="d-flex flex-wrap align-items-center gap-2 small text-muted-ink">
                                         <span class="font-mono-subtle text-white">${escapeHtml(student.admission_no)}</span>
-                                        <span>·</span>
+                                        <span>\u00b7</span>
                                         <span>${escapeHtml(classLabel)}</span>
-                                        <span>·</span>
+                                        <span>\u00b7</span>
                                         <span class="text-capitalize">${escapeHtml(student.status || 'active')}</span>
                                     </div>
                                 </div>
@@ -385,7 +385,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                         </div>
 
                         <!-- Portal Section Menu Dropdown -->
-                        <div class="d-flex justify-content-between align-items-center pb-3 mb-4" style="border-bottom:1px solid var(--border-subtle);">
+                        <div class="d-flex justify-content-between align-items-center pb-3 mb-4" style="border-bottom:1px solid var(--lobey-border-subtle);">
                             <button type="button" id="portal-section-menu-btn" class="lobey-menu-trigger" aria-haspopup="menu" aria-expanded="false">
                                 ${renderIcon(
                                     state.activeTab === 'subjects' ? 'academics'
@@ -404,7 +404,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                 )}</span>
                                 <span class="lobey-menu-caret">${renderIcon('chevron-down', { size: 13 })}</span>
                             </button>
-                            <span class="small text-subtle-ink">${escapeHtml(state.termLabel)} · ${escapeHtml(state.academicYear)}</span>
+                            <span class="small text-subtle-ink">${escapeHtml(state.termLabel)} \u00b7 ${escapeHtml(state.academicYear)}</span>
                         </div>
 
                         ${state.activeTab === 'overview' ? `
@@ -416,7 +416,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                         ${compulsorySubjects.length > 0 ? `${compulsorySubjects.length} compulsory subject(s) are already locked for ${escapeHtml(studentSection?.name || 'your section')}.` : ''}
                                     </div>
                                     <button type="button" id="portal-quick-subjects" class="btn btn-primary-minimal btn-sm px-3">
-                                        Configure Subjects →
+                                        Configure Subjects \u2192
                                     </button>
                                 </div>
                             ` : ''}
@@ -425,15 +425,15 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                 <div class="col-sm-4">
                                     <div class="surface-card p-3 h-100">
                                         <div class="small text-subtle-ink mb-1">Term Average</div>
-                                        <div class="h3 fw-bold text-white mb-0">${studentReport ? studentReport.average.toFixed(1) + '%' : '—'}</div>
-                                        <div class="small text-muted-ink mt-1">${studentReport ? `Grade ${escapeHtml(studentReport.overallGrade.grade)} · ${ordinal(studentReport.rank)} in class` : 'No grades yet'}</div>
+                                        <div class="h3 fw-bold text-white mb-0">${studentReport ? studentReport.average.toFixed(1) + '%' : '\u2014'}</div>
+                                        <div class="small text-muted-ink mt-1">${studentReport ? `Grade ${escapeHtml(studentReport.overallGrade.grade)} \u00b7 ${ordinal(studentReport.rank)} in class` : 'No grades yet'}</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-4">
                                     <div class="surface-card p-3 h-100">
                                         <div class="small text-subtle-ink mb-1">Attendance Rate</div>
                                         <div class="h3 fw-bold text-white mb-0">${attRate}%</div>
-                                        <div class="small text-muted-ink mt-1">${attPresent} present · ${attAbsent} absent · ${attLate} late</div>
+                                        <div class="small text-muted-ink mt-1">${attPresent} present \u00b7 ${attAbsent} absent \u00b7 ${attLate} late</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-4">
@@ -452,11 +452,11 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                     <div class="col-sm-6"><div class="text-subtle-ink">Admission Number</div><div class="text-white font-mono-subtle">${escapeHtml(student.admission_no)}</div></div>
                                     <div class="col-sm-6"><div class="text-subtle-ink">Class Arm</div><div class="text-white fw-medium">${escapeHtml(classLabel)}</div></div>
                                     <div class="col-sm-6"><div class="text-subtle-ink">Curriculum</div><div class="text-white fw-medium">${escapeHtml(curr.name || 'Standard')}</div></div>
-                                    <div class="col-sm-6"><div class="text-subtle-ink">Guardian</div><div class="text-white fw-medium">${escapeHtml(student.guardian_name || '—')}</div></div>
-                                    <div class="col-sm-6"><div class="text-subtle-ink">Guardian Contact</div><div class="text-white fw-medium">${escapeHtml(student.guardian_phone || '—')}</div></div>
+                                    <div class="col-sm-6"><div class="text-subtle-ink">Guardian</div><div class="text-white fw-medium">${escapeHtml(student.guardian_name || '\u2014')}</div></div>
+                                    <div class="col-sm-6"><div class="text-subtle-ink">Guardian Contact</div><div class="text-white fw-medium">${escapeHtml(student.guardian_phone || '\u2014')}</div></div>
                                 </div>
                                 ${outstanding > 0 ? `
-                                    <div class="mt-4 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-top:1px solid var(--border-subtle);">
+                                    <div class="mt-4 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-top:1px solid var(--lobey-border-subtle);">
                                         <div class="small text-muted-ink">Balance due: <strong class="text-white">${formatCurrency(outstanding, currency)}</strong></div>
                                         <button type="button" class="btn btn-primary-minimal btn-sm px-3" id="portal-quick-pay">
                                             Pay Outstanding Balance <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
@@ -472,9 +472,9 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                     <div>
                                         <h2 class="h5 fw-semibold text-white mb-0">Per-Term Subject Configuration</h2>
                                         <div class="small text-subtle-ink">
-                                            ${escapeHtml(studentSection?.name || 'School Section')} · ${escapeHtml(classLabel)}
-                                            ${sectionPolicy.min_subjects > 0 ? ` · Min ${sectionPolicy.min_subjects}` : ''}
-                                            ${sectionPolicy.max_subjects > 0 ? ` · Max ${sectionPolicy.max_subjects}` : ''}
+                                            ${escapeHtml(studentSection?.name || 'School Section')} \u00b7 ${escapeHtml(classLabel)}
+                                            ${sectionPolicy.min_subjects > 0 ? ` \u00b7 Min ${sectionPolicy.min_subjects}` : ''}
+                                            ${sectionPolicy.max_subjects > 0 ? ` \u00b7 Max ${sectionPolicy.max_subjects}` : ''}
                                         </div>
                                     </div>
                                     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -511,7 +511,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                             Selected for <strong class="text-white">${escapeHtml(state.termLabel)}</strong>:
                                             <strong class="text-white tabular-nums">${selectedSubjectSet.size}</strong> subject${selectedSubjectSet.size === 1 ? '' : 's'}
                                             ${sectionPolicy.min_subjects > 0 ? ` (Min ${sectionPolicy.min_subjects}` + (sectionPolicy.max_subjects > 0 ? ` / Max ${sectionPolicy.max_subjects})` : ')') : (sectionPolicy.max_subjects > 0 ? ` (Max ${sectionPolicy.max_subjects})` : '')}
-                                            ${controlsSuite.registration_deadline ? ` · Closes ${escapeHtml(controlsSuite.registration_deadline)}` : ''}
+                                            ${controlsSuite.registration_deadline ? ` \u00b7 Closes ${escapeHtml(controlsSuite.registration_deadline)}` : ''}
                                         </div>
                                         <div>
                                             ${termEnrollment ? (
@@ -527,7 +527,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                     ${compulsorySubjects.length > 0 ? renderCollapsibleSection({
                                         id: 'portal-sec-compulsory',
                                         title: `Compulsory Subjects (${compulsorySubjects.length})`,
-                                        subtitle: `Locked core courses for ${escapeHtml(studentSection?.name || 'Your Section')}`,
+                                        subtitle: `Locked core courses for ${studentSection?.name || 'Your Section'}`,
                                         icon: 'fa-solid fa-lock',
                                         open: true,
                                         badgeHtml: `<span class="lobey-pill text-white">${compulsorySubjects.length} Core</span>`,
@@ -554,7 +554,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                     ${renderCollapsibleSection({
                                         id: 'portal-sec-electives',
                                         title: canStudentEditTerm ? `Elective Subjects Selection` : `Enrolled Elective Subjects (${[...selectedSubjectSet].filter((id) => !compulsorySet.has(id)).length})`,
-                                        subtitle: canStudentEditTerm ? `Choose your courses for ${escapeHtml(state.termLabel)}` : `Approved elective courses for this term`,
+                                        subtitle: canStudentEditTerm ? `Choose your courses for ${state.termLabel}` : `Approved elective courses for this term`,
                                         icon: 'fa-solid fa-book-open',
                                         open: true,
                                         badgeHtml: `<span class="lobey-pill text-info">${selectedSubjectSet.size} Enrolled</span>`,
@@ -634,7 +634,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                 ${renderCollapsibleSection({
                                     id: 'portal-sec-broadsheet',
                                     title: 'Continuous Assessment & Examination Broadsheet',
-                                    subtitle: `Term academic scores and performance analytics (${escapeHtml(state.termLabel)} ${escapeHtml(state.academicYear)})`,
+                                    subtitle: `Term academic scores and performance analytics (${state.termLabel} ${state.academicYear})`,
                                     icon: 'fa-solid fa-graduation-cap',
                                     open: true,
                                     badgeHtml: studentReport?.rows?.length ? `<span class="lobey-pill">${studentReport.rows.length} Subjects</span>` : '',
@@ -657,7 +657,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                                     ` : studentReport.rows.map((r) => `
                                                         <tr>
                                                             <td class="fw-medium text-white">${escapeHtml(r.subjectName)}</td>
-                                                            ${columns.map((c) => `<td class="text-center font-mono-subtle text-muted-ink">${r.scores[c.key] ?? '—'}</td>`).join('')}
+                                                            ${columns.map((c) => `<td class="text-center font-mono-subtle text-muted-ink">${r.scores[c.key] ?? '\u2014'}</td>`).join('')}
                                                             <td class="text-center font-mono-subtle fw-semibold text-white">${Number(r.total).toFixed(1).replace(/\.0$/, '')}</td>
                                                             <td class="text-center font-mono-subtle text-muted-ink">${r.classAvg.toFixed(1)}</td>
                                                             <td class="text-center font-mono-subtle">${ordinal(r.subjectPosition)}</td>
@@ -711,9 +711,9 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
 
                         ${state.activeTab === 'fees' ? `
                             <div class="surface-card p-4 mb-4">
-                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3" style="border-bottom:1px solid var(--border-subtle);">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3" style="border-bottom:1px solid var(--lobey-border-subtle);">
                                     <div>
-                                        <div class="small text-subtle-ink">Total Billed: ${formatCurrency(totalBilled, currency)} · Paid: ${formatCurrency(totalPaid, currency)}</div>
+                                        <div class="small text-subtle-ink">Total Billed: ${formatCurrency(totalBilled, currency)} \u00b7 Paid: ${formatCurrency(totalPaid, currency)}</div>
                                         <div class="h4 fw-bold text-white mb-0 mt-1">Outstanding: ${formatCurrency(outstanding, currency)}</div>
                                     </div>
                                     ${outstanding > 0 ? `
@@ -762,7 +762,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                                                                 <td class="small text-muted-ink">${new Date(Number(e.created_at_ms || Date.now())).toLocaleDateString()}</td>
                                                                 <td>
                                                                     <div class="small fw-medium text-white">${escapeHtml(e.title)}</div>
-                                                                    <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(e.academic_year || '')} · ${escapeHtml(e.term_label || '')}</div>
+                                                                    <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(e.academic_year || '')} \u00b7 ${escapeHtml(e.term_label || '')}</div>
                                                                 </td>
                                                                 <td class="font-mono-subtle small text-muted-ink">${escapeHtml(e.receipt_no || e.external_reference || 'Invoice')}</td>
                                                                 <td class="text-end font-mono-subtle fw-semibold ${isCredit ? 'text-success' : 'text-white'}">

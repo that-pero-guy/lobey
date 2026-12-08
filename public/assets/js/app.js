@@ -93,7 +93,6 @@ import {
     bindWorkspaceShortcuts,
     toggleShortcutsHelpModal
 } from './ui/interactions.js';
-import { bindTactileInteractions } from './ui/audio-tactile.js';
 import {
     canAccessPage,
     canAccessAnyPage,
@@ -187,7 +186,7 @@ function initThemeSelector() {
     applyLobeyTheme(currentTheme);
 
     container.innerHTML = `
-        <button class="theme-fab-toggle" id="theme-fab-btn" aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" data-tooltip="Appearance" data-tooltip-pos="right">
+        <button type="button" class="theme-fab-toggle" id="theme-fab-btn" aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" data-tooltip="Appearance" data-tooltip-pos="right">
             ${renderIcon('palette', { size: 17 })}
         </button>
         <div class="theme-panel" id="theme-panel" role="menu" aria-label="Theme selector">
@@ -231,7 +230,6 @@ initTooltips();
 initContextualIconObserver();
 initGlobalInteractions();
 initCoconutUI();
-bindTactileInteractions(document);
 
 function navigateTo(path) {
     cleanTooltips();
@@ -624,7 +622,7 @@ function renderPlatformFrame({ baseDomain, rightActionHtml, bodyHtml }) {
     `;
 }
 
-// VIEW A: Platform Home (/) — Interactive Landing Experience
+// VIEW A: Platform Home (/) - Interactive Landing Experience
 async function renderPlatformHome() {
     const root = document.getElementById('app-root');
     root.innerHTML = renderPlatformHomeSkeleton();
@@ -835,7 +833,7 @@ async function initTenantWorkspace() {
                 el.textContent = meta.label;
             });
             document.querySelectorAll('[data-live-heartbeat-ago]').forEach((el) => {
-                el.textContent = st.lastHeartbeatAt ? formatHeartbeatAgo(st.lastHeartbeatAt) : 'connecting…';
+                el.textContent = st.lastHeartbeatAt ? formatHeartbeatAgo(st.lastHeartbeatAt) : 'connecting...';
             });
         });
         window.addEventListener('online', async () => {
@@ -978,7 +976,7 @@ async function renderTenantShell(tenant) {
 
     document.body.classList.remove('school-public-site');
 
-    // Dedicated Smart Tenant Sign-In Page (/login) — aware of active session, status & heartbeat
+    // Dedicated Smart Tenant Sign-In Page (/login) - aware of active session, status & heartbeat
     if (!operator || path === '/login') {
         mountedShellKey = null;
         document.body.classList.remove('os-authenticated-shell');
@@ -1039,7 +1037,7 @@ async function renderTenantShell(tenant) {
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                                 <span class="lobey-presence-pill ${(PRESENCE_META[activeStatus] || PRESENCE_META.online).pillClass}">
                                     <span class="lobey-presence-dot ${(PRESENCE_META[activeStatus] || PRESENCE_META.online).dotClass}" data-live-presence-dot></span>
-                                    <span>Signed in · <span data-live-presence-label>${escapeHtml((PRESENCE_META[activeStatus] || PRESENCE_META.online).label)}</span></span>
+                                    <span>Signed in \u00b7 <span data-live-presence-label>${escapeHtml((PRESENCE_META[activeStatus] || PRESENCE_META.online).label)}</span></span>
                                 </span>
                                 <span class="small text-subtle-ink font-mono-subtle">
                                     Heartbeat <span data-live-heartbeat-ago>${escapeHtml(formatHeartbeatAgo(lastHbMs))}</span>
@@ -1134,7 +1132,7 @@ async function renderTenantShell(tenant) {
                                     <span class="small fw-semibold text-white">Shared Terminal Quick-Switch</span>
                                     <span class="badge bg-secondary bg-opacity-25 text-muted-ink font-mono-subtle">${staffList.length} staff cached</span>
                                 </div>
-                                <p class="text-subtle-ink small mb-3" style="font-size:0.75rem;">Tap any staff avatar to unlock with 4–6 digit offline PIN in 0ms.</p>
+                                <p class="text-subtle-ink small mb-3" style="font-size:0.75rem;">Tap any staff avatar to unlock with 4-6 digit offline PIN in 0ms.</p>
 
                                 ${staffList.length === 0 ? `
                                     <div class="p-3 text-center border border-secondary border-opacity-25 rounded-3 text-subtle-ink small">
@@ -1179,7 +1177,7 @@ async function renderTenantShell(tenant) {
                                             <div class="mb-3">
                                                 <label for="pin-input" class="lobey-label">Offline Access PIN</label>
                                                 <div class="input-group">
-                                                    <input id="pin-input" type="password" inputmode="numeric" maxlength="6" required placeholder="••••"
+                                                    <input id="pin-input" type="password" inputmode="numeric" maxlength="6" required placeholder="\u2022\u2022\u2022\u2022"
                                                         class="form-control lobey-input text-center font-mono-subtle fs-5" style="letter-spacing: 0.4em;" />
                                                     <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#pin-input" aria-label="Show PIN">
                                                         ${renderIcon('eye', { size: 16 })}
@@ -1434,7 +1432,7 @@ async function renderTenantShell(tenant) {
         const reqPortalSlug = operator.role === 'parent' ? 'parent_portal' : 'student_portal';
         if (!installedSet.has(reqPortalSlug)) {
             root.innerHTML = `
-                <div class="min-vh-100 d-flex align-items-center justify-content-center p-4" style="background: var(--bg-canvas);">
+                <div class="min-vh-100 d-flex align-items-center justify-content-center p-4" style="background: var(--lobey-bg-canvas);">
                     <div class="surface-card p-5 text-center" style="max-width: 480px;">
                         <div class="lobey-empty-icon mb-3">${renderIcon('lock', { size: 22 })}</div>
                         <h1 class="font-editorial h3 text-white mb-2">${operator.role === 'parent' ? 'Parent Portal Unavailable' : 'Student Portal Unavailable'}</h1>
@@ -1474,7 +1472,7 @@ async function renderTenantShell(tenant) {
         return;
     }
 
-    // Mandatory Verified School Onboarding Gate — Forces Core Module setup as soon as verified
+    // Mandatory Verified School Onboarding Gate - Forces Core Module setup as soon as verified
     if (await isMandatoryOnboardingRequired(tenant)) {
         mountedShellKey = null;
         document.body.classList.remove('os-authenticated-shell');
@@ -1517,7 +1515,7 @@ async function renderTenantShell(tenant) {
     // Desktop: Top OS Bar + Full Viewport + Floating Quick-Switch Dock + System Navigator (Ctrl+K)
     // Mobile (<768px): Compact Top Bar + Edge-to-Edge Labeled Bottom Tab Bar + Slide-Up System Navigator
     document.body.classList.add('os-authenticated-shell');
-    const effectivePath = (path === '/' && urlParams.get('tab') === 'bursary') ? '/bursary' : path;
+    const effectivePath = path;
     liveEffectivePath = effectivePath;
     const isHomeLauncher = effectivePath === '/';
     const resolvedBaseDomain = tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local';
@@ -1670,7 +1668,7 @@ async function renderTenantShell(tenant) {
                             <span class="fw-semibold text-white text-truncate d-none d-xl-inline" style="font-size:0.9rem; max-width: 170px;">${escapeHtml(tenant.school_name)}</span>
                         </a>
 
-                        <!-- Top OS Menu Bar: Apps, Navigate, Workspace (Desktop ≥ 992px) -->
+                        <!-- Top OS Menu Bar: Apps, Navigate, Workspace (Desktop \u2265 992px) -->
                         <nav class="os-menubar d-none d-lg-flex align-items-center" role="menubar" aria-label="Lobey OS Top Menu Bar">
                             <button type="button" id="os-menu-apps-btn" class="os-menubar-btn" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-tooltip="Installed apps &amp; direct sub-views" data-tooltip-pos="bottom">
                                 <span class="os-menubar-label">Apps</span>
@@ -1806,7 +1804,7 @@ async function renderTenantShell(tenant) {
                     <div class="os-dock" id="os-workspace-dock"></div>
                 </nav>
 
-                <!-- Mobile Bottom Navigation Bar (< 768px) — Plain-English Labels -->
+                <!-- Mobile Bottom Navigation Bar (< 768px) \u2014 Plain-English Labels -->
                 <nav class="os-mobile-tabbar no-print" aria-label="Mobile navigation">
                     <a href="/" data-spa-link data-nav-route="/" class="os-mobile-tab ${isHomeLauncher ? 'active' : ''}">
                         ${renderIcon('home', { size: 19 })}
@@ -1931,152 +1929,10 @@ async function renderTenantShell(tenant) {
         window.addEventListener('lobey:dock-prefs-changed', window.__lobeyDockPrefListener);
 
         document.getElementById('os-sysnav-trigger')?.addEventListener('click', () => activeSysNav?.open());
-        document.getElementById('os-apps-overlay-btn')?.addEventListener('click', triggerAppsOverlay);
         document.getElementById('os-mobile-nav-btn')?.addEventListener('click', () => activeSysNav?.open());
         renderLiveDock();
 
-        // Topbar Unified Tools, Quick Actions & Submenus
-        const openToolsMenu = (triggerEl) => {
-            openMenu({
-                trigger: triggerEl,
-                width: 272,
-                items: [
-                    { type: 'label', label: 'Quick Create' },
-                    {
-                        label: 'Enroll Student',
-                        subtitle: 'Student Directory & Admissions',
-                        icon: 'user-plus',
-                        onSelect: () => navigateTo('/directory')
-                    },
-                    ...(hasAcademics ? [{
-                        label: 'Scores & Attendance',
-                        subtitle: 'Continuous assessments & grading',
-                        icon: 'academics',
-                        onSelect: () => navigateTo('/academics')
-                    }] : []),
-                    ...(hasBursary ? [{
-                        label: 'Collect Fee Receipt',
-                        subtitle: 'Online Paystack & offline bursary',
-                        icon: 'checkout',
-                        onSelect: () => navigateTo('/checkout')
-                    }] : []),
-                    ...(isAdminRole ? [{
-                        label: 'Class Arms & Sections',
-                        subtitle: 'Manage arms & student promotions',
-                        icon: 'sections',
-                        onSelect: () => navigateTo('/sections')
-                    }] : []),
-                    { type: 'divider' },
-                    { type: 'label', label: 'Platform & Copilot Tools' },
-                    {
-                        label: 'Platform AI Tokens',
-                        subtitle: 'Company Paystack quota top-up',
-                        icon: 'sparkles',
-                        submenu: [
-                            { type: 'label', label: 'AI Token Quota' },
-                            {
-                                label: 'Buy Tokens (Company Paystack)',
-                                subtitle: 'Top up quota with card or transfer',
-                                icon: 'checkout',
-                                onSelect: () => showPurchaseModal({ tenant, operator })
-                            },
-                            {
-                                label: 'AI Config Assistant',
-                                subtitle: 'Natural-language workspace setup',
-                                icon: 'sparkles',
-                                onSelect: () => navigateTo('/settings?tab=ai_config')
-                            }
-                        ]
-                    },
-                    {
-                        label: 'Offline Sync & Telemetry',
-                        subtitle: 'Cloud sync controls & backups',
-                        icon: 'refresh',
-                        submenu: [
-                            { type: 'label', label: 'Cloud Synchronization' },
-                            {
-                                label: 'Force Cloud Sync Now',
-                                subtitle: 'Flush pending local mutations',
-                                icon: 'refresh',
-                                onSelect: () => {
-                                    window.dispatchEvent(new CustomEvent('lobey:trigger-sync'));
-                                    toast.info('Sync Triggered', 'Initiating immediate cloud synchronization…');
-                                }
-                            },
-                            {
-                                label: 'Export Offline Database Backup',
-                                subtitle: 'Download encrypted snapshot',
-                                icon: 'download',
-                                onSelect: () => navigateTo('/settings?tab=general')
-                            }
-                        ]
-                    },
-                    {
-                        label: 'Workspace View Controls',
-                        subtitle: 'Apps launcher, fullscreen & store',
-                        icon: 'app-launcher',
-                        submenu: [
-                            { type: 'label', label: 'Workspace View' },
-                            {
-                                label: 'All Apps Launcher',
-                                subtitle: 'Full workspace app roster',
-                                icon: 'app-launcher',
-                                onSelect: triggerAppsOverlay
-                            },
-                            {
-                                label: 'Toggle Fullscreen Mode',
-                                subtitle: document.fullscreenElement ? 'Exit fullscreen' : 'Enter immersive view',
-                                icon: 'expand',
-                                onSelect: () => {
-                                    if (!document.fullscreenElement) {
-                                        document.documentElement.requestFullscreen?.().catch(() => null);
-                                    } else {
-                                        document.exitFullscreen?.().catch(() => null);
-                                    }
-                                }
-                            },
-                            {
-                                label: 'System Navigator (Search)',
-                                subtitle: 'Ctrl+K quick command palette',
-                                icon: 'search',
-                                onSelect: () => activeSysNav?.open()
-                            },
-                            {
-                                label: 'Current Page Guide',
-                                subtitle: 'Tour icon controls and page actions',
-                                icon: 'help-circle',
-                                onSelect: () => liveLaunchPageTour?.()
-                            },
-                            {
-                                label: 'Interactive App Tour',
-                                subtitle: 'Full walkthrough of all Lobey OS workspaces',
-                                icon: 'compass',
-                                onSelect: launchTour
-                            },
-                            ...(isAdminRole ? [{
-                                label: 'App Store & Marketplace',
-                                subtitle: 'Install workspace modules',
-                                icon: 'appstore',
-                                onSelect: () => navigateTo('/marketplace')
-                            }] : [])
-                        ]
-                    },
-                    { type: 'divider' },
-                    {
-                        label: 'Contact Lobey Operations',
-                        subtitle: 'Open Support Relay ticket',
-                        icon: 'help-circle',
-                        onSelect: () => navigateTo('/support')
-                    }
-                ]
-            });
-        };
-
-        // ── Tools / quick-create triggers (both open the Workspace menu)
-        document.getElementById('os-tools-menu-btn')?.addEventListener('click', (e) => openToolsMenu(e.currentTarget));
-        document.getElementById('os-quick-create-btn')?.addEventListener('click', (e) => openToolsMenu(e.currentTarget));
-
-        // ── Top OS Menu Bar ────────────────────────────────────────────────────────────────
+        // -- Top OS Menu Bar ----------------------------------------------------------------
         // Apps Menu: grouped by Academics & Records, Bursary & Payments, Configuration & Store
         document.getElementById('os-menu-apps-btn')?.addEventListener('click', (e) => {
             const curPath = liveEffectivePath;
@@ -2191,7 +2047,7 @@ async function renderTenantShell(tenant) {
                         icon: 'refresh',
                         onSelect: () => {
                             window.dispatchEvent(new CustomEvent('lobey:trigger-sync'));
-                            toast.info('Sync Triggered', 'Initiating cloud synchronization…');
+                            toast.info('Sync Triggered', 'Initiating cloud synchronization...');
                         }
                     },
                     {
@@ -2293,7 +2149,7 @@ async function renderTenantShell(tenant) {
                         </div>
                         <div class="min-w-0 flex-grow-1">
                             <div class="small fw-semibold text-white text-truncate">${escapeHtml(operator.full_name)}</div>
-                            <div class="text-subtle-ink text-capitalize text-truncate" style="font-size:0.72rem;">${escapeHtml(String(operator.role || 'staff').replace(/_/g, ' '))} · ${escapeHtml(tenant.plan?.name || 'Starter')}</div>
+                            <div class="text-subtle-ink text-capitalize text-truncate" style="font-size:0.72rem;">${escapeHtml(String(operator.role || 'staff').replace(/_/g, ' '))} \u00b7 ${escapeHtml(tenant.plan?.name || 'Starter')}</div>
                             <div class="d-flex align-items-center gap-1 mt-1" style="font-size:0.68rem;">
                                 ${renderPresenceBadge(curStatus)}
                                 <span class="text-subtle-ink font-mono-subtle text-truncate" data-live-heartbeat-ago>${escapeHtml(pState.lastHeartbeatAt ? formatHeartbeatAgo(pState.lastHeartbeatAt) : 'live')}</span>
@@ -2405,15 +2261,10 @@ async function renderTenantShell(tenant) {
             });
         });
 
-        // os-page-tour-btn removed from HTML; page guide is now in Workspace menu
-        // kept as no-op guard for safety
-        document.getElementById('os-page-tour-btn')?.addEventListener('click', () => liveLaunchPageTour?.());
-
         document.getElementById('os-notif-btn')?.addEventListener('click', () => {
             notificationService.openCenter();
         });
         notificationService.refreshBadges();
-        bindFullscreenButton(document.getElementById('os-fullscreen-btn'));
 
         document.getElementById('os-sidebar-tour-btn')?.addEventListener('click', () => {
             closeMobileSidebar();
@@ -2457,7 +2308,7 @@ async function renderTenantShell(tenant) {
         document.getElementById('os-menu-apps-btn')?.classList.toggle('is-active', isInAppsGroup);
         // Navigate button lights up when any routable app view is active (always a jump tool)
         document.getElementById('os-menu-nav-btn')?.classList.toggle('is-active', !isHomeLauncher);
-        // Workspace menu has no "active" route — stays neutral
+        // Workspace menu has no "active" route - stays neutral
         document.getElementById('os-menu-workspace-btn')?.classList.remove('is-active');
     }
 
@@ -2472,7 +2323,7 @@ async function renderTenantShell(tenant) {
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="display: inline-flex; width: 8px; height: 8px; border-radius: 50%; background: #F59E0B; box-shadow: 0 0 8px #F59E0B;"></span>
                 <strong style="color: #FCD34D;">Superadmin Override Active</strong>
-                <span style="opacity: 0.9;">— Operating ${escapeHtml(tenant.school_name)} with full administrative control &amp; permission overrides unlocked.</span>
+                <span style="opacity: 0.9;">\u2014 Operating ${escapeHtml(tenant.school_name)} with full administrative control &amp; permission overrides unlocked.</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <a href="${window.location.protocol}//${escapeHtml(resolvedBaseDomain)}/admin" class="btn btn-ghost-minimal btn-sm py-0 px-2 text-warning" style="border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 4px; text-decoration: none;">
@@ -2494,7 +2345,7 @@ async function renderTenantShell(tenant) {
         bar.className = 'os-support-banner no-print d-flex align-items-center justify-content-between px-3 py-2 bg-warning text-dark fw-medium small z-top shadow-sm';
         bar.innerHTML = `
             <div class="d-flex align-items-center gap-2">
-                <span class="fs-6">⚠️</span>
+                <span class="text-dark d-inline-flex align-items-center">${renderIcon('alert-triangle', { size: 16 })}</span>
                 <span><strong>SUPPORT AUDIT MODE:</strong> You are viewing <strong>${escapeHtml(tenant.school_name)}</strong>. Changes are disabled.</span>
             </div>
             <div class="d-flex align-items-center gap-2">
@@ -2572,7 +2423,7 @@ async function renderTenantShell(tenant) {
                 <div class="min-w-0">
                     <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
                         <span class="lobey-pill text-uppercase" style="font-size:0.65rem;">Plan Expired</span>
-                        <strong class="small text-white">${escapeHtml(tenant.plan?.name || 'Subscription')} expired — ineligible apps revoked</strong>
+                        <strong class="small text-white">${escapeHtml(tenant.plan?.name || 'Subscription')} expired \u2014 ineligible apps revoked</strong>
                     </div>
                     <div class="small text-muted-ink">
                         Your workspace fell back to <strong class="text-white">${escapeHtml(tenant.plan?.effective_name || 'Starter')}</strong>${revoked.length > 0 ? ` and revoked ${revoked.map((r) => escapeHtml(r.name || r.slug)).join(', ')}` : ''}.
@@ -2619,7 +2470,7 @@ async function renderTenantShell(tenant) {
         const isRevoked = Boolean(rev || tenant.plan?.is_expired);
         workspaceMain.innerHTML = `
             <div class="surface-card p-5 text-center mx-auto my-4" style="max-width: 540px;">
-                <div class="lobey-empty-icon mb-3" style="${isRevoked ? 'color:var(--status-danger);border-color:rgba(217,102,102,0.35);' : ''}">
+                <div class="lobey-empty-icon mb-3" style="${isRevoked ? 'color:var(--lobey-status-danger);border-color:rgba(217,102,102,0.35);' : ''}">
                     ${renderIcon(isRevoked ? 'lock' : 'appstore', { size: 22 })}
                 </div>
                 <h1 class="font-editorial h3 text-white mb-2">
@@ -2882,10 +2733,10 @@ function renderFatalStartupError(err) {
     if (!root) return;
     const msg = err?.message || String(err || 'Unknown startup error');
     root.innerHTML = `
-        <div class="d-flex align-items-center justify-content-center min-vh-100 p-4" style="background: #0B0C0E; color: #F3F2EE;">
-            <main class="surface-card p-4 p-md-5 text-center" style="max-width: 520px; width: 100%; border: 1px solid rgba(255,255,255,0.08); border-radius: 1rem; background: #121418;">
+        <div class="d-flex align-items-center justify-content-center min-vh-100 p-4" style="background: var(--lobey-bg-canvas); color: var(--lobey-text-primary);">
+            <main class="surface-card p-4 p-md-5 text-center" style="max-width: 520px; width: 100%; border: 1px solid var(--lobey-border-subtle); border-radius: 1rem; background: var(--lobey-bg-surface);">
                 <div class="mb-3">
-                    <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 48px; height: 48px; background: rgba(239, 68, 68, 0.12); color: #EF4444;">
+                    <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 48px; height: 48px; background: var(--lobey-status-danger-bg); color: var(--lobey-status-danger);">
                         <i class="fa-solid fa-triangle-exclamation fs-5" aria-hidden="true"></i>
                     </span>
                 </div>
@@ -2893,20 +2744,32 @@ function renderFatalStartupError(err) {
                 <p class="text-muted-ink small mb-3">
                     Lobey OS encountered an unexpected issue while initializing your local workspace shell:
                 </p>
-                <div class="surface-inset p-3 text-start mb-4 rounded font-mono-subtle small text-danger" style="background: rgba(0,0,0,0.4); word-break: break-word;">
+                <div class="surface-inset p-3 text-start mb-4 rounded font-mono-subtle small text-danger" style="word-break: break-word;">
                     ${escapeHtml(msg)}
                 </div>
                 <div class="d-flex justify-content-center gap-2">
-                    <button class="btn btn-primary-minimal btn-sm px-3" onclick="window.location.reload()">
+                    <button type="button" id="lobey-fatal-reload-btn" class="btn btn-primary-minimal btn-sm px-3">
                         <i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i> Reload
                     </button>
-                    <button class="btn btn-ghost-minimal btn-sm px-3" onclick="try{if(window.indexedDB)indexedDB.deleteDatabase('LobeyOS_Local');localStorage.clear();sessionStorage.clear();if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister()));}catch(e){}window.location.reload();">
+                    <button type="button" id="lobey-fatal-reset-btn" class="btn btn-ghost-minimal btn-sm px-3">
                         <i class="fa-solid fa-broom me-1" aria-hidden="true"></i> Clear Cache &amp; Reset
                     </button>
                 </div>
             </main>
         </div>
     `;
+    document.getElementById('lobey-fatal-reload-btn')?.addEventListener('click', () => window.location.reload());
+    document.getElementById('lobey-fatal-reset-btn')?.addEventListener('click', () => {
+        try {
+            if (window.indexedDB) window.indexedDB.deleteDatabase('LobeyOS_LocalDB');
+            localStorage.clear();
+            sessionStorage.clear();
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+            }
+        } catch {}
+        window.location.reload();
+    });
 }
 
 window.addEventListener('unhandledrejection', (event) => {

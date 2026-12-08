@@ -57,7 +57,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v106';
+const LOBEY_OS_KERNEL_VERSION = 'v108';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -486,7 +486,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'available' => false,
                 'valid'     => false,
                 'subdomain' => $rawSub,
-                'reason'    => 'Use 2–40 lowercase letters, numbers, or hyphens (cannot start or end with a hyphen).',
+                'reason'    => 'Use 2-40 lowercase letters, numbers, or hyphens (cannot start or end with a hyphen).',
             ]);
         }
 
@@ -1276,7 +1276,7 @@ if (str_starts_with($uri, '/api/v1/')) {
                 lobey_json($res);
             }
 
-            if (($uri === '/api/v1/superadmin/impersonate/init' || $uri === '/api/v1/superadmin/tenants/impersonate') && $method === 'POST') {
+            if ($uri === '/api/v1/superadmin/impersonate/init' && $method === 'POST') {
                 $body = json_decode(file_get_contents('php://input'), true) ?? [];
                 $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
                 $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
@@ -1427,13 +1427,13 @@ if (str_starts_with($uri, '/api/v1/')) {
                 if ($id === '') lobey_json(['error' => 'App ID is required.'], 422);
                 $app = $svc->getWorkflowApp($id);
                 if (!$app) lobey_json(['error' => 'Workflow app not found.'], 404);
-                lobey_json(['status' => 'ok', 'app' => $app]);
+                lobey_json(['status' => 'ok', 'app' => $app, 'workflow' => $app]);
             }
 
             if ($uri === '/api/v1/superadmin/workflows/save' && $method === 'POST') {
                 $body = json_decode(file_get_contents('php://input'), true) ?? [];
                 $saved = $svc->saveWorkflowApp($officeAdmin, $body);
-                lobey_json(['status' => 'saved', 'app' => $saved]);
+                lobey_json(['status' => 'saved', 'app' => $saved, 'workflow' => $saved]);
             }
 
             if ($uri === '/api/v1/superadmin/workflows/delete' && $method === 'POST') {
@@ -1449,23 +1449,25 @@ if (str_starts_with($uri, '/api/v1/')) {
                 $id = trim((string)($body['id'] ?? ''));
                 if ($id === '') lobey_json(['error' => 'App ID is required.'], 422);
                 $cloned = $svc->duplicateWorkflowApp($officeAdmin, $id);
-                lobey_json(['status' => 'duplicated', 'app' => $cloned]);
+                lobey_json(['status' => 'duplicated', 'app' => $cloned, 'workflow' => $cloned]);
             }
 
             if ($uri === '/api/v1/superadmin/workflows/execute' && $method === 'POST') {
                 $body = json_decode(file_get_contents('php://input'), true) ?? [];
-                $id = trim((string)($body['id'] ?? ''));
-                if ($id === '') lobey_json(['error' => 'App ID is required.'], 422);
-                $payload = $body['payload'] ?? [];
+                $inlineWf = is_array($body['workflow'] ?? null) ? $body['workflow'] : null;
+                $id = trim((string)($body['id'] ?? ($inlineWf['id'] ?? '')));
+                if ($id === '' && !$inlineWf) lobey_json(['error' => 'App ID or workflow definition is required.'], 422);
+                $payload = is_array($body['payload'] ?? null) ? $body['payload'] : ($body['mock_payload'] ?? []);
                 $triggerType = (string)($body['trigger_type'] ?? 'test_run');
-                $execRes = $svc->executeWorkflowApp($officeAdmin, $id, $payload, $triggerType);
-                lobey_json(['status' => 'executed'] + $execRes);
+                $execRes = $svc->executeWorkflowApp($officeAdmin, $id, $payload, $triggerType, $inlineWf);
+                lobey_json(['status' => 'executed', 'result' => $execRes] + $execRes);
             }
 
             if ($uri === '/api/v1/superadmin/workflows/runs' && $method === 'GET') {
-                $appId = trim((string)($_GET['app_id'] ?? ''));
+                $appId = trim((string)($_GET['app_id'] ?? $_GET['workflow_id'] ?? ''));
                 if ($appId === '') lobey_json(['error' => 'app_id is required.'], 422);
-                lobey_json(['status' => 'ok', 'runs' => $svc->listWorkflowRuns($appId)]);
+                $runs = $svc->listWorkflowRuns($appId);
+                lobey_json(['status' => 'ok', 'runs' => $runs, 'logs' => $runs]);
             }
 
             if ($uri === '/api/v1/superadmin/workflows/run-detail' && $method === 'GET') {
@@ -1511,7 +1513,25 @@ if (str_starts_with($uri, '/api/v1/')) {
             if ($uri === '/api/v1/workflows/list' && $method === 'GET') {
                 $workflows = $engine->listWorkflows($tid);
                 $moduleIntegrations = $engine->listModuleIntegrations();
-                lobey_json(['status' => 'ok', 'workflows' => $workflows, 'module_integrations' => $moduleIntegrations]);
+                $totalRunsStmt = $pdo->prepare("SELECT COUNT(*) AS total_runs, SUM(CASE WHEN status IN ('success', 'dry_run') THEN 1 ELSE 0 END) AS ok_runs FROM workflow_execution_logs WHERE tenant_id = :tid");
+                $totalRunsStmt->execute([':tid' => $tid]);
+                $runRow = $totalRunsStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $totRuns = (int)($runRow['total_runs'] ?? 0);
+                $okRuns = (int)($runRow['ok_runs'] ?? 0);
+                $kpis = [
+                    'total_apps'   => count($workflows),
+                    'active_apps'  => count(array_filter($workflows, fn($w) => ($w['status'] ?? '') === 'active')),
+                    'draft_apps'   => count(array_filter($workflows, fn($w) => ($w['status'] ?? '') !== 'active')),
+                    'total_runs'   => $totRuns,
+                    'success_rate' => $totRuns > 0 ? (int)round(($okRuns / $totRuns) * 100) : 100,
+                ];
+                lobey_json([
+                    'status'              => 'ok',
+                    'workflows'           => $workflows,
+                    'apps'                => $workflows,
+                    'kpis'                => $kpis,
+                    'module_integrations' => $moduleIntegrations,
+                ]);
             }
 
             if ($uri === '/api/v1/workflows/module-integrations' && $method === 'GET') {
@@ -1649,7 +1669,7 @@ if (str_starts_with($uri, '/api/v1/')) {
     }
 
     // 7. Marketplace: List Catalog & Installation Status (Secrets never sent to client)
-    if (($uri === '/api/v1/marketplace' || $uri === '/api/v1/marketplace/catalog') && $method === 'GET') {
+    if ($uri === '/api/v1/marketplace' && $method === 'GET') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
@@ -1674,7 +1694,7 @@ if (str_starts_with($uri, '/api/v1/')) {
     }
 
     // 8. Marketplace: Install / Toggle Module & Encrypt Secrets in AES-256-GCM Vault
-    if (($uri === '/api/v1/marketplace/configure' || $uri === '/api/v1/modules/configure') && $method === 'POST') {
+    if ($uri === '/api/v1/marketplace/configure' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
@@ -1710,7 +1730,7 @@ if (str_starts_with($uri, '/api/v1/')) {
     }
 
     // 8a. Marketplace: Uninstall Optional App (with optional Vault Purge & Dependent Cascade)
-    if (($uri === '/api/v1/marketplace/uninstall' || $uri === '/api/v1/modules/uninstall') && $method === 'POST') {
+    if ($uri === '/api/v1/marketplace/uninstall' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
@@ -1829,7 +1849,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $res = $mailer->send(
             $to,
-            "Lobey OS SMTP Test — {$schoolName}",
+            "Lobey OS SMTP Test - {$schoolName}",
             "This is a test email from {$schoolName} on Lobey OS confirming your SMTP configuration is working."
         );
         if (!$res['success']) {
@@ -1961,10 +1981,10 @@ if (str_starts_with($uri, '/api/v1/')) {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
-        $sessionId = trim((string)($_GET['session_id'] ?? $_GET['academic_year'] ?? ''));
+        $sessionId = trim((string)($_GET['session_id'] ?? ''));
         if ($sessionId === '') {
             lobey_json([
-                'error' => 'Academic terms belong to a session. session_id (or academic_year) query parameter is required before terms can be fetched.',
+                'error' => 'Academic terms belong to a session. session_id query parameter is required before terms can be fetched.',
             ], 422);
         }
 
@@ -2744,7 +2764,7 @@ if (str_starts_with($uri, '/api/v1/')) {
     }
 
     // 12d. Security: Terminal PIN Unlock with Sliding Window Rate-Limiter (5 attempts -> 15 min lockout + failed_pin audit log)
-    if (($uri === '/api/v1/terminal/unlock' || $uri === '/api/v1/terminals/unlock') && $method === 'POST') {
+    if ($uri === '/api/v1/terminals/unlock' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified school workspace required.'], 403);
         }
@@ -3442,13 +3462,29 @@ if (str_starts_with($uri, '/api/v1/')) {
         $slug = substr($uri, strlen('/api/v1/webhook/app/'));
         $slug = trim($slug, '/');
         if ($slug !== '') {
+            $rawIn = file_get_contents('php://input');
+            $payload = json_decode($rawIn ?: '{}', true) ?: ['raw_body' => $rawIn, 'query' => $_GET];
+
+            if ($resolved['mode'] === 'tenant_verified') {
+                $tid = (string)$resolved['tenant']['id'];
+                $wfEngine = new WorkflowEngine($pdo, $masterKey);
+                $tStmt = $pdo->prepare("SELECT id FROM tenant_workflows WHERE tenant_id = :tid AND slug = :s AND status = 'active' AND is_deleted = 0 LIMIT 1");
+                $tStmt->execute([':tid' => $tid, ':s' => $slug]);
+                $twfId = $tStmt->fetchColumn();
+                if ($twfId) {
+                    $twf = $wfEngine->getWorkflow($tid, (string)$twfId);
+                    if ($twf) {
+                        $res = $wfEngine->execute($tid, $twf, $payload, 'webhook_trigger', false, 'inbound_webhook');
+                        lobey_json(['status' => 'received', 'execution' => $res]);
+                    }
+                }
+            }
+
             Phase14Migrator::ensure($pdo);
             $stmt = $pdo->prepare("SELECT * FROM platform_workflow_apps WHERE slug = :s AND status = 'active' LIMIT 1");
             $stmt->execute([':s' => $slug]);
             $app = $stmt->fetch(PDO::FETCH_ASSOC);
             if ($app) {
-                $rawIn = file_get_contents('php://input');
-                $payload = json_decode($rawIn ?: '{}', true) ?: ['raw_body' => $rawIn, 'query' => $_GET];
                 $engine = new \Lobey\Modules\Superadmin\WorkflowExecutionEngine($pdo, $masterKey);
                 $res = $engine->execute($app, $payload, 'webhook', 'inbound_webhook');
                 lobey_json(['status' => 'received', 'execution' => $res]);
@@ -3458,7 +3494,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
-    // 17a. Self-Service Profile Setup & Account Config — Fetch Current User Profile
+    // 17a. Self-Service Profile Setup & Account Config - Fetch Current User Profile
     if ($uri === '/api/v1/profile/me' && $method === 'GET') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
@@ -3492,7 +3528,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         ]);
     }
 
-    // 17b. Self-Service Profile Setup — Update Personal Details, Avatar & Preferences
+    // 17b. Self-Service Profile Setup - Update Personal Details, Avatar & Preferences
     if ($uri === '/api/v1/profile/update' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
@@ -3577,7 +3613,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
-    // 17c. Self-Service Profile Security — Change Password and/or Update Offline Terminal PIN
+    // 17c. Self-Service Profile Security - Change Password and/or Update Offline Terminal PIN
     if ($uri === '/api/v1/profile/security' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
@@ -3999,7 +4035,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
-    // 11h. AI Configuration Runner — Step 1: Dry-Run Plan & Diff Preview (Supports Natural Language & File Uploads)
+    // 11h. AI Configuration Runner - Step 1: Dry-Run Plan & Diff Preview (Supports Natural Language & File Uploads)
     if ($uri === '/api/v1/ai/configure/plan' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant required.'], 403);
@@ -4035,7 +4071,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
-    // 11i. AI Configuration Runner — Step 2: Apply Approved Plan Actions
+    // 11i. AI Configuration Runner - Step 2: Apply Approved Plan Actions
     if ($uri === '/api/v1/ai/configure/apply' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant required.'], 403);
@@ -4065,7 +4101,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
     }
 
-    // 11j. AI Configuration Runner — Step 3: 1-Click Undo / Rollback
+    // 11j. AI Configuration Runner - Step 3: 1-Click Undo / Rollback
     if ($uri === '/api/v1/ai/configure/rollback' && $method === 'POST') {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant required.'], 403);
@@ -4124,33 +4160,6 @@ if (str_starts_with($uri, '/api/v1/')) {
         $limiter->hit('tenant_data_export', $tid, 20, 3600, 600);
 
         $tenantDb = new TenantDB($pdo, $tid);
-        $target = strtolower(trim((string)($_GET['target'] ?? $_GET['type'] ?? '')));
-        if (in_array($target, ['students', 'student_directory', 'broadsheet', 'academic_broadsheet', 'bursary', 'financial_audit_trail', 'ledger'], true) || !empty($_GET['stream'])) {
-            $streamTarget = $target !== '' ? $target : 'students';
-            $portabilitySvc = new DataPortabilityService($tenantDb);
-            $sub = preg_replace('/[^a-z0-9_-]/', '_', strtolower((string)($resolved['tenant']['subdomain'] ?? 'school'))) ?: 'school';
-            $stamp = date('Ymd_His');
-
-            if ($streamTarget === 'students' || $streamTarget === 'student_directory') {
-                DataPortabilityService::sendCsvHeaders("{$sub}_student_directory_{$stamp}.csv");
-                $out = fopen('php://output', 'w');
-                $portabilitySvc->streamStudentDirectory($out, (string)($actor['id'] ?? ''));
-                fclose($out);
-                exit;
-            } elseif ($streamTarget === 'broadsheet' || $streamTarget === 'academic_broadsheet') {
-                DataPortabilityService::sendCsvHeaders("{$sub}_academic_broadsheet_{$stamp}.csv");
-                $out = fopen('php://output', 'w');
-                $portabilitySvc->streamAcademicBroadsheet($out, $_GET, (string)($actor['id'] ?? ''));
-                fclose($out);
-                exit;
-            } elseif ($streamTarget === 'bursary' || $streamTarget === 'financial_audit_trail' || $streamTarget === 'ledger') {
-                DataPortabilityService::sendCsvHeaders("{$sub}_financial_audit_trail_{$stamp}.csv");
-                $out = fopen('php://output', 'w');
-                $portabilitySvc->streamFinancialAuditTrail($out, $_GET, (string)($actor['id'] ?? ''));
-                fclose($out);
-                exit;
-            }
-        }
 
         $format = strtolower(trim((string)($_GET['format'] ?? 'json')));
         $gzip = !empty($_GET['gzip']) && $_GET['gzip'] !== '0';
@@ -4483,7 +4492,8 @@ if ($resolved['mode'] === 'not_found') {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0B0C0E" />
-    <title>Workspace Not Found — Lobey OS</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Workspace Not Found - Lobey OS</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -4525,7 +4535,7 @@ if ($resolved['mode'] === 'not_found') {
 </head>
 <body class="d-flex align-items-center justify-content-center p-4">
     <main class="surface-card p-4 p-md-5 text-center" style="max-width: 460px; width: 100%;">
-        <p class="text-subtle-ink small mb-2">404 • Workspace Not Found</p>
+        <p class="text-subtle-ink small mb-2">404 * Workspace Not Found</p>
         <h1 class="h4 fw-semibold text-white mb-2">No school found at this address</h1>
         <p class="text-muted-ink small mb-4">
             We could not locate a registered workspace for <span class="text-white font-mono-subtle">{$sub}</span>.
@@ -4552,7 +4562,7 @@ if ($resolved['mode'] === 'unverified') {
     $status = htmlspecialchars(strtoupper(str_replace('_', ' ', $rawStatus)));
     $isSuspended = $rawStatus === 'suspended';
     $adminReason = htmlspecialchars((string)($resolved['suspension_reason'] ?? $resolved['rejection_reason'] ?? ''));
-    $pageTitle = $isSuspended ? 'Workspace Suspended — Lobey OS' : 'Verification Pending — Lobey OS';
+    $pageTitle = $isSuspended ? 'Workspace Suspended - Lobey OS' : 'Verification Pending - Lobey OS';
     $headlineNotice = $isSuspended
         ? "Workspace <span class=\"text-white font-mono-subtle\">{$sub}.{$baseDomain}</span> has been temporarily suspended by Lobey Operations. Login and offline sync are paused until the workspace is reactivated."
         : "Workspace <span class=\"text-white font-mono-subtle\">{$sub}.{$baseDomain}</span> is awaiting Superadmin verification. Once approved, your mandatory Core Module Onboarding Wizard will launch automatically on sign-in.";
@@ -4567,6 +4577,7 @@ if ($resolved['mode'] === 'unverified') {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0B0C0E" />
+    <meta name="color-scheme" content="dark light" />
     <title>{$pageTitle}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -4649,27 +4660,30 @@ if ($resolved['mode'] === 'unverified') {
             try { cur = localStorage.getItem('lobey-theme') || 'default'; } catch (_) {}
             var c = document.getElementById('theme-fab');
             c.innerHTML =
-                '<button class="theme-fab-toggle" id="tfb" title="Change theme"><i class="fa-solid fa-palette"></i></button>' +
+                '<button type="button" class="theme-fab-toggle" id="tfb" title="Change theme"><i class="fa-solid fa-palette"></i></button>' +
                 '<div class="theme-panel" id="tp"><div class="theme-panel-title"><i class="fa-solid fa-swatchbook me-1"></i> Choose Theme</div>' +
                 themes.map(function(t){
-                    return '<button class="theme-option'+(t.id===cur?' active':'')+'" data-theme="'+t.id+'">' +
+                    return '<button type="button" class="theme-option'+(t.id===cur?' active':'')+'" data-theme="'+t.id+'">' +
                         '<span class="theme-icon"><i class="'+t.icon+'"></i></span>' +
                         '<span>'+t.label+'</span>' +
                         '<span class="theme-swatch ms-auto" style="background:'+t.swatch+';"></span></button>';
                 }).join('') + '</div>';
             var fab=document.getElementById('tfb'), panel=document.getElementById('tp');
-            fab.onclick=function(e){ e.stopPropagation(); panel.classList.toggle('open'); };
+            fab.addEventListener('click', function(e){ e.stopPropagation(); panel.classList.toggle('open'); });
             document.addEventListener('click',function(e){ if(!panel.contains(e.target)&&e.target!==fab) panel.classList.remove('open'); });
+            var metaColors = { default:'#0B0C0E', midnight:'#0d1117', ocean:'#0a1423', forest:'#0b160d', sunset:'#160e0b', rose:'#150b11', light:'#F6F5F1' };
             c.querySelectorAll('.theme-option').forEach(function(btn){
-                btn.onclick=function(){
+                btn.addEventListener('click', function(){
                     var tid = btn.dataset.theme;
                     document.documentElement.setAttribute('data-theme', tid);
                     document.documentElement.setAttribute('data-bs-theme', tid === 'light' ? 'light' : 'dark');
-                    localStorage.setItem('lobey-theme', tid);
+                    var mc = document.querySelector('meta[name="theme-color"]');
+                    if (mc) mc.setAttribute('content', metaColors[tid] || '#0B0C0E');
+                    try { localStorage.setItem('lobey-theme', tid); } catch (_) {}
                     c.querySelectorAll('.theme-option').forEach(function(b){b.classList.remove('active');});
                     btn.classList.add('active');
                     panel.classList.remove('open');
-                };
+                });
             });
         })();
     </script>
@@ -4682,8 +4696,8 @@ HTML;
 $pageMode = $resolved['mode'] === 'platform_root' ? 'platform_root' : 'tenant';
 $pageSubdomain = $resolved['tenant']['subdomain'] ?? ($resolved['subdomain'] ?? '');
 $pageTitle = $resolved['mode'] === 'tenant_verified'
-    ? htmlspecialchars($resolved['tenant']['school_name']) . ' — Lobey'
-    : 'Lobey — School Operating System';
+    ? htmlspecialchars($resolved['tenant']['school_name']) . ' - Lobey'
+    : 'Lobey - School Operating System';
 
 // Resolve school crest favicon from document_branding_json (fallback to crisp school monogram SVG)
 $faviconHref = '';
@@ -4721,6 +4735,7 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0B0C0E" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -4771,55 +4786,8 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
 <body data-mode="<?= htmlspecialchars($pageMode) ?>" data-subdomain="<?= htmlspecialchars($pageSubdomain) ?>">
     <div id="app-root"></div>
     <div id="lobey-toast-root" class="lobey-toast-stack" role="region" aria-label="Notifications" aria-live="polite" aria-atomic="false"></div>
-    <div id="lobey-modal-root"></div>
     <div id="theme-fab"></div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Guard against Bootstrap 5.3 tooltip lifecycle bug where _queueCallback fires after element disposal
-        if (window.bootstrap?.Tooltip?.prototype) {
-            const proto = window.bootstrap.Tooltip.prototype;
-            if (typeof proto._queueCallback === 'function') {
-                const origQueue = proto._queueCallback;
-                proto._queueCallback = function (callback, element, isAnimated) {
-                    const safeCallback = () => {
-                        if (!this || !this._element) return;
-                        try {
-                            callback.call(this);
-                        } catch (_) {}
-                    };
-                    return origQueue.call(this, safeCallback, element, isAnimated);
-                };
-            }
-            if (typeof proto._cleanUp === 'function') {
-                const origCleanUp = proto._cleanUp;
-                proto._cleanUp = function () {
-                    if (!this._element) return;
-                    try { return origCleanUp.call(this); } catch (_) {}
-                };
-            }
-            if (typeof proto._isWithActiveTrigger === 'function') {
-                const origActiveTrigger = proto._isWithActiveTrigger;
-                proto._isWithActiveTrigger = function () {
-                    if (!this._activeTrigger || typeof this._activeTrigger !== 'object') return false;
-                    try { return origActiveTrigger.call(this); } catch (_) { return false; }
-                };
-            }
-            if (typeof proto.hide === 'function') {
-                const origHide = proto.hide;
-                proto.hide = function () {
-                    if (!this._element) return;
-                    try { origHide.call(this); } catch (_) {}
-                };
-            }
-            if (typeof proto.dispose === 'function') {
-                const origDispose = proto.dispose;
-                proto.dispose = function () {
-                    if (!this._element) return;
-                    try { origDispose.call(this); } catch (_) {}
-                };
-            }
-        }
-    </script>
     <script type="module" src="/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>"></script>
 </body>
 </html>

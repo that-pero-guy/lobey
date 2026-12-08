@@ -11,7 +11,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — NDPA/GDPR Data Controller Portability & Streaming Export Service.
+ * Lobey OS - NDPA/GDPR Data Controller Portability & Streaming Export Service.
  * Under NDPA Section 38 & GDPR Article 20, the institution holds unfettered rights
  * to self-service, machine-readable institutional records.
  *

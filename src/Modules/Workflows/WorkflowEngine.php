@@ -14,7 +14,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Tactile Node-Based Workflow Execution Engine.
+ * Lobey OS - Tactile Node-Based Workflow Execution Engine.
  *
  * Traverses visual node graphs, evaluates trigger/condition/action/integration components,
  * resolves dynamic data-pill expressions ({{$trigger.*}}, {{$json.*}}, {{$node.*}}),
@@ -449,7 +449,7 @@ class WorkflowEngine {
                     'input_payload'  => $nodeInput,
                     'output_payload' => $nodeInput,
                     'active_port'    => 'out',
-                    'notes'          => 'Node is deactivated — bypassed cleanly',
+                    'notes'          => 'Node is deactivated - bypassed cleanly',
                 ];
                 if ($soloNodeId && $nid === $soloNodeId) {
                     break;

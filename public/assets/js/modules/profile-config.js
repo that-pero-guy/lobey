@@ -239,7 +239,7 @@ export async function renderProfileConfigPage(container, {
                 <div class="prof-identity-card mb-4">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                         <div class="d-flex align-items-center gap-3 min-w-0">
-                            <div class="lobey-operator-avatar flex-shrink-0 overflow-hidden" style="width:56px;height:56px;font-size:1.2rem;border:1px solid var(--border-strong);">
+                            <div class="lobey-operator-avatar flex-shrink-0 overflow-hidden" style="width:56px;height:56px;font-size:1.2rem;border:1px solid var(--lobey-border-strong);">
                                 ${state.profile.avatar_data_url
                                     ? `<img src="${escapeHtml(state.profile.avatar_data_url)}" alt="${escapeHtml(state.full_name)}" style="width:100%;height:100%;object-fit:cover;" />`
                                     : escapeHtml(initialsOf(state.full_name))}
@@ -251,7 +251,7 @@ export async function renderProfileConfigPage(container, {
                                 </div>
                                 <div class="small text-muted-ink text-truncate">
                                     <span class="font-mono-subtle text-white">${escapeHtml(state.code)}</span>
-                                    <span class="mx-1">·</span>
+                                    <span class="mx-1">\u00b7</span>
                                     <span>${escapeHtml(tenant.school_name)}</span>
                                 </div>
                             </div>
@@ -351,7 +351,7 @@ export async function renderProfileConfigPage(container, {
         if (activeTab === 'details') {
             const contactSummary = [state.profile.job_title, state.profile.department, state.profile.phone]
                 .filter(Boolean)
-                .join(' · ') || 'Add job title, phone number, department or short bio';
+                .join(' \u00b7 ') || 'Add job title, phone number, department or short bio';
 
             body.innerHTML = `
                 ${!navigator.onLine ? `
@@ -365,7 +365,7 @@ export async function renderProfileConfigPage(container, {
                         ${renderCollapsibleSection({
                             id: 'prof-sec-photo',
                             title: 'Profile Photo',
-                            subtitle: state.profile.avatar_data_url ? 'Custom photo uploaded · Drag or click to replace' : 'Drag & drop a square avatar photo',
+                            subtitle: state.profile.avatar_data_url ? 'Custom photo uploaded \u00b7 Drag or click to replace' : 'Drag & drop a square avatar photo',
                             icon: 'image',
                             badgeHtml: state.profile.avatar_data_url
                                 ? `<span class="lobey-pill text-success">Uploaded</span>`
@@ -384,7 +384,7 @@ export async function renderProfileConfigPage(container, {
                                             ${state.profile.avatar_data_url ? 'Profile photo uploaded' : 'Drag &amp; drop profile photo'}
                                         </div>
                                         <div class="text-subtle-ink" style="font-size:0.74rem;">
-                                            PNG, JPG, WebP · Click or drop to auto-crop square (max 8 MB)
+                                            PNG, JPG, WebP \u00b7 Click or drop to auto-crop square (max 8 MB)
                                         </div>
                                     </div>
                                     ${state.profile.avatar_data_url ? `
@@ -399,7 +399,7 @@ export async function renderProfileConfigPage(container, {
                         ${renderCollapsibleSection({
                             id: 'prof-sec-identity',
                             title: 'Basic Identity',
-                            subtitle: `${state.full_name || 'Your name'} · ${state.email || 'No email'}`,
+                            subtitle: `${state.full_name || 'Your name'} \u00b7 ${state.email || 'No email'}`,
                             icon: 'user',
                             open: openSections.has('prof-sec-identity'),
                             bodyHtml: `
@@ -527,7 +527,7 @@ export async function renderProfileConfigPage(container, {
         }
 
         // ====================================================================
-        // TAB 2: SECURITY — OFFLINE PIN & ACCOUNT PASSWORD (Collapsible)
+        // TAB 2: SECURITY - OFFLINE PIN & ACCOUNT PASSWORD (Collapsible)
         // ====================================================================
         if (activeTab === 'security') {
             body.innerHTML = `
@@ -541,7 +541,7 @@ export async function renderProfileConfigPage(container, {
                     ${!isPortalUser ? renderCollapsibleSection({
                         id: 'prof-sec-pin',
                         title: 'Offline Terminal PIN',
-                        subtitle: 'Quick 4–6 digit PIN for unlocking shared school devices offline',
+                        subtitle: 'Quick 4-6 digit PIN for unlocking shared school devices offline',
                         icon: 'vault',
                         badgeHtml: `<span class="lobey-pill ${state.has_pin ? 'text-success' : 'text-warning'}">${state.has_pin ? 'Configured' : 'Not Set'}</span>`,
                         open: openSections.has('prof-sec-pin'),
@@ -556,12 +556,12 @@ export async function renderProfileConfigPage(container, {
                                 </div>
                                 <div class="row g-3 mb-4">
                                     <div class="col-sm-6">
-                                        <label class="lobey-label">New PIN (4–6 digits)</label>
-                                        <input type="password" name="new_pin" inputmode="numeric" minlength="4" maxlength="6" required class="form-control lobey-input font-mono-subtle" placeholder="••••" />
+                                        <label class="lobey-label">New PIN (4-6 digits)</label>
+                                        <input type="password" name="new_pin" inputmode="numeric" minlength="4" maxlength="6" required class="form-control lobey-input font-mono-subtle" placeholder="\u2022\u2022\u2022\u2022" />
                                     </div>
                                     <div class="col-sm-6">
                                         <label class="lobey-label">Confirm New PIN</label>
-                                        <input type="password" name="confirm_pin" inputmode="numeric" minlength="4" maxlength="6" required class="form-control lobey-input font-mono-subtle" placeholder="••••" />
+                                        <input type="password" name="confirm_pin" inputmode="numeric" minlength="4" maxlength="6" required class="form-control lobey-input font-mono-subtle" placeholder="\u2022\u2022\u2022\u2022" />
                                     </div>
                                 </div>
                                 <button type="submit" id="prof-save-pin-btn" class="btn btn-primary-minimal btn-sm px-4 py-2" ${!navigator.onLine ? 'disabled' : ''}>
@@ -702,7 +702,7 @@ export async function renderProfileConfigPage(container, {
                     ${renderCollapsibleSection({
                         id: 'prof-sec-theme',
                         title: 'Appearance Theme',
-                        subtitle: `${activeTheme.label} — ${activeTheme.desc}`,
+                        subtitle: `${activeTheme.label} \u2014 ${activeTheme.desc}`,
                         icon: 'palette',
                         badgeHtml: `<span class="lobey-pill text-white">${escapeHtml(activeTheme.label)}</span>`,
                         open: openSections.has('prof-sec-theme'),
@@ -732,7 +732,7 @@ export async function renderProfileConfigPage(container, {
                         return renderCollapsibleSection({
                             id: 'prof-sec-nav',
                             title: 'Navigation, Dock & Startup',
-                            subtitle: `${layoutLabels[dockPrefs.navLayout] || 'Both'} · Starts on ${activeLanding.label}`,
+                            subtitle: `${layoutLabels[dockPrefs.navLayout] || 'Both'} \u00b7 Starts on ${activeLanding.label}`,
                             icon: 'compass',
                             badgeHtml: `<span class="lobey-pill text-white">${escapeHtml(dockPrefs.navLayout === 'dock' ? 'Dock Only' : dockPrefs.navLayout === 'sidebar' ? 'Sidebar Only' : 'Both')}</span>`,
                             open: openSections.has('prof-sec-nav'),
@@ -883,7 +883,7 @@ export async function renderProfileConfigPage(container, {
                     title: 'Academic Assignments',
                     subtitle: isExecRole
                         ? 'Full access to all school class arms and subjects'
-                        : `${armsList.length} class arm(s) · ${subsList.length} subject(s) assigned`,
+                        : `${armsList.length} class arm(s) \u00b7 ${subsList.length} subject(s) assigned`,
                     icon: 'academics',
                     open: openSections.has('prof-sec-assignments'),
                     bodyHtml: `

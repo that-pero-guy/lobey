@@ -110,6 +110,32 @@ wfAssert(isset($saSolo['node_results']['n_if']) && !isset($saSolo['node_results'
 $saSvc->deleteWorkflowApp($mockAdmin, $clientUuid);
 wfAssert($saSvc->getWorkflowApp($clientUuid) === null, 'Superadmin QA workflow cleaned up cleanly');
 
+// Test A2: Superadmin <-> School Admin Schema, Inline Execution & Template Grid Parity
+$saList = $saSvc->listWorkflowApps();
+wfAssert(isset($saList['workflows'], $saList['apps'], $saList['kpis'], $saList['module_integrations']) && count($saList['module_integrations']) === 20, 'Superadmin listWorkflowApps returns unified workflows/apps/kpis + 20 module_integrations');
+$sampleSaApp = $saList['workflows'][0] ?? null;
+wfAssert(is_array($sampleSaApp) && isset($sampleSaApp['nodes'], $sampleSaApp['edges'], $sampleSaApp['definition']), 'Superadmin workflow records expose hydrated nodes, edges, and definition matching Tenant schema');
+$legacyOffGrid = array_filter($saList['workflows'], function (array $w): bool {
+    if (($w['created_by'] ?? '') !== 'system_seed') return false;
+    foreach ($w['nodes'] ?? [] as $n) {
+        if (($n['x'] ?? 0) === 80 || in_array($n['type'] ?? '', ['ai_prompt', 'schedule_trigger', 'condition'], true)) return true;
+    }
+    return false;
+});
+wfAssert(count($legacyOffGrid) === 0, 'All system-seeded Superadmin workflows normalized to uniform n8n grid & visible node types');
+
+$inlineExec = $saSvc->executeWorkflowApp($mockAdmin, '', ['student' => ['full_name' => 'Ada']], 'test_run', [
+    'name' => 'Inline Superadmin Parity Check',
+    'nodes' => [
+        ['id' => 'in_1', 'type' => 'manual_trigger', 'category' => 'trigger', 'label' => 'Manual Start', 'x' => 100, 'y' => 220, 'config' => []],
+        ['id' => 'in_2', 'type' => 'module_bursary_ledger', 'category' => 'school_module', 'label' => 'Bursary Ledger', 'x' => 360, 'y' => 220, 'config' => ['resource' => 'ledger_entry', 'operation' => 'check_balance']],
+    ],
+    'edges' => [
+        ['id' => 'ie_1', 'from_node' => 'in_1', 'from_port' => 'out', 'to_node' => 'in_2', 'to_port' => 'in'],
+    ],
+]);
+wfAssert(($inlineExec['status'] ?? '') === 'success' && isset($inlineExec['trace']) && ($inlineExec['node_results']['in_2']['node_label'] ?? '') === 'Bursary Ledger', 'Superadmin inline live-canvas execution & NDV trace fields match School Admin dry-run 1:1');
+
 // Test B: Tenant WorkflowEngine save, non-recursive definition_json, disabled node bypass, dry-run
 $tenantId = $pdo->query("SELECT id FROM tenants LIMIT 1")->fetchColumn();
 if ($tenantId) {

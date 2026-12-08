@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — GENUINE THINKING ORBS (Jakub Antalik 3D Particle Engine)
+ * LOBEY OS - GENUINE THINKING ORBS (Jakub Antalik 3D Particle Engine)
  * Features:
  * - High-DPI canvas particle orbits with 3D projection & depth cues
  * - 9 dynamic modes: working, searching, solving, listening, connecting,
@@ -14,15 +14,15 @@ import { MODE_FRAMES, STATE_TO_MODE, resolvePreset, paintFrame } from './thinkin
 import { escapeHtml } from './components.js';
 
 export const LABELS = Object.freeze({
-    working: 'Working…',
-    searching: 'Searching…',
-    solving: 'Solving…',
-    listening: 'Listening…',
-    connecting: 'Connecting…',
-    weaving: 'Weaving…',
-    composing: 'Composing…',
+    working: 'Working...',
+    searching: 'Searching...',
+    solving: 'Solving...',
+    listening: 'Listening...',
+    connecting: 'Connecting...',
+    weaving: 'Weaving...',
+    composing: 'Composing...',
     breathing: 'Ready',
-    shaping: 'Shaping…'
+    shaping: 'Shaping...'
 });
 
 export function normalizeState(state) {

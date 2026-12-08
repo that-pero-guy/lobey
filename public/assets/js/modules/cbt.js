@@ -17,6 +17,24 @@ async function deriveLocalPaperKey(secretSeed) {
 }
 
 async function sealExamPaper(secretSeed, payloadObj) {
+function uint8ToBase64(bytes) {
+    let bin = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(bin);
+}
+
+function base64ToUint8(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+        out[i] = bin.charCodeAt(i);
+    }
+    return out;
+}
+
     const json = JSON.stringify(payloadObj);
     const key = await deriveLocalPaperKey(secretSeed);
     if (key) {
@@ -24,24 +42,28 @@ async function sealExamPaper(secretSeed, payloadObj) {
         const ct = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(json));
         return {
             alg: 'AES-GCM',
-            iv: btoa(String.fromCharCode(...iv)),
-            ct: btoa(String.fromCharCode(...new Uint8Array(ct)))
+            iv: uint8ToBase64(iv),
+            ct: uint8ToBase64(new Uint8Array(ct))
         };
     }
-    return { alg: 'B64', ct: btoa(unescape(encodeURIComponent(json))) };
+    return { alg: 'B64', ct: uint8ToBase64(new TextEncoder().encode(json)) };
 }
 
 async function unsealExamPaper(secretSeed, sealed) {
     if (!sealed) return null;
-    if (sealed.alg === 'AES-GCM') {
-        const key = await deriveLocalPaperKey(secretSeed);
-        if (!key) return null;
-        const iv = Uint8Array.from(atob(sealed.iv), (c) => c.charCodeAt(0));
-        const ct = Uint8Array.from(atob(sealed.ct), (c) => c.charCodeAt(0));
-        const plain = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
-        return JSON.parse(new TextDecoder().decode(plain));
+    try {
+        if (sealed.alg === 'AES-GCM') {
+            const key = await deriveLocalPaperKey(secretSeed);
+            if (!key) return null;
+            const iv = base64ToUint8(sealed.iv);
+            const ct = base64ToUint8(sealed.ct);
+            const plain = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+            return JSON.parse(new TextDecoder().decode(plain));
+        }
+        return JSON.parse(new TextDecoder().decode(base64ToUint8(sealed.ct)));
+    } catch {
+        return null;
     }
-    return JSON.parse(decodeURIComponent(escape(atob(sealed.ct))));
 }
 
 function deterministicShuffle(items, seedStr) {
@@ -221,7 +243,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
         activeSession = null;
 
         toast.success(
-            autoExpired ? 'Time expired — Exam auto-submitted' : 'Exam submitted & graded offline',
+            autoExpired ? 'Time expired \u2014 Exam auto-submitted' : 'Exam submitted & graded offline',
             `Score: ${summary.objectiveScore}/${summary.totalPossible} (Scaled: ${summary.scaledScore}/${summary.maxGradebookScore})`
         );
 
@@ -232,8 +254,8 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
         container.innerHTML = `
             <div class="surface-card p-4 p-md-5 mx-auto text-center" style="max-width: 560px;">
                 <div class="lobey-empty-icon mb-3"><i class="fa-solid fa-check text-success"></i></div>
-                <h2 class="font-editorial h2 text-white mb-1">${summary.autoExpired ? 'Time Up — Submitted' : 'Exam Submitted'}</h2>
-                <p class="small text-muted-ink mb-4">${escapeHtml(summary.examTitle)} · ${escapeHtml(summary.studentName)}</p>
+                <h2 class="font-editorial h2 text-white mb-1">${summary.autoExpired ? 'Time Up \u2014 Submitted' : 'Exam Submitted'}</h2>
+                <p class="small text-muted-ink mb-4">${escapeHtml(summary.examTitle)} \u00b7 ${escapeHtml(summary.studentName)}</p>
 
                 <div class="row g-2 mb-4">
                     <div class="col-6">
@@ -346,7 +368,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Offline Computer Lab Engine · Encrypted Local Papers</p>
+                    <p class="text-subtle-ink small mb-1">Offline Computer Lab Engine \u00b7 Encrypted Local Papers</p>
                     <h1 class="font-editorial display-6 text-white mb-0">CBT &amp; Offline Exams</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -406,7 +428,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                         ${renderCollapsibleSection({
                             id: 'cbt-sec-config',
                             title: 'Exam Scope, Timing & Gradebook Column',
-                            subtitle: `${editingExam.title || 'Untitled Exam'} · ${Number(editingExam.duration_minutes) || 30} min`,
+                            subtitle: `${editingExam.title || 'Untitled Exam'} \u00b7 ${Number(editingExam.duration_minutes) || 30} min`,
                             icon: 'sliders',
                             badgeHtml: `<span class="lobey-pill text-capitalize">${escapeHtml(editingExam.status || 'draft')}</span>`,
                             open: true,
@@ -493,7 +515,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                                     ${qList.map((q, idx) => `
                                         <div class="surface-inset p-3">
                                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                                <span class="small fw-semibold text-white">Q${idx + 1} · <span class="text-uppercase text-muted-ink">${escapeHtml(q.type)}</span></span>
+                                                <span class="small fw-semibold text-white">Q${idx + 1} \u00b7 <span class="text-uppercase text-muted-ink">${escapeHtml(q.type)}</span></span>
                                                 <div class="d-flex align-items-center gap-2">
                                                     <input type="number" min="1" max="50" class="form-control form-control-sm lobey-input cbt-q-pts" data-idx="${idx}" value="${Number(q.points) || 1}" style="width:72px;" title="Points" />
                                                     <button type="button" class="btn btn-ghost-minimal btn-sm cbt-del-q" data-idx="${idx}"><i class="fa-solid fa-trash-can"></i></button>
@@ -702,7 +724,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                                             <span class="lobey-pill text-capitalize">${escapeHtml(ex.status)}</span>
                                         </div>
                                         <div class="small text-muted-ink mb-3">
-                                            ${escapeHtml(armMap.get(ex.class_arm_id) || 'Class')} · ${escapeHtml(subjectMap.get(ex.subject_id) || 'Subject')} · ${escapeHtml(ex.term_label)}
+                                            ${escapeHtml(armMap.get(ex.class_arm_id) || 'Class')} \u00b7 ${escapeHtml(subjectMap.get(ex.subject_id) || 'Subject')} \u00b7 ${escapeHtml(ex.term_label)}
                                         </div>
                                         <div class="d-flex flex-wrap gap-2 small text-subtle-ink mb-3">
                                             <span><i class="fa-regular fa-circle-question me-1"></i>${qCount} questions</span>
@@ -787,7 +809,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                         <select name="exam_id" required class="form-select lobey-input">
                             ${published.map((ex) => `
                                 <option value="${escapeHtml(ex.id)}">
-                                    ${escapeHtml(ex.title)} — ${escapeHtml(armMap.get(ex.class_arm_id) || 'Class')} · ${escapeHtml(subjectMap.get(ex.subject_id) || 'Subject')} (${ex.duration_minutes} min)
+                                    ${escapeHtml(ex.title)} \u2014 ${escapeHtml(armMap.get(ex.class_arm_id) || 'Class')} \u00b7 ${escapeHtml(subjectMap.get(ex.subject_id) || 'Subject')} (${ex.duration_minutes} min)
                                 </option>
                             `).join('')}
                         </select>
@@ -859,7 +881,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
             <div class="surface-card p-3 p-md-4 mb-3">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <div class="small text-subtle-ink">${escapeHtml(activeSession.studentName)} (${escapeHtml(activeSession.studentCode)}) · Offline Auto-Save Active</div>
+                        <div class="small text-subtle-ink">${escapeHtml(activeSession.studentName)} (${escapeHtml(activeSession.studentCode)}) \u00b7 Offline Auto-Save Active</div>
                         <h2 class="h5 fw-semibold text-white mb-0">${escapeHtml(activeSession.examTitle)}</h2>
                     </div>
                     <div class="d-flex align-items-center gap-3">
@@ -908,7 +930,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                             <textarea id="cbt-short-ans" rows="3" class="form-control lobey-input" placeholder="Type your answer here (auto-saved offline)...">${escapeHtml(activeSession.answers[q.id] || '')}</textarea>
                         `}
 
-                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3" style="border-top:1px solid var(--border-subtle);">
+                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3" style="border-top:1px solid var(--lobey-border-subtle);">
                             <button type="button" id="cbt-prev-q" class="btn btn-ghost-minimal btn-sm" ${idx === 0 ? 'disabled' : ''}>Previous</button>
                             <button type="button" id="cbt-next-q" class="btn btn-primary-minimal btn-sm px-3" ${idx === qs.length - 1 ? 'disabled' : ''}>Next Question</button>
                         </div>
@@ -1009,7 +1031,7 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                 ${renderCollapsibleSection({
                     id: 'cbt-sec-analytics',
                     title: 'Exam Performance & Score Distribution',
-                    subtitle: `${totalAttempts} submissions · Avg ${avgScore} / ${exam.max_gradebook_score}`,
+                    subtitle: `${totalAttempts} submissions \u00b7 Avg ${avgScore} / ${exam.max_gradebook_score}`,
                     icon: 'chart-bar',
                     badgeHtml: `<span class="lobey-pill text-white">${totalAttempts} attempts</span>`,
                     open: true,

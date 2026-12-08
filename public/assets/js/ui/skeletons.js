@@ -1,5 +1,5 @@
 /**
- * Lobey OS — Layout-Matched Skeleton Loaders
+ * Lobey OS - Layout-Matched Skeleton Loaders
  * Mirrors the exact DOM geometry, containers, grids, and spacing of every view
  * so loading transitions stay calm and free of layout shift.
  */
@@ -366,7 +366,7 @@ export function renderTenantLoginSkeleton() {
                     ${sk('height:14px;width:86%;', 'mb-4')}
 
                     <!-- 2-Tab Pill Switcher -->
-                    <div class="d-flex gap-2 p-1 rounded border border-secondary border-opacity-25 mb-4" style="background: var(--bg-canvas);">
+                    <div class="d-flex gap-2 p-1 rounded border border-secondary border-opacity-25 mb-4" style="background: var(--lobey-bg-canvas);">
                         ${sk('height:32px;width:50%;')}
                         ${sk('height:32px;width:50%;', 'lobey-skeleton--subtle')}
                     </div>
@@ -1111,7 +1111,7 @@ export function renderReportCardsSkeleton(viewMode = 'cards') {
                 <!-- Right Branded Report Card Preview Sheet -->
                 <div class="col-lg-8">
                     <div class="lobey-receipt-sheet">
-                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 pb-3 mb-3" style="border-bottom: 1px solid var(--border-strong);">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 pb-3 mb-3" style="border-bottom: 1px solid var(--lobey-border-strong);">
                             <div class="d-flex align-items-center gap-3">
                                 ${sk('width:52px;height:52px;border-radius:12px;flex-shrink:0;')}
                                 <div>
@@ -1194,7 +1194,7 @@ export function renderSectionsPromotionSkeleton(activeTab = 'matrix') {
         </div>
 
         <!-- Sub-Nav Tabs -->
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--border-subtle);">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--lobey-border-subtle);">
             <div class="d-flex gap-2">
                 ${sk('height:32px;width:186px;', isSections ? 'lobey-skeleton--btn lobey-skeleton--subtle' : 'lobey-skeleton--btn')}
                 ${sk('height:32px;width:158px;', isSections ? 'lobey-skeleton--btn' : 'lobey-skeleton--btn lobey-skeleton--subtle')}
@@ -1361,9 +1361,9 @@ export function renderBursarySkeleton(activeTab = 'ledger') {
                         <thead>
                             <tr>
                                 <th>Class Arm</th>
-                                <th class="text-end">Current (0–30d)</th>
-                                <th class="text-end">31–60 Days</th>
-                                <th class="text-end">61–90 Days</th>
+                                <th class="text-end">Current (0-30d)</th>
+                                <th class="text-end">31-60 Days</th>
+                                <th class="text-end">61-90 Days</th>
                                 <th class="text-end">90+ Days</th>
                                 <th class="text-end">Total Outstanding</th>
                             </tr>
@@ -1570,13 +1570,13 @@ export function renderPaymentVerificationSkeleton(reference = '') {
                     ${sk('width:52px;height:52px;border-radius:12px;flex-shrink:0;')}
                     <div>
                         <div class="small text-subtle-ink text-uppercase" style="letter-spacing:0.08em;">Verifying Payment Settlement</div>
-                        <h2 class="font-editorial h3 text-white mb-0">Confirming with Paystack…</h2>
+                        <h2 class="font-editorial h3 text-white mb-0">Confirming with Paystack...</h2>
                         <div class="small text-muted-ink">Crediting the append-only ledger and minting your official receipt</div>
                     </div>
                 </div>
                 <div class="text-sm-end">
                     <div class="small text-subtle-ink">Reference</div>
-                    <div class="font-mono-code text-white small fw-semibold">${escapeHtml(reference || 'Checking…')}</div>
+                    <div class="font-mono-code text-white small fw-semibold">${escapeHtml(reference || 'Checking...')}</div>
                     ${sk('height:22px;width:128px;', 'lobey-skeleton--pill mt-1 ms-sm-auto')}
                 </div>
             </div>
@@ -1603,7 +1603,7 @@ export function renderPaymentVerificationSkeleton(reference = '') {
 }
 
 /**
- * Matches renderMarketplaceModule (/marketplace — Lobey App Store)
+ * Matches renderMarketplaceModule (/marketplace - Lobey App Store)
  */
 export function renderAppStoreSkeleton() {
     return wrapStatus('Loading Lobey App Store...', `
@@ -1868,7 +1868,7 @@ export function renderAiCockpitSkeleton() {
                             </div>
                             <div class="lobey-ai-prompt-grid mb-3">
                                 ${Array.from({ length: 4 }).map(() => `
-                                    <div class="surface-card p-2 d-flex flex-column gap-1" style="border:1px solid var(--border-subtle);border-radius:0.5rem;">
+                                    <div class="surface-card p-2 d-flex flex-column gap-1" style="border:1px solid var(--lobey-border-subtle);border-radius:0.5rem;">
                                         <div class="d-flex align-items-center gap-2">
                                             ${sk('width:14px;height:14px;border-radius:3px;')}
                                             ${sk('height:12px;width:60%;')}
@@ -1884,7 +1884,7 @@ export function renderAiCockpitSkeleton() {
                             </div>
                             <div class="lobey-ai-prompt-grid">
                                 ${Array.from({ length: 4 }).map(() => `
-                                    <div class="surface-card p-2 d-flex flex-column gap-1" style="border:1px solid var(--border-subtle);border-radius:0.5rem;">
+                                    <div class="surface-card p-2 d-flex flex-column gap-1" style="border:1px solid var(--lobey-border-subtle);border-radius:0.5rem;">
                                         <div class="d-flex align-items-center gap-2">
                                             ${sk('width:14px;height:14px;border-radius:3px;')}
                                             ${sk('height:12px;width:55%;')}
@@ -2210,7 +2210,7 @@ export function renderSettingsSkeleton(activeTab = 'academics') {
             </div>
         `;
     } else {
-        // 'plan' — Usage Quota Hero Card + Billing Cadence Toggle + 3 Tier Cards
+        // 'plan' - Usage Quota Hero Card + Billing Cadence Toggle + 3 Tier Cards
         bodyHtml = `
             <div class="surface-card p-4 mb-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
@@ -2278,7 +2278,7 @@ export function renderSettingsSkeleton(activeTab = 'academics') {
 }
 
 /**
- * Matches renderSupportWorkspace (/support) — School <-> Superadmin Relay Desk
+ * Matches renderSupportWorkspace (/support) - School <-> Superadmin Relay Desk
  */
 export function renderSupportWorkspaceSkeleton() {
     return wrapStatus('Loading Support Workspace...', `
@@ -3253,7 +3253,7 @@ export function renderStudentPortalSkeleton({ embedded = false } = {}) {
     }
 
     return wrapStatus('Loading Student & Parent portal...', `
-        <div class="min-vh-100 d-flex flex-column" style="background: var(--bg-canvas);">
+        <div class="min-vh-100 d-flex flex-column" style="background: var(--lobey-bg-canvas);">
             <header class="os-topbar" aria-hidden="true">
                 <div class="d-flex align-items-center gap-2">
                     ${sk('width:30px;height:30px;border-radius:0.5rem;')}
@@ -3280,7 +3280,7 @@ export function renderStudentPortalSkeleton({ embedded = false } = {}) {
  */
 export function renderMandatoryOnboardingSkeleton() {
     return wrapStatus('Loading Verified School Onboarding Wizard...', `
-        <div class="min-vh-100 d-flex flex-column" style="background: var(--bg-canvas);">
+        <div class="min-vh-100 d-flex flex-column" style="background: var(--lobey-bg-canvas);">
             <header class="os-topbar" aria-hidden="true">
                 <div class="d-flex align-items-center gap-2">
                     ${sk('width:30px;height:30px;border-radius:0.5rem;')}
@@ -3344,7 +3344,7 @@ export function renderWorkspaceSplitSkeleton(label = 'Loading workspace...') {
                 ${sk('height:34px;width:142px;', 'lobey-skeleton--btn')}
             </div>
         </div>
-        <div class="d-flex flex-wrap gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--border-subtle);">
+        <div class="d-flex flex-wrap gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--lobey-border-subtle);">
             ${sk('height:32px;width:124px;', 'lobey-skeleton--btn')}
             ${sk('height:32px;width:136px;', 'lobey-skeleton--btn lobey-skeleton--subtle')}
             ${sk('height:32px;width:118px;', 'lobey-skeleton--btn lobey-skeleton--subtle')}
@@ -3386,6 +3386,76 @@ export function renderWorkspaceSplitSkeleton(label = 'Loading workspace...') {
     `);
 }
 
+export function renderWorkflowStudioSkeleton() {
+    return wrapStatus('Loading Workflow Studio...', `
+        <div class="wf-catalog-wrap">
+            <div class="wf-catalog-header">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        ${sk('height:22px;width:158px;border-radius:6px;')}
+                        ${sk('height:13px;width:168px;', 'lobey-skeleton--subtle')}
+                    </div>
+                    ${sk('height:30px;width:164px;', 'mb-2')}
+                    ${sk('height:13px;width:420px;max-width:84vw;', 'lobey-skeleton--subtle')}
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    ${sk('height:34px;width:210px;border-radius:8px;', 'lobey-skeleton--subtle')}
+                    ${sk('height:34px;width:112px;border-radius:8px;', 'lobey-skeleton--subtle')}
+                    ${sk('height:34px;width:142px;border-radius:8px;', 'lobey-skeleton--subtle')}
+                    ${sk('height:34px;width:124px;border-radius:8px;')}
+                </div>
+            </div>
+            <div class="row g-3 mb-4">
+                ${Array.from({ length: 4 }).map(() => `
+                    <div class="col-6 col-md-3">
+                        <div class="wf-kpi-card">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                ${sk('height:12px;width:106px;', 'lobey-skeleton--subtle')}
+                                ${sk('width:16px;height:16px;border-radius:4px;')}
+                            </div>
+                            ${sk('height:28px;width:58px;', 'mb-2')}
+                            ${sk('height:11px;width:120px;', 'lobey-skeleton--subtle')}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex flex-wrap gap-2">
+                    ${[108, 152, 128, 96, 92, 102].map((w) => sk(`height:30px;width:${w}px;border-radius:999px;`, 'lobey-skeleton--subtle')).join('')}
+                </div>
+                ${sk('height:34px;width:220px;border-radius:8px;', 'lobey-skeleton--subtle')}
+            </div>
+            <div class="row g-3">
+                ${Array.from({ length: 6 }).map(() => `
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <div class="wf-app-card" style="pointer-events:none;">
+                            <div>
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        ${sk('width:40px;height:40px;border-radius:10px;')}
+                                        <div>
+                                            ${sk('height:15px;width:156px;', 'mb-1')}
+                                            ${sk('height:11px;width:110px;', 'lobey-skeleton--subtle')}
+                                        </div>
+                                    </div>
+                                    ${sk('height:20px;width:52px;border-radius:6px;', 'lobey-skeleton--subtle')}
+                                </div>
+                                ${sk('height:12px;width:92%;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:12px;width:74%;', 'mb-3 lobey-skeleton--subtle')}
+                                ${sk('height:38px;width:100%;border-radius:8px;', 'mb-3 lobey-skeleton--subtle')}
+                            </div>
+                            <div class="d-flex align-items-center gap-2 pt-2">
+                                ${sk('height:34px;width:100%;border-radius:8px;')}
+                                ${sk('height:34px;width:38px;border-radius:8px;', 'lobey-skeleton--subtle')}
+                            </div>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `);
+}
+
 /**
  * Dispatcher: returns the 1:1 layout-matched skeleton for every authenticated OS route
  */
@@ -3393,6 +3463,8 @@ export function renderRouteSkeleton(effectivePath = '/', urlParams = null) {
     switch (effectivePath) {
         case '/':
             return renderOsLauncherSkeleton();
+        case '/workflows':
+            return renderWorkflowStudioSkeleton();
         case '/overview':
             return renderOverviewDashboardSkeleton();
         case '/directory':
@@ -3444,6 +3516,9 @@ export function renderRouteSkeleton(effectivePath = '/', urlParams = null) {
 // ============================================================================
 
 export function renderSuperadminTabSkeleton(tab = 'overview') {
+    if (tab === 'workflows') {
+        return renderWorkflowStudioSkeleton();
+    }
     if (tab === 'support') {
         return wrapStatus('Loading Support Relay Desk...', `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">

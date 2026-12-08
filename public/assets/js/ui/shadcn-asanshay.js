@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — SHADCN ASANSHAY UI COMPONENTS
+ * LOBEY OS - SHADCN ASANSHAY UI COMPONENTS
  * Zero-dependency modern reactive primitives: Morphing text, motion blur,
  * balanced wrap, glass window badges, hold-to-confirm buttons, number scrubbers,
  * reveals, AI reasoning blocks, tool call cards, chat inputs, and command prompts.
@@ -107,24 +107,30 @@ export function bindMorphingText(containerEl) {
                     return;
                 }
                 const nextIdx = (curIdx + 1) % texts.length;
+                const stage = el.querySelector('.asanshay-morph-stage') || el;
                 w2.textContent = texts[nextIdx];
-                el.classList.add('is-morphing');
+                stage.classList.add('is-morphing');
                 w1.style.opacity = '0';
                 w2.style.opacity = '1';
+                if (swapTimeout) clearTimeout(swapTimeout);
                 swapTimeout = setTimeout(() => {
                     if (!el.isConnected) return;
                     w1.textContent = texts[nextIdx];
                     w1.style.opacity = '1';
                     w2.style.opacity = '0';
-                    el.classList.remove('is-morphing');
+                    stage.classList.remove('is-morphing');
                     curIdx = nextIdx;
                 }, morphTime);
             }, interval);
-            timers.push(timer);
+            timers.push(() => {
+                clearInterval(timer);
+                if (swapTimeout) clearTimeout(swapTimeout);
+                delete el.dataset.morphBound;
+            });
         } catch {}
     });
 
-    return () => timers.forEach(clearInterval);
+    return () => timers.forEach((fn) => fn());
 }
 
 // 3. MOTION BLUR TEXT
@@ -140,8 +146,10 @@ export function updateMotionBlurText(el, nextText) {
 
 // 4. TEXT WRAP UTILITIES
 export function renderTextWrap(text, { mode = 'balance', tag = 'span', className = '' } = {}) {
-    const cls = `asanshay-text-${mode}`;
-    return `<${tag} class="${cls} ${escapeHtml(className)}">${escapeHtml(text || '')}</${tag}>`;
+    const safeTag = ['span', 'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'small'].includes(tag) ? tag : 'span';
+    const safeMode = ['balance', 'pretty', 'fluid'].includes(mode) ? mode : 'balance';
+    const cls = `asanshay-text-${safeMode}`;
+    return `<${safeTag} class="${cls} ${escapeHtml(className)}">${escapeHtml(text || '')}</${safeTag}>`;
 }
 
 // 5. WINDOW BADGE
@@ -298,11 +306,12 @@ export function bindLongPressButton(btnEl, onComplete, { resetAfterMs = 1400 } =
 
     const onKeyDown = (e) => {
         if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
             if (!e.repeat && !isHolding) {
-                e.preventDefault();
                 start(e);
             }
-        } else if (e.key === 'Escape') {
+        } else if (e.key === 'Escape' && isHolding) {
+            e.stopPropagation();
             cancel();
         }
     };
@@ -336,13 +345,21 @@ export function bindLongPressButton(btnEl, onComplete, { resetAfterMs = 1400 } =
     btnEl.addEventListener('keydown', onKeyDown);
     btnEl.addEventListener('keyup', onKeyUp);
     btnEl.addEventListener('contextmenu', onContextMenu);
+    const onBlurCheck = () => {
+        if (isHolding || !btnEl.isConnected) {
+            cancel();
+        }
+    };
     if (typeof window !== 'undefined') {
-        window.addEventListener('blur', cancel);
+        window.addEventListener('blur', onBlurCheck);
     }
 
     return () => {
         cancel();
         if (resetTimer) clearTimeout(resetTimer);
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('blur', onBlurCheck);
+        }
         if (typeof window !== 'undefined' && window.PointerEvent) {
             btnEl.removeEventListener('pointerdown', start);
             btnEl.removeEventListener('pointerup', cancel);
@@ -374,7 +391,7 @@ export function renderNumberInput({ id = '', label = '', value = 0, min = 0, max
     return `<div class="asanshay-number-input asanshay-number-scrubber ${escapeHtml(className)}" id="${escapeHtml(id)}" data-asanshay-number data-min="${min}" data-max="${max}" data-step="${step}">
         ${label ? `<span class="asanshay-number-label small text-muted-ink">${escapeHtml(label)}</span>` : ''}
         <div class="asanshay-number-controls d-inline-flex align-items-center">
-            <button type="button" class="asanshay-number-btn" data-step-down aria-label="Decrease value">−</button>
+            <button type="button" class="asanshay-number-btn" data-step-down aria-label="Decrease value">-</button>
             <div class="asanshay-number-display" role="spinbutton" aria-valuenow="${value}" aria-valuemin="${min}" aria-valuemax="${max}" tabindex="0">
                 <span class="asanshay-number-val">${value}</span>
                 ${unit ? `<span class="asanshay-number-unit">${escapeHtml(unit)}</span>` : ''}
@@ -508,21 +525,22 @@ export function bindReveal(containerEl) {
 export function renderReasoningBlock({ id = '', durationSec = 1.5, summary = 'Reasoning', steps = [], open = false, className = '' } = {}) {
     const idAttr = id ? ` id="${escapeHtml(id)}"` : '';
     const stateCls = open ? 'is-open' : '';
+    const safeSteps = Array.isArray(steps) ? steps.filter(Boolean) : [];
     return `<div${idAttr} class="asanshay-reasoning ${stateCls} ${escapeHtml(className)}" data-asanshay-reasoning>
-        <div class="asanshay-reasoning-header asanshay-reasoning-head d-flex align-items-center justify-content-between p-3 cursor-pointer" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}">
+        <button type="button" class="asanshay-reasoning-header asanshay-reasoning-head d-flex align-items-center justify-content-between p-3 w-100 border-0 bg-transparent text-start" aria-expanded="${open ? 'true' : 'false'}">
             <span class="d-flex align-items-center gap-2 small fw-semibold text-white">
                 <span class="asanshay-reasoning-icon">${renderIcon('sparkles', { size: 14 })}</span>
                 <span class="asanshay-reasoning-summary">${escapeHtml(summary)}</span>
             </span>
             <span class="d-inline-flex align-items-center gap-2">
-                <span class="asanshay-reasoning-timer">${durationSec}s</span>
+                <span class="asanshay-reasoning-timer">${escapeHtml(String(durationSec))}s</span>
                 <span class="asanshay-reasoning-chevron" aria-hidden="true">${renderIcon('chevron-down', { size: 13 })}</span>
             </span>
-        </div>
+        </button>
         <div class="asanshay-reasoning-body">
             <div class="asanshay-reasoning-inner px-3 pb-3">
                 <ul class="list-unstyled mb-0 d-flex flex-column gap-1 small text-muted-ink">
-                    ${steps.map((s) => `
+                    ${safeSteps.map((s) => `
                         <li class="d-flex align-items-center gap-2">
                             <span class="text-success">${renderIcon('check', { size: 12 })}</span>
                             <span>${escapeHtml(s.label || s)}</span>
@@ -544,7 +562,7 @@ export function bindReasoningBlock(containerEl) {
         const header = b.querySelector('.asanshay-reasoning-header, .asanshay-reasoning-head');
         if (!header) return;
         const toggle = () => {
-            const nextOpen = b.classList.contains('is-collapsed') || !b.classList.contains('is-open');
+            const nextOpen = !b.classList.contains('is-open');
             b.classList.toggle('is-open', nextOpen);
             b.classList.toggle('is-collapsed', !nextOpen);
             header.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
@@ -622,7 +640,7 @@ export function bindChatInput(containerEl, onSend) {
         }
     };
     const onKeyDown = (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             send();
         }
@@ -638,7 +656,7 @@ export function bindChatInput(containerEl, onSend) {
     };
 }
 
-export function renderCommandPrompt({ id = 'cmd-bar', placeholder = 'Type a command or search...', shortcut = '⌘K', className = '' } = {}) {
+export function renderCommandPrompt({ id = 'cmd-bar', placeholder = 'Type a command or search...', shortcut = '\u2318K', className = '' } = {}) {
     const cls = className ? `asanshay-command-bar ${escapeHtml(className)}` : 'asanshay-command-bar';
     return `<button type="button" class="${cls}" id="${escapeHtml(id)}">
         <span class="d-flex align-items-center gap-2">
@@ -649,8 +667,14 @@ export function renderCommandPrompt({ id = 'cmd-bar', placeholder = 'Type a comm
     </button>`;
 }
 
+let activeShowcaseClose = null;
+
 export function openAsanshayShowcaseModal() {
     if (typeof document === 'undefined') return;
+    if (typeof activeShowcaseClose === 'function') {
+        activeShowcaseClose();
+        return;
+    }
     const existing = document.getElementById('asanshay-showcase-modal');
     if (existing) {
         existing.remove();

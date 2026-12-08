@@ -14,7 +14,7 @@ function authHeaders(tenantId, operator) {
 }
 
 /**
- * Lobey OS — Result PIN Checker App (/result-checker)
+ * Lobey OS - Result PIN Checker App (/result-checker)
  * Installable Marketplace App (`result_pin_checker`).
  * - Tab 1: Scratch-Card Result Checker (Admission No. + Term + Result PIN -> Verified Report Slip)
  * - Tab 2: Admin PIN Generator, Usage Ledger & Printable A4 Scratch-Card Sheet
@@ -72,7 +72,7 @@ export async function renderResultCheckerApp(container, { tenant, operator }) {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Result Checker PINs — ${escapeHtml(tenant.school_name)}</title>
+<title>Result Checker PINs \u2014 ${escapeHtml(tenant.school_name)}</title>
 <style>
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; margin: 0; padding: 16px; }
@@ -89,14 +89,14 @@ export async function renderResultCheckerApp(container, { tenant, operator }) {
 </head>
 <body>
     <div class="hdr">
-        <strong>${escapeHtml(tenant.school_name)} · Result Checker PIN Cards (${activeList.length})</strong>
+        <strong>${escapeHtml(tenant.school_name)} \u00b7 Result Checker PIN Cards (${activeList.length})</strong>
         <button onclick="window.print()">Print A4 Scratch Cards</button>
     </div>
     <div class="grid">
         ${activeList.map((p) => `
             <div class="card">
                 <div class="school">${escapeHtml(tenant.school_name)}</div>
-                <div class="meta">${escapeHtml(p.academic_year)} · ${escapeHtml(p.term_label)} ${p.admission_no ? `· ${escapeHtml(p.admission_no)}` : ''}</div>
+                <div class="meta">${escapeHtml(p.academic_year)} \u00b7 ${escapeHtml(p.term_label)} ${p.admission_no ? `\u00b7 ${escapeHtml(p.admission_no)}` : ''}</div>
                 <div class="pin">${escapeHtml(p.pin_code)}</div>
                 <div class="foot">
                     <span>S/N: ${escapeHtml(p.serial_no)}</span>
@@ -194,16 +194,16 @@ export async function renderResultCheckerApp(container, { tenant, operator }) {
                         <div class="surface-card p-4">
                             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 pb-3 mb-3 border-bottom border-secondary border-opacity-10">
                                 <div>
-                                    <div class="small text-subtle-ink">${escapeHtml(tenant.school_name)} · Verified Result Slip</div>
+                                    <div class="small text-subtle-ink">${escapeHtml(tenant.school_name)} \u00b7 Verified Result Slip</div>
                                     <h2 class="h5 fw-semibold text-white mb-0">${escapeHtml(res.student.first_name)} ${escapeHtml(res.student.last_name)}</h2>
                                     <div class="font-mono-subtle small text-muted-ink">
-                                        ${escapeHtml(res.student.admission_no)} · ${escapeHtml(res.class_arm ? `${res.class_arm.level_name} ${res.class_arm.arm_label}` : 'Class')} · ${escapeHtml(res.academic_year)} (${escapeHtml(res.term_label)})
+                                        ${escapeHtml(res.student.admission_no)} \u00b7 ${escapeHtml(res.class_arm ? `${res.class_arm.level_name} ${res.class_arm.arm_label}` : 'Class')} \u00b7 ${escapeHtml(res.academic_year)} (${escapeHtml(res.term_label)})
                                     </div>
                                 </div>
                                 <div class="text-end">
                                     <span class="lobey-pill text-white font-mono-subtle">Avg: ${avg.toFixed(1)}% (${escapeHtml(overall.grade)})</span>
                                     <div class="text-subtle-ink mt-1" style="font-size:0.7rem;">
-                                        PIN Check ${res.pin_usage.uses_count} / ${res.pin_usage.max_uses} · ${escapeHtml(res.pin_usage.serial_no)}
+                                        PIN Check ${res.pin_usage.uses_count} / ${res.pin_usage.max_uses} \u00b7 ${escapeHtml(res.pin_usage.serial_no)}
                                     </div>
                                 </div>
                             </div>
@@ -229,7 +229,7 @@ export async function renderResultCheckerApp(container, { tenant, operator }) {
                                             return `
                                                 <tr>
                                                     <td class="fw-medium text-white small">${escapeHtml(r.subject_name || 'Subject')}</td>
-                                                    ${columns.map((c) => `<td class="text-center font-mono-subtle small">${sc[c.key] ?? '—'}</td>`).join('')}
+                                                    ${columns.map((c) => `<td class="text-center font-mono-subtle small">${sc[c.key] ?? '\u2014'}</td>`).join('')}
                                                     <td class="text-center font-mono-subtle fw-semibold text-white">${tot}</td>
                                                     <td class="text-center"><span class="lobey-pill font-mono-subtle">${escapeHtml(g.grade)}</span></td>
                                                     <td class="small text-muted-ink">${escapeHtml(g.remark)}</td>
@@ -385,7 +385,7 @@ export async function renderResultCheckerApp(container, { tenant, operator }) {
                                             <td class="small text-muted-ink">${escapeHtml(p.academic_year)}<div class="text-subtle-ink" style="font-size:0.7rem;">${escapeHtml(p.term_label)}</div></td>
                                             <td class="small text-muted-ink">${p.admission_no ? `${escapeHtml(p.first_name)} ${escapeHtml(p.last_name)} <span class="font-mono-subtle text-subtle-ink">(${escapeHtml(p.admission_no)})</span>` : '<span class="text-subtle-ink">Unbound</span>'}</td>
                                             <td class="text-center font-mono-subtle small">
-                                                <span class="lobey-pill ${p.status === 'revoked' ? 'text-danger' : 'text-white'}">${Number(p.uses_count)}/${Number(p.max_uses)} · ${escapeHtml(p.status)}</span>
+                                                <span class="lobey-pill ${p.status === 'revoked' ? 'text-danger' : 'text-white'}">${Number(p.uses_count)}/${Number(p.max_uses)} \u00b7 ${escapeHtml(p.status)}</span>
                                             </td>
                                             <td class="text-end text-nowrap">
                                                 <button type="button" class="btn btn-ghost-minimal btn-sm px-2 py-1 rc-copy-pin" data-pin="${escapeHtml(p.pin_code)}" title="Copy PIN">

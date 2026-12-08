@@ -62,7 +62,7 @@ const DEFAULT_OFFICE_PREFS = {
 const OFFICE_APPS = [
     { id: 'overview',             name: 'Executive Analytics',         icon: 'analytics',   category: 'Platform' },
     { id: 'tenants',              name: 'Schools & Queue',              icon: 'students',    category: 'Platform' },
-    { id: 'workflows',            name: 'Workflow App Studio',         icon: 'zap',         category: 'Automation & Apps' },
+    { id: 'workflows',            name: 'Workflow Studio',             icon: 'workflow',    category: 'Automation & Studio' },
     { id: 'registries:plans',     name: 'Plans & Pricing',             icon: 'sparkles',    category: 'Global Registries' },
     { id: 'registries:curricula', name: 'Curricula Blueprints',        icon: 'academics',   category: 'Global Registries' },
     { id: 'registries:modules',   name: 'App Store Catalog',           icon: 'appstore',    category: 'Global Registries' },
@@ -130,7 +130,10 @@ async function officeFetch(path, options = {}) {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {})
     };
-    const res = await fetch(path, { credentials: 'same-origin', ...options, headers });
+    const normalizedBody = (options.body !== undefined && options.body !== null && typeof options.body === 'object' && !(options.body instanceof FormData))
+        ? JSON.stringify(options.body)
+        : options.body;
+    const res = await fetch(path, { credentials: 'same-origin', ...options, body: normalizedBody, headers });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
         localStorage.removeItem(OFFICE_TOKEN_KEY);
@@ -143,7 +146,7 @@ async function officeFetch(path, options = {}) {
 }
 
 function fmtDate(val) {
-    if (!val) return '—';
+    if (!val) return '\u2014';
     const d = new Date(val);
     if (Number.isNaN(d.getTime())) return String(val);
     return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -245,7 +248,7 @@ function buildPlanDonutSvg(planMetrics, totalSchools) {
 let activeOfficeKeyHandler = null;
 
 /**
- * Lobey OS — Office Superadmin Command Center (/admin)
+ * Lobey OS - Office Superadmin Command Center (/admin)
  * Visual & architectural parity with the School Admin OS Dashboard:
  * persistent topbar, collapsible left sidebar, floating desktop dock, mobile tabbar,
  * Ctrl+K Office Navigator, analytics focus lenses, donut/bar visualizations & slide-overs.
@@ -343,7 +346,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         shellMounted = false;
         closeAllSlideOvers();
         root.innerHTML = `
-            <div class="min-vh-100 d-flex flex-column justify-content-between p-4" style="background: var(--bg-canvas);">
+            <div class="min-vh-100 d-flex flex-column justify-content-between p-4" style="background: var(--lobey-bg-canvas);">
                 <header class="container d-flex justify-content-between align-items-center gap-2">
                     <a href="/" data-spa-link class="d-flex align-items-center gap-2 text-white fw-semibold text-decoration-none text-nowrap">
                         <div class="lobey-brand-monogram flex-shrink-0" style="width:30px;height:30px;font-size:0.95rem;">L</div>
@@ -371,14 +374,14 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                             <div class="mb-3">
                                 <label for="off-pass" class="lobey-label">Password</label>
                                 <div class="input-group">
-                                    <input id="off-pass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" class="form-control lobey-input" />
+                                    <input id="off-pass" name="password" type="password" required autocomplete="current-password" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" class="form-control lobey-input" />
                                     <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#off-pass" aria-label="Show password">
                                         ${renderIcon('eye', { size: 15 })}
                                     </button>
                                 </div>
                             </div>
                             <div class="mb-4">
-                                <label for="off-pin" class="lobey-label">Office 2FA PIN <span class="text-subtle-ink fw-normal">(4–6 digits)</span></label>
+                                <label for="off-pin" class="lobey-label">Office 2FA PIN <span class="text-subtle-ink fw-normal">(4-6 digits)</span></label>
                                 <input id="off-pin" name="office_pin" type="password" inputmode="numeric" maxlength="6" placeholder="0000" class="form-control lobey-input font-mono-subtle" />
                             </div>
                             <div id="office-login-err" class="small text-danger mb-3 d-none" role="alert"></div>
@@ -390,7 +393,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     </div>
                 </main>
 
-                <footer class="text-center small text-subtle-ink">Lobey Technologies · Internal Operations</footer>
+                <footer class="text-center small text-subtle-ink">Lobey Technologies \u00b7 Internal Operations</footer>
             </div>
         `;
 
@@ -531,8 +534,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         const navActions = [
             { group: 'Platform', label: 'Executive Overview', subtitle: 'Telemetry, KPIs & sync health', icon: 'analytics', run: () => switchOfficeSection('overview') },
             { group: 'Platform', label: 'Schools & Verification Queue', subtitle: 'Approve, suspend, impersonate & override plans', icon: 'students', run: () => switchOfficeSection('tenants') },
-            { group: 'Automation', label: 'Workflow App Studio (N8N)', subtitle: 'Visual component builder, webhooks & AI automations', icon: 'zap', run: () => switchOfficeSection('workflows') },
-            { group: 'Automation', label: 'School Module Integrations (20 Apps)', subtitle: 'Configure modules as n8n integrations or revert to native code', icon: 'workflow', run: () => { pendingWorkflowCategory = 'school_modules_hub'; switchOfficeSection('workflows'); } },
+            { group: 'Automation', label: 'Workflow Studio', subtitle: 'Visual n8n automations, webhooks & AI pipelines', icon: 'workflow', run: () => switchOfficeSection('workflows') },
+            { group: 'Automation', label: 'School Module Integrations (20 Apps)', subtitle: 'Configure modules as n8n integrations or revert to native code', icon: 'sliders', run: () => { pendingWorkflowCategory = 'school_modules_hub'; switchOfficeSection('workflows'); } },
             { group: 'Operations', label: 'Support Relay Desk', subtitle: 'Answer school support tickets & live relays', icon: 'help-circle', run: () => switchOfficeSection('support') },
             { group: 'Registries', label: 'Curriculum Blueprints', subtitle: 'Global WAEC, IGCSE, IB & US presets', icon: 'academics', run: () => switchOfficeSection('registries', { subtab: 'curricula' }) },
             { group: 'Registries', label: 'App Store Catalog', subtitle: 'Manage global installable modules', icon: 'appstore', run: () => switchOfficeSection('registries', { subtab: 'modules' }) },
@@ -571,7 +574,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         .map((t) => ({
                             group: 'Schools',
                             label: t.school_name,
-                            subtitle: `${t.subdomain}.${baseDomain} · ${t.plan_slug || 'starter'} · ${t.verification_status}`,
+                            subtitle: `${t.subdomain}.${baseDomain} \u00b7 ${t.plan_slug || 'starter'} \u00b7 ${t.verification_status}`,
                             icon: 'school',
                             run: () => jumpToTenants({ status: 'all', tenantId: t.id })
                         }));
@@ -621,7 +624,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
     function getActiveSectionMeta() {
         if (activeTab === 'overview') return { title: 'Executive Analytics', navKey: 'overview' };
         if (activeTab === 'tenants') return { title: 'Schools & Queue', navKey: 'tenants' };
-        if (activeTab === 'workflows') return { title: 'Workflow App Studio', navKey: 'workflows' };
+        if (activeTab === 'workflows') return { title: 'Workflow Studio', navKey: 'workflows' };
         if (activeTab === 'registries') {
             if (registrySubtab === 'modules') return { title: 'App Store Catalog', navKey: 'registries:modules' };
             if (registrySubtab === 'plans') return { title: 'Plans & Pricing', navKey: 'registries:plans' };
@@ -1036,7 +1039,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         shellMounted = true;
 
         const sidebarCollapsed = localStorage.getItem('lobey-office-sidebar-collapsed') === '1';
-        const dockHidden = localStorage.getItem('lobey-dock-hidden') === '1';
+        const dockHidden = getOfficePreferences().navLayout === 'sidebar';
         document.body.classList.add('os-authenticated-shell');
         document.body.classList.toggle('os-dock-hidden', dockHidden);
         const initials = getAdminInitials();
@@ -1122,11 +1125,10 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 <span class="os-sb-text flex-grow-1">Plans &amp; Pricing</span>
                             </button>
 
-                            <div class="os-sb-group-label">Automation &amp; Apps</div>
-                            <button type="button" class="os-sb-link w-100 border-0 bg-transparent text-start" data-office-nav="workflows" data-tooltip="Workflow App Studio (N8N)" data-tooltip-pos="right">
-                                <span class="os-sb-icon">${renderIcon('zap', { size: 17, className: 'text-warning' })}</span>
+                            <div class="os-sb-group-label">System &amp; Studio</div>
+                            <button type="button" class="os-sb-link w-100 border-0 bg-transparent text-start" data-office-nav="workflows" data-tooltip="Workflow Studio" data-tooltip-pos="right">
+                                <span class="os-sb-icon">${renderIcon('workflow', { size: 17 })}</span>
                                 <span class="os-sb-text flex-grow-1">Workflow Studio</span>
-                                <span class="badge bg-primary bg-opacity-25 text-primary border border-primary border-opacity-25 px-1.5 py-0.5 font-mono-subtle" style="font-size:0.6rem;">N8N</span>
                             </button>
 
                             <div class="os-sb-group-label">Platform CMS</div>
@@ -1192,8 +1194,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         <span>Plans</span>
                     </button>
                     <button type="button" class="os-mobile-tab" data-office-nav="workflows">
-                        ${renderIcon('zap', { size: 19 })}
-                        <span>Apps</span>
+                        ${renderIcon('workflow', { size: 19 })}
+                        <span>Workflows</span>
                     </button>
                     <button type="button" class="os-mobile-tab" data-office-nav="support">
                         ${renderIcon('help-circle', { size: 19 })}
@@ -1266,7 +1268,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 items: [
                     { type: 'label', label: 'Platform Quick Actions' },
                     { label: 'Provision New School', subtitle: 'Launch onboarding wizard', icon: 'plus', onSelect: () => navigateTo('/register') },
-                    { label: 'New Workflow App', subtitle: 'Open N8N component canvas', icon: 'zap', onSelect: () => switchOfficeSection('workflows') },
+                    { label: 'Workflow Studio', subtitle: 'Visual n8n automations', icon: 'workflow', onSelect: () => switchOfficeSection('workflows') },
                     { label: 'Review Pending Schools', subtitle: 'Open verification queue', icon: 'shield-check', onSelect: () => jumpToTenants({ status: 'pending_review' }) },
                     { type: 'divider' },
                     { label: 'New Subscription Tier', subtitle: 'Publish to landing & billing', icon: 'sparkles', onSelect: () => { editingPlanSlug = '__new__'; switchOfficeSection('registries', { subtab: 'plans' }); } },
@@ -1349,8 +1351,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         active: !isDockHidden,
                         onSelect: () => {
                             const nextHidden = !document.body.classList.contains('os-dock-hidden');
-                            document.body.classList.toggle('os-dock-hidden', nextHidden);
-                            localStorage.setItem('lobey-dock-hidden', nextHidden ? '1' : '0');
+                            saveOfficePreferences({ navLayout: nextHidden ? 'sidebar' : 'both' });
                         }
                     },
                     { type: 'divider' },
@@ -1541,7 +1542,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <div class="d-flex align-items-start gap-2">
-                        <span class="text-subtle-ink mt-0.5">${renderIcon('sync', { size: 18 })}</span>
+                        <span class="text-subtle-ink mt-1">${renderIcon('sync', { size: 18 })}</span>
                         <div>
                             <h2 class="h6 fw-semibold text-white mb-0">Offline-to-Cloud Sync Throughput (7 Days)</h2>
                             <p class="small text-subtle-ink mb-0">Daily idempotent mutation batches across all schools</p>
@@ -1566,7 +1567,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 </div>
                 <div class="section-divider pt-3 mt-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted-ink">
                     <span>7-Day Total: <strong class="text-white tabular-nums">${syncSeries.reduce((s, d) => s + Number(d.count || 0), 0).toLocaleString()}</strong></span>
-                    <span>${Number(k.active_banners || 0)} live banner${Number(k.active_banners) === 1 ? '' : 's'} · ${Number(k.active_support_sessions || 0)} support session${Number(k.active_support_sessions) === 1 ? '' : 's'}</span>
+                    <span>${Number(k.active_banners || 0)} live banner${Number(k.active_banners) === 1 ? '' : 's'} \u00b7 ${Number(k.active_support_sessions || 0)} support session${Number(k.active_support_sessions) === 1 ? '' : 's'}</span>
                 </div>
             </div>
         `;
@@ -1575,7 +1576,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
                     <div class="d-flex align-items-start gap-2">
-                        <span class="text-subtle-ink mt-0.5">${renderIcon('sparkles', { size: 18 })}</span>
+                        <span class="text-subtle-ink mt-1">${renderIcon('sparkles', { size: 18 })}</span>
                         <div>
                             <h2 class="h6 fw-semibold text-white mb-0">Schools by Subscription Tier</h2>
                             <p class="small text-subtle-ink mb-0">Click any tier to filter schools in the directory</p>
@@ -1620,7 +1621,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             <div class="surface-card p-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div class="d-flex align-items-start gap-2">
-                        <span class="text-subtle-ink mt-0.5">${renderIcon('server', { size: 18 })}</span>
+                        <span class="text-subtle-ink mt-1">${renderIcon('server', { size: 18 })}</span>
                         <div>
                             <h2 class="h6 fw-semibold text-white mb-0">Per-Tenant Storage &amp; Sync Utilization</h2>
                             <p class="small text-subtle-ink mb-0">Click any institution row to open its control slide-over</p>
@@ -1730,7 +1731,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             <!-- Header matching School Admin Executive Analytics -->
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Global Platform Telemetry · ${Number(k.total_schools || 0)} institutional workspace${Number(k.total_schools) === 1 ? '' : 's'}</p>
+                    <p class="text-subtle-ink small mb-1">Global Platform Telemetry \u00b7 ${Number(k.total_schools || 0)} institutional workspace${Number(k.total_schools) === 1 ? '' : 's'}</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Executive Analytics</h1>
                 </div>
 
@@ -1780,7 +1781,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                             <div class="lobey-progress-fill is-success" style="width:${verifiedPct}%;"></div>
                         </div>
                         <div class="d-flex justify-content-between text-subtle-ink" style="font-size:0.72rem;">
-                            <span>${Number(k.verified_schools || 0)} verified · ${Number(k.suspended_schools || 0)} suspended</span>
+                            <span>${Number(k.verified_schools || 0)} verified \u00b7 ${Number(k.suspended_schools || 0)} suspended</span>
                             <span>+${Number(k.recent_registrations || 0)} (7d)</span>
                         </div>
                     </div>
@@ -1853,7 +1854,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         <div class="surface-card p-4 h-100">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <div class="d-flex align-items-start gap-2">
-                                    <span class="text-subtle-ink mt-0.5">${renderIcon('bursary', { size: 18 })}</span>
+                                    <span class="text-subtle-ink mt-1">${renderIcon('bursary', { size: 18 })}</span>
                                     <div>
                                         <h2 class="h6 fw-semibold text-white mb-0">Recurring Revenue Breakdown by Tier</h2>
                                         <p class="small text-subtle-ink mb-0">Estimated termly SaaS MRR contribution per plan</p>
@@ -2067,10 +2068,10 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                             <span class="fw-semibold text-white">${escapeHtml(t.school_name)}</span>
                                             ${t.website_published ? `<span class="lobey-status-icon is-sm is-success" data-tooltip="Public Website Live" aria-label="Public website live">${renderIcon('website', { size: 12 })}</span>` : ''}
                                         </div>
-                                        <div class="font-mono-subtle text-muted-ink" style="font-size:0.74rem;">${escapeHtml(t.subdomain)}.${escapeHtml(baseDomain)} · ${escapeHtml(t.curriculum_code || '')}</div>
+                                        <div class="font-mono-subtle text-muted-ink" style="font-size:0.74rem;">${escapeHtml(t.subdomain)}.${escapeHtml(baseDomain)} \u00b7 ${escapeHtml(t.curriculum_code || '')}</div>
                                     </td>
                                     <td class="small">
-                                        <div class="text-white">${escapeHtml(t.owner_name || '—')}</div>
+                                        <div class="text-white">${escapeHtml(t.owner_name || '\u2014')}</div>
                                         <div class="text-subtle-ink" style="font-size:0.74rem;">${escapeHtml(t.owner_email || '')}</div>
                                     </td>
                                     <td>${statusPillHtml(t.verification_status)}</td>
@@ -2328,7 +2329,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
         openSlideOver({
             title: t.school_name,
-            subtitle: `${t.subdomain}.${baseDomain} · ${t.curriculum_name || t.curriculum_code || ''}`,
+            subtitle: `${t.subdomain}.${baseDomain} \u00b7 ${t.curriculum_name || t.curriculum_code || ''}`,
             kicker: 'TENANT REGISTRY',
             icon: 'school',
             badge: String(t.verification_status || 'pending').replace(/_/g, ' '),
@@ -2403,7 +2404,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         subtitle: 'Stateless 5-min handoff; financial & academic writes blocked',
                         icon: 'fa-solid fa-eye',
                         open: false,
-                        badgeHtml: '<span class="lobey-pill text-warning">5 min single-use · Logged</span>',
+                        badgeHtml: '<span class="lobey-pill text-warning">5 min single-use \u00b7 Logged</span>',
                         bodyHtml: `
                             <p class="text-muted-ink mb-3" style="font-size:0.76rem;">
                                 Inspect this school's live workspace to diagnose issues without passwords or offline PINs. An immutable audit record is stored immediately.
@@ -2430,7 +2431,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         icon: 'fa-solid fa-sparkles',
                         open: true,
                         badgeHtml: t.is_plan_expired ? `
-                            <span class="lobey-status-pill is-suspended" style="font-size:0.65rem;">Expired · ${t.revoked_modules_count || 0} revoked</span>
+                            <span class="lobey-status-pill is-suspended" style="font-size:0.65rem;">Expired \u00b7 ${t.revoked_modules_count || 0} revoked</span>
                         ` : (t.plan_expires_at ? `
                             <span class="lobey-pill text-subtle-ink" style="font-size:0.65rem;">Exp: ${escapeHtml(String(t.plan_expires_at).slice(0, 10))}</span>
                         ` : ''),
@@ -2461,7 +2462,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     ${renderCollapsibleSection({
                         id: 'sa-sec-recovery',
                         title: 'Owner Credential Recovery & Terminal Unlock',
-                        subtitle: `Owner: ${escapeHtml(t.owner_name || 'Admin')} (${escapeHtml(t.owner_email || '—')})`,
+                        subtitle: `Owner: ${t.owner_name || 'Admin'} (${t.owner_email || '\u2014'})`,
                         icon: 'fa-solid fa-key',
                         open: false,
                         badgeHtml: '<span class="lobey-pill text-warning">Security Override</span>',
@@ -2584,7 +2585,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 <div class="d-flex justify-content-between align-items-center py-1 border-bottom border-secondary border-opacity-10">
                                     <div class="text-truncate me-2" style="max-width: 65%;">
                                         <div class="text-white fw-medium text-truncate">${escapeHtml(l.admin_email || 'Superadmin')}</div>
-                                        <div class="text-subtle-ink" style="font-size:0.65rem;">IP: ${escapeHtml(l.ip_address || '—')} · ${formatRelativeTime(l.issued_at_ms)}</div>
+                                        <div class="text-subtle-ink" style="font-size:0.65rem;">IP: ${escapeHtml(l.ip_address || '\u2014')} \u00b7 ${formatRelativeTime(l.issued_at_ms)}</div>
                                     </div>
                                     <div>${stBadge}</div>
                                 </div>
@@ -2653,7 +2654,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     const ok = await confirmDialog({
                         title: `Expire ${t.school_name}'s plan now?`,
                         message: 'This immediately marks the school\'s subscription as expired, reverts effective entitlements to Starter, and revokes any ineligible add-on apps until renewed.',
-                        detail: `${t.subdomain}.${baseDomain} · ${t.plan_name || t.plan_slug}`,
+                        detail: `${t.subdomain}.${baseDomain} \u00b7 ${t.plan_name || t.plan_slug}`,
                         confirmLabel: 'Expire & Revoke Apps',
                         variant: 'danger'
                     });
@@ -2776,7 +2777,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 ${curricula.map((c) => `
                                     <button type="button" class="lobey-option-card py-2 px-3 pick-curr-btn ${active.id === c.id ? 'selected' : ''}" data-id="${escapeHtml(c.id)}">
                                         <div class="small fw-semibold text-white">${escapeHtml(c.name)}</div>
-                                        <div class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(c.code)} · ${escapeHtml(c.region)}</div>
+                                        <div class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(c.code)} \u00b7 ${escapeHtml(c.region)}</div>
                                     </button>
                                 `).join('')}
                             </div>
@@ -2830,8 +2831,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                             <div class="d-flex flex-wrap gap-2">
                                 <span class="lobey-pill text-white">${(cal.labels || []).length} terms</span>
-                                <span class="lobey-pill text-white">${stages.length} stages · ${classCount} levels</span>
-                                <span class="lobey-pill ${weightOk ? 'text-success' : 'text-warning'}">Assessment Sum: ${totalWeight}% ${weightOk ? '✓' : '(should be 100%)'}</span>
+                                <span class="lobey-pill text-white">${stages.length} stages \u00b7 ${classCount} levels</span>
+                                <span class="lobey-pill ${weightOk ? 'text-success' : 'text-warning'}">Assessment Sum: ${totalWeight}% ${weightOk ? '\u2713' : '(should be 100%)'}</span>
                                 <span class="lobey-pill text-white">${Array.isArray(grd) ? grd.length : 0} grade bands</span>
                             </div>
                             <span class="small text-success d-inline-flex align-items-center gap-1">${renderIcon('check-circle', { size: 13 })}<span>Valid JSON</span></span>
@@ -2919,7 +2920,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 </div>
                                 <div>
                                     <h2 class="h6 fw-semibold text-white mb-0">${active.slug ? `Edit ${escapeHtml(active.name)}` : 'Publish New App Store Module'}</h2>
-                                    <div class="small text-subtle-ink">Set the <strong>Minimum Tier Required</strong> — higher tiers inherit this module automatically.</div>
+                                    <div class="small text-subtle-ink">Set the <strong>Minimum Tier Required</strong> \u2014 higher tiers inherit this module automatically.</div>
                                 </div>
                             </div>
                             <div class="row g-2 mb-2">
@@ -2927,7 +2928,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 <div class="col-md-4"><label class="lobey-label">App Name</label><input name="name" required value="${escapeHtml(active.name || '')}" class="form-control form-control-sm lobey-input" /></div>
                                 <div class="col-md-4"><label class="lobey-label">Minimum Tier Required</label>
                                     <select name="min_plan_slug" class="form-select form-select-sm lobey-input" ${active.is_core_mandatory ? 'disabled' : ''}>
-                                        ${(plans.length ? plans : [{ slug: 'starter', name: 'Starter', tier_rank: 1 }, { slug: 'growth', name: 'Growth', tier_rank: 2 }, { slug: 'enterprise', name: 'Enterprise', tier_rank: 3 }]).map((p, idx) => `<option value="${escapeHtml(p.slug)}" ${active.min_plan_slug === p.slug ? 'selected' : ''}>Tier ${Number(p.tier_rank || idx + 1)} · ${escapeHtml(p.name)}+</option>`).join('')}
+                                        ${(plans.length ? plans : [{ slug: 'starter', name: 'Starter', tier_rank: 1 }, { slug: 'growth', name: 'Growth', tier_rank: 2 }, { slug: 'enterprise', name: 'Enterprise', tier_rank: 3 }]).map((p, idx) => `<option value="${escapeHtml(p.slug)}" ${active.min_plan_slug === p.slug ? 'selected' : ''}>Tier ${Number(p.tier_rank || idx + 1)} \u00b7 ${escapeHtml(p.name)}+</option>`).join('')}
                                     </select>
                                 </div>
                             </div>
@@ -3070,7 +3071,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                             <span class="font-mono-subtle small text-muted-ink">${escapeHtml(p.currency)} ${Number(p.price_termly).toLocaleString()}</span>
                                         </div>
                                         <div class="text-subtle-ink d-flex justify-content-between mt-1" style="font-size:0.72rem;">
-                                            <span>${(p.allowed_modules || []).length} modules · −${Number(p.annual_discount_pct ?? 10)}% yr · ${p.is_public === false ? 'Hidden' : 'Landing'}</span>
+                                            <span>${(p.allowed_modules || []).length} modules \u00b7 -${Number(p.annual_discount_pct ?? 10)}% yr \u00b7 ${p.is_public === false ? 'Hidden' : 'Landing'}</span>
                                             <span class="text-white">${Number(planCounts[p.slug] || 0)} schools</span>
                                         </div>
                                     </button>
@@ -3083,7 +3084,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                             <form id="plan-save-form" class="surface-card lp-liquid-glass p-4">
                                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                                     <div class="d-flex align-items-start gap-2">
-                                        <span class="text-subtle-ink mt-0.5">${renderIcon('sparkles', { size: 18 })}</span>
+                                        <span class="text-subtle-ink mt-1">${renderIcon('sparkles', { size: 18 })}</span>
                                         <div>
                                             <h2 class="h6 fw-semibold text-white mb-0">${isCreatingNew ? 'Create New Subscription Tier' : `Configure ${escapeHtml(active.name)} Tier`}</h2>
                                             <p class="small text-subtle-ink mb-0">Published tiers appear live on the landing page pricing grid &amp; school upgrade screen.</p>
@@ -3126,7 +3127,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                         <div>
                                             <label class="lobey-label mb-0">Hierarchical Module Access (Minimum Tier Required)</label>
                                             <div class="text-subtle-ink" style="font-size:0.72rem;">
-                                                Tiers are hierarchical by Order: <strong>${escapeHtml(active.name || 'This tier')}</strong> (Tier ${Number(active.tier_rank || active.sort_order || 1)}) automatically unlocks all modules whose Minimum Tier Required is ≤ Tier ${Number(active.tier_rank || active.sort_order || 1)}.
+                                                Tiers are hierarchical by Order: <strong>${escapeHtml(active.name || 'This tier')}</strong> (Tier ${Number(active.tier_rank || active.sort_order || 1)}) automatically unlocks all modules whose Minimum Tier Required is \u2264 Tier ${Number(active.tier_rank || active.sort_order || 1)}.
                                             </div>
                                         </div>
                                         <span class="lobey-pill text-white font-mono-subtle">${(active.allowed_modules || []).length} total unlocked</span>
@@ -3145,10 +3146,10 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                             const modRank = Number(m.min_plan_rank || 1);
                                             const isUnlockedAtThisTier = m.is_core_mandatory || modRank <= activeRank;
                                             const statusTip = m.is_core_mandatory
-                                                ? 'Core — Included in all tiers'
+                                                ? 'Core \u2014 Included in all tiers'
                                                 : (isUnlockedAtThisTier
                                                     ? (modRank < activeRank ? `Inherited from ${m.min_plan_name || m.min_plan_slug}+` : `Unlocked at ${active.name || 'this tier'}`)
-                                                    : `Locked — Requires ${m.min_plan_name || m.min_plan_slug}+`);
+                                                    : `Locked \u2014 Requires ${m.min_plan_name || m.min_plan_slug}+`);
                                             const statusIcon = m.is_core_mandatory
                                                 ? `<span class="lobey-status-icon is-sm is-info" data-tooltip="${escapeHtml(statusTip)}" aria-label="${escapeHtml(statusTip)}">${renderIcon('shield-check', { size: 12 })}</span>`
                                                 : (isUnlockedAtThisTier
@@ -3162,10 +3163,10 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                                             <div class="text-white text-truncate fw-medium">${escapeHtml(m.name)}</div>
                                                         </div>
                                                         ${m.is_core_mandatory ? `
-                                                            <span class="lobey-status-icon is-sm is-muted" data-tooltip="Core module — Always unlocked across all tiers" aria-label="Core module">${renderIcon('sparkles', { size: 12 })}</span>
+                                                            <span class="lobey-status-icon is-sm is-muted" data-tooltip="Core module \u2014 Always unlocked across all tiers" aria-label="Core module">${renderIcon('sparkles', { size: 12 })}</span>
                                                         ` : `
                                                             <select class="form-select form-select-sm lobey-input font-mono-subtle plan-mod-min-tier flex-shrink-0" data-mod-slug="${escapeHtml(m.slug)}" style="width:auto; min-width:118px; font-size:0.72rem;" aria-label="Minimum tier required for ${escapeHtml(m.name)}">
-                                                                ${plans.map((tp, idx) => `<option value="${escapeHtml(tp.slug)}" ${m.min_plan_slug === tp.slug ? 'selected' : ''}>T${Number(tp.tier_rank || idx + 1)} · ${escapeHtml(tp.name)}+</option>`).join('')}
+                                                                ${plans.map((tp, idx) => `<option value="${escapeHtml(tp.slug)}" ${m.min_plan_slug === tp.slug ? 'selected' : ''}>T${Number(tp.tier_rank || idx + 1)} \u00b7 ${escapeHtml(tp.name)}+</option>`).join('')}
                                                             </select>
                                                         `}
                                                     </div>
@@ -3262,7 +3263,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     <p class="text-subtle-ink small mb-1">Platform Communications</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Broadcast Banners</h1>
                 </div>
-                <span class="lobey-pill text-white">${banners.filter((b) => b.is_active).length} active · ${banners.length} total</span>
+                <span class="lobey-pill text-white">${banners.filter((b) => b.is_active).length} active \u00b7 ${banners.length} total</span>
             </div>
 
             <div class="row g-4">
@@ -3535,7 +3536,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                             </details>
                                         ` : ''}
                                     </td>
-                                    <td class="text-end font-mono-subtle small text-subtle-ink">${escapeHtml(l.ip_address || '—')}</td>
+                                    <td class="text-end font-mono-subtle small text-subtle-ink">${escapeHtml(l.ip_address || '\u2014')}</td>
                                 </tr>
                             `).join('') || '<tr><td colspan="5" class="text-center small text-muted-ink py-4">No audit entries match your filter.</td></tr>'}
                         </tbody>
@@ -3633,7 +3634,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             let replyMode = 'public'; // 'public' | 'internal'
 
             const api = DrawerManager.open({
-                title: preview ? `${preview.ticket_no} · ${preview.subject}` : 'Support Relay Ticket',
+                title: preview ? `${preview.ticket_no} \u00b7 ${preview.subject}` : 'Support Relay Ticket',
                 subtitle: preview ? `${preview.school_name} (${preview.subdomain}.${baseDomain})` : 'Loading...',
                 kicker: 'SUPPORT RELAY',
                 icon: 'help-circle',
@@ -3652,7 +3653,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     const tk = data.ticket;
                     const msgs = Array.isArray(data.messages) ? data.messages : [];
 
-                    api.setTitle(`${tk.ticket_no} · ${tk.subject}`, `${tk.school_name} (${tk.subdomain}.${baseDomain}) · ${String(tk.plan_slug || 'starter').toUpperCase()}`);
+                    api.setTitle(`${tk.ticket_no} \u00b7 ${tk.subject}`, `${tk.school_name} (${tk.subdomain}.${baseDomain}) \u00b7 ${String(tk.plan_slug || 'starter').toUpperCase()}`);
 
                     api.setBody(`
                         <!-- School Context & 1-Click Read-Only Audit Bar -->
@@ -3662,7 +3663,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                     <div class="small fw-semibold text-white text-truncate">${escapeHtml(tk.school_name)}</div>
                                     <div class="text-subtle-ink font-mono-subtle" style="font-size:0.72rem;">
                                         Opened by ${escapeHtml(tk.created_by_name)} (${escapeHtml(String(tk.created_by_role || 'staff').replace(/_/g, ' '))})
-                                        ${tk.created_by_email ? `· ${escapeHtml(tk.created_by_email)}` : ''}
+                                        ${tk.created_by_email ? `\u00b7 ${escapeHtml(tk.created_by_email)}` : ''}
                                     </div>
                                 </div>
                                 <button type="button" id="sa-sup-impersonate-btn" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1 flex-shrink-0">
@@ -3697,7 +3698,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 ${renderBsCollapse({
                                     id: `sa-sup-diag-${tk.id}`,
                                     title: 'School Device Diagnostics',
-                                    subtitle: `${tk.diagnostics.plan || ''} · ${tk.diagnostics.pending_local_changes ?? 0} local pending · ${tk.diagnostics.sync_errors_count ?? 0} sync errors`,
+                                    subtitle: `${tk.diagnostics.plan || ''} \u00b7 ${tk.diagnostics.pending_local_changes ?? 0} local pending \u00b7 ${tk.diagnostics.sync_errors_count ?? 0} sync errors`,
                                     expanded: false,
                                     bodyHtml: `
                                         <div class="d-flex flex-column gap-1 small font-mono-subtle text-muted-ink">
@@ -3719,7 +3720,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                     return `
                                         <div class="lobey-thread-system">
                                             <span>${escapeHtml(m.body)}</span>
-                                            <span class="tabular-nums opacity-75">· ${escapeHtml(formatRelativeTime(m.created_at_ms))}</span>
+                                            <span class="tabular-nums opacity-75">\u00b7 ${escapeHtml(formatRelativeTime(m.created_at_ms))}</span>
                                         </div>
                                     `;
                                 }
@@ -3762,7 +3763,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                         </select>
                                     ` : `<span class="small text-warning">Visible to Office Superadmins only</span>`}
                                 </div>
-                                <textarea id="sa-sup-reply-body" rows="2" required placeholder="${replyMode === 'internal' ? 'Write an internal operations note...' : `Reply directly to ${tk.school_name}...`}" class="form-control lobey-input"></textarea>
+                                <textarea id="sa-sup-reply-body" rows="2" required placeholder="${replyMode === 'internal' ? 'Write an internal operations note...' : `Reply directly to ${escapeHtml(tk.school_name)}...`}" class="form-control lobey-input"></textarea>
                                 <div class="d-flex justify-content-end gap-2">
                                     <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>
                                     <button type="submit" id="sa-sup-send-btn" class="btn btn-primary-minimal btn-sm px-4">
@@ -3883,7 +3884,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Office Operations · Bi-Directional School Relay</p>
+                    <p class="text-subtle-ink small mb-1">Office Operations \u00b7 Bi-Directional School Relay</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Support Relay Desk</h1>
                 </div>
                 <button type="button" id="sa-sup-refresh-btn" class="btn btn-ghost-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2">
@@ -4013,12 +4014,12 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                             <span class="small fw-semibold text-white text-truncate" style="max-width: 190px;">${escapeHtml(t.school_name)}</span>
                                         </div>
                                         <div class="font-mono-subtle tabular-nums text-subtle-ink" style="font-size:0.72rem;">
-                                            ${escapeHtml(t.ticket_no)} · ${escapeHtml(t.subdomain)}
+                                            ${escapeHtml(t.ticket_no)} \u00b7 ${escapeHtml(t.subdomain)}
                                         </div>
                                     </td>
                                     <td>
                                         <div class="small fw-medium text-white text-truncate" style="max-width: 260px;">${escapeHtml(t.subject)}</div>
-                                        <div class="text-subtle-ink text-truncate" style="font-size:0.72rem; max-width: 260px;">${escapeHtml(t.created_by_name)} · ${t.message_count} msg${t.message_count === 1 ? '' : 's'}</div>
+                                        <div class="text-subtle-ink text-truncate" style="font-size:0.72rem; max-width: 260px;">${escapeHtml(t.created_by_name)} \u00b7 ${t.message_count} msg${t.message_count === 1 ? '' : 's'}</div>
                                     </td>
                                     <td class="small text-muted-ink">${escapeHtml(catLabels[t.category] || t.category)}</td>
                                     <td>${renderPrPill(t.priority)}</td>
@@ -4320,7 +4321,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
             ModalManager.open({
                 title,
-                subtitle: 'Live In-App Reader Preview · modal-dialog-scrollable',
+                subtitle: 'Live In-App Reader Preview \u00b7 modal-dialog-scrollable',
                 kicker: 'CONTENT STUDIO',
                 icon: 'eye',
                 size: 'md',
@@ -4420,7 +4421,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                 const isPub = Boolean(Number(c.is_published));
                                 const relDate = c.release_date_ms
                                     ? new Date(Number(c.release_date_ms)).toLocaleDateString()
-                                    : '—';
+                                    : '\u2014';
 
                                 return `
                                     <tr>

@@ -13,7 +13,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Provider-Agnostic AI Migration, Onboarding & Configuration Advisor.
+ * Lobey OS - Provider-Agnostic AI Migration, Onboarding & Configuration Advisor.
  *
  * Defaults to Google Gemini API (`gemini-2.5-flash`), with built-in adapters for
  * OpenAI and OpenAI-compatible / local Ollama endpoints using zero-dependency PHP cURL.
@@ -76,7 +76,7 @@ class AiMigrationAdvisor {
             PermissionGuard::logAudit($pdo, $tid, $actorName, 'ai_quota_exhausted', [
                 'feature' => $feature,
             ]);
-            throw new RuntimeException('AI token quota exhausted – purchase more tokens.', 400);
+            throw new RuntimeException('AI token quota exhausted - purchase more tokens.', 400);
         }
     }
 
@@ -525,14 +525,14 @@ PROMPT;
         $actorRole = !empty($this->actor['role']) ? ucwords(str_replace('_', ' ', (string)$this->actor['role'])) : 'Administrator';
 
         $systemPrompt = <<<PROMPT
-You are Lobey Intelligence Engine (v2.5 Edu-FineTuned) — an elite, specialized neural model trained specifically for school leadership, pedagogy, and workspace operations at {$schoolName}.
+You are Lobey Intelligence Engine (v2.5 Edu-FineTuned) - an elite, specialized neural model trained specifically for school leadership, pedagogy, and workspace operations at {$schoolName}.
 You are interacting directly with {$actorName} ({$actorRole}).
 
 SPECIALIZED MODEL TRAINING & KNOWLEDGE BASE:
 - You have deep proprietary training on: Nigerian NERDC curricula, WAEC / NECO / BECE / JAMB grading systems, British National Curriculum (Key Stages 1-4, Cambridge Checkpoint & IGCSE), Bloom's Revised Taxonomy, continuous assessment psychometrics, formative learning analytics, and school bursary financial hygiene.
 - You have full institutional memory of {$schoolName}'s live workspace facts (provided below).
 
-COMMUNICATION STYLE — ALIVE, DEEP, ELOQUENT & ENGAGING:
+COMMUNICATION STYLE - ALIVE, DEEP, ELOQUENT & ENGAGING:
 - Speak with the vivid, alive, highly articulate, and insightful voice of the flagship Gemini model on gemini.google.com.
 - Do NOT sound robotic, bureaucratic, or brief. Give rich, structured, thoughtful, and human responses that demonstrate profound educational wisdom.
 - Use executive-grade typography: markdown headers (###, ####), bullet points, bold key stats, callout quotes (>), and clean comparison tables where beneficial.
@@ -1304,8 +1304,8 @@ PROMPT;
         }
 
         $fees = [];
-        if (preg_match('/(?:ngn|₦|\$|gbp|ghs|kes)?\s*(\d[\d,]*)(k)?\s*(?:tuition|school\s*fees?)/i', $prompt, $m)
-            || preg_match('/tuition\s*(?:of|is|:)?\s*(?:ngn|₦|\$|gbp|ghs|kes)?\s*(\d[\d,]*)(k)?/i', $prompt, $m)) {
+        if (preg_match('/(?:ngn|\x{20A6}|\$|gbp|ghs|kes)?\s*(\d[\d,]*)(k)?\s*(?:tuition|school\s*fees?)/iu', $prompt, $m)
+            || preg_match('/tuition\s*(?:of|is|:)?\s*(?:ngn|\x{20A6}|\$|gbp|ghs|kes)?\s*(\d[\d,]*)(k)?/iu', $prompt, $m)) {
             $num = (float)str_replace(',', '', $m[1]);
             if (!empty($m[2])) $num *= 1000;
             if ($num > 0) {
@@ -1315,7 +1315,7 @@ PROMPT;
 
         $currency = 'NGN';
         if (str_contains($p, 'usd') || str_contains($p, '$')) $currency = 'USD';
-        elseif (str_contains($p, 'gbp') || str_contains($p, '£')) $currency = 'GBP';
+        elseif (str_contains($p, 'gbp') || str_contains($p, "\u{00A3}")) $currency = 'GBP';
         elseif (str_contains($p, 'ghs') || str_contains($p, 'cedi')) $currency = 'GHS';
         elseif (str_contains($p, 'kes') || str_contains($p, 'shilling')) $currency = 'KES';
 
@@ -1359,7 +1359,7 @@ PROMPT;
         $term = $cal['active_term'] ?? 'First Term';
         $brand = is_array($ctx['branding'] ?? null) ? $ctx['branding'] : [];
         $curr = strtoupper(trim((string)($brand['currency'] ?? 'NGN')));
-        $currSym = ($curr === 'NGN' || $curr === '₦') ? '₦' : ($curr === 'USD' ? '$' : ($curr === 'GBP' ? '£' : $curr . ' '));
+        $currSym = ($curr === 'NGN' || $curr === "\u{20A6}") ? 'NGN ' : ($curr === 'USD' ? '$' : ($curr === 'GBP' ? 'GBP ' : $curr . ' '));
         $totalStudents = (int)($ctx['existing_student_count'] ?? 0);
         $totalStaff = (int)($ctx['total_staff'] ?? 0);
         $arms = is_array($ctx['existing_arms'] ?? null) ? $ctx['existing_arms'] : [];
@@ -1386,16 +1386,16 @@ PROMPT;
             $signatory = !empty($brand['signatory_name']) ? "{$brand['signatory_name']} (" . (!empty($brand['signatory_title']) ? $brand['signatory_title'] : 'Authorized Signatory') . ")" : 'Administrative Office';
 
             $armSamples = array_slice(array_map(static fn($a) => ($a['level_name'] ?? '') . ' ' . ($a['arm_label'] ?? ''), $arms), 0, 5);
-            $armSampleStr = !empty($armSamples) ? implode(', ', $armSamples) . ($armsCount > 5 ? '…' : '') : 'None registered';
+            $armSampleStr = !empty($armSamples) ? implode(', ', $armSamples) . ($armsCount > 5 ? '...' : '') : 'None registered';
 
-            $out = "### 🏫 Executive Institutional Report: {$schoolName}\n\n";
+            $out = "### Executive Institutional Report: {$schoolName}\n\n";
             $out .= "{$motto}";
-            $out .= "**Academic Calendar**: `{$session}` · `{$term}`  \n";
+            $out .= "**Academic Calendar**: `{$session}` | `{$term}`  \n";
             $out .= "**Domain/Subdomain**: `{$subdomain}.lobey.local`  \n";
             $out .= "**Official Signatory**: {$signatory}  \n";
             $out .= "**Campus Address**: {$address}  \n\n";
 
-            $out .= "#### 📊 Operational Snapshot\n\n";
+            $out .= "#### Operational Snapshot\n\n";
             $out .= "| Institutional Metric | Current Record | Operational Status |\n";
             $out .= "| :--- | :--- | :--- |\n";
             $out .= "| **Enrolled Students** | " . number_format($totalStudents) . " learners | Active |\n";
@@ -1411,17 +1411,17 @@ PROMPT;
                 ? implode(' + ', array_map(static fn($c) => ($c['label'] ?? $c['key']) . ' (' . ($c['max'] ?? 0) . '%)', $weights))
                 : 'Curriculum Default (CA1 20% + CA2 20% + Exam 60%)';
             $grading = is_array($ctx['grading_scale'] ?? null) ? $ctx['grading_scale'] : [];
-            $gradingStr = !empty($grading) ? count($grading) . ' custom grade bands' : 'WAEC A1–F9 (Standard 9-band)';
+            $gradingStr = !empty($grading) ? count($grading) . ' custom grade bands' : 'WAEC A1-F9 (Standard 9-band)';
 
-            $out .= "#### 🎯 Academic Matrix\n\n";
+            $out .= "#### Academic Matrix\n\n";
             $out .= "- **Assessment Split**: {$weightStr}\n";
             $out .= "- **Grading Scale**: {$gradingStr}\n\n";
 
-            $lockPast = !empty($controls['lock_past_terms']) ? '🔒 Enabled (Past records protected)' : '🔓 Open for corrections';
+            $lockPast = !empty($controls['lock_past_terms']) ? ' Enabled (Past records protected)' : ' Open for corrections';
             $subjReg = ($controls['subject_registration_mode'] ?? '') === 'student_self_select' ? 'Student Self-Select' : 'Admin & Teacher Assigned';
             $signReq = !empty($controls['require_principal_report_signoff']) ? 'Required' : 'Optional';
 
-            $out .= "#### ⚖️ Governance & Policy Controls\n\n";
+            $out .= "#### Governance & Policy Controls\n\n";
             $out .= "- **Past Term Ledger Lock**: {$lockPast}\n";
             $out .= "- **Subject Registration Mode**: {$subjReg}\n";
             $out .= "- **Principal Report Card Approval**: {$signReq}\n\n";
@@ -1449,22 +1449,22 @@ PROMPT;
                 $tableRows[] = "| **" . ($w['label'] ?? $w['key']) . "** | `{$w['key']}` | {$max} marks | {$max}% | Active |";
             }
 
-            $out = "### 🎯 Assessment & Grading Matrix Audit: {$schoolName}\n\n";
+            $out = "### Assessment & Grading Matrix Audit: {$schoolName}\n\n";
             $out .= "| Assessment Component | Column Key | Max Score | Weight % | Status |\n";
             $out .= "| :--- | :--- | :--- | :--- | :--- |\n";
             $out .= implode("\n", $tableRows) . "\n";
-            $out .= "| **Total Assessment Weight** | `total` | **{$sum} marks** | **{$sum}%** | " . ($sum === 100 ? "✅ **100% Validated**" : "⚠️ **Sum Mismatch**") . " |\n\n";
+            $out .= "| **Total Assessment Weight** | `total` | **{$sum} marks** | **{$sum}%** | " . ($sum === 100 ? "[OK] **100% Validated**" : "[!] **Sum Mismatch**") . " |\n\n";
 
             if ($sum === 100) {
-                $out .= "> ✅ **Compliance Passed**: Continuous assessment components sum to exactly 100%. Broadsheet computations, cumulative averages, and terminal report card percentages are mathematically aligned.\n\n";
+                $out .= "> [OK] **Compliance Passed**: Continuous assessment components sum to exactly 100%. Broadsheet computations, cumulative averages, and terminal report card percentages are mathematically aligned.\n\n";
             } else {
-                $out .= "> ⚠️ **Validation Warning**: Current weights sum to **{$sum}%** instead of **100%**. Term scores may display mathematically skewed totals unless corrected.\n\n";
+                $out .= "> [!] **Validation Warning**: Current weights sum to **{$sum}%** instead of **100%**. Term scores may display mathematically skewed totals unless corrected.\n\n";
             }
 
-            $out .= "#### 💡 Recommended Next Actions\n\n";
+            $out .= "#### Recommended Next Actions\n\n";
             $out .= "- To adopt standard 30% CA / 70% Exam: prompt *\"Switch assessment weights to 30% CA and 70% Exam\"*\n";
             $out .= "- To adopt 40% CA / 60% Exam: prompt *\"Switch assessment weights to 40% CA and 60% Exam\"*\n";
-            $out .= "- To apply official WAEC letter grades: prompt *\"Apply the WAEC A1–F9 grading scale\"*";
+            $out .= "- To apply official WAEC letter grades: prompt *\"Apply the WAEC A1-F9 grading scale\"*";
 
             return $out;
         }
@@ -1472,7 +1472,7 @@ PROMPT;
         // 3. Student Census & Demographics
         if (preg_match('/\b(student|pupil|census|enrollment|class\s*distribution|how\s*many\s*students|roster|learners)\b/i', $prompt)) {
             $dist = is_array($ctx['student_distribution'] ?? null) ? $ctx['student_distribution'] : [];
-            $out = "### 👥 Student Census & Class Distribution\n\n";
+            $out = "### Student Census & Class Distribution\n\n";
             $out .= "**Total Active Enrollment**: **" . number_format($totalStudents) . "** registered students across **{$schoolName}**.\n\n";
 
             if (!empty($dist)) {
@@ -1493,10 +1493,10 @@ PROMPT;
 
         // 4. Fee Schedule & Bursary Ledger
         if (preg_match('/\b(fee|tuition|bursary|revenue|collection|ledger|payments?|finances?|debt)\b/i', $prompt)) {
-            $out = "### 💳 Bursary & Tuition Fee Schedule\n\n";
+            $out = "### Bursary & Tuition Fee Schedule\n\n";
             $out .= "- **Total Collections Recorded**: **{$currSym}" . number_format($totalCollected, 2) . "**\n";
             $out .= "- **Reconciled Receipts**: **" . number_format($txCount) . "** transactions\n";
-            $out .= "- **Active Session & Term**: `{$session}` · `{$term}`\n\n";
+            $out .= "- **Active Session & Term**: `{$session}` | `{$term}`\n\n";
 
             if (!empty($fees)) {
                 $out .= "| Fee Title | Target Level | Amount | Academic Term |\n";
@@ -1519,7 +1519,7 @@ PROMPT;
         // 5. Staff & Faculty Roster
         if (preg_match('/\b(staff|teachers?|faculty|employees?|roles?)\b/i', $prompt)) {
             $roles = is_array($ctx['staff_roles'] ?? null) ? $ctx['staff_roles'] : [];
-            $out = "### 🧑‍🏫 Staff & Faculty Overview: {$schoolName}\n\n";
+            $out = "### Staff & Faculty Overview: {$schoolName}\n\n";
             $out .= "**Total Faculty & Staff Accounts**: **{$totalStaff}** registered users.\n\n";
 
             if (!empty($roles)) {
@@ -1545,34 +1545,34 @@ PROMPT;
 
         // 6. Greetings & Capabilities
         if (preg_match('/\b(hi|hello|hey|help|what\s*can\s*you\s*do|what\s*can\s*you\s*help|assist|guide|commands?|options|features?|capabilities)\b/i', $prompt)) {
-            $out = "### 👋 Greetings from your Lobey AI Copilot!\n\n";
+            $out = "### Greetings from your Lobey AI Copilot!\n\n";
             $out .= "I am your versatile institutional advisor and workspace configuration copilot for **{$schoolName}**. I can converse with you, audit your school's live metrics, generate pedagogical materials, and configure your database safely with 1-click transactional rollbacks.\n\n";
-            $out .= "#### 🎓 Pedagogical & Academic Intelligence\n\n";
+            $out .= "#### Pedagogical & Academic Intelligence\n\n";
             $out .= "- **Report Card Remarks**: Ask me to *\"Generate report card remarks for a student scoring 82% in JSS 2\"* to get customized form teacher and principal remarks, conduct summaries, and next-term learning goals.\n";
-            $out .= "- **CBT Exam & Quiz Question Synthesis**: Ask me to *\"Generate 5 multiple-choice CBT questions for JSS 1 Mathematics on Fractions\"* to produce WAEC/NECO/Cambridge curriculum-standard questions with options A–D, answer keys, Bloom's taxonomy levels, and step-by-step explanations.\n\n";
-            $out .= "#### 📊 Institutional Audits & Executive Reports\n\n";
+            $out .= "- **CBT Exam & Quiz Question Synthesis**: Ask me to *\"Generate 5 multiple-choice CBT questions for JSS 1 Mathematics on Fractions\"* to produce WAEC/NECO/Cambridge curriculum-standard questions with options A-D, answer keys, Bloom's taxonomy levels, and step-by-step explanations.\n\n";
+            $out .= "#### Institutional Audits & Executive Reports\n\n";
             $out .= "- **Live Operational & Financial Telemetry**: Ask *\"Tell me about my school\"* or *\"Give me a school report\"* to view enrolled students, class arms, bursary invoicing, and fee collection rates.\n";
             $out .= "- **Executive SWOT Diagnostic**: Ask *\"Perform an executive SWOT diagnostic and financial health audit\"* for institutional turnaround recommendations.\n";
             $out .= "- **Assessment & Grading Matrix Audit**: Ask *\"Audit our continuous assessment weights and grading scale\"*.\n\n";
-            $out .= "#### ⚙️ Safe Autonomous Workspace Configurations\n\n";
+            $out .= "#### Safe Autonomous Workspace Configurations\n\n";
             $out .= "- **Assessment Weights**: e.g., *\"Switch assessment weights to 30% CA and 70% Exam\"*.\n";
-            $out .= "- **Standardized Grading Scales**: e.g., *\"Apply WAEC A1–F9 grading scale\"* or *\"Apply standard A–F grading\"*.\n";
+            $out .= "- **Standardized Grading Scales**: e.g., *\"Apply WAEC A1-F9 grading scale\"* or *\"Apply standard A-F grading\"*.\n";
             $out .= "- **Class Arms & Level Hierarchy**: e.g., *\"Create JSS 1-3 and SSS 1-3 with Arms A and B\"*.\n";
             $out .= "- **Tuition & Bursary Schedules**: e.g., *\"Set active session to 2026/2027 First Term with NGN 85,000 tuition\"*.\n";
             $out .= "- **Governance & Anti-Tamper Locks**: e.g., *\"Lock past terms and require Principal signoff\"*.\n";
             $out .= "- **1-Click File Data Extraction**: Attach or drop any CSV, JSON, SQL, or Excel (.xlsx) file using the paperclip button below to auto-configure your school setup!\n\n";
-            $out .= "> 💡 **Tip**: Every AI operation strictly enforces your tenant token quota with live balance tracking in the top bar. Try clicking any quick-prompt chip or type a request below!";
+            $out .= "> **Tip**: Every AI operation strictly enforces your tenant token quota with live balance tracking in the top bar. Try clicking any quick-prompt chip or type a request below!";
             return $out;
         }
 
         // 7. General Contextual Response & Executive Briefing (Never "taps out")
         $armSamples = array_slice(array_map(static fn($a) => ($a['level_name'] ?? '') . ' ' . ($a['arm_label'] ?? ''), $arms), 0, 5);
-        $armSampleStr = !empty($armSamples) ? implode(', ', $armSamples) . ($armsCount > 5 ? '…' : '') : 'None registered';
+        $armSampleStr = !empty($armSamples) ? implode(', ', $armSamples) . ($armsCount > 5 ? '...' : '') : 'None registered';
 
-        $out = "### 🏫 {$schoolName} · Strategic Operations Briefing\n\n";
+        $out = "### {$schoolName} | Strategic Operations Briefing\n\n";
         $out .= "I have analyzed your workspace context for **{$session} ({$term})**. Here is your current institutional posture:\n\n";
 
-        $out .= "#### 📊 Live Telemetry & Core Counts\n\n";
+        $out .= "#### Live Telemetry & Core Counts\n\n";
         $out .= "| Academic Domain | Metric / Count | Status |\n";
         $out .= "| :--- | :--- | :--- |\n";
         $out .= "| **Active Enrollment** | " . number_format($totalStudents) . " student(s) | Verified |\n";
@@ -1587,19 +1587,19 @@ PROMPT;
             ? implode(' + ', array_map(static fn($c) => ($c['label'] ?? $c['key']) . ' (' . ($c['max'] ?? 0) . '%)', $weights))
             : 'Default (20% CA1 + 20% CA2 + 60% Exam)';
         $grading = is_array($ctx['grading_scale'] ?? null) ? $ctx['grading_scale'] : [];
-        $gradingStr = !empty($grading) ? count($grading) . ' custom grade bands' : 'WAEC A1–F9 (Standard 9-band)';
+        $gradingStr = !empty($grading) ? count($grading) . ' custom grade bands' : 'WAEC A1-F9 (Standard 9-band)';
 
-        $out .= "#### 🎯 Academic Architecture\n\n";
+        $out .= "#### Academic Architecture\n\n";
         $out .= "- **Assessment Split**: {$weightStr}\n";
         $out .= "- **Grading Scale**: {$gradingStr}\n\n";
 
-        $out .= "#### 💡 Strategic Directions & Copilot Capabilities\n\n";
+        $out .= "#### Strategic Directions & Copilot Capabilities\n\n";
         $out .= "- **Detailed School Report**: Prompt *\"Give me a complete report of all school activities\"* for in-depth analysis.\n";
-        $out .= "- **Academic Policy Changes**: Prompt *\"Switch assessment weights to 30% CA and 70% Exam\"* or *\"Apply WAEC A1–F9 grading scale\"*.\n";
+        $out .= "- **Academic Policy Changes**: Prompt *\"Switch assessment weights to 30% CA and 70% Exam\"* or *\"Apply WAEC A1-F9 grading scale\"*.\n";
         $out .= "- **Class & Arm Expansions**: Prompt *\"Create JSS 1-3 and SSS 1-3 with Arms A and B\"*.\n";
         $out .= "- **Bursary & Billing Configuration**: Prompt *\"Set active session to 2026/2027 First Term with NGN 85,000 tuition\"*.\n";
         $out .= "- **Spreadsheet/File Ingestion**: Attach or drag-and-drop any CSV, JSON, SQL, or Excel file using the paperclip button below.\n\n";
-        $out .= "> 🚀 **Ready for Instruction**: How would you like to optimize or configure **{$schoolName}** today?";
+        $out .= "> **Ready for Instruction**: How would you like to optimize or configure **{$schoolName}** today?";
 
         return $out;
     }
@@ -1641,8 +1641,8 @@ PROMPT;
         if (str_contains($p, 'waec') || str_contains($p, 'a1') || str_contains($p, 'f9')) {
             $actions[] = [
                 'action'  => 'configure_grading_scale',
-                'title'   => 'Apply WAEC A1–F9 Grading Scale',
-                'summary' => 'Configures 9-band WAEC grading (A1 75–100 down to F9 0–39) across broadsheets and report cards.',
+                'title'   => 'Apply WAEC A1-F9 Grading Scale',
+                'summary' => 'Configures 9-band WAEC grading (A1 75-100 down to F9 0-39) across broadsheets and report cards.',
                 'params'  => [
                     'bands' => [
                         ['grade' => 'A1', 'min' => 75, 'max' => 100, 'remark' => 'Excellent', 'gpa' => 4.0],
@@ -1660,8 +1660,8 @@ PROMPT;
         } elseif (str_contains($p, 'a-f grading') || str_contains($p, 'standard grading')) {
             $actions[] = [
                 'action'  => 'configure_grading_scale',
-                'title'   => 'Apply Standard A–F Grading Scale',
-                'summary' => 'Configures 5-band A–F grading (A 70–100, B 60–69, C 50–59, D 40–49, F 0–39).',
+                'title'   => 'Apply Standard A-F Grading Scale',
+                'summary' => 'Configures 5-band A-F grading (A 70-100, B 60-69, C 50-59, D 40-49, F 0-39).',
                 'params'  => [
                     'bands' => [
                         ['grade' => 'A', 'min' => 70, 'max' => 100, 'remark' => 'Excellent', 'gpa' => 4.0],
@@ -1697,7 +1697,7 @@ PROMPT;
             $actions[] = [
                 'action'  => 'provision_class_arms',
                 'title'   => 'Provision ' . count($obParsed['classArms']) . ' Class Arm(s)',
-                'summary' => 'Creates/updates class arms: ' . implode(', ', array_slice(array_map(static fn($a) => $a['level_name'] . ' ' . $a['arm_label'], $obParsed['classArms']), 0, 6)) . (count($obParsed['classArms']) > 6 ? '…' : ''),
+                'summary' => 'Creates/updates class arms: ' . implode(', ', array_slice(array_map(static fn($a) => $a['level_name'] . ' ' . $a['arm_label'], $obParsed['classArms']), 0, 6)) . (count($obParsed['classArms']) > 6 ? '...' : ''),
                 'params'  => ['arms' => $obParsed['classArms']],
             ];
         }

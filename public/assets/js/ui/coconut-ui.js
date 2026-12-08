@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * COCONUT UI — MODERN MICRO-INTERACTION & OPTICAL POLISH ENGINE
+ * COCONUT UI - MODERN MICRO-INTERACTION & OPTICAL POLISH ENGINE
  * Zero-dependency, fluid spring physics, magnetic specular lighting,
  * tactile haptics, floating toast pills, and modern optical centering.
  * Designed to work seamlessly hand-in-hand with Lobey OS design system.
@@ -236,6 +236,8 @@ export function initCoconutDisclosures() {
  * 5. COCONUT SCROLL REVEALS & STAGGER OBSERVER
  * Smooth viewport entrance for elements marked with [data-co-reveal] or .co-reveal.
  */
+let _coRevealObserver = null;
+
 export function observeCoconutReveals(root = document) {
     if (typeof document === 'undefined') return;
     const items = Array.from(root.querySelectorAll('[data-co-reveal], .co-reveal'));
@@ -254,19 +256,24 @@ export function observeCoconutReveals(root = document) {
         }
     });
 
-    const pending = items.filter((el) => !el.classList.contains('is-visible'));
+    const pending = items.filter((el) => !el.classList.contains('is-visible') && !el.dataset.coRevealObserved);
     if (pending.length === 0) return;
 
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (entry.isIntersecting || entry.intersectionRatio > 0) {
-                entry.target.classList.add('is-visible');
-                observer.unobserve(entry.target);
-            }
-        });
-    }, { threshold: 0.08, rootMargin: '80px 0px 80px 0px' });
+    if (!_coRevealObserver) {
+        _coRevealObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting || entry.intersectionRatio > 0) {
+                    entry.target.classList.add('is-visible');
+                    _coRevealObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.08, rootMargin: '80px 0px 80px 0px' });
+    }
 
-    pending.forEach((el) => observer.observe(el));
+    pending.forEach((el) => {
+        el.dataset.coRevealObserved = '1';
+        _coRevealObserver.observe(el);
+    });
 }
 
 /**
@@ -320,56 +327,16 @@ export function triggerCoconutBurst(originEl, { particleCount = 20, colors = nul
  * 7. COCONUT EPHEMERAL TOAST NOTIFICATION
  * Displays modern floating glassmorphic pill toasts centered at the bottom of the viewport.
  */
-export function showCoconutToast(message, { type = 'neutral', duration = 3200, icon = null } = {}) {
+export function showCoconutToast(message, { type = 'neutral', duration = 3200 } = {}) {
     if (typeof document === 'undefined') return;
-
-    let region = document.querySelector('.co-toast-region');
-    if (!region) {
-        region = document.createElement('div');
-        region.className = 'co-toast-region';
-        region.setAttribute('role', 'region');
-        region.setAttribute('aria-label', 'Alert notifications');
-        region.setAttribute('aria-live', 'polite');
-        document.body.appendChild(region);
-    }
-
-    const toast = document.createElement('div');
-    toast.className = `co-toast co-toast-${type}`;
-
-    let iconHtml = '';
-    if (icon) {
-        iconHtml = `<span class="co-toast-icon">${icon}</span>`;
-    } else {
-        const defaultIcons = {
-            success: '<i class="fa-solid fa-check" aria-hidden="true"></i>',
-            warning: '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>',
-            danger: '<i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>',
-            sync: '<i class="fa-solid fa-rotate" aria-hidden="true"></i>',
-            neutral: '<i class="fa-solid fa-circle-info" aria-hidden="true"></i>'
-        };
-        iconHtml = `<span class="co-toast-icon">${defaultIcons[type] || defaultIcons.neutral}</span>`;
-    }
-
-    toast.innerHTML = `${iconHtml}<span>${escapeHtml(message)}</span>`;
-    region.appendChild(toast);
-
-    if (navigator?.vibrate && (type === 'success' || type === 'danger')) {
-        try { navigator.vibrate(10); } catch { /* noop */ }
-    }
-
-    const dismiss = () => {
-        if (toast.classList.contains('is-exiting')) return;
-        toast.classList.add('is-exiting');
-        setTimeout(() => toast.remove(), 200);
-    };
-
-    const timer = setTimeout(dismiss, duration);
-    toast.addEventListener('click', () => {
-        clearTimeout(timer);
-        dismiss();
-    });
-
-    return { dismiss };
+    const variant = type === 'danger' ? 'error' : (type === 'neutral' ? 'info' : type);
+    let dismissed = false;
+    import('./notifications.js').then(({ toast }) => {
+        if (!dismissed) {
+            toast.show({ title: String(message ?? ''), variant, duration });
+        }
+    }).catch(() => {});
+    return { dismiss: () => { dismissed = true; } };
 }
 
 /**

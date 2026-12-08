@@ -14,7 +14,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Safe AI Configuration Execution Engine.
+ * Lobey OS - Safe AI Configuration Execution Engine.
  *
  * Lifecycle:
  *   1. createPlan(): Calls AiMigrationAdvisor, checks per-action RBAC & Plan Entitlements,
@@ -411,7 +411,7 @@ class AiConfigExecutor {
     }
 
     /**
-     * Step 3: 1-Click Undo — restore pre-change tenant config and soft-delete created rows.
+     * Step 3: 1-Click Undo - restore pre-change tenant config and soft-delete created rows.
      */
     public function rollbackRun(string $runId): array {
         $pdo = $this->tenantDb->getPdo();
@@ -473,7 +473,7 @@ class AiConfigExecutor {
             foreach (['fee_structures', 'subjects', 'class_arms', 'students'] as $table) {
                 $ids = is_array($created[$table] ?? null) ? $created[$table] : [];
                 if (empty($ids)) continue;
-                if (\Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id')) {
+                if (!in_array($table, \Lobey\Database\TenantDB::SINGLE_TENANT_TABLES, true)) {
                     $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id AND tenant_id = :tid");
                     foreach ($ids as $id) {
                         $del->execute([':now' => $nowMs, ':id' => (string)$id, ':tid' => $tid]);
@@ -918,8 +918,8 @@ class AiConfigExecutor {
                 'after'  => count(is_array($params['bands'] ?? null) ? $params['bands'] : []) . ' grade bands (' . implode(', ', array_slice(array_column(is_array($params['bands'] ?? null) ? $params['bands'] : [], 'grade'), 0, 6)) . ')',
             ],
             'configure_academic_calendar' => [
-                'before' => ($ctx['academic_calendar']['current_session'] ?? '2026/2027') . ' · ' . ($ctx['academic_calendar']['active_term'] ?? 'First Term'),
-                'after'  => ($params['current_session'] ?? $ctx['academic_calendar']['current_session'] ?? '2026/2027') . ' · ' . ($params['active_term'] ?? $ctx['academic_calendar']['active_term'] ?? 'First Term'),
+                'before' => ($ctx['academic_calendar']['current_session'] ?? '2026/2027') . ' | ' . ($ctx['academic_calendar']['active_term'] ?? 'First Term'),
+                'after'  => ($params['current_session'] ?? $ctx['academic_calendar']['current_session'] ?? '2026/2027') . ' | ' . ($params['active_term'] ?? $ctx['academic_calendar']['active_term'] ?? 'First Term'),
             ],
             'provision_class_arms' => [
                 'before' => count($ctx['existing_arms']) . ' existing class arm(s)',

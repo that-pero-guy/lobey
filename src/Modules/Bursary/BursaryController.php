@@ -13,7 +13,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Single-Tenant Bursary & Fee Ledger Controller.
+ * Lobey OS - Single-Tenant Bursary & Fee Ledger Controller.
  *
  * Enforces:
  * 1. Strictly single-tenant PDO prepared statements (zero tenant_id scoping).
@@ -340,13 +340,13 @@ class BursaryController {
                 'masked'                    => true,
                 'currency'                  => $currency,
                 'entries_count'             => count($ledgerEntries),
-                'gross_billed'              => '••••••',
-                'total_collected'           => '••••••',
-                'waivers_granted'           => '••••••',
-                'accounts_receivable'       => '••••••',
-                'unearned_prepayments'      => '••••••',
-                'net_fund_equity'           => '••••••',
-                'collection_efficiency_pct' => '••%',
+                'gross_billed'              => "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}",
+                'total_collected'           => "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}",
+                'waivers_granted'           => "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}",
+                'accounts_receivable'       => "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}",
+                'unearned_prepayments'      => "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}",
+                'net_fund_equity'           => "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}",
+                'collection_efficiency_pct' => "\u{2022}\u{2022}%",
             ];
         }
 
@@ -443,18 +443,11 @@ class BursaryController {
         $errors = [];
 
         $checkLog = $this->pdo->prepare("SELECT 1 FROM sync_mutations_log WHERE mutation_id = :mid LIMIT 1");
-        $hasTenantColInSyncLog = Phase16SingleTenantBursaryMigrator::columnExists($this->pdo, 'sync_mutations_log', 'tenant_id');
-        $insertLog = $hasTenantColInSyncLog
-            ? $this->pdo->prepare("
-                INSERT IGNORE INTO sync_mutations_log
-                (mutation_id, tenant_id, user_id, module_slug, entity_table, entity_id, client_timestamp)
-                VALUES (:mid, 'single-school', :uid, 'bursary_ledger', :tbl, :eid, :cts)
-            ")
-            : $this->pdo->prepare("
-                INSERT IGNORE INTO sync_mutations_log
-                (mutation_id, user_id, module_slug, entity_table, entity_id, client_timestamp)
-                VALUES (:mid, :uid, 'bursary_ledger', :tbl, :eid, :cts)
-            ");
+        $insertLog = $this->pdo->prepare("
+            INSERT IGNORE INTO sync_mutations_log
+            (mutation_id, tenant_id, user_id, module_slug, entity_table, entity_id, client_timestamp)
+            VALUES (:mid, 'single-school', :uid, 'bursary_ledger', :tbl, :eid, :cts)
+        ");
 
         $this->pdo->beginTransaction();
         try {

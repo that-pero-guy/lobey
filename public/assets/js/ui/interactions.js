@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — APP-WIDE MICRO-INTERACTIONS & MOTION DESIGN ENGINE
+ * LOBEY OS - APP-WIDE MICRO-INTERACTIONS & MOTION DESIGN ENGINE
  * Tactile ripples, magnetic cursor spotlights, spring toggles, copy feedback,
  * number counter rollups, scroll reveals, particle bursts, and keyboard shortcuts.
  * Zero dependencies; automatically respects prefers-reduced-motion.
@@ -282,7 +282,7 @@ export function initFormControlsMicro() {
 /**
  * 5. NUMERIC COUNTER ROLLUP
  * Smoothly rolls up pure numeric KPIs on [data-count-to], .kpi-metric, .stat-val, .ss-stat-value, .lobey-kpi-val, .lobey-kpi-value.
- * Safely skips ratios ("14:1", "8/12"), text-unit metrics ("5 Days", "4 Pillars", "₦1.2M"), and elements containing child markup.
+ * Safely skips ratios ("14:1", "8/12"), text-unit metrics ("5 Days", "4 Pillars", "NGN 1.2M"), and elements containing child markup.
  */
 export function animateCounters(root = document) {
     if (typeof document === 'undefined') return;
@@ -310,7 +310,7 @@ export function animateCounters(root = document) {
         if (hasExplicitTarget) {
             target = Number(el.dataset.countTo);
             if (!prefix) {
-                const mPref = rawText.match(/^([\$₦€£])/);
+                const mPref = rawText.match(/^([\$\u20a6\u20ac\u00a3])/);
                 if (mPref) prefix = mPref[1];
             }
             if (!suffix) {
@@ -321,7 +321,7 @@ export function animateCounters(root = document) {
             decimals = decMatch ? decMatch[1].length : 0;
         } else {
             // Match strictly a single formatted number: optional sign, optional currency symbol, digits with optional commas/decimals, optional % or +
-            const match = rawText.match(/^(-?)\s*([\$₦€£])?\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d+))?\s*(%|\+)?$/);
+            const match = rawText.match(/^(-?)\s*([\$\u20a6\u20ac\u00a3])?\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d+))?\s*(%|\+)?$/);
             if (!match) {
                 el.dataset.counterBound = 'skip';
                 return;
@@ -383,9 +383,11 @@ export function animateCounters(root = document) {
  * 6. SCROLL REVEAL OBSERVER
  * Smoothly fades and slides in elements with [data-reveal] or .asanshay-reveal as they enter viewport.
  */
+let _scrollRevealObserver = null;
+
 export function observeScrollReveals(root = document) {
     if (typeof document === 'undefined') return;
-    const nodes = Array.from(root.querySelectorAll('[data-reveal], .asanshay-reveal'));
+    const nodes = Array.from(root.querySelectorAll('[data-reveal]:not([data-asanshay-reveal]), .asanshay-reveal:not([data-asanshay-reveal])'));
     if (nodes.length === 0) return;
 
     if (isReducedMotion() || typeof IntersectionObserver === 'undefined') {
@@ -405,20 +407,25 @@ export function observeScrollReveals(root = document) {
         }
     });
 
-    const pendingNodes = nodes.filter((el) => !el.classList.contains('is-revealed') && !el.classList.contains('is-in-view'));
+    const pendingNodes = nodes.filter((el) => !el.classList.contains('is-revealed') && !el.classList.contains('is-in-view') && !el.dataset.revealObserved);
     if (pendingNodes.length === 0) return;
 
-    const io = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (entry.isIntersecting || entry.intersectionRatio > 0) {
-                entry.target.classList.add('is-revealed');
-                entry.target.classList.add('is-in-view');
-                io.unobserve(entry.target);
-            }
-        });
-    }, { threshold: 0.1, rootMargin: '100px 0px 100px 0px' });
+    if (!_scrollRevealObserver) {
+        _scrollRevealObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting || entry.intersectionRatio > 0) {
+                    entry.target.classList.add('is-revealed');
+                    entry.target.classList.add('is-in-view');
+                    _scrollRevealObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.1, rootMargin: '100px 0px 100px 0px' });
+    }
 
-    pendingNodes.forEach((el) => io.observe(el));
+    pendingNodes.forEach((el) => {
+        el.dataset.revealObserved = '1';
+        _scrollRevealObserver.observe(el);
+    });
 }
 
 /**
@@ -532,14 +539,18 @@ export function bindWorkspaceShortcuts({ onNavigate, onToggleSidebar, onOpenNavi
         const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
         if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
 
+        const hasOpenOverlay = Boolean(
+            document.querySelector('.modal.show, .offcanvas.show, [aria-modal="true"], .lobey-menu.open, #lobey-launcher-overlay, #asanshay-showcase-modal')
+        );
         const key = e.key.toLowerCase();
 
-        // '?' (Shift + /) toggles the workspace keyboard shortcuts modal; 'G then T' launches the active page tour
         if (key === '?') {
+            if (hasOpenOverlay && !document.getElementById('lobey-shortcuts-overlay')) return;
             e.preventDefault();
             toggleShortcutsHelpModal();
             return;
         }
+        if (hasOpenOverlay) return;
 
         if (key === '[') {
             e.preventDefault();
@@ -608,7 +619,7 @@ export function toggleShortcutsHelpModal() {
     overlay.setAttribute('aria-label', 'Workspace Shortcuts');
     const canLaunchTour = typeof shortcutCallbacks.onStartPageTour === 'function';
     overlay.innerHTML = `
-        <div class="surface-card p-4 w-100" style="max-width: 480px; border-color: var(--border-strong); box-shadow: 0 24px 60px rgba(0,0,0,0.75);">
+        <div class="surface-card p-4 w-100" style="max-width: 480px; border-color: var(--lobey-border-strong); box-shadow: 0 24px 60px rgba(0,0,0,0.75);">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
                     <div class="small text-subtle-ink">Keyboard Power Controls</div>
@@ -695,14 +706,4 @@ export function initGlobalInteractions() {
     animateCounters(document);
     observeDynamicContent();
     initCoconutUI();
-
-    // Listen for [data-celebrate] triggers (deduplicated with coconut-ui.js so only one burst fires)
-    document.addEventListener('click', (e) => {
-        if (e.__lobeyBurstFired) return;
-        const btn = e.target?.closest?.('[data-celebrate="true"], .btn-celebrate, [data-co-celebrate="true"]');
-        if (btn) {
-            e.__lobeyBurstFired = true;
-            triggerCoconutBurst(btn);
-        }
-    });
 }

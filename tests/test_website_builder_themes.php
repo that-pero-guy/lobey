@@ -107,8 +107,8 @@ foreach ($legacyMappings as $alias => $mapped) {
     ]);
     $cfg = getWebsiteConfig($pdo, $tid);
     assertTest(
-        ($cfg['preset'] ?? null) === $mapped,
-        "Legacy alias '{$alias}' maps to '{$mapped}'"
+        ($cfg['preset'] ?? null) === 'heritage_ivory',
+        "Removed legacy alias '{$alias}' normalizes strictly to 'heritage_ivory'"
     );
 }
 

@@ -1,5 +1,5 @@
 /**
- * Lobey OS — Deterministic Multi-Format Data Migration & Export Engine (Offline-First)
+ * Lobey OS - Deterministic Multi-Format Data Migration & Export Engine (Offline-First)
  *
  * Parses CSV, TSV, Delimited Text, JSON, NDJSON, Lobey Archives, SQL Dumps (read-only!),
  * and Excel (.xlsx via zero-dependency PHP ZipArchive parser).
@@ -314,7 +314,7 @@ export function parseJsonDataset(rawText, filename = 'data.json') {
 
 /**
  * Safe Read-Only Lexical SQL Dump Parser (MySQL / MariaDB / PostgreSQL / SQLite).
- * NEVER executes SQL — extracts CREATE TABLE column definitions and
+ * NEVER executes SQL - extracts CREATE TABLE column definitions and
  * INSERT [IGNORE] / REPLACE INTO value tuples directly into structured tables.
  */
 export function parseSqlDump(rawText) {
@@ -781,7 +781,7 @@ export function splitCombinedClass(rawClass) {
     if (!s) return { class_level: 'Primary 1', arm: 'A' };
 
     // Patterns: "JSS 1A", "JSS1-B", "Primary 3 Gold", "Grade 5 - Blue", "SSS 2 (Science)"
-    const hyphen = s.match(/^(.+?)\s*[-–\/|]\s*([A-Za-z0-9]+)$/);
+    const hyphen = s.match(/^(.+?)\s*[-\u2013\/|]\s*([A-Za-z0-9]+)$/);
     if (hyphen) return { class_level: hyphen[1].trim(), arm: hyphen[2].trim() };
 
     const glued = s.match(/^((?:JSS|SSS|SS|JS|PRY|PRIMARY|GRADE|YEAR|NURSERY|BASIC|FORM)\s*\d+)\s*([A-Za-z]{1,12})$/i);

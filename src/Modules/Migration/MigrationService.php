@@ -13,7 +13,7 @@ use Throwable;
 use ZipArchive;
 
 /**
- * Lobey OS — Multi-Format Bulk Migration Service.
+ * Lobey OS - Multi-Format Bulk Migration Service.
  *
  * Capabilities:
  *  - Zero-dependency .xlsx parser (PHP ZipArchive + SimpleXML) with zip-bomb/row caps
@@ -298,7 +298,7 @@ class MigrationService {
                     continue;
                 }
                 $count = 0;
-                $hasTenantCol = \Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id');
+                $hasTenantCol = !in_array($table, \Lobey\Database\TenantDB::SINGLE_TENANT_TABLES, true);
                 // Batched IN(...) updates (chunks of 500) instead of one UPDATE per id
                 foreach (array_chunk($ids, 500) as $chunk) {
                     $ph = implode(',', array_fill(0, count($chunk), '?'));

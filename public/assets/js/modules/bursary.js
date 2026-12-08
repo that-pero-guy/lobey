@@ -48,7 +48,7 @@ const FEE_CATEGORIES = [
 const STANDARD_TERM_BUNDLES = [
     {
         id: 'k12_core',
-        label: 'Standard K–12 Term Bundle',
+        label: 'Standard K-12 Term Bundle',
         items: [
             { title: 'Tuition Fee', category: 'tuition', fee_code: '4010-TUI', amount: 65000, is_mandatory: 1 },
             { title: 'Development & Maintenance Levy', category: 'levy', fee_code: '4020-DEV', amount: 15000, is_mandatory: 1 },
@@ -356,9 +356,9 @@ export function computeBalanceSheet({ entries, students, classArms, feeStructure
     const nowMs = Date.now();
     const agingBuckets = [
         { key: 'current', label: 'Current (Not Yet Due)', count: 0, amountMinor: 0 },
-        { key: 'd1_30',   label: '1–30 Days Overdue',     count: 0, amountMinor: 0 },
-        { key: 'd31_60',  label: '31–60 Days Overdue',    count: 0, amountMinor: 0 },
-        { key: 'd61_90',  label: '61–90 Days Overdue',    count: 0, amountMinor: 0 },
+        { key: 'd1_30',   label: '1-30 Days Overdue',     count: 0, amountMinor: 0 },
+        { key: 'd31_60',  label: '31-60 Days Overdue',    count: 0, amountMinor: 0 },
+        { key: 'd61_90',  label: '61-90 Days Overdue',    count: 0, amountMinor: 0 },
         { key: 'd90p',    label: '90+ Days Overdue',      count: 0, amountMinor: 0 }
     ];
 
@@ -624,8 +624,8 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             ? interpolateRawTemplate(customReceiptTpl.raw_html, {
                 school_name: schoolName,
                 student_name: studentFullName,
-                admission_no: student?.admission_no || '—',
-                class_arm: className || '—',
+                admission_no: student?.admission_no || '\u2014',
+                class_arm: className || '\u2014',
                 academic_year: entry.academic_year || '',
                 term_label: entry.term_label || '',
                 receipt_no: entry.receipt_no || entry.id,
@@ -640,8 +640,8 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 schoolName,
                 branding: normBrand,
                 studentName: studentFullName,
-                admissionNo: student?.admission_no || '—',
-                className: className || '—',
+                admissionNo: student?.admission_no || '\u2014',
+                className: className || '\u2014',
                 entry,
                 currency,
                 balanceAfter
@@ -718,8 +718,8 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             ? interpolateRawTemplate(customInvoiceTpl.raw_html, {
                 school_name: tenant.school_name,
                 student_name: `${student.first_name} ${student.last_name}`,
-                admission_no: student.admission_no || '—',
-                class_arm: classMap.get(student.class_arm_id) || '—',
+                admission_no: student.admission_no || '\u2014',
+                class_arm: classMap.get(student.class_arm_id) || '\u2014',
                 academic_year: state.academicYear,
                 term_label: state.termLabel,
                 invoice_no: isProForma ? `${firstInv} (PRO-FORMA)` : firstInv,
@@ -738,7 +738,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 academicYear: state.academicYear,
                 termLabel: state.termLabel,
                 student,
-                className: classMap.get(student.class_arm_id) || '—',
+                className: classMap.get(student.class_arm_id) || '\u2014',
                 currency,
                 lineItems,
                 openingArrears: toMajorUnits(openingArrearsMinor),
@@ -748,7 +748,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             });
 
         openPrintWindow({
-            title: `Fee Invoice — ${student.first_name} ${student.last_name}`,
+            title: `Fee Invoice \u2014 ${student.first_name} ${student.last_name}`,
             maxWidth: '720px',
             branding,
             markup
@@ -767,8 +767,8 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         const markup = interpolateRawTemplate(rawHtml, {
             school_name: tenant.school_name,
             student_name: `${student.first_name} ${student.last_name}`,
-            admission_no: student.admission_no || '—',
-            class_arm: classMap.get(student.class_arm_id) || '—',
+            admission_no: student.admission_no || '\u2014',
+            class_arm: classMap.get(student.class_arm_id) || '\u2014',
             academic_year: state.academicYear,
             term_label: state.termLabel,
             net_balance: fmtMoney(netMajor, currency),
@@ -778,7 +778,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         });
 
         openPrintWindow({
-            title: `Tuition Contract — ${student.first_name} ${student.last_name}`,
+            title: `Tuition Contract \u2014 ${student.first_name} ${student.last_name}`,
             maxWidth: '720px',
             branding,
             markup
@@ -863,7 +863,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
 
         // Automatic KPI masking for non-bursary roles from JWT permissions_matrix_json
         const maskFinance = shouldMaskFinance(operator);
-        const dispMoney = (val) => (maskFinance ? '••••••' : fmtMoney(val, currency));
+        const dispMoney = (val) => (maskFinance ? '\u2022\u2022\u2022\u2022\u2022\u2022' : fmtMoney(val, currency));
 
         container.innerHTML = `
             <div class="lobey-bursary-shell">
@@ -933,7 +933,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 <span class="lobey-kpi-icon">${renderIcon('analytics', { size: 17 })}</span>
                             </div>
                             <div class="d-flex align-items-baseline justify-content-between gap-2 mb-1 lobey-minw-children">
-                                <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0">${maskFinance ? '••%' : `${collectionRate}%`}</div>
+                                <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0">${maskFinance ? '\u2022\u2022%' : `${collectionRate}%`}</div>
                                 <span class="small text-subtle-ink tabular-nums">${entries.length} entries</span>
                             </div>
                             <progress class="lobey-progress lobey-progress--success" value="${maskFinance ? 0 : collectionRate}" max="100"></progress>
@@ -960,7 +960,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
     }
 
     // =========================================================================
-    // SUB-TAB 1: LEDGER, STUDENT BALANCES & UNIFIED ••• POPPER DROPDOWN MENUS
+    // SUB-TAB 1: LEDGER, STUDENT BALANCES & UNIFIED *** POPPER DROPDOWN MENUS
     // =========================================================================
     function renderLedgerTab(body, ctx) {
         const { students, classArms, feeStructures, entries, templates, balances, studentMap, classMap, terms, sessions, maskFinance } = ctx;
@@ -1000,7 +1000,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
         const openMintReceiptDrawer = (preselectedStudentId = state.selectedStudentId) => {
             DrawerManager.open({
                 title: 'Record Payment & Mint Receipt',
-                subtitle: 'Appends an immutable credit entry · Instant 0ms IndexedDB write',
+                subtitle: 'Appends an immutable credit entry \u00b7 Instant 0ms IndexedDB write',
                 kicker: 'CASH OFFICE',
                 icon: 'receipt',
                 size: 'md',
@@ -1046,7 +1046,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                 ${students.map((s) => {
                                     const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
                                     const owe = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
-                                    return `<option value="${esc(s.id)}" ${s.id === preselectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${maskFinance ? '••••' : esc(fmtMoney(owe, currency))}</option>`;
+                                    return `<option value="${esc(s.id)}" ${s.id === preselectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) \u2014 Due: ${maskFinance ? '\u2022\u2022\u2022\u2022' : esc(fmtMoney(owe, currency))}</option>`;
                                 }).join('') || '<option value="">No students admitted</option>'}
                             </select>
                         </div>
@@ -1406,9 +1406,9 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                                 </button>
                                                 <div class="text-subtle-ink font-mono-subtle tabular-nums lobey-micro-meta">${esc(s.admission_no)} &bull; ${esc(classMap.get(s.class_arm_id) || '')}</div>
                                             </td>
-                                            <td class="text-end font-mono-subtle tabular-nums text-muted-ink">${maskFinance ? '••••' : esc(fmtMoney(debitMajor, currency))}</td>
-                                            <td class="text-end font-mono-subtle tabular-nums text-status-success">${maskFinance ? '••••' : esc(fmtMoney(creditMajor, currency))}</td>
-                                            <td class="text-end font-mono-subtle tabular-nums fw-semibold ${balMinor > 0 ? 'text-status-warning' : 'text-white'}">${maskFinance ? '••••' : esc(fmtMoney(balMajor, currency))}</td>
+                                            <td class="text-end font-mono-subtle tabular-nums text-muted-ink">${maskFinance ? '\u2022\u2022\u2022\u2022' : esc(fmtMoney(debitMajor, currency))}</td>
+                                            <td class="text-end font-mono-subtle tabular-nums text-status-success">${maskFinance ? '\u2022\u2022\u2022\u2022' : esc(fmtMoney(creditMajor, currency))}</td>
+                                            <td class="text-end font-mono-subtle tabular-nums fw-semibold ${balMinor > 0 ? 'text-status-warning' : 'text-white'}">${maskFinance ? '\u2022\u2022\u2022\u2022' : esc(fmtMoney(balMajor, currency))}</td>
                                             <td class="text-end">${statusBadge}</td>
                                             <td class="text-end">
                                                 <div class="dropdown lobey-action-dropdown d-inline-block">
@@ -1507,7 +1507,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                                 ${serial ? `<div class="font-mono-subtle tabular-nums text-muted-ink mt-1">${esc(serial)}</div>` : ''}
                                             </td>
                                             <td class="text-end font-mono-subtle tabular-nums fw-semibold ${isCredit ? 'text-status-success' : 'text-status-warning'}">
-                                                ${maskFinance ? '••••' : `${isCredit ? '+' : '−'}${esc(fmtMoney(e.amount, currency))}`}
+                                                ${maskFinance ? '\u2022\u2022\u2022\u2022' : `${isCredit ? '+' : '-'}${esc(fmtMoney(e.amount, currency))}`}
                                             </td>
                                             <td class="text-end">
                                                 <div class="dropdown lobey-action-dropdown d-inline-block">
@@ -1675,7 +1675,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             openStudentFinancialStatementDrawer({
                 tenant,
                 student: stu,
-                className: classMap.get(stu.class_arm_id) || '—',
+                className: classMap.get(stu.class_arm_id) || '\u2014',
                 entries,
                 feeStructures,
                 currency,
@@ -1802,7 +1802,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             const catMeta = getCategoryMeta(catVal);
             DrawerManager.open({
                 title: isEdit ? 'Edit Fee Item' : 'Configure Termly Fee Item',
-                subtitle: `${state.academicYear} · ${state.termLabel} · Chart of Accounts & Invoice Due Policy`,
+                subtitle: `${state.academicYear} \u00b7 ${state.termLabel} \u00b7 Chart of Accounts & Invoice Due Policy`,
                 kicker: 'FEE SCHEDULE',
                 icon: 'sliders',
                 size: 'md',
@@ -1813,7 +1813,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                             ${renderCollapsibleSection({
                                 id: 'fee-sec-core',
                                 title: 'Core Fee Item & Chart of Accounts',
-                                subtitle: `${catMeta.label} · ${existing ? fmtMoney(existing.amount, currency) : 'Set item amount'}`,
+                                subtitle: `${catMeta.label} \u00b7 ${existing ? fmtMoney(existing.amount, currency) : 'Set item amount'}`,
                                 icon: 'receipt',
                                 open: true,
                                 bodyHtml: `
@@ -2060,7 +2060,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 ${renderCollapsibleSection({
                     id: 'burs-sec-term-matrix',
                     title: 'Academic Year Term Fee Matrix',
-                    subtitle: `${termLabelsList.length} terms · Mandatory schedules & billing progress for ${esc(state.academicYear)}`,
+                    subtitle: `${termLabelsList.length} terms \u00b7 Mandatory schedules & billing progress for ${esc(state.academicYear)}`,
                     icon: 'receipt',
                     badgeHtml: `<span class="lobey-pill text-white">${esc(state.termLabel)}</span>`,
                     open: true,
@@ -2077,11 +2077,11 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                             </div>
                                             <div class="d-flex justify-content-between align-items-baseline small lobey-minw-children">
                                                 <span class="text-subtle-ink">Base Mandatory</span>
-                                                <span class="font-mono-subtle text-white fw-semibold">${maskFinance ? '••••••' : esc(fmtMoney(tc.sumMandatory, currency))}</span>
+                                                <span class="font-mono-subtle text-white fw-semibold">${maskFinance ? '\u2022\u2022\u2022\u2022\u2022\u2022' : esc(fmtMoney(tc.sumMandatory, currency))}</span>
                                             </div>
                                             <div class="d-flex justify-content-between align-items-baseline mt-1 lobey-micro-meta lobey-minw-children">
                                                 <span class="text-subtle-ink">Billed to Ledger</span>
-                                                <span class="font-mono-subtle text-muted-ink">${maskFinance ? '••••••' : `${esc(fmtMoney(tc.billedSum, currency))} (${tc.billedCount})`}</span>
+                                                <span class="font-mono-subtle text-muted-ink">${maskFinance ? '\u2022\u2022\u2022\u2022\u2022\u2022' : `${esc(fmtMoney(tc.billedSum, currency))} (${tc.billedCount})`}</span>
                                             </div>
                                         </button>
                                     </div>
@@ -2095,10 +2095,10 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             <div class="surface-card p-4 lobey-minw-children">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 lobey-minw-children">
                     <div>
-                        <h3 class="h6 fw-semibold text-white mb-0">Fee Schedule — ${esc(state.academicYear)} &middot; ${esc(state.termLabel)}</h3>
+                        <h3 class="h6 fw-semibold text-white mb-0">Fee Schedule \u2014 ${esc(state.academicYear)} &middot; ${esc(state.termLabel)}</h3>
                         <p class="text-subtle-ink small mb-0">
                             ${pendingInvoicesCount > 0
-                                ? `<span class="text-status-warning fw-medium">${pendingInvoicesCount} unbilled student line-item${pendingInvoicesCount === 1 ? '' : 's'}</span> (${maskFinance ? '••••' : esc(fmtMoney(pendingInvoicesAmount, currency))} projected) ready to invoice.`
+                                ? `<span class="text-status-warning fw-medium">${pendingInvoicesCount} unbilled student line-item${pendingInvoicesCount === 1 ? '' : 's'}</span> (${maskFinance ? '\u2022\u2022\u2022\u2022' : esc(fmtMoney(pendingInvoicesAmount, currency))} projected) ready to invoice.`
                                 : 'All active students are billed for mandatory items in this term.'}
                         </p>
                     </div>
@@ -2163,9 +2163,9 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                     <div class="surface-inset p-5 text-center">
                         <div class="mb-2 text-muted-ink">${renderIcon('file-invoice', { size: 24 })}</div>
                         <div class="fw-semibold text-white small mb-1">No fee schedule configured for ${esc(state.termLabel)}</div>
-                        <p class="text-muted-ink small mb-3">Add line items individually or load a standard K–12 fee template in one click.</p>
+                        <p class="text-muted-ink small mb-3">Add line items individually or load a standard K-12 fee template in one click.</p>
                         <div class="d-flex justify-content-center gap-2 flex-wrap">
-                            <button type="button" data-load-bundle="k12_core" class="btn btn-ghost-minimal btn-sm px-3">Load Standard K–12 Bundle</button>
+                            <button type="button" data-load-bundle="k12_core" class="btn btn-ghost-minimal btn-sm px-3">Load Standard K-12 Bundle</button>
                             <button type="button" id="empty-add-fee-btn" class="btn btn-primary-minimal btn-sm px-3">Add First Fee Item</button>
                         </div>
                     </div>
@@ -2204,12 +2204,12 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                             <td class="small">
                                                 <div class="font-mono-subtle text-muted-ink">${esc(fs.due_date || 'Upon Receipt')}</div>
                                                 <div class="text-subtle-ink lobey-micro-meta">
-                                                    ${Number(fs.discount_pct || 0) > 0 ? `−${Number(fs.discount_pct)}% disc` : ''}
-                                                    ${Number(fs.late_fee_amount || 0) > 0 ? `${Number(fs.discount_pct || 0) > 0 ? ' · ' : ''}Late +${esc(fmtMoney(fs.late_fee_amount, currency))}` : (Number(fs.discount_pct || 0) > 0 ? '' : 'Standard net terms')}
+                                                    ${Number(fs.discount_pct || 0) > 0 ? `-${Number(fs.discount_pct)}% disc` : ''}
+                                                    ${Number(fs.late_fee_amount || 0) > 0 ? `${Number(fs.discount_pct || 0) > 0 ? ' \u00b7 ' : ''}Late +${esc(fmtMoney(fs.late_fee_amount, currency))}` : (Number(fs.discount_pct || 0) > 0 ? '' : 'Standard net terms')}
                                                 </div>
                                             </td>
                                             <td class="text-end font-mono-subtle text-white fw-semibold tabular-nums">
-                                                ${maskFinance ? '••••••' : esc(fmtMoney(fs.amount, currency))}
+                                                ${maskFinance ? '\u2022\u2022\u2022\u2022\u2022\u2022' : esc(fmtMoney(fs.amount, currency))}
                                             </td>
                                             <td class="text-end">
                                                 <div class="dropdown lobey-action-dropdown d-inline-block">
@@ -2364,7 +2364,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             const ok = await confirmDialog({
                 title: `Generate ${state.termLabel} Invoices?`,
                 message: `Appends ${pendingInvoicesCount} immutable debit invoice entries (${fmtMoney(pendingInvoicesAmount, currency)}) in a single Dexie bulkPut() transaction.`,
-                detail: `${state.academicYear} · ${state.termLabel}`,
+                detail: `${state.academicYear} \u00b7 ${state.termLabel}`,
                 confirmLabel: 'Generate Invoices'
             });
             if (!ok) return;
@@ -2445,10 +2445,10 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             termLabel: state.termLabel
         });
         const periodLabel = state.statementPeriodMode === 'term'
-            ? `${state.academicYear} · ${state.termLabel}`
+            ? `${state.academicYear} \u00b7 ${state.termLabel}`
             : 'Cumulative (All Sessions & Terms)';
         const asOfDate = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-        const disp = (v) => (maskFinance ? '••••••' : fmtMoney(v, currency));
+        const disp = (v) => (maskFinance ? '\u2022\u2022\u2022\u2022\u2022\u2022' : fmtMoney(v, currency));
         const balanced = bs.variance === 0;
 
         const classPaged = paginateArray(bs.classBreakdown, state.classBsPage, state.classBsPageSize);
@@ -2522,7 +2522,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         <div>
                             <div class="d-flex justify-content-between align-items-center mb-3 lobey-minw-children">
                                 <h3 class="h6 fw-semibold text-white mb-0">Assets (Current Assets)</h3>
-                                <span class="lobey-pill font-mono-subtle text-subtle-ink">1000–1299</span>
+                                <span class="lobey-pill font-mono-subtle text-subtle-ink">1000-1299</span>
                             </div>
 
                             <div class="lobey-bs-section">
@@ -2568,7 +2568,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                         <div>
                             <div class="d-flex justify-content-between align-items-center mb-3 lobey-minw-children">
                                 <h3 class="h6 fw-semibold text-white mb-0">Liabilities &amp; Institutional Equity</h3>
-                                <span class="lobey-pill font-mono-subtle text-subtle-ink">2000–4099</span>
+                                <span class="lobey-pill font-mono-subtle text-subtle-ink">2000-4099</span>
                             </div>
 
                             <div class="lobey-bs-section">
@@ -2622,7 +2622,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                         <div>
                                             <div class="d-flex justify-content-between align-items-baseline small mb-1 lobey-minw-children">
                                                 <span class="text-white">${esc(row.label)} <span class="text-subtle-ink">(${row.count})</span></span>
-                                                <span class="font-mono-subtle text-muted-ink tabular-nums">${esc(disp(row.amount))} &middot; ${maskFinance ? '••%' : `${row.pct}%`}</span>
+                                                <span class="font-mono-subtle text-muted-ink tabular-nums">${esc(disp(row.amount))} &middot; ${maskFinance ? '\u2022\u2022%' : `${row.pct}%`}</span>
                                             </div>
                                             <progress class="lobey-progress ${idx === 0 ? 'lobey-progress--success' : (idx >= 3 ? 'lobey-progress--warning' : '')}" value="${maskFinance ? 0 : row.pct}" max="100"></progress>
                                         </div>
@@ -2641,7 +2641,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                             <div>
                                                 <div class="d-flex justify-content-between align-items-baseline small mb-1 lobey-minw-children">
                                                     <span class="text-white"><span class="font-mono-subtle text-subtle-ink me-2">${esc(c.gl)}</span>${esc(c.label)}</span>
-                                                    <span class="font-mono-subtle text-white tabular-nums">${esc(disp(c.amount))} <span class="text-subtle-ink">(${maskFinance ? '••%' : `${c.pct}%`})</span></span>
+                                                    <span class="font-mono-subtle text-white tabular-nums">${esc(disp(c.amount))} <span class="text-subtle-ink">(${maskFinance ? '\u2022\u2022%' : `${c.pct}%`})</span></span>
                                                 </div>
                                                 <progress class="lobey-progress" value="${maskFinance ? 0 : c.pct}" max="100"></progress>
                                             </div>
@@ -2656,7 +2656,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 ${renderCollapsibleSection({
                     id: 'bs-sec-class-ledger',
                     title: 'Class Arm Billing & Collection Ledger',
-                    subtitle: `Billed revenue, collections, and receivables by class · ${bs.classBreakdown.length} arms`,
+                    subtitle: `Billed revenue, collections, and receivables by class \u00b7 ${bs.classBreakdown.length} arms`,
                     icon: 'layers',
                     open: false,
                     bodyHtml: `
@@ -2680,7 +2680,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                             <td class="text-end font-mono-subtle text-muted-ink">${esc(disp(c.billed))}</td>
                                             <td class="text-end font-mono-subtle text-status-success">${esc(disp(c.paid))}</td>
                                             <td class="text-end font-mono-subtle fw-semibold ${c.outstanding > 0 ? 'text-status-warning' : 'text-white'}">${esc(disp(c.outstanding))}</td>
-                                            <td class="text-end font-mono-subtle text-white">${maskFinance ? '••%' : `${c.rate}%`}</td>
+                                            <td class="text-end font-mono-subtle text-white">${maskFinance ? '\u2022\u2022%' : `${c.rate}%`}</td>
                                         </tr>
                                     `).join('') || '<tr><td colspan="6" class="text-center small text-muted-ink py-4">No class arms configured.</td></tr>'}
                                 </tbody>
@@ -2731,7 +2731,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 categoryBreakdown: bs.categoryBreakdown
             });
             openPrintWindow({
-                title: `Balance Sheet — ${periodLabel}`,
+                title: `Balance Sheet \u2014 ${periodLabel}`,
                 maxWidth: '760px',
                 branding,
                 markup
@@ -2776,7 +2776,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
 
             DrawerManager.open({
                 title: isEdit ? 'Edit Raw HTML Template' : 'New Raw HTML Document Template',
-                subtitle: 'Strictly pure HTML markup · Executable JavaScript & inline event handlers are blocked',
+                subtitle: 'Strictly pure HTML markup \u00b7 Executable JavaScript & inline event handlers are blocked',
                 kicker: 'DOCUMENT TEMPLATES',
                 icon: 'file-invoice',
                 size: 'lg',
@@ -2886,7 +2886,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 lobey-minw-children">
                     <div>
                         <h3 class="h6 fw-semibold text-white mb-0">Raw HTML Financial Document Templates</h3>
-                        <p class="text-subtle-ink small mb-0">Saved strictly as raw HTML in IndexedDB &amp; MySQL — zero JavaScript permitted.</p>
+                        <p class="text-subtle-ink small mb-0">Saved strictly as raw HTML in IndexedDB &amp; MySQL \u2014 zero JavaScript permitted.</p>
                     </div>
                     ${canEdit ? `
                         <button type="button" id="burs-new-tpl-btn" class="btn btn-primary-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2">
@@ -3066,7 +3066,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                     ${students.map((s) => {
                                         const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
                                         const owe = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
-                                        return `<option value="${esc(s.id)}" ${s.id === state.selectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${esc(fmtMoney(owe, currency))}</option>`;
+                                        return `<option value="${esc(s.id)}" ${s.id === state.selectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) \u2014 Due: ${esc(fmtMoney(owe, currency))}</option>`;
                                     }).join('') || '<option value="">No students admitted</option>'}
                                 </select>
                             </div>
@@ -3133,7 +3133,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                                     ${students.map((s) => {
                                         const b = balances.get(s.id) || { debitMinor: 0, creditMinor: 0 };
                                         const owe = toMajorUnits(Math.max(0, b.debitMinor - b.creditMinor));
-                                        return `<option value="${esc(s.id)}" ${s.id === state.selectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) — Due: ${esc(fmtMoney(owe, currency))}</option>`;
+                                        return `<option value="${esc(s.id)}" ${s.id === state.selectedStudentId ? 'selected' : ''}>${esc(s.first_name)} ${esc(s.last_name)} (${esc(s.admission_no)}) \u2014 Due: ${esc(fmtMoney(owe, currency))}</option>`;
                                     }).join('') || '<option value="">No students admitted</option>'}
                                 </select>
                             </div>

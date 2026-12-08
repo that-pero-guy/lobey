@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — REUSABLE PAGINATION COMPONENT
+ * LOBEY OS - REUSABLE PAGINATION COMPONENT
  * Zero-dependency, calm editorial pagination bar with smart page ellipsis,
  * page-size selector, range readout, and keyboard-accessible controls.
  * ============================================================================
@@ -40,7 +40,7 @@ function buildPageWindow(current, total) {
     const out = [];
     for (let i = 0; i < sorted.length; i++) {
         if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
-            out.push('…');
+            out.push('...');
         }
         out.push(sorted[i]);
     }
@@ -75,7 +75,7 @@ export function renderPaginationBar({
         <div class="lobey-pagination" data-pg-root="${escapeHtml(idPrefix)}" role="navigation" aria-label="Pagination">
             <div class="d-flex align-items-center gap-3 flex-wrap">
                 <span class="small text-subtle-ink tabular-nums">
-                    Showing <strong class="text-white">${start.toLocaleString()}–${end.toLocaleString()}</strong> of <strong class="text-white">${safeTotal.toLocaleString()}</strong> ${escapeHtml(itemLabel)}
+                    Showing <strong class="text-white">${start.toLocaleString()}-${end.toLocaleString()}</strong> of <strong class="text-white">${safeTotal.toLocaleString()}</strong> ${escapeHtml(itemLabel)}
                 </span>
                 <label class="d-inline-flex align-items-center gap-2 small text-subtle-ink mb-0">
                     <span class="d-none d-sm-inline">Rows</span>
@@ -91,8 +91,8 @@ export function renderPaginationBar({
                         ${renderIcon('chevron-left', { size: 14 })}
                     </button>
                     ${pageNums.map((p) => {
-                        if (p === '…') {
-                            return `<span class="lobey-pg-ellipsis" aria-hidden="true">…</span>`;
+                        if (p === '...') {
+                            return `<span class="lobey-pg-ellipsis" aria-hidden="true">...</span>`;
                         }
                         const isCur = p === safePage;
                         return `

@@ -7,7 +7,7 @@ use PDO;
 use Throwable;
 
 /**
- * Lobey OS — Zero-Dependency SMTP Mailer
+ * Lobey OS - Zero-Dependency SMTP Mailer
  *
  * Supports implicit SSL (port 465), STARTTLS (port 587), and plain SMTP (port 25)
  * for cPanel Mail, Google Workspace, Microsoft 365, SES, and Postmark.

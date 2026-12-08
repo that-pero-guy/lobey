@@ -227,7 +227,7 @@ export async function renderMarketplaceModule(container, {
                     ? { cbt_portal_enabled: true, allow_report_download: true, ...(mod.public_settings || {}) }
                     : (mod.public_settings || {}));
 
-            const res = await fetch('/api/v1/modules/configure', {
+            const res = await fetch('/api/v1/marketplace/configure', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -377,10 +377,10 @@ export async function renderMarketplaceModule(container, {
                             const cls = num === setupWizardStep ? 'active' : (num < setupWizardStep ? 'completed' : '');
                             return `
                                 <span class="step-pill ${cls}">
-                                    <span class="step-num">${num < setupWizardStep ? '✓' : num}</span>
+                                    <span class="step-num">${num < setupWizardStep ? '\u2713' : num}</span>
                                     <span>${escapeHtml(label)}</span>
                                 </span>
-                                ${idx < steps.length - 1 ? '<span class="step-pill-sep">→</span>' : ''}
+                                ${idx < steps.length - 1 ? '<span class="step-pill-sep">\u2192</span>' : ''}
                             `;
                         }).join('')}
                     </div>
@@ -409,7 +409,7 @@ export async function renderMarketplaceModule(container, {
                                     ? (setupWizardDraft.secrets[f.key] ?? '')
                                     : (setupWizardDraft.publicSettings[f.key] ?? mod.public_settings?.[f.key] ?? '');
                                 const placeholder = isSecret
-                                    ? (mod.has_secrets ? '•••••••• (saved in vault)' : `Enter ${f.label || f.key}`)
+                                    ? (mod.has_secrets ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (saved in vault)' : `Enter ${f.label || f.key}`)
                                     : `Enter ${f.label || f.key}`;
 
                                 if (f.type === 'boolean') {
@@ -511,7 +511,7 @@ export async function renderMarketplaceModule(container, {
                     <!-- STEP 3: COMPLETE & LAUNCH -->
                     ${setupWizardStep === 3 ? `
                         <div class="text-center py-2">
-                            <div class="lobey-empty-icon mb-3" style="color:var(--status-success); border-color: rgba(88,184,132,0.4); background: var(--status-success-bg);">
+                            <div class="lobey-empty-icon mb-3" style="color:var(--lobey-status-success); border-color: rgba(88,184,132,0.4); background: var(--lobey-status-success-bg);">
                                 ${renderIcon('check', { size: 22 })}
                             </div>
                             <h3 class="h5 fw-semibold text-white mb-2">${escapeHtml(mod.name)} is Ready</h3>
@@ -542,7 +542,7 @@ export async function renderMarketplaceModule(container, {
         const fields = Array.isArray(mod.config_fields_schema) ? mod.config_fields_schema : [];
         const hasConfig = fields.length > 0 || !mod.is_core_mandatory;
         const minPlanTitle = mod.is_core_mandatory
-            ? 'Core · All Tiers'
+            ? 'Core \u00b7 All Tiers'
             : `Min. Tier: ${mod.min_plan_name || String(mod.min_plan_slug || 'Starter').replace(/^\w/, (c) => c.toUpperCase())}+`;
 
         return `
@@ -557,7 +557,7 @@ export async function renderMarketplaceModule(container, {
                                 </div>
                                 <div class="min-w-0">
                                     <h2 class="h5 fw-semibold text-white mb-0 text-truncate" id="sheet-app-title">${escapeHtml(mod.name)}</h2>
-                                    <div class="small text-muted-ink">${escapeHtml(mod.developer_name || 'Lobey Core')} · v${escapeHtml(mod.version || '1.0.0')}</div>
+                                    <div class="small text-muted-ink">${escapeHtml(mod.developer_name || 'Lobey Core')} \u00b7 v${escapeHtml(mod.version || '1.0.0')}</div>
                                 </div>
                             </div>
                             <button type="button" id="sheet-close-btn" class="lobey-icon-btn" aria-label="Close app details">
@@ -590,7 +590,7 @@ export async function renderMarketplaceModule(container, {
                         ${mod.is_revoked_by_expiry ? `
                             <div class="lobey-banner lobey-banner--danger mt-3 mb-0">
                                 <div class="small text-muted-ink">
-                                    <strong class="text-white">Revoked — Plan Expired:</strong> Access to ${escapeHtml(mod.name)} was automatically suspended when your subscription expired. Renew your plan to restore it immediately with your saved records intact.
+                                    <strong class="text-white">Revoked \u2014 Plan Expired:</strong> Access to ${escapeHtml(mod.name)} was automatically suspended when your subscription expired. Renew your plan to restore it immediately with your saved records intact.
                                 </div>
                             </div>
                         ` : ''}
@@ -705,7 +705,7 @@ export async function renderMarketplaceModule(container, {
                                     const inputId = `sheet-fld-${mod.slug}-${f.key}`;
                                     const val = isSecret ? '' : (mod.public_settings?.[f.key] ?? '');
                                     const placeholder = isSecret
-                                        ? (mod.has_secrets ? '•••••••• (saved in vault)' : 'Enter secret key (AES-256-GCM)')
+                                        ? (mod.has_secrets ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (saved in vault)' : 'Enter secret key (AES-256-GCM)')
                                         : `Enter ${f.label || f.key}`;
 
                                     if (f.type === 'boolean') {
@@ -773,11 +773,11 @@ export async function renderMarketplaceModule(container, {
                 <div class="surface-card lobey-popup-modal p-4 p-md-5 w-100" style="max-width: 500px;">
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                         <div class="d-flex align-items-center gap-3 min-w-0">
-                            <div class="os-app-squircle os-app-squircle-sm" style="color: var(--status-danger); border-color: rgba(217, 102, 102, 0.35);">
+                            <div class="os-app-squircle os-app-squircle-sm" style="color: var(--lobey-status-danger); border-color: rgba(217, 102, 102, 0.35);">
                                 ${renderIcon('trash', { size: 20 })}
                             </div>
                             <div class="min-w-0">
-                                <div class="lobey-modal-kicker">APP STORE · REMOVAL</div>
+                                <div class="lobey-modal-kicker">APP STORE \u00b7 REMOVAL</div>
                                 <h2 class="h5 fw-semibold text-white mb-0 text-truncate" id="uninstall-modal-title">Uninstall ${escapeHtml(mod.name)}?</h2>
                             </div>
                         </div>
@@ -854,7 +854,7 @@ export async function renderMarketplaceModule(container, {
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
                         <div>
                             <div class="small ${isRenewal ? 'text-danger' : 'text-warning'} mb-1">
-                                ${isRenewal ? `Plan Expired · Restore ${escapeHtml(mod.name)}` : `Unlock ${escapeHtml(mod.name)}`}
+                                ${isRenewal ? `Plan Expired \u00b7 Restore ${escapeHtml(mod.name)}` : `Unlock ${escapeHtml(mod.name)}`}
                             </div>
                             <h2 class="font-editorial h2 text-white mb-0" id="upgrade-modal-title">
                                 ${isRenewal ? `Renew ${escapeHtml(targetPlan.name)}` : `Upgrade to ${escapeHtml(targetPlan.name)}`}
@@ -868,7 +868,7 @@ export async function renderMarketplaceModule(container, {
                     <p class="small text-muted-ink mb-4">
                         ${isRenewal
                             ? `Renewing <strong class="text-white">${escapeHtml(targetPlan.name)}</strong> immediately restores <strong class="text-white">${escapeHtml(mod.name)}</strong> and any other apps revoked on expiration, with your saved vault keys and records intact.`
-                            : `Switching to <strong class="text-white">${escapeHtml(targetPlan.name)}</strong> immediately unlocks <strong class="text-white">${escapeHtml(mod.name)}</strong> and all included modules—no page reload required.`}
+                            : `Switching to <strong class="text-white">${escapeHtml(targetPlan.name)}</strong> immediately unlocks <strong class="text-white">${escapeHtml(mod.name)}</strong> and all included modules\u2014no page reload required.`}
                     </p>
 
                     <div class="row g-3 mb-4">
@@ -884,7 +884,7 @@ export async function renderMarketplaceModule(container, {
                             </div>
                         </div>
                         <div class="col-6">
-                            <div class="surface-inset p-3 h-100" style="border-color: var(--ink-primary);">
+                            <div class="surface-inset p-3 h-100" style="border-color: var(--lobey-text-primary);">
                                 <div class="text-subtle-ink small mb-1">${isRenewal ? 'Renewing Plan' : 'New Plan'}</div>
                                 <div class="fw-semibold text-white">${escapeHtml(targetPlan.name)}</div>
                                 <div class="small text-white mt-1">
@@ -938,8 +938,8 @@ export async function renderMarketplaceModule(container, {
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
                     <p class="text-subtle-ink small mb-1">
-                        Lobey App Store · ${escapeHtml(currentPlanName)} Plan
-                        ${planInfo.is_expired ? `<span class="lobey-status-pill is-suspended ms-2" style="font-size:0.66rem;">Expired · On ${escapeHtml(effectivePlanName)}</span>` : (planInfo.plan_expires_at ? `<span class="text-subtle-ink ms-1">· Renews ${escapeHtml(formatShortDate(planInfo.plan_expires_at))}</span>` : '')}
+                        Lobey App Store \u00b7 ${escapeHtml(currentPlanName)} Plan
+                        ${planInfo.is_expired ? `<span class="lobey-status-pill is-suspended ms-2" style="font-size:0.66rem;">Expired \u00b7 On ${escapeHtml(effectivePlanName)}</span>` : (planInfo.plan_expires_at ? `<span class="text-subtle-ink ms-1">\u00b7 Renews ${escapeHtml(formatShortDate(planInfo.plan_expires_at))}</span>` : '')}
                     </p>
                     <h1 class="font-editorial display-6 text-white mb-0">School Apps &amp; Integrations</h1>
                 </div>
@@ -963,7 +963,7 @@ export async function renderMarketplaceModule(container, {
             ${planInfo.is_expired ? `
                 <div class="lobey-banner lobey-banner--danger mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div class="d-flex align-items-start gap-2 small text-muted-ink">
-                        <span class="mt-1 flex-shrink-0" style="color: var(--status-danger);">${renderIcon('alert-triangle', { size: 16 })}</span>
+                        <span class="mt-1 flex-shrink-0" style="color: var(--lobey-status-danger);">${renderIcon('alert-triangle', { size: 16 })}</span>
                         <div>
                             <strong class="text-white">Your ${escapeHtml(currentPlanName)} plan expired${planInfo.plan_expires_at ? ` on ${escapeHtml(formatShortDate(planInfo.plan_expires_at))}` : ''}.</strong>
                             Your workspace has fallen back to <strong class="text-white">${escapeHtml(effectivePlanName)}</strong> entitlements${revokedApps.length > 0 ? ` and ${revokedApps.length} ineligible app${revokedApps.length === 1 ? ' was' : 's were'} automatically revoked: <strong class="text-white">${revokedApps.map((a) => escapeHtml(a.name)).join(', ')}</strong>` : ''}.
@@ -1003,7 +1003,7 @@ export async function renderMarketplaceModule(container, {
                         <div class="col-lg-6">
                             <div class="d-inline-flex align-items-center gap-2 small text-subtle-ink text-uppercase mb-2" style="letter-spacing:0.08em;">
                                 <span>Featured App</span>
-                                <span>·</span>
+                                <span>\u00b7</span>
                                 <span>${escapeHtml(featured.developer_name || 'Lobey')}</span>
                             </div>
                             <div class="d-flex align-items-center gap-3 mb-2">
@@ -1067,16 +1067,16 @@ export async function renderMarketplaceModule(container, {
                                                 <div class="min-w-0">
                                                     <h3 class="h6 fw-semibold text-white mb-0 text-truncate">${escapeHtml(mod.name)}</h3>
                                                     <div class="text-subtle-ink text-truncate" style="font-size:0.75rem;">
-                                                        <span class="text-capitalize">${escapeHtml(mod.category)}</span> · ${escapeHtml(mod.developer_name || 'Lobey')}
+                                                        <span class="text-capitalize">${escapeHtml(mod.category)}</span> \u00b7 ${escapeHtml(mod.developer_name || 'Lobey')}
                                                     </div>
                                                 </div>
                                             </button>
                                             ${mod.is_revoked_by_expiry ? `
-                                                <span class="lobey-status-icon is-danger" data-tooltip="Revoked — Plan Expired" aria-label="Revoked due to plan expiry">
+                                                <span class="lobey-status-icon is-danger" data-tooltip="Revoked \u2014 Plan Expired" aria-label="Revoked due to plan expiry">
                                                     ${renderIcon('alert-triangle', { size: 13 })}
                                                 </span>
                                             ` : (pendingSetup ? `
-                                                <span class="lobey-status-icon is-warning" data-tooltip="Installed — Setup Pending" aria-label="Setup pending">
+                                                <span class="lobey-status-icon is-warning" data-tooltip="Installed \u2014 Setup Pending" aria-label="Setup pending">
                                                     ${renderIcon('sliders', { size: 13 })}
                                                 </span>
                                             ` : (mod.is_installed ? `
@@ -1382,7 +1382,7 @@ export async function renderMarketplaceModule(container, {
 
             setButtonLoading(saveBtn, true, 'Encrypting & activating...');
             try {
-                const res = await fetch('/api/v1/modules/configure', {
+                const res = await fetch('/api/v1/marketplace/configure', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1413,7 +1413,7 @@ export async function renderMarketplaceModule(container, {
             if (!mod) return;
             setButtonLoading(btn, true, 'Installing dependencies...');
             try {
-                const res = await fetch('/api/v1/modules/configure', {
+                const res = await fetch('/api/v1/marketplace/configure', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1468,7 +1468,7 @@ export async function renderMarketplaceModule(container, {
 
                 setButtonLoading(btn, true, 'Uninstalling...');
                 try {
-                    const res = await fetch('/api/v1/modules/uninstall', {
+                    const res = await fetch('/api/v1/marketplace/uninstall', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -1545,7 +1545,7 @@ export async function renderMarketplaceModule(container, {
             const btn = e.currentTarget;
             setButtonLoading(btn, true, 'Saving setup...');
             try {
-                const res = await fetch('/api/v1/modules/configure', {
+                const res = await fetch('/api/v1/marketplace/configure', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

@@ -20,18 +20,18 @@ export function computeGrade(score, gradingScale) {
         const max = Number(band.max ?? 100);
         if (val >= min && val <= max + 0.09) {
             return {
-                grade: String(band.grade ?? '—'),
+                grade: String(band.grade ?? '\u2014'),
                 remark: band.remark != null
                     ? String(band.remark)
-                    : (band.gpa != null ? `GPA ${Number(band.gpa).toFixed(1)}` : '—')
+                    : (band.gpa != null ? `GPA ${Number(band.gpa).toFixed(1)}` : '\u2014')
             };
         }
     }
-    return { grade: '—', remark: '—' };
+    return { grade: '\u2014', remark: '\u2014' };
 }
 
 export function ordinal(n) {
-    if (!n || Number.isNaN(Number(n))) return '—';
+    if (!n || Number.isNaN(Number(n))) return '\u2014';
     const s = ['th', 'st', 'nd', 'rd'];
     const v = n % 100;
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
@@ -39,7 +39,7 @@ export function ordinal(n) {
 
 function fmtScore(n) {
     const v = Number(n);
-    if (Number.isNaN(v)) return '—';
+    if (Number.isNaN(v)) return '\u2014';
     return v.toFixed(1).replace(/\.0$/, '');
 }
 
@@ -222,7 +222,7 @@ export function buildReportCardsPrintHtml({ tenant, branding, columns, academicY
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Report Cards — ${escapeHtml(tenant.school_name)}</title>
+<title>Report Cards \u2014 ${escapeHtml(tenant.school_name)}</title>
 <style>
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; margin: 0; padding: 22px; background: #f4f4f5; }
@@ -236,7 +236,7 @@ export function buildReportCardsPrintHtml({ tenant, branding, columns, academicY
 </head>
 <body>
     <div class="toolbar">
-        <strong>${escapeHtml(tenant.school_name)} · ${reports.length} Report Card${reports.length === 1 ? '' : 's'}</strong>
+        <strong>${escapeHtml(tenant.school_name)} \u00b7 ${reports.length} Report Card${reports.length === 1 ? '' : 's'}</strong>
         <button onclick="window.print()">Print / Save as PDF</button>
     </div>
     ${sheets}
@@ -304,7 +304,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
 
     function printBroadsheet(classData) {
         const accent = branding.accent_color || '#111827';
-        const contactLine = [branding.address, branding.phone, branding.email].filter(Boolean).join(' • ')
+        const contactLine = [branding.address, branding.phone, branding.email].filter(Boolean).join(' \u2022 ')
             || `${tenant.subdomain}.lobey.app`;
         const letterheadSubHtml = renderRichHtml(branding.letterhead_header_html || '', {
             school_name: tenant.school_name || 'School',
@@ -316,7 +316,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Class Broadsheet — ${escapeHtml(classData.classLabel)}</title>
+<title>Class Broadsheet \u2014 ${escapeHtml(classData.classLabel)}</title>
 <style>
     @page { size: A4 landscape; margin: 10mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; margin: 0; padding: 18px; background: #fff; }
@@ -338,12 +338,12 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
         <div class="hdr-left">
             ${branding.logo_data_url ? `<img src="${escapeHtml(branding.logo_data_url)}" alt="Crest" style="width:44px;height:44px;object-fit:contain;" />` : ''}
             <div>
-                <div style="font-size:17px;font-weight:700;color:${escapeHtml(accent)};">${escapeHtml(tenant.school_name)} — Master Class Broadsheet</div>
+                <div style="font-size:17px;font-weight:700;color:${escapeHtml(accent)};">${escapeHtml(tenant.school_name)} \u2014 Master Class Broadsheet</div>
                 <div style="font-size:11px;color:#52525b;">${escapeHtml(contactLine)}</div>
                 ${letterheadSubHtml ? `<div style="font-size:10.5px;color:#52525b;margin-top:2px;">${letterheadSubHtml}</div>` : ''}
             </div>
         </div>
-        <div style="font-family:monospace;font-size:12px;">${escapeHtml(classData.classLabel)} · ${escapeHtml(state.academicYear)} · ${escapeHtml(state.termLabel)}</div>
+        <div style="font-family:monospace;font-size:12px;">${escapeHtml(classData.classLabel)} \u00b7 ${escapeHtml(state.academicYear)} \u00b7 ${escapeHtml(state.termLabel)}</div>
     </div>
     <table>
         <thead>
@@ -365,7 +365,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                     <td><strong>${escapeHtml(r.student.first_name)} ${escapeHtml(r.student.last_name)}</strong></td>
                     ${classData.activeSubjects.map((s) => {
                         const rec = classData.byStudentSubject.get(r.student.id)?.get(s.id);
-                        return `<td class="num">${rec ? fmtScore(rec.total_score) : '—'}</td>`;
+                        return `<td class="num">${rec ? fmtScore(rec.total_score) : '\u2014'}</td>`;
                     }).join('')}
                     <td class="num"><strong>${fmtScore(r.totalPoints)}</strong></td>
                     <td class="num"><strong>${r.average.toFixed(1)}%</strong></td>
@@ -462,7 +462,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">${escapeHtml(curr.name || 'Academic Records')} · Offline-Ready</p>
+                    <p class="text-subtle-ink small mb-1">${escapeHtml(curr.name || 'Academic Records')} \u00b7 Offline-Ready</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Report Cards &amp; Broadsheets</h1>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -483,8 +483,8 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
             <div class="surface-card p-3 mb-4">
                 <div class="d-flex d-md-none justify-content-between align-items-center gap-2">
                     <div class="min-w-0">
-                        <div class="small fw-semibold text-white text-truncate">${escapeHtml(classData.classLabel)} · ${escapeHtml(state.termLabel)}</div>
-                        <div class="text-subtle-ink font-mono-subtle tabular-nums" style="font-size:0.72rem;">${escapeHtml(state.academicYear)} · ${classData.reports.length} students</div>
+                        <div class="small fw-semibold text-white text-truncate">${escapeHtml(classData.classLabel)} \u00b7 ${escapeHtml(state.termLabel)}</div>
+                        <div class="text-subtle-ink font-mono-subtle tabular-nums" style="font-size:0.72rem;">${escapeHtml(state.academicYear)} \u00b7 ${classData.reports.length} students</div>
                     </div>
                     <button type="button" class="btn btn-ghost-minimal btn-sm d-inline-flex align-items-center gap-2 lobey-filter-toggle-btn flex-shrink-0" data-bs-toggle="collapse" data-bs-target="#rc-filters-collapse" aria-expanded="false" aria-controls="rc-filters-collapse">
                         <span>Filters</span>
@@ -664,7 +664,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                         name: 'teacher_remark',
                         preset: 'compact',
                         minHeight: '68px',
-                        placeholder: activeReport.overallGrade.remark || 'Enter teacher remark…',
+                        placeholder: activeReport.overallGrade.remark || 'Enter teacher remark...',
                         ariaLabel: "Class Teacher's Remark"
                     })
                 );
@@ -676,7 +676,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                         name: 'principal_remark',
                         preset: 'compact',
                         minHeight: '68px',
-                        placeholder: 'Leave blank to use default Principal remark template…',
+                        placeholder: 'Leave blank to use default Principal remark template...',
                         ariaLabel: "Principal's Remark"
                     })
                 );
@@ -745,8 +745,8 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
             <div class="surface-card p-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div>
-                        <h2 class="h6 fw-semibold text-white mb-0">Master Class Broadsheet — ${escapeHtml(classData.classLabel)}</h2>
-                        <p class="small text-muted-ink mb-0">${escapeHtml(state.academicYear)} · ${escapeHtml(state.termLabel)} · Ranked by term average</p>
+                        <h2 class="h6 fw-semibold text-white mb-0">Master Class Broadsheet \u2014 ${escapeHtml(classData.classLabel)}</h2>
+                        <p class="small text-muted-ink mb-0">${escapeHtml(state.academicYear)} \u00b7 ${escapeHtml(state.termLabel)} \u00b7 Ranked by term average</p>
                     </div>
                     <div class="d-flex gap-2">
                         <button type="button" id="rc-export-broadsheet-csv" class="btn btn-ghost-minimal btn-sm">
@@ -782,7 +782,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                                     <td class="text-center font-mono-subtle tabular-nums fw-semibold">${ordinal(r.rank)}</td>
                                     ${classData.activeSubjects.map((s) => {
                                         const rec = classData.byStudentSubject.get(r.student.id)?.get(s.id);
-                                        return `<td class="text-center font-mono-subtle tabular-nums">${rec ? fmtScore(rec.total_score) : '<span class="text-subtle-ink">—</span>'}</td>`;
+                                        return `<td class="text-center font-mono-subtle tabular-nums">${rec ? fmtScore(rec.total_score) : '<span class="text-subtle-ink">\u2014</span>'}</td>`;
                                     }).join('')}
                                     <td class="text-center font-mono-subtle tabular-nums fw-semibold">${fmtScore(r.totalPoints)}</td>
                                     <td class="text-center font-mono-subtle tabular-nums fw-semibold text-white">${r.average.toFixed(1)}%</td>
@@ -810,7 +810,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                 <!-- Left Roster -->
                 <div class="col-lg-4">
                     <div class="surface-card p-3">
-                        <div class="d-flex justify-content-between align-items-center px-2 pb-2 mb-2" style="border-bottom:1px solid var(--border-subtle);">
+                        <div class="d-flex justify-content-between align-items-center px-2 pb-2 mb-2" style="border-bottom:1px solid var(--lobey-border-subtle);">
                             <span class="small fw-semibold text-white">Class Roster</span>
                             <span class="small text-subtle-ink">Ranked</span>
                         </div>
@@ -822,7 +822,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                                         <div class="d-flex justify-content-between align-items-center gap-2">
                                             <div class="min-w-0">
                                                 <div class="small fw-semibold text-white text-truncate">${escapeHtml(r.student.first_name)} ${escapeHtml(r.student.last_name)}</div>
-                                                <div class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(r.student.admission_no)} · ${r.rows.length} subj</div>
+                                                <div class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(r.student.admission_no)} \u00b7 ${r.rows.length} subj</div>
                                             </div>
                                             <div class="text-end flex-shrink-0">
                                                 <div class="small fw-semibold text-white">${r.average.toFixed(1)}%</div>
@@ -840,12 +840,12 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                 <div class="col-lg-8">
                     ${activeReport ? `
                         <div class="surface-card p-4 mb-3">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--border-subtle);">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--lobey-border-subtle);">
                                 <div>
                                     <div class="fw-semibold text-white">${escapeHtml(activeReport.student.first_name)} ${escapeHtml(activeReport.student.last_name)}</div>
                                     <div class="small text-muted-ink">
-                                        ${escapeHtml(activeReport.student.admission_no)} · ${escapeHtml(activeReport.classLabel)} ·
-                                        Position: <strong class="text-white">${ordinal(activeReport.rank)} of ${activeReport.classSize}</strong> ·
+                                        ${escapeHtml(activeReport.student.admission_no)} \u00b7 ${escapeHtml(activeReport.classLabel)} \u00b7
+                                        Position: <strong class="text-white">${ordinal(activeReport.rank)} of ${activeReport.classSize}</strong> \u00b7
                                         Avg: <strong class="text-white">${activeReport.average.toFixed(1)}% (${escapeHtml(activeReport.overallGrade.grade)})</strong>
                                     </div>
                                 </div>
@@ -873,7 +873,7 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
                                         ` : activeReport.rows.map((row) => `
                                             <tr>
                                                 <td class="fw-medium text-white">${escapeHtml(row.subjectName)}</td>
-                                                ${columns.map((c) => `<td class="text-center font-mono-subtle text-muted-ink">${row.scores[c.key] ?? '—'}</td>`).join('')}
+                                                ${columns.map((c) => `<td class="text-center font-mono-subtle text-muted-ink">${row.scores[c.key] ?? '\u2014'}</td>`).join('')}
                                                 <td class="text-center font-mono-subtle fw-semibold text-white">${fmtScore(row.total)}</td>
                                                 <td class="text-center font-mono-subtle text-muted-ink">${row.classAvg.toFixed(1)}</td>
                                                 <td class="text-center font-mono-subtle text-muted-ink">${fmtScore(row.highest)} / ${fmtScore(row.lowest)}</td>

@@ -347,7 +347,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
             </div>
 
             <!-- Sub-Navigation Tabs -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--border-subtle);">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--lobey-border-subtle);">
                 <div class="d-flex gap-2">
                     <button type="button" data-sptab="matrix" class="sp-tab-btn btn btn-sm ${activeTab === 'matrix' ? 'btn-primary-minimal' : 'btn-ghost-minimal'}">
                         <i class="fa-solid fa-arrow-right-arrow-left me-1" aria-hidden="true"></i>Promotion Mapping Matrix
@@ -446,10 +446,10 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
                     <div class="promo-node">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                             <span class="section-badge-code">${escapeHtml(sec.code)}</span>
-                            <span class="small text-subtle-ink">≥${sec.pass_threshold}%</span>
+                            <span class="small text-subtle-ink">\u2265${sec.pass_threshold}%</span>
                         </div>
                         <div class="small fw-semibold text-white text-truncate">${escapeHtml(sec.name)}</div>
-                        <div class="text-subtle-ink" style="font-size:0.72rem;">${secArmCount} arms · ${(sec.levels || []).length} levels</div>
+                        <div class="text-subtle-ink" style="font-size:0.72rem;">${secArmCount} arms \u00b7 ${(sec.levels || []).length} levels</div>
                     </div>
                     <span class="promo-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></span>
                     ${isLast ? `
@@ -471,7 +471,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
                     ${renderCollapsibleSection({
                         id: 'sp-sec-pipeline',
                         title: 'Institutional Progression Pipeline',
-                        subtitle: `${sections.length} stages · Cross-section handoffs highlighted in matrix`,
+                        subtitle: `${sections.length} stages \u00b7 Cross-section handoffs highlighted in matrix`,
                         icon: 'layer-group',
                         badgeHtml: `<span class="lobey-pill text-white">${sections.length} sections</span>`,
                         open: true,
@@ -483,7 +483,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
                         title: 'End-of-Session Promotion Dry-Run Evaluation',
                         subtitle: `Evaluated ${students.length} active students against configured pass mark thresholds`,
                         icon: 'clipboard-check',
-                        badgeHtml: `<span class="lobey-pill text-success">${dryRunPreview.promote.length} Promote · ${dryRunPreview.graduate.length} Graduate</span>`,
+                        badgeHtml: `<span class="lobey-pill text-success">${dryRunPreview.promote.length} Promote \u00b7 ${dryRunPreview.graduate.length} Graduate</span>`,
                         open: true,
                         bodyHtml: `
                             <div class="d-flex justify-content-end mb-2">
@@ -553,7 +553,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
                                                     <span class="section-badge-code">${escapeHtml(srcSec?.code || 'GEN')}</span>
                                                     <div>
                                                         <div class="fw-medium text-white">${escapeHtml(srcArm.level_name)} ${escapeHtml(srcArm.arm_label)}</div>
-                                                        <div class="text-subtle-ink" style="font-size:0.74rem;">${escapeHtml(srcSec?.name || srcArm.stage_name)} · ${count} student${count === 1 ? '' : 's'}</div>
+                                                        <div class="text-subtle-ink" style="font-size:0.74rem;">${escapeHtml(srcSec?.name || srcArm.stage_name)} \u00b7 ${count} student${count === 1 ? '' : 's'}</div>
                                                     </div>
                                                 </div>
                                             </td>
@@ -568,7 +568,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
                                                 ${row.action === 'promote' ? `
                                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                                         <select class="form-select form-select-sm lobey-input ${isLoop ? 'is-invalid' : ''}" data-mx-target="${idx}" style="min-width: 185px;">
-                                                            <option value="">— Select destination arm —</option>
+                                                            <option value="">\u2014 Select destination arm \u2014</option>
                                                             ${classArms
                                                                 .filter((cand) => cand.id !== srcArm.id)
                                                                 .map((cand) => {
@@ -744,7 +744,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
                             return renderCollapsibleSection({
                                 id: `sp-sec-${sec.id || idx}`,
                                 title: sec.name,
-                                subtitle: `Pass: ${Number(sec.pass_threshold)}% · ${secArms.length} arms · ${secStudentCount} students`,
+                                subtitle: `Pass: ${Number(sec.pass_threshold)}% \u00b7 ${secArms.length} arms \u00b7 ${secStudentCount} students`,
                                 icon: 'layer-group',
                                 badgeHtml: `<span class="section-badge-code">${escapeHtml(sec.code)}</span>`,
                                 open: idx === 0,

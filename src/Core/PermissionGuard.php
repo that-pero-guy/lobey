@@ -10,7 +10,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Two-Tier Granular Role & Data-Scope Permission Guard.
+ * Lobey OS - Two-Tier Granular Role & Data-Scope Permission Guard.
  *
  * Dimension A (pages): 13 app & sub-page entry toggles.
  * Dimension B (data_rules): record-level scope ('all', 'assigned_classes_only',

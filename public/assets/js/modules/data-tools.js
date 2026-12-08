@@ -24,13 +24,7 @@ import {
     buildMaskedSchemaSummary,
     generateClientSqlDump
 } from './migration-engine.js';
-import { renderAiConfigAssistant } from './ai-config-assistant.js?v=15';
-
-// Backward-compatible export for any caller importing parseCsvText
-export function parseCsvText(rawText) {
-    const parsed = parseDelimitedText(rawText);
-    return { headers: parsed.headers, records: parsed.records };
-}
+import { renderAiConfigAssistant } from './ai-config-assistant.js';
 
 function csvCell(val) {
     const str = String(val ?? '');
@@ -489,8 +483,8 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                     </div>
                                     <div class="text-subtle-ink" style="font-size:0.72rem;">
                                         ${parsedUpload
-                                            ? `${parsedUpload.datasets.length} table(s)/sheet(s) detected · ${formatBytes(parsedUpload.size)}${parsedUpload.isLobeyArchive ? ' · Lobey Native Archive' : ''} · Drop another to replace`
-                                            : 'Click to browse or drop up to 15 MB · Works offline for CSV, TSV, JSON & SQL'}
+                                            ? `${parsedUpload.datasets.length} table(s)/sheet(s) detected \u00b7 ${formatBytes(parsedUpload.size)}${parsedUpload.isLobeyArchive ? ' \u00b7 Lobey Native Archive' : ''} \u00b7 Drop another to replace`
+                                            : 'Click to browse or drop up to 15 MB \u00b7 Works offline for CSV, TSV, JSON & SQL'}
                                     </div>
                                 </div>
                                 ${parsedUpload ? `
@@ -537,8 +531,8 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                     <div class="lobey-collapsible-stack mb-4">
                         ${renderCollapsibleSection({
                             id: 'dt-sec-mapping',
-                            title: `Schema & Column Mapping — ${curDataset.name}`,
-                            subtitle: `Auto-classified as ${escapeHtml(curSchema.label)} (${Math.round((curState.confidence || 0.8) * 100)}% match)${curState.aiNote ? ` · ${escapeHtml(curState.aiNote)}` : ''}`,
+                            title: `Schema & Column Mapping \u2014 ${curDataset.name}`,
+                            subtitle: `Auto-classified as ${curSchema.label} (${Math.round((curState.confidence || 0.8) * 100)}% match)${curState.aiNote ? ` \u00b7 ${curState.aiNote}` : ''}`,
                             icon: 'fa-solid fa-table-columns',
                             open: true,
                             bodyHtml: `
@@ -560,7 +554,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                         <div class="col-sm-6 col-md-4">
                                             <label class="lobey-label">${escapeHtml(f.label)}</label>
                                             <select class="form-select form-select-sm lobey-input dt-map-sel" data-fkey="${f.key}">
-                                                <option value="">— Ignore / Auto —</option>
+                                                <option value="">\u2014 Ignore / Auto \u2014</option>
                                                 ${curDataset.headers.map((h) => `<option value="${escapeHtml(h)}" ${curState.mapping[f.key] === h ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
                                             </select>
                                         </div>
@@ -572,7 +566,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                         ${renderCollapsibleSection({
                             id: 'dt-sec-preview',
                             title: `Validation Preview & Staged Commit (${validationRows.length} rows)`,
-                            subtitle: `${readyCount} ready · ${issueCount} warning(s) in ${escapeHtml(curDataset.name)}`,
+                            subtitle: `${readyCount} ready \u00b7 ${issueCount} warning(s) in ${curDataset.name}`,
                             icon: 'fa-solid fa-list-check',
                             open: true,
                             badgeHtml: readyCount === validationRows.length
@@ -581,8 +575,8 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                             bodyHtml: `
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                                     <div class="small text-muted-ink">
-                                        Previewing <strong class="text-white">${validationRows.length}</strong> rows in <strong>${escapeHtml(curDataset.name)}</strong> ·
-                                        <strong class="text-success">${readyCount} ready</strong> ·
+                                        Previewing <strong class="text-white">${validationRows.length}</strong> rows in <strong>${escapeHtml(curDataset.name)}</strong> \u00b7
+                                        <strong class="text-success">${readyCount} ready</strong> \u00b7
                                         <strong class="text-warning">${issueCount} warning(s)</strong>
                                     </div>
                                     <div class="d-flex flex-wrap gap-2">
@@ -663,8 +657,8 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                                     <div class="small text-white fw-medium">${escapeHtml(b.source_filename)}</div>
                                                     <div class="text-subtle-ink" style="font-size:0.72rem;">
                                                         <span class="text-uppercase">${escapeHtml(b.source_format)}</span>
-                                                        ${b.used_ai_mapping ? ' · <span class="text-info">AI Mapped</span>' : ''}
-                                                        · ${escapeHtml(b.created_by_name || 'Admin')}
+                                                        ${b.used_ai_mapping ? ' \u00b7 <span class="text-info">AI Mapped</span>' : ''}
+                                                        \u00b7 ${escapeHtml(b.created_by_name || 'Admin')}
                                                     </div>
                                                 </td>
                                                 <td class="font-mono-subtle small">
@@ -957,7 +951,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                     <div class="surface-inset p-3 h-100 d-flex flex-column justify-content-between">
                                         <div class="mb-3">
                                             <div class="small fw-semibold text-white mb-1"><i class="fa-solid fa-code me-2 text-success"></i>Complete Lobey JSON Archive</div>
-                                            <div class="text-subtle-ink" style="font-size:0.75rem;">Versioned Lobey Archive including school profile, branding, academic config, and all tables—1-click re-importable.</div>
+                                            <div class="text-subtle-ink" style="font-size:0.75rem;">Versioned Lobey Archive including school profile, branding, academic config, and all tables\u20141-click re-importable.</div>
                                         </div>
                                         <button type="button" class="btn btn-ghost-minimal btn-sm w-100 dt-srv-export" data-fmt="json" ${!isOnline ? 'disabled' : ''}>
                                             <i class="fa-solid fa-download me-1"></i>Download Full JSON
@@ -985,7 +979,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                         subtitle: 'Zero-latency browser exports from local IndexedDB storage (works completely offline)',
                         icon: 'fa-solid fa-hard-drive',
                         open: true,
-                        badgeHtml: `<span class="lobey-pill">${students.length} Students · ${assessments.length} Scores</span>`,
+                        badgeHtml: `<span class="lobey-pill">${students.length} Students \u00b7 ${assessments.length} Scores</span>`,
                         bodyHtml: `
                             <div class="row g-3">
                                 <div class="col-md-6">
@@ -1018,7 +1012,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                     <div class="surface-card p-3 h-100 d-flex flex-column justify-content-between">
                                         <div>
                                             <h2 class="h6 fw-semibold text-white mb-1">Bursary Audit Trail &amp; Fee Schedule</h2>
-                                            <p class="small text-muted-ink mb-3">${rawLedger.length} immutable ledger entries · ${feeStructures.length} fee structure item(s).</p>
+                                            <p class="small text-muted-ink mb-3">${rawLedger.length} immutable ledger entries \u00b7 ${feeStructures.length} fee structure item(s).</p>
                                         </div>
                                         <div class="d-flex flex-wrap gap-2">
                                             <button type="button" id="exp-led-csv" class="btn btn-primary-minimal btn-sm">Ledger CSV</button>
@@ -1331,7 +1325,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                             <td class="small text-muted-ink">${new Date(Number(m.client_timestamp || Date.now())).toLocaleTimeString()}</td>
                                             <td class="small text-white fw-medium">${escapeHtml(m.label || m.action)}</td>
                                             <td><span class="lobey-pill">${escapeHtml(m.entity_table)}</span></td>
-                                            <td class="font-mono-subtle text-subtle-ink">${escapeHtml(m.mutation_id.slice(0, 8))}…</td>
+                                            <td class="font-mono-subtle text-subtle-ink">${escapeHtml(m.mutation_id.slice(0, 8))}...</td>
                                             <td class="text-end">
                                                 <button type="button" class="btn btn-ghost-minimal btn-sm dt-del-outbox" data-mid="${escapeHtml(m.mutation_id)}">Drop</button>
                                             </td>
@@ -1403,7 +1397,7 @@ function formatPreviewCell(entity, norm, currency, armMissing) {
         `;
     }
     if (entity === 'class_arms') {
-        return `<strong>${escapeHtml(norm.level_name)} ${escapeHtml(norm.arm_label)}</strong> <span class="text-subtle-ink ms-2">${escapeHtml(norm.stage_name)} · Cap ${norm.capacity}</span>`;
+        return `<strong>${escapeHtml(norm.level_name)} ${escapeHtml(norm.arm_label)}</strong> <span class="text-subtle-ink ms-2">${escapeHtml(norm.stage_name)} \u00b7 Cap ${norm.capacity}</span>`;
     }
     if (entity === 'subjects') {
         return `<span class="font-mono-subtle me-2">${escapeHtml(norm.code)}</span><strong>${escapeHtml(norm.name)}</strong> <span class="text-subtle-ink ms-2">${escapeHtml(norm.stage_scope)}</span>`;

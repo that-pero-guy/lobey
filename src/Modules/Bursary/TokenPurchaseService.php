@@ -10,7 +10,7 @@ use Lobey\Database\Phase12Migrator;
 use PDO;
 
 /**
- * Lobey OS — AI Token Purchase & Bursary Gateway Service.
+ * Lobey OS - AI Token Purchase & Bursary Gateway Service.
  * Manages quota purchase fulfillment, ledger crediting and immutable NDPA-compliant audit logging.
  */
 class TokenPurchaseService {
@@ -73,7 +73,7 @@ class TokenPurchaseService {
             }
         }
 
-        // Custom token quantity: ₦4.5 per token
+        // Custom token quantity: NGN 4.5 per token
         $priceNgn = (float)round($tokens * 4.5);
         return [
             'tokens'     => $tokens,

@@ -3,7 +3,7 @@ import { renderIcon } from './icons.js';
 
 /**
  * ============================================================================
- * LOBEY OS — INTERACTIVE MACBOOK & IPHONE APP PREVIEW STAGE
+ * LOBEY OS - INTERACTIVE MACBOOK & IPHONE APP PREVIEW STAGE
  * Renders realistic dark-monochrome MacBook & iPhone device frames with
  * animated in-motion demos and real hands-on interactivity for every app
  * in the Lobey Marketplace.
@@ -206,7 +206,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                     <div class="d-flex gap-1 mb-2">
                         <input type="text" class="pv-input flex-grow-1" placeholder="Search name or arm..." value="${escapeHtml(state.dirQuery)}" data-pv-input="dir-search" />
                         <button type="button" class="pv-btn-primary" data-pv-action="dir-admit">
-                            ${state.dirAdmitted ? '✓ Admitted' : '+ Admit'}
+                            ${state.dirAdmitted ? '\u2713 Admitted' : '+ Admit'}
                         </button>
                     </div>
                     <div class="pv-list">
@@ -214,7 +214,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                             <div class="pv-row ${idx === 0 && state.dirAdmitted ? 'pv-row-highlight' : ''}">
                                 <div class="min-w-0">
                                     <div class="pv-row-title text-truncate">${escapeHtml(s.name)}</div>
-                                    <div class="pv-row-sub">${escapeHtml(s.adm)} · ${escapeHtml(s.arm)}</div>
+                                    <div class="pv-row-sub">${escapeHtml(s.adm)} \u00b7 ${escapeHtml(s.arm)}</div>
                                 </div>
                                 <span class="pv-badge ${s.sync === 'Saved 0ms' ? 'is-ok' : ''}">${escapeHtml(s.sync)}</span>
                             </div>
@@ -222,9 +222,9 @@ export function mountAppPreviewStage(hostEl, mod, {
                     </div>
                 ` : `
                     <div class="pv-list">
-                        <div class="pv-row"><div><div class="pv-row-title">Dr. Grace Danjuma</div><div class="pv-row-sub">Principal · ADM-001</div></div><span class="pv-badge is-ok">PIN Ready</span></div>
-                        <div class="pv-row"><div><div class="pv-row-title">Mr. Samuel Eze</div><div class="pv-row-sub">Bursar · BUR-002</div></div><span class="pv-badge is-ok">PIN Ready</span></div>
-                        <div class="pv-row"><div><div class="pv-row-title">Ms. Amina Yusuf</div><div class="pv-row-sub">Teacher · TCH-011</div></div><span class="pv-badge is-ok">PIN Ready</span></div>
+                        <div class="pv-row"><div><div class="pv-row-title">Dr. Grace Danjuma</div><div class="pv-row-sub">Principal \u00b7 ADM-001</div></div><span class="pv-badge is-ok">PIN Ready</span></div>
+                        <div class="pv-row"><div><div class="pv-row-title">Mr. Samuel Eze</div><div class="pv-row-sub">Bursar \u00b7 BUR-002</div></div><span class="pv-badge is-ok">PIN Ready</span></div>
+                        <div class="pv-row"><div><div class="pv-row-title">Ms. Amina Yusuf</div><div class="pv-row-sub">Teacher \u00b7 TCH-011</div></div><span class="pv-badge is-ok">PIN Ready</span></div>
                     </div>
                 `}
             `;
@@ -236,7 +236,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                 <div class="pv-app-head">
                     <div>
                         <div class="pv-app-title">${state.acadTab === 'grid' ? 'Assessment Grid' : 'Daily Roll-Call'}</div>
-                        <div class="pv-app-sub">JSS 2 Gold · Mathematics · 1st Term</div>
+                        <div class="pv-app-sub">JSS 2 Gold \u00b7 Mathematics \u00b7 1st Term</div>
                     </div>
                     <div class="d-flex gap-1">
                         <button type="button" class="pv-chip ${state.acadTab === 'grid' ? 'active' : ''}" data-pv-action="acad-grid">Scores</button>
@@ -288,7 +288,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                                         <div class="pv-row-sub">${escapeHtml(r.adm)}</div>
                                     </div>
                                     <button type="button" class="pv-badge ${st === 'present' ? 'is-ok' : (st === 'absent' ? 'is-err' : 'is-warn')}" data-pv-att-cycle="${i}">
-                                        ${st.charAt(0).toUpperCase() + st.slice(1)} ↻
+                                        ${st.charAt(0).toUpperCase() + st.slice(1)} \u21bb
                                     </button>
                                 </div>
                             `;
@@ -308,23 +308,23 @@ export function mountAppPreviewStage(hostEl, mod, {
                 <div class="pv-app-head">
                     <div>
                         <div class="pv-app-title">Bursary Ledger</div>
-                        <div class="pv-app-sub">Append-only · Offline Receipting</div>
+                        <div class="pv-app-sub">Append-only \u00b7 Offline Receipting</div>
                     </div>
                     <span class="pv-badge is-ok">NGN</span>
                 </div>
 
                 <div class="pv-kpi-row">
-                    <div class="pv-kpi"><div class="pv-kpi-k">Billed</div><div class="pv-kpi-v">₦${(billed / 1000).toFixed(0)}k</div></div>
-                    <div class="pv-kpi"><div class="pv-kpi-k">Collected</div><div class="pv-kpi-v is-ok">₦${(collected / 1000).toFixed(0)}k</div></div>
-                    <div class="pv-kpi"><div class="pv-kpi-k">Balance</div><div class="pv-kpi-v is-warn">₦${(due / 1000).toFixed(0)}k</div></div>
+                    <div class="pv-kpi"><div class="pv-kpi-k">Billed</div><div class="pv-kpi-v">\u20a6${(billed / 1000).toFixed(0)}k</div></div>
+                    <div class="pv-kpi"><div class="pv-kpi-k">Collected</div><div class="pv-kpi-v is-ok">\u20a6${(collected / 1000).toFixed(0)}k</div></div>
+                    <div class="pv-kpi"><div class="pv-kpi-k">Balance</div><div class="pv-kpi-v is-warn">\u20a6${(due / 1000).toFixed(0)}k</div></div>
                 </div>
 
                 <div class="d-flex gap-1 mb-2">
                     <button type="button" class="pv-chip flex-grow-1 ${state.bursBilled ? 'active' : ''}" data-pv-action="burs-bill">
-                        ${state.bursBilled ? '✓ Term Billed' : 'Bulk Bill Term'}
+                        ${state.bursBilled ? '\u2713 Term Billed' : 'Bulk Bill Term'}
                     </button>
                     <button type="button" class="pv-btn-primary flex-grow-1" data-pv-action="burs-mint">
-                        ${state.bursPaid ? '✓ Receipt Minted' : 'Mint Offline Receipt'}
+                        ${state.bursPaid ? '\u2713 Receipt Minted' : 'Mint Offline Receipt'}
                     </button>
                 </div>
 
@@ -335,14 +335,14 @@ export function mountAppPreviewStage(hostEl, mod, {
                             <span class="pv-badge is-ok">PAID</span>
                         </div>
                         <div class="d-flex justify-content-between text-subtle-ink" style="font-size:0.68rem;">
-                            <span>${state.bursReceiptNo} · Cash</span>
-                            <span class="text-white fw-semibold">+₦85,000.00</span>
+                            <span>${state.bursReceiptNo} \u00b7 Cash</span>
+                            <span class="text-white fw-semibold">+\u20a685,000.00</span>
                         </div>
                     </div>
                 ` : `
                     <div class="pv-list">
-                        <div class="pv-row"><div><div class="pv-row-title">First Term Tuition</div><div class="pv-row-sub">Debit · Invoice</div></div><span class="pv-amt-warn">−₦85,000</span></div>
-                        <div class="pv-row"><div><div class="pv-row-title">Part Settlement</div><div class="pv-row-sub">RCT-2026-4802 · POS</div></div><span class="pv-amt-ok">+₦55,000</span></div>
+                        <div class="pv-row"><div><div class="pv-row-title">First Term Tuition</div><div class="pv-row-sub">Debit \u00b7 Invoice</div></div><span class="pv-amt-warn">-\u20a685,000</span></div>
+                        <div class="pv-row"><div><div class="pv-row-title">Part Settlement</div><div class="pv-row-sub">RCT-2026-4802 \u00b7 POS</div></div><span class="pv-amt-ok">+\u20a655,000</span></div>
                     </div>
                 `}
             `;
@@ -361,13 +361,13 @@ export function mountAppPreviewStage(hostEl, mod, {
 
                 <div class="pv-receipt-card mb-2">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="pv-row-sub">Tuition Settlement · JSS 2</span>
-                        <span class="fw-semibold text-white tabular-nums">₦85,000.00</span>
+                        <span class="pv-row-sub">Tuition Settlement \u00b7 JSS 2</span>
+                        <span class="fw-semibold text-white tabular-nums">\u20a685,000.00</span>
                     </div>
                     <div class="pv-split-bar">
                         <span style="width:98.5%"></span>
                     </div>
-                    <div class="d-flex justify-content-between mt-1" style="font-size:0.65rem;color:var(--ink-tertiary);">
+                    <div class="d-flex justify-content-between mt-1" style="font-size:0.65rem;color:var(--lobey-text-muted);">
                         <span>School Subaccount: ACCT_9x2k</span>
                         <span class="text-white">Direct Settlement</span>
                     </div>
@@ -375,7 +375,7 @@ export function mountAppPreviewStage(hostEl, mod, {
 
                 ${state.pskStage === 'paid' ? `
                     <div class="pv-success-box">
-                        <div class="fw-semibold" style="color:var(--status-success);">✓ Payment Verified &amp; Credited</div>
+                        <div class="fw-semibold" style="color:var(--lobey-status-success);">\u2713 Payment Verified &amp; Credited</div>
                         <div class="pv-row-sub mt-1">Receipt PSK-9F2A11 appended to ledger</div>
                         <button type="button" class="pv-chip mt-2" data-pv-action="psk-reset">Simulate Again</button>
                     </div>
@@ -390,7 +390,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                         <button type="button" class="pv-chip flex-grow-1 ${state.pskChannel === 'bank' ? 'active' : ''}" data-pv-action="psk-ch-bank">Transfer</button>
                     </div>
                     <button type="button" class="pv-btn-primary w-100" data-pv-action="psk-pay">
-                        Pay ₦85,000 via ${state.pskChannel === 'card' ? 'Card' : 'Transfer'} →
+                        Pay \u20a685,000 via ${state.pskChannel === 'card' ? 'Card' : 'Transfer'} \u2192
                     </button>
                 `}
             `;
@@ -399,7 +399,7 @@ export function mountAppPreviewStage(hostEl, mod, {
         // 5. CBT & OFFLINE EXAMS
         if (slug === 'cbt_exams') {
             const qs = [
-                { q: 'Simplify: 3(2x − 4) = 18. Find x.', opts: ['x = 4', 'x = 5', 'x = 6'], correct: 1 },
+                { q: 'Simplify: 3(2x - 4) = 18. Find x.', opts: ['x = 4', 'x = 5', 'x = 6'], correct: 1 },
                 { q: 'Which organelle produces ATP in a cell?', opts: ['Ribosome', 'Nucleus', 'Mitochondria'], correct: 2 }
             ];
             const cur = qs[state.cbtQIndex] || qs[0];
@@ -418,7 +418,7 @@ export function mountAppPreviewStage(hostEl, mod, {
 
                 ${state.cbtSubmitted ? `
                     <div class="pv-success-box">
-                        <div class="fw-semibold" style="color:var(--status-success);">✓ Exam Auto-Graded Offline</div>
+                        <div class="fw-semibold" style="color:var(--lobey-status-success);">\u2713 Exam Auto-Graded Offline</div>
                         <div class="h5 fw-bold text-white my-1 tabular-nums">${scoreCount}/${qs.length} (${Math.round((scoreCount / qs.length) * 100)}%)</div>
                         <div class="pv-row-sub">Synced directly into CA1 Assessment Grid</div>
                         <button type="button" class="pv-chip mt-2" data-pv-action="cbt-retry">Retake Preview</button>
@@ -436,7 +436,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                         `).join('')}
                     </div>
                     <div class="d-flex justify-content-between gap-1">
-                        <button type="button" class="pv-chip" data-pv-action="cbt-next">${state.cbtQIndex === 0 ? 'Next Q →' : '← Prev Q'}</button>
+                        <button type="button" class="pv-chip" data-pv-action="cbt-next">${state.cbtQIndex === 0 ? 'Next Q \u2192' : '\u2190 Prev Q'}</button>
                         <button type="button" class="pv-btn-primary" data-pv-action="cbt-submit">Submit Paper</button>
                     </div>
                 `}
@@ -458,7 +458,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                 <div class="d-flex gap-1 mb-2">
                     ${[2, 3, 4].map((n) => `
                         <button type="button" class="pv-chip flex-grow-1 ${state.monoSplits === n ? 'active' : ''}" data-pv-mono-split="${n}">
-                            ${n}× Splits
+                            ${n}\u00d7 Splits
                         </button>
                     `).join('')}
                 </div>
@@ -466,18 +466,18 @@ export function mountAppPreviewStage(hostEl, mod, {
                 <div class="pv-receipt-card mb-2">
                     <div class="d-flex justify-content-between">
                         <span class="pv-row-sub">Per Installment</span>
-                        <span class="fw-semibold text-white tabular-nums">₦${perInstallment.toLocaleString()}</span>
+                        <span class="fw-semibold text-white tabular-nums">\u20a6${perInstallment.toLocaleString()}</span>
                     </div>
-                    <div class="pv-row-sub mt-1">Total ₦90,000 · Auto-debit monthly</div>
+                    <div class="pv-row-sub mt-1">Total \u20a690,000 \u00b7 Auto-debit monthly</div>
                 </div>
 
                 ${state.monoAuthorized ? `
                     <div class="pv-success-box">
-                        <div class="fw-semibold" style="color:var(--status-success);">✓ Mandate MNO-7C4E29 Active</div>
+                        <div class="fw-semibold" style="color:var(--lobey-status-success);">\u2713 Mandate MNO-7C4E29 Active</div>
                         <div class="pv-row-sub mt-1">${state.monoSplits} scheduled installments linked</div>
                     </div>
                 ` : `
-                    <button type="button" class="pv-btn-primary w-100" data-pv-action="mono-auth">Authorize Bank Mandate →</button>
+                    <button type="button" class="pv-btn-primary w-100" data-pv-action="mono-auth">Authorize Bank Mandate \u2192</button>
                 `}
             `;
         }
@@ -485,8 +485,8 @@ export function mountAppPreviewStage(hostEl, mod, {
         // 7. CUSTOM SMTP MAILER
         if (slug === 'custom_smtp_mailer') {
             const subjects = {
-                receipt: 'Official Fee Receipt — RCT-2026-4819',
-                report: 'First Term Report Card — Adaeze Okafor'
+                receipt: 'Official Fee Receipt \u2014 RCT-2026-4819',
+                report: 'First Term Report Card \u2014 Adaeze Okafor'
             };
             return `
                 <div class="pv-app-head">
@@ -504,16 +504,16 @@ export function mountAppPreviewStage(hostEl, mod, {
 
                 <div class="pv-receipt-card mb-2">
                     <div class="pv-row-title text-truncate">${escapeHtml(subjects[state.smtpTpl])}</div>
-                    <div class="pv-row-sub mt-1">To: parent.okafor@gmail.com · Branded PDF attached</div>
+                    <div class="pv-row-sub mt-1">To: parent.okafor@gmail.com \u00b7 Branded PDF attached</div>
                 </div>
 
                 ${state.smtpSent ? `
                     <div class="pv-success-box">
-                        <div class="fw-semibold" style="color:var(--status-success);">✓ Dispatched via School SMTP</div>
-                        <div class="pv-row-sub mt-1">250 OK · DKIM signed from school domain</div>
+                        <div class="fw-semibold" style="color:var(--lobey-status-success);">\u2713 Dispatched via School SMTP</div>
+                        <div class="pv-row-sub mt-1">250 OK \u00b7 DKIM signed from school domain</div>
                     </div>
                 ` : `
-                    <button type="button" class="pv-btn-primary w-100" data-pv-action="smtp-send">Send Test Dispatch →</button>
+                    <button type="button" class="pv-btn-primary w-100" data-pv-action="smtp-send">Send Test Dispatch \u2192</button>
                 `}
             `;
         }
@@ -534,7 +534,7 @@ export function mountAppPreviewStage(hostEl, mod, {
                 ${feats.map((f, i) => `
                     <div class="pv-row ${i === state.step ? 'pv-row-highlight' : ''}">
                         <span class="pv-row-title text-truncate">${escapeHtml(f)}</span>
-                        <span class="pv-badge is-ok">✓</span>
+                        <span class="pv-badge is-ok">\u2713</span>
                     </div>
                 `).join('')}
             </div>
@@ -613,7 +613,7 @@ export function mountAppPreviewStage(hostEl, mod, {
 
                 <div class="pv-caption">
                     <span class="text-white fw-medium">${escapeHtml(meta.steps[state.step] || 'Live Preview')}</span>
-                    <span class="text-subtle-ink">· Click inside the ${isPhone ? 'iPhone' : 'MacBook'} to try it live</span>
+                    <span class="text-subtle-ink">\u00b7 Click inside the ${isPhone ? 'iPhone' : 'MacBook'} to try it live</span>
                 </div>
             </div>
         `;

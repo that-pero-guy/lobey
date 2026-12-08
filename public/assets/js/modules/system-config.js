@@ -52,7 +52,7 @@ const WEIGHT_PRESETS = [
 const GRADING_PRESETS = [
     {
         id: 'waec_nerdc',
-        label: 'WAEC / NERDC (A1–F9)',
+        label: 'WAEC / NERDC (A1-F9)',
         bands: [
             { grade: 'A1', min: 75, max: 100, gpa: 4.0, remark: 'Excellent' },
             { grade: 'B2', min: 70, max: 74,  gpa: 3.6, remark: 'Very Good' },
@@ -67,7 +67,7 @@ const GRADING_PRESETS = [
     },
     {
         id: 'us_af_gpa',
-        label: 'A–F Standard (4.0 GPA)',
+        label: 'A-F Standard (4.0 GPA)',
         bands: [
             { grade: 'A',  min: 90, max: 100, gpa: 4.0, remark: 'Distinction' },
             { grade: 'B+', min: 85, max: 89,  gpa: 3.5, remark: 'Very Good' },
@@ -80,7 +80,7 @@ const GRADING_PRESETS = [
     },
     {
         id: 'uk_gcse',
-        label: 'UK GCSE (9–1)',
+        label: 'UK GCSE (9-1)',
         bands: [
             { grade: '9', min: 90, max: 100, gpa: 4.0, remark: 'Exceptional' },
             { grade: '8', min: 80, max: 89,  gpa: 3.7, remark: 'Distinction' },
@@ -95,7 +95,7 @@ const GRADING_PRESETS = [
     },
     {
         id: 'ib_7_1',
-        label: 'IB Continuum (7–1)',
+        label: 'IB Continuum (7-1)',
         bands: [
             { grade: '7', min: 85, max: 100, gpa: 4.0, remark: 'Excellent' },
             { grade: '6', min: 75, max: 84,  gpa: 3.6, remark: 'Very Good' },
@@ -129,19 +129,19 @@ function slugifyKey(label, fallback = 'col') {
 
 function evaluateScore(score, bands) {
     const val = Number(score);
-    if (Number.isNaN(val)) return { grade: '—', gpa: null, remark: '—' };
+    if (Number.isNaN(val)) return { grade: '\u2014', gpa: null, remark: '\u2014' };
     for (const b of bands) {
         const min = Number(b.min ?? 0);
         const max = Number(b.max ?? 100);
         if (val >= min && val <= max + 0.09) {
             return {
-                grade: String(b.grade || '—'),
+                grade: String(b.grade || '\u2014'),
                 gpa: b.gpa !== undefined && b.gpa !== '' && b.gpa !== null ? Number(b.gpa) : null,
-                remark: String(b.remark || '—')
+                remark: String(b.remark || '\u2014')
             };
         }
     }
-    return { grade: '—', gpa: null, remark: 'Unmapped score' };
+    return { grade: '\u2014', gpa: null, remark: 'Unmapped score' };
 }
 
 function validateGradingBands(bands) {
@@ -164,7 +164,7 @@ function validateGradingBands(bands) {
         if (i < sorted.length - 1) {
             const next = sorted[i + 1];
             if (next.max >= cur.min) {
-                warnings.push(`Overlap between "${cur.grade}" (${cur.min}–${cur.max}) and "${next.grade}" (${next.min}–${next.max}).`);
+                warnings.push(`Overlap between "${cur.grade}" (${cur.min}-${cur.max}) and "${next.grade}" (${next.min}-${next.max}).`);
             } else if (cur.min - next.max > 1) {
                 warnings.push(`Gap between "${next.grade}" (ends ${next.max}) and "${cur.grade}" (starts ${cur.min}).`);
             }
@@ -245,7 +245,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
             const msgEl = bar.querySelector('#acad-dirty-msg');
             if (msgEl) {
                 if (changedLabels.length > 0) {
-                    msgEl.innerHTML = `<span class="text-white fw-medium">Unsaved changes:</span> ${escapeHtml(changedLabels.join(' · '))}`;
+                    msgEl.innerHTML = `<span class="text-white fw-medium">Unsaved changes:</span> ${escapeHtml(changedLabels.join(' \u00b7 '))}`;
                 } else {
                     msgEl.innerHTML = `<span class="text-subtle-ink">All academic settings are synced with cloud &amp; offline terminals.</span>`;
                 }
@@ -280,7 +280,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
         if (valEl) valEl.textContent = `${simScore}%`;
         if (gEl) gEl.textContent = res.grade;
         if (rEl) rEl.textContent = res.remark;
-        if (gpaEl) gpaEl.textContent = res.gpa !== null ? res.gpa.toFixed(2) : '—';
+        if (gpaEl) gpaEl.textContent = res.gpa !== null ? res.gpa.toFixed(2) : '\u2014';
         if (stEl) {
             stEl.textContent = passed ? 'PASS' : 'BELOW PASS MARK';
             stEl.className = `lobey-pill font-mono-subtle ${passed ? 'text-success' : 'text-warning'}`;
@@ -314,7 +314,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
         const slot = mountEl.querySelector('#band-warnings-slot');
         if (slot) {
             if (warnings.length === 0) {
-                slot.innerHTML = `<span class="lobey-pill text-success d-inline-flex align-items-center gap-1">${renderIcon('check-circle', { size: 13 })}<span>Contiguous 0–100% scale</span></span>`;
+                slot.innerHTML = `<span class="lobey-pill text-success d-inline-flex align-items-center gap-1">${renderIcon('check-circle', { size: 13 })}<span>Contiguous 0-100% scale</span></span>`;
             } else {
                 slot.innerHTML = `
                     <div class="d-flex flex-column gap-1">
@@ -374,7 +374,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
 
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <span class="lobey-pill text-subtle-ink font-mono-subtle">${escapeHtml(curr.code || 'CUSTOM')}</span>
-                    <span class="lobey-pill font-mono-subtle ${totalWeight === 100 ? 'text-success' : 'text-warning'}">${columns.length} cols · ${totalWeight}%</span>
+                    <span class="lobey-pill font-mono-subtle ${totalWeight === 100 ? 'text-success' : 'text-warning'}">${columns.length} cols \u00b7 ${totalWeight}%</span>
                     <span class="lobey-pill font-mono-subtle ${bandWarnings.length === 0 ? 'text-white' : 'text-warning'}">${bands.length} bands</span>
                 </div>
             </div>
@@ -569,11 +569,11 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap small">
                             <span class="text-subtle-ink">Grade:</span>
-                            <span id="sim-grade-out" class="badge badge-neutral font-mono-subtle px-2 py-1">—</span>
+                            <span id="sim-grade-out" class="badge badge-neutral font-mono-subtle px-2 py-1">\u2014</span>
                             <span class="text-subtle-ink ms-1">GPA:</span>
-                            <span id="sim-gpa-out" class="font-mono-subtle text-white">—</span>
+                            <span id="sim-gpa-out" class="font-mono-subtle text-white">\u2014</span>
                             <span class="text-subtle-ink ms-1">Remark:</span>
-                            <span id="sim-remark-out" class="text-white fw-medium">—</span>
+                            <span id="sim-remark-out" class="text-white fw-medium">\u2014</span>
                             <span id="sim-status-out" class="lobey-pill font-mono-subtle ms-1">PASS</span>
                         </div>
                     </div>
@@ -582,7 +582,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                         <div id="band-warnings-slot"></div>
                         <div class="d-flex gap-1">
-                            <button type="button" id="sort-fix-bands-btn" class="lobey-icon-btn" data-tooltip="Auto-Fix &amp; Snap Contiguous 0–100% Bounds" aria-label="Auto-fix grading bounds">
+                            <button type="button" id="sort-fix-bands-btn" class="lobey-icon-btn" data-tooltip="Auto-Fix &amp; Snap Contiguous 0-100% Bounds" aria-label="Auto-fix grading bounds">
                                 ${renderIcon('sparkles', { size: 15 })}
                             </button>
                         </div>
@@ -793,7 +793,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
                 { academic_calendar: cal },
                 mountEl.querySelector('#save-calendar-btn'),
                 'Calendar & policies saved',
-                `${cal.current_session} · ${cal.active_term} updated.`
+                `${cal.current_session} \u00b7 ${cal.active_term} updated.`
             );
         });
 
@@ -875,7 +875,7 @@ export function renderAcademicGradingConfig(mountEl, tenant, { refreshTenantCach
                 }
             });
             draw();
-            toast.info('Bounds snapped', 'Sorted descending and repaired gaps across 0–100%.');
+            toast.info('Bounds snapped', 'Sorted descending and repaired gaps across 0-100%.');
         });
         mountEl.querySelector('#reset-grading-btn')?.addEventListener('click', async (e) => {
             const ok = await confirmDialog({
@@ -958,7 +958,7 @@ export async function renderCredentialsVaultConfig(mountEl, tenant, { refreshTen
             const inputId = `vd-${mod.slug}-${f.key}`;
             const val = isSecret ? '' : (mod.public_settings?.[f.key] ?? '');
             const placeholder = isSecret
-                ? (mod.has_secrets ? '•••••••• (saved in vault — leave blank to keep)' : 'Enter secret key (encrypted via AES-256-GCM)')
+                ? (mod.has_secrets ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (saved in vault \u2014 leave blank to keep)' : 'Enter secret key (encrypted via AES-256-GCM)')
                 : `Enter ${f.label || f.key}`;
 
             if (f.type === 'boolean') {
@@ -994,7 +994,7 @@ export async function renderCredentialsVaultConfig(mountEl, tenant, { refreshTen
 
         openSlideOver({
             title: mod.name,
-            subtitle: `${mod.developer_name || 'Lobey'} · AES-256-GCM Credential Vault`,
+            subtitle: `${mod.developer_name || 'Lobey'} \u00b7 AES-256-GCM Credential Vault`,
             kicker: 'ENCRYPTED VAULT',
             icon: iconName,
             badge: mod.has_secrets ? 'Vaulted' : (mod.is_installed ? 'Active' : 'Inactive'),
@@ -1152,7 +1152,7 @@ export async function renderCredentialsVaultConfig(mountEl, tenant, { refreshTen
                                             </div>
                                             <div class="min-w-0">
                                                 <h3 class="h6 fw-semibold text-white mb-0 text-truncate">${escapeHtml(mod.name)}</h3>
-                                                <div class="text-subtle-ink" style="font-size:0.74rem;">${escapeHtml(mod.developer_name || 'Lobey')} · ${escapeHtml(planTitle)} Tier</div>
+                                                <div class="text-subtle-ink" style="font-size:0.74rem;">${escapeHtml(mod.developer_name || 'Lobey')} \u00b7 ${escapeHtml(planTitle)} Tier</div>
                                             </div>
                                         </div>
                                         <div class="flex-shrink-0">
@@ -1486,7 +1486,7 @@ export function renderGeneralSystemConfig(mountEl, tenant, { refreshTenantCache,
                             <div>
                                 <div class="d-flex align-items-center gap-2">
                                     <h3 class="h6 fw-semibold text-white mb-0">Data Controller Portability (NDPA / GDPR)</h3>
-                                    <span class="badge bg-success bg-opacity-25 text-success small font-mono-subtle" style="font-size:0.7rem;">NDPA §38 / GDPR Art 20</span>
+                                    <span class="badge bg-success bg-opacity-25 text-success small font-mono-subtle" style="font-size:0.7rem;">NDPA \u00a738 / GDPR Art 20</span>
                                 </div>
                                 <div class="small text-subtle-ink mt-1">Download machine-readable institutional records instantly at zero cost with near-0MB memory streaming.</div>
                             </div>
@@ -1628,7 +1628,7 @@ export function openDataPortabilitySlideOver(tenant) {
     const sub = tenant.subdomain || 'school';
     openSlideOver({
         title: 'Export Workspace Data',
-        subtitle: 'NDPA 2023 §38 & GDPR Art 20 Data Controller Portability',
+        subtitle: 'NDPA 2023 \u00a738 & GDPR Art 20 Data Controller Portability',
         kicker: 'STATUTORY COMPLIANCE',
         icon: 'download',
         badge: 'Zero-Cost Portability',
@@ -1717,7 +1717,7 @@ export function openDataPortabilitySlideOver(tenant) {
         footerHtml: `
             <div class="d-flex justify-content-between align-items-center w-100 small text-subtle-ink">
                 <span>All exports logged in data export audit trail</span>
-                <button type="button" class="btn btn-ghost-minimal btn-sm" onclick="this.closest('.slideover-root')?.querySelector('[data-close-slideover]')?.click()">Close</button>
+                <button type="button" class="btn btn-ghost-minimal btn-sm" data-drawer-close>Close</button>
             </div>
         `,
         onMount: ({ el }) => {

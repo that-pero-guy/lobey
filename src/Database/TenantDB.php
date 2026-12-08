@@ -28,7 +28,7 @@ class TenantDB {
         'terminal_devices',
     ];
 
-    private const SINGLE_TENANT_TABLES = [
+    public const SINGLE_TENANT_TABLES = [
         'fee_structures',
         'bursary_ledger_entries',
         'bursary_document_templates',
@@ -111,6 +111,30 @@ class TenantDB {
         $safeLimit = max(1, min($limit, 20000));
         if (in_array($table, self::SINGLE_TENANT_TABLES, true)) {
             Phase16SingleTenantBursaryMigrator::ensure($this->pdo);
+            if ($table === 'bursary_ledger_entries') {
+                $sql = "SELECT b.* FROM bursary_ledger_entries b
+                        INNER JOIN students st ON st.id = b.student_id
+                        WHERE st.tenant_id = :tid AND b.updated_at > :since
+                        ORDER BY b.updated_at ASC LIMIT {$safeLimit}";
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute([
+                    ':tid'   => $this->tenantId,
+                    ':since' => $sinceEpochMs,
+                ]);
+                return $stmt->fetchAll();
+            }
+            if ($table === 'fee_structures') {
+                $sql = "SELECT fs.* FROM fee_structures fs
+                        LEFT JOIN class_arms ca ON ca.id = fs.class_arm_id
+                        WHERE (fs.class_arm_id IS NULL OR ca.tenant_id = :tid) AND fs.updated_at > :since
+                        ORDER BY fs.updated_at ASC LIMIT {$safeLimit}";
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute([
+                    ':tid'   => $this->tenantId,
+                    ':since' => $sinceEpochMs,
+                ]);
+                return $stmt->fetchAll();
+            }
             $sql = "SELECT * FROM {$table} WHERE updated_at > :since ORDER BY updated_at ASC LIMIT {$safeLimit}";
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute([':since' => $sinceEpochMs]);

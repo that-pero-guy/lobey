@@ -3,7 +3,6 @@ import { renderIcon } from '../ui/icons.js';
 import { openMenu, openSlideOver } from '../ui/overlays.js';
 import { observeScrollReveals, animateCounters } from '../ui/interactions.js';
 import { toast } from '../ui/notifications.js';
-import { isSoundEnabled, setSoundEnabled, toggleSound, playTactileCue } from '../ui/audio-tactile.js';
 
 const ROLE_SPOTLIGHTS = [
     {
@@ -65,7 +64,7 @@ const ROLE_SPOTLIGHTS = [
         headline: 'Take daily attendance and compile report cards for your assigned class arm.',
         summary: 'Unlock any shared staffroom tablet in 2 seconds with a personal PIN. Automatically scoped to your assigned class arm with school financial totals cleanly masked.',
         scope: 'Assigned Classes Only',
-        finance: 'Masked (••••••)',
+        finance: 'Masked (\u2022\u2022\u2022\u2022\u2022\u2022)',
         apps: [
             { name: 'My Class Students', desc: 'View enrolled rosters and guardian contact details for your class arm.' },
             { name: 'Daily Attendance Roll-Call', desc: 'One-tap Present / Late / Absent marking saved offline immediately.' },
@@ -81,7 +80,7 @@ const ROLE_SPOTLIGHTS = [
         headline: 'Fast spreadsheet-style grade entry with live clamping and auto-remarks.',
         summary: 'Enter 1st CA, 2nd CA, and Exam scores offline with zero lag. Totals, WAEC/IGCSE/GPA grades, and remarks calculate as you type and sync cleanly in the background.',
         scope: 'Assigned Subjects Only',
-        finance: 'Masked (••••••)',
+        finance: 'Masked (\u2022\u2022\u2022\u2022\u2022\u2022)',
         apps: [
             { name: 'Subject Assessment Grid', desc: 'Keyboard-friendly score entry with automatic max clamping & live totals.' },
             { name: 'CBT Exam Bank', desc: 'Author objective questions and auto-grade student lab attempts offline.' },
@@ -94,7 +93,7 @@ const MARQUEE_ITEMS = [
     { icon: 'wifi',            label: '0ms IndexedDB Offline Engine' },
     { icon: 'vault',           label: 'AES-256-GCM Secret Vault' },
     { icon: 'terminals',       label: '2-Second Shared Terminal PIN' },
-    { icon: 'academics',       label: 'WAEC · IGCSE · US GPA Ready' },
+    { icon: 'academics',       label: 'WAEC \u00b7 IGCSE \u00b7 US GPA Ready' },
     { icon: 'bursary',         label: 'Append-Only Bursary Ledger' },
     { icon: 'report-cards',    label: 'Branded Report Cards & Broadsheets' },
     { icon: 'cbt',             label: 'Offline Lab CBT Exams' },
@@ -217,12 +216,12 @@ function evalGradingBand(score, scale) {
     for (const band of (scale || [])) {
         if (s >= Number(band.min ?? 0) && s <= Number(band.max ?? 100) + 0.09) {
             return {
-                grade: String(band.grade || '—'),
+                grade: String(band.grade || '\u2014'),
                 remark: band.remark || (band.gpa != null ? `GPA ${Number(band.gpa).toFixed(1)}` : 'Pass')
             };
         }
     }
-    return { grade: '—', remark: '—' };
+    return { grade: '\u2014', remark: '\u2014' };
 }
 
 function buildScoreGaugeSvg(score) {
@@ -230,14 +229,14 @@ function buildScoreGaugeSvg(score) {
     const circ = 2 * Math.PI * r;
     const clamped = Math.max(0, Math.min(100, Number(score) || 0));
     const offset = circ * (1 - clamped / 100);
-    const stroke = clamped >= 70 ? 'var(--status-success)' : (clamped >= 45 ? 'var(--ink-primary)' : 'var(--status-warning)');
+    const stroke = clamped >= 70 ? 'var(--lobey-status-success)' : (clamped >= 45 ? 'var(--lobey-text-primary)' : 'var(--lobey-status-warning)');
     return `
         <svg class="lp-score-gauge" viewBox="0 0 84 84" width="76" height="76" aria-hidden="true">
-            <circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--border-subtle)" stroke-width="6" />
+            <circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--lobey-border-subtle)" stroke-width="6" />
             <circle class="lp-score-gauge-arc" cx="42" cy="42" r="${r}" fill="none" stroke="${stroke}" stroke-width="6"
                 stroke-linecap="round" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
                 transform="rotate(-90 42 42)" />
-            <text x="42" y="46" text-anchor="middle" fill="var(--ink-primary)" font-size="16" font-family="JetBrains Mono, monospace" font-weight="600">${clamped}%</text>
+            <text x="42" y="46" text-anchor="middle" fill="var(--lobey-text-primary)" font-size="16" font-family="JetBrains Mono, monospace" font-weight="600">${clamped}%</text>
         </svg>
     `;
 }
@@ -245,7 +244,7 @@ function buildScoreGaugeSvg(score) {
 let activeLandingCleanup = null;
 
 /**
- * Lobey OS — Highly Interactive Platform Landing Page (/)
+ * Lobey OS - Highly Interactive Platform Landing Page (/)
  * Featuring:
  * - Real-time Web Audio Synthesizer for tactile UI clicks, ticks, chimes & sound toggles
  * - 6-Tab Mini-OS Hero Sandbox (Gradebook, 0ms Receipts, Attendance, Report Card, CBT Lab, PIN Switch)
@@ -411,18 +410,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                         <span>Lobey</span>
                     </a>
 
-                    <!-- Mobile Quick Actions -->
-                    <div class="d-flex align-items-center gap-2 d-lg-none ms-auto me-2">
-                        <button type="button" class="lp-sound-toggle ${isSoundEnabled() ? 'is-active' : ''}" id="lp-sound-toggle-mobile" title="Toggle Tactile Audio">
-                            <span class="lp-sound-bars" aria-hidden="true">
-                                <span class="lp-sound-bar"></span>
-                                <span class="lp-sound-bar"></span>
-                                <span class="lp-sound-bar"></span>
-                            </span>
-                        </button>
-                    </div>
-
-                    <button class="navbar-toggler border-0 text-white" type="button" data-bs-toggle="collapse" data-bs-target="#lobeyNav" aria-label="Toggle navigation">
+                    <button class="navbar-toggler border-0 text-white ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#lobeyNav" aria-label="Toggle navigation">
                         ${renderIcon('menu', { size: 20 })}
                     </button>
 
@@ -443,16 +431,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                         </ul>
 
                         <div class="d-flex align-items-center gap-2">
-                            <!-- Desktop Tactile Sound Toggle -->
-                            <button type="button" class="lp-sound-toggle d-none d-sm-inline-flex ${isSoundEnabled() ? 'is-active' : ''}" id="lp-sound-toggle-desktop" title="Toggle Tactile Web Audio UI feedback">
-                                <span class="lp-sound-bars" aria-hidden="true">
-                                    <span class="lp-sound-bar"></span>
-                                    <span class="lp-sound-bar"></span>
-                                    <span class="lp-sound-bar"></span>
-                                </span>
-                                <span class="d-none d-md-inline" id="lp-sound-label">${isSoundEnabled() ? 'Sound ON' : 'Muted'}</span>
-                            </button>
-
                             <a href="/login" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 py-2">Sign In</a>
                             <a href="/register" data-spa-link class="btn btn-primary-minimal btn-sm px-3 py-2 lp-magnetic">Register School</a>
                         </div>
@@ -477,10 +455,10 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                     <span>Offline-First School Operating System</span>
                                 </div>
                                 <h1 class="font-editorial hero-title lp-hero-stagger mb-3" style="--stagger: 1;">
-                                    Run your entire school from one calm, reliable system—online or offline.
+                                    Run your entire school from one calm, reliable system\u2014online or offline.
                                 </h1>
                                 <p class="lead text-muted-ink lp-hero-stagger mb-4" style="--stagger: 2; max-width: 540px; font-weight: 400; font-size: 1.04rem; line-height: 1.65;">
-                                    Grades, attendance, immutable fee ledgers, report cards, custom staff roles, and your school website—running at 0ms locally with automatic background cloud sync.
+                                    Grades, attendance, immutable fee ledgers, report cards, custom staff roles, and your school website\u2014running at 0ms locally with automatic background cloud sync.
                                 </p>
 
                                 <!-- Interactive Subdomain Quick-Claim Bar + Live Availability -->
@@ -564,9 +542,9 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                         <!-- Preset Quick Switcher -->
                         <div class="d-flex flex-wrap gap-2 mb-4" id="roi-preset-wrap" data-reveal>
                             <span class="small text-subtle-ink d-flex align-items-center me-1">Campus Profile:</span>
-                            <button type="button" class="lp-roi-preset-btn" data-preset="nursery">Primary &amp; Nursery (180 pupils · ₦45k)</button>
-                            <button type="button" class="lp-roi-preset-btn is-active" data-preset="college">Secondary College (450 students · ₦85k)</button>
-                            <button type="button" class="lp-roi-preset-btn" data-preset="academy">Group of Schools (1,200 students · ₦160k)</button>
+                            <button type="button" class="lp-roi-preset-btn" data-preset="nursery">Primary &amp; Nursery (180 pupils \u00b7 \u20a645k)</button>
+                            <button type="button" class="lp-roi-preset-btn is-active" data-preset="college">Secondary College (450 students \u00b7 \u20a685k)</button>
+                            <button type="button" class="lp-roi-preset-btn" data-preset="academy">Group of Schools (1,200 students \u00b7 \u20a6160k)</button>
                         </div>
 
                         <div class="surface-card lp-liquid-glass lp-roi-card p-4 p-md-5" data-reveal>
@@ -585,7 +563,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                     <div class="lp-roi-slider-wrap">
                                         <div class="lp-roi-slider-label">
                                             <span>Average Termly Tuition Fee</span>
-                                            <span class="lp-roi-slider-val" id="roi-val-tuition">₦85,000 / term</span>
+                                            <span class="lp-roi-slider-val" id="roi-val-tuition">\u20a685,000 / term</span>
                                         </div>
                                         <input type="range" class="lp-roi-slider" id="roi-slider-tuition" min="15000" max="500000" step="5000" value="85000" aria-label="Average termly fee" />
                                     </div>
@@ -605,7 +583,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                         <div class="col-sm-6">
                                             <div class="lp-roi-stat-box">
                                                 <div class="text-subtle-ink small mb-1">Term Fee Volume</div>
-                                                <div class="h4 fw-bold text-white font-mono-subtle mb-1 tabular-nums" id="roi-stat-volume">₦38,250,000</div>
+                                                <div class="h4 fw-bold text-white font-mono-subtle mb-1 tabular-nums" id="roi-stat-volume">\u20a638,250,000</div>
                                                 <div class="text-muted-ink" style="font-size:0.74rem;">Reconciled automatically across terms</div>
                                             </div>
                                         </div>
@@ -619,14 +597,14 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                         <div class="col-sm-6">
                                             <div class="lp-roi-stat-box">
                                                 <div class="text-subtle-ink small mb-1">Paper &amp; Printing Saved</div>
-                                                <div class="h4 fw-bold text-white font-mono-subtle mb-1 tabular-nums" id="roi-stat-printing">₦182,500/term</div>
+                                                <div class="h4 fw-bold text-white font-mono-subtle mb-1 tabular-nums" id="roi-stat-printing">\u20a6182,500/term</div>
                                                 <div class="text-muted-ink" style="font-size:0.74rem;">Digital receipts &amp; parent portal</div>
                                             </div>
                                         </div>
                                         <div class="col-sm-6">
                                             <div class="lp-roi-stat-box">
                                                 <div class="text-subtle-ink small mb-1">Tuition Default Rate</div>
-                                                <div class="h4 fw-bold text-success font-mono-subtle mb-1 tabular-nums" id="roi-stat-default">−42% Overdue</div>
+                                                <div class="h4 fw-bold text-success font-mono-subtle mb-1 tabular-nums" id="roi-stat-default">-42% Overdue</div>
                                                 <div class="text-muted-ink" style="font-size:0.74rem;">Direct debit &amp; instant receipts</div>
                                             </div>
                                         </div>
@@ -704,7 +682,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                 <p class="text-subtle-ink small mb-2">Interactive Academic Engine</p>
                                 <h2 class="font-editorial display-6 text-white mb-3">Test any curriculum &amp; grading matrix live.</h2>
                                 <p class="text-muted-ink small mb-4" style="line-height: 1.65;">
-                                    Select a national or international curriculum preset to inspect its term calendar, assessment split, and drag the score slider—or tap any grade band pill—to compute grades in real time.
+                                    Select a national or international curriculum preset to inspect its term calendar, assessment split, and drag the score slider\u2014or tap any grade band pill\u2014to compute grades in real time.
                                 </p>
                                 <div class="d-flex flex-column gap-2" id="curr-selector-list">
                                     ${parsedCurricula.map((c) => `
@@ -713,7 +691,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                                 <span class="fw-semibold text-white small">${escapeHtml(c.name)}</span>
                                                 <span class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">${escapeHtml(c.code)}</span>
                                             </div>
-                                            <div class="text-muted-ink mt-1" style="font-size:0.76rem;">${escapeHtml(c.region)} · ${(c.calendar?.labels || []).length} periods/yr</div>
+                                            <div class="text-muted-ink mt-1" style="font-size:0.76rem;">${escapeHtml(c.region)} \u00b7 ${(c.calendar?.labels || []).length} periods/yr</div>
                                         </button>
                                     `).join('')}
                                 </div>
@@ -735,13 +713,13 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                             <div>
                                 <p class="text-subtle-ink small mb-2">Transparent Institutional Plans</p>
                                 <h2 class="font-editorial display-6 text-white mb-1">Plans &amp; tiers built for every campus size.</h2>
-                                <p class="text-muted-ink small mb-0">Configured centrally by platform admins—switch tiers anytime without losing offline records.</p>
+                                <p class="text-muted-ink small mb-0">Configured centrally by platform admins\u2014switch tiers anytime without losing offline records.</p>
                             </div>
                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <div class="lobey-subtabs lp-liquid-glass" role="tablist" aria-label="Billing cadence" id="lp-billing-toggle">
                                     <button type="button" class="lobey-subtab active" data-cadence="termly">Per Term</button>
                                     <button type="button" class="lobey-subtab" data-cadence="annual">
-                                        Annual <span class="ms-1 opacity-75" style="font-size:0.7rem;">−10%</span>
+                                        Annual <span class="ms-1 opacity-75" style="font-size:0.7rem;">-10%</span>
                                     </button>
                                 </div>
                             </div>
@@ -823,24 +801,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         const navEl = root.querySelector('#lobeyNav');
         if (navEl && window.bootstrap) window.bootstrap.Collapse.getInstance(navEl)?.hide();
     };
-
-    // Sound toggle handlers
-    const updateSoundButtons = (enabled) => {
-        root.querySelectorAll('.lp-sound-toggle').forEach((btn) => {
-            btn.classList.toggle('is-active', enabled);
-        });
-        const lbl = root.querySelector('#lp-sound-label');
-        if (lbl) lbl.textContent = enabled ? 'Sound ON' : 'Muted';
-    };
-
-    const handleSoundToggle = () => {
-        const next = toggleSound();
-        updateSoundButtons(next);
-        toast.info(next ? 'Tactile Audio Enabled' : 'Tactile Audio Muted', next ? 'Satisfying micro-clicks and chimes are active.' : 'Interface audio is quieted.');
-    };
-
-    root.querySelector('#lp-sound-toggle-desktop')?.addEventListener('click', handleSoundToggle);
-    root.querySelector('#lp-sound-toggle-mobile')?.addEventListener('click', handleSoundToggle);
 
     root.querySelector('#lp-product-menu-btn')?.addEventListener('click', (e) => {
         openMenu({
@@ -964,12 +924,12 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         }
         if (slug.length < 2) {
             if (subFeedback) {
-                subFeedback.innerHTML = `<span class="text-subtle-ink">Enter at least 2 characters…</span>`;
+                subFeedback.innerHTML = `<span class="text-subtle-ink">Enter at least 2 characters...</span>`;
             }
             return;
         }
         if (subFeedback) {
-            subFeedback.innerHTML = `<span class="text-muted-ink d-inline-flex align-items-center gap-1">${renderIcon('sync', { size: 12, className: 'lp-spin-soft' })} Checking <span class="font-mono-subtle text-white">${escapeHtml(slug)}.${escapeHtml(baseDomain)}</span>…</span>`;
+            subFeedback.innerHTML = `<span class="text-muted-ink d-inline-flex align-items-center gap-1">${renderIcon('sync', { size: 12, className: 'lp-spin-soft' })} Checking <span class="font-mono-subtle text-white">${escapeHtml(slug)}.${escapeHtml(baseDomain)}</span>...</span>`;
         }
         subCheckTimer = setTimeout(async () => {
             try {
@@ -978,7 +938,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 const info = await res.json();
                 if (!subFeedback || subInput?.value.trim() !== slug) return;
                 if (info.available) {
-                    playTactileCue('pop');
                     subFeedback.innerHTML = `<span class="text-success d-inline-flex align-items-center gap-1 lp-flash-pop">${renderIcon('check-circle', { size: 13 })} <strong class="font-mono-subtle">${escapeHtml(slug)}.${escapeHtml(baseDomain)}</strong> is available</span>`;
                 } else {
                     subFeedback.innerHTML = `<span class="text-warning d-inline-flex align-items-center gap-1 lp-flash-pop">${renderIcon('alert-circle', { size: 13 })} ${escapeHtml(info.reason || 'Unavailable')}</span>`;
@@ -993,7 +952,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         subFeedback?.querySelectorAll('[data-suggest-sub]').forEach((chip) => {
             chip.addEventListener('click', () => {
                 if (!subInput) return;
-                playTactileCue('tap');
                 subInput.value = chip.dataset.suggestSub;
                 subInput.focus();
                 checkSubdomainLive(subInput.value);
@@ -1020,8 +978,8 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         if (!box) return;
 
         const syncLabel = sandbox.isOnline
-            ? (sandbox.queuedSyncs > 0 ? `Syncing ${sandbox.queuedSyncs}...` : 'Online · Synced')
-            : `Offline · ${sandbox.queuedSyncs} Queued`;
+            ? (sandbox.queuedSyncs > 0 ? `Syncing ${sandbox.queuedSyncs}...` : 'Online \u00b7 Synced')
+            : `Offline \u00b7 ${sandbox.queuedSyncs} Queued`;
 
         const totalCollected = sandbox.receipts.reduce((s, r) => s + r.amount, 0);
         const presentCnt = sandbox.students.filter((s) => s.status === 'present' || s.status === 'late').length;
@@ -1076,7 +1034,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             <div class="p-3 p-sm-4 lp-tab-fade">
                 ${sandbox.tab === 'gradebook' ? `
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small fw-semibold text-white">JSS 2 Gold · Mathematics</span>
+                        <span class="small fw-semibold text-white">JSS 2 Gold \u00b7 Mathematics</span>
                         <span class="small text-subtle-ink">Edit scores live</span>
                     </div>
                     <div class="table-responsive">
@@ -1113,7 +1071,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <div>
                             <div class="text-subtle-ink" style="font-size:0.72rem;">Collected Today</div>
-                            <div class="h5 fw-bold text-white font-mono-subtle mb-0 ${sandbox.justMinted ? 'lp-flash-pop' : ''}">${sandbox.maskFinance ? '•••••• (Masked)' : `NGN ${totalCollected.toLocaleString()}`}</div>
+                            <div class="h5 fw-bold text-white font-mono-subtle mb-0 ${sandbox.justMinted ? 'lp-flash-pop' : ''}">${sandbox.maskFinance ? '\u2022\u2022\u2022\u2022\u2022\u2022 (Masked)' : `NGN ${totalCollected.toLocaleString()}`}</div>
                         </div>
                         <button type="button" id="sb-mint-receipt" class="btn btn-primary-minimal btn-sm px-3 py-1 d-inline-flex align-items-center gap-1">
                             ${renderIcon('zap', { size: 13 })}<span>Mint 0ms Receipt</span>
@@ -1127,7 +1085,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                     <span class="text-muted-ink ms-2">${escapeHtml(r.student)}</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="font-mono-subtle text-white">${sandbox.maskFinance ? '••••' : `₦${r.amount.toLocaleString()}`}</span>
+                                    <span class="font-mono-subtle text-white">${sandbox.maskFinance ? '\u2022\u2022\u2022\u2022' : `\u20a6${r.amount.toLocaleString()}`}</span>
                                     <span class="lobey-pill" style="font-size:0.64rem;">${r.synced ? 'Synced' : 'Queued'}</span>
                                 </div>
                             </div>
@@ -1135,7 +1093,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     </div>
                 ` : sandbox.tab === 'attendance' ? `
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="small fw-semibold text-white">Today's Roll-Call · JSS 2 Gold</span>
+                        <span class="small fw-semibold text-white">Today's Roll-Call \u00b7 JSS 2 Gold</span>
                         <span class="lobey-pill text-white font-mono-subtle">${attPct}% Present</span>
                     </div>
                     <div class="d-flex flex-column gap-2">
@@ -1177,9 +1135,9 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                 <div class="lp-report-crest-watermark">W</div>
                                 <div class="d-flex justify-content-between align-items-start mb-3 position-relative" style="z-index: 1;">
                                     <div>
-                                        <div class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">WESTWOOD COLLEGIATE · FIRST TERM</div>
+                                        <div class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">WESTWOOD COLLEGIATE \u00b7 FIRST TERM</div>
                                         <h4 class="h6 fw-bold text-white mb-0">${escapeHtml(curStudent.name)}</h4>
-                                        <div class="text-muted-ink" style="font-size:0.72rem;">Admission: ${escapeHtml(curStudent.adm)} · Class: JSS 2 Gold</div>
+                                        <div class="text-muted-ink" style="font-size:0.72rem;">Admission: ${escapeHtml(curStudent.adm)} \u00b7 Class: JSS 2 Gold</div>
                                     </div>
                                     <div class="text-end">
                                         <div class="badge badge-neutral font-mono-subtle mb-1">Rank: #${curStudent.rank} of 38</div>
@@ -1212,7 +1170,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 ` : sandbox.tab === 'cbt' ? `
                     <!-- Interactive CBT Exam Simulator -->
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="small fw-semibold text-white">Timed Lab Exam · Basic Science</span>
+                        <span class="small fw-semibold text-white">Timed Lab Exam \u00b7 Basic Science</span>
                         <span class="badge bg-danger bg-opacity-25 text-danger font-mono-subtle"><i class="fa-solid fa-clock me-1"></i>00:42 Left</span>
                     </div>
 
@@ -1250,15 +1208,15 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="small text-muted-ink mb-3">Tap a staff profile to simulate instant shared-terminal PIN switching &amp; financial masking:</div>
                     <div class="row g-2">
                         ${[
-                            { role: 'Principal',       pin: '1234', mask: false, desc: 'All classes · Full analytics' },
+                            { role: 'Principal',       pin: '1234', mask: false, desc: 'All classes \u00b7 Full analytics' },
                             { role: 'Senior Bursar',   pin: '2244', mask: false, desc: 'Ledgers & Paystack receipts' },
-                            { role: 'Subject Teacher', pin: '4820', mask: true,  desc: 'Assigned subjects · Finance masked' }
+                            { role: 'Subject Teacher', pin: '4820', mask: true,  desc: 'Assigned subjects \u00b7 Finance masked' }
                         ].map((p) => `
                             <div class="col-12">
                                 <button type="button" class="lobey-option-card py-2 px-3 w-100 text-start sb-pin-btn ${sandbox.activeRole === p.role ? 'selected' : ''}" data-role="${p.role}" data-mask="${p.mask ? '1' : '0'}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <span class="small fw-semibold text-white">${p.role}</span>
-                                        <span class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">PIN ••••</span>
+                                        <span class="font-mono-subtle text-subtle-ink" style="font-size:0.72rem;">PIN \u2022\u2022\u2022\u2022</span>
                                     </div>
                                     <div class="text-muted-ink" style="font-size:0.74rem;">${p.desc}</div>
                                 </button>
@@ -1278,13 +1236,9 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 const count = sandbox.queuedSyncs;
                 sandbox.receipts.forEach((r) => { r.synced = true; });
                 sandbox.queuedSyncs = 0;
-                playTactileCue('surge');
                 toast.success('Reconnected & synced', `Flushed ${count} queued offline mutations to cloud ledger.`);
             } else if (!sandbox.isOnline) {
-                playTactileCue('warn');
-                toast.warning('Offline mode simulated', 'Keep editing grades or minting receipts—mutations queue safely in IndexedDB.');
-            } else {
-                playTactileCue('switch');
+                toast.warning('Offline mode simulated', 'Keep editing grades or minting receipts\u2014mutations queue safely in IndexedDB.');
             }
             drawSandbox();
         });
@@ -1294,7 +1248,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             const count = sandbox.queuedSyncs;
             sandbox.receipts.forEach((r) => { r.synced = true; });
             sandbox.queuedSyncs = 0;
-            playTactileCue('surge');
             toast.success('Reconnected & synced', `Flushed ${count} queued mutations to cloud ledger.`);
             drawSandbox();
         });
@@ -1303,7 +1256,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         box.querySelectorAll('.sb-tab-btn').forEach((b) => {
             b.addEventListener('click', () => {
                 sandbox.tab = b.dataset.sbtab;
-                playTactileCue('switch');
                 drawSandbox();
             });
         });
@@ -1336,7 +1288,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 if (!sandbox.isOnline) {
                     sandbox.queuedSyncs++;
                     const netBtn = box.querySelector('#sb-toggle-net span:last-child');
-                    if (netBtn) netBtn.textContent = `Offline · ${sandbox.queuedSyncs} Queued`;
+                    if (netBtn) netBtn.textContent = `Offline \u00b7 ${sandbox.queuedSyncs} Queued`;
                 }
             });
         });
@@ -1353,7 +1305,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             });
             sandbox.justMinted = true;
             if (!sandbox.isOnline) sandbox.queuedSyncs++;
-            playTactileCue('success');
             toast.success('Receipt minted in 0ms', sandbox.isOnline ? 'Synced instantly to cloud ledger.' : 'Saved locally to IndexedDB outbox.');
             drawSandbox();
         });
@@ -1361,7 +1312,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         // Attendance
         box.querySelectorAll('.sb-att-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('tap');
                 sandbox.students[Number(btn.dataset.idx)].status = btn.dataset.st;
                 if (!sandbox.isOnline) sandbox.queuedSyncs++;
                 drawSandbox();
@@ -1371,12 +1321,10 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         // Report Card student selector
         box.querySelector('#sb-report-student')?.addEventListener('change', (e) => {
             sandbox.reportStudentIdx = Number(e.target.value);
-            playTactileCue('pop');
             drawSandbox();
         });
 
         box.querySelector('#sb-preview-broadsheet-btn')?.addEventListener('click', () => {
-            playTactileCue('click');
             openSlideOver({
                 title: 'JSS 2 Gold Master Broadsheet',
                 subtitle: 'First Term Broadsheet Preview (38 Students)',
@@ -1416,7 +1364,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         box.querySelectorAll('.lp-cbt-option').forEach((opt) => {
             opt.addEventListener('click', () => {
                 if (sandbox.cbtQuestion.submitted) return;
-                playTactileCue('click');
                 sandbox.cbtQuestion.selected = opt.dataset.cbtKey;
                 drawSandbox();
             });
@@ -1427,16 +1374,13 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 // Reset
                 sandbox.cbtQuestion.submitted = false;
                 sandbox.cbtQuestion.selected = null;
-                playTactileCue('pop');
                 drawSandbox();
             } else {
                 sandbox.cbtQuestion.submitted = true;
                 const chosen = sandbox.cbtQuestion.options.find((o) => o.key === sandbox.cbtQuestion.selected);
                 if (chosen?.isCorrect) {
-                    playTactileCue('success');
                     toast.success('Correct Answer!', '0ms instant auto-grading completed offline.');
                 } else {
-                    playTactileCue('warn');
                     toast.warning('Incorrect', 'Option B is the standard WAEC/NERDC continuous assessment split.');
                 }
                 drawSandbox();
@@ -1448,7 +1392,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             btn.addEventListener('click', () => {
                 sandbox.activeRole = btn.dataset.role;
                 sandbox.maskFinance = btn.dataset.mask === '1';
-                playTactileCue('switch');
                 toast.success(`Switched to ${sandbox.activeRole}`, sandbox.maskFinance ? 'Financial figures are masked for this role.' : 'Full bursary ledgers unlocked.');
                 drawSandbox();
             });
@@ -1473,7 +1416,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         const valStaff = root.querySelector('#roi-val-staff');
 
         if (valStudents) valStudents.textContent = `${s.toLocaleString()} students`;
-        if (valTuition) valTuition.textContent = `₦${t.toLocaleString()} / term`;
+        if (valTuition) valTuition.textContent = `\u20a6${t.toLocaleString()} / term`;
         if (valStaff) valStaff.textContent = `${staff} staff`;
 
         const statVolume = root.querySelector('#roi-stat-volume');
@@ -1482,14 +1425,14 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         const statDefault = root.querySelector('#roi-stat-default');
 
         if (statVolume) {
-            statVolume.textContent = `₦${volume.toLocaleString()}`;
+            statVolume.textContent = `\u20a6${volume.toLocaleString()}`;
             statVolume.classList.remove('lp-flash-pop');
             void statVolume.offsetWidth;
             statVolume.classList.add('lp-flash-pop');
         }
         if (statHours) statHours.textContent = `${hoursSaved} hrs/term`;
-        if (statPrinting) statPrinting.textContent = `₦${printingSaved.toLocaleString()}/term`;
-        if (statDefault) statDefault.textContent = `−${defaultRate}% Overdue`;
+        if (statPrinting) statPrinting.textContent = `\u20a6${printingSaved.toLocaleString()}/term`;
+        if (statDefault) statDefault.textContent = `-${defaultRate}% Overdue`;
     }
 
     const sliderStudents = root.querySelector('#roi-slider-students');
@@ -1498,17 +1441,14 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
 
     sliderStudents?.addEventListener('input', (e) => {
         roiState.students = Number(e.target.value);
-        playTactileCue('tap');
         updateRoiCalculations();
     });
     sliderTuition?.addEventListener('input', (e) => {
         roiState.tuition = Number(e.target.value);
-        playTactileCue('tap');
         updateRoiCalculations();
     });
     sliderStaff?.addEventListener('input', (e) => {
         roiState.staff = Number(e.target.value);
-        playTactileCue('tap');
         updateRoiCalculations();
     });
 
@@ -1518,7 +1458,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             const p = btn.dataset.preset;
             roiState.preset = p;
             root.querySelectorAll('.lp-roi-preset-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
-            playTactileCue('pop');
 
             if (p === 'nursery') {
                 roiState.students = 180;
@@ -1585,7 +1524,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         btn.addEventListener('click', () => {
             activeShowdownId = btn.dataset.showdownId;
             root.querySelectorAll('.lp-showdown-scenario-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
-            playTactileCue('switch');
             drawShowdown();
         });
     });
@@ -1648,7 +1586,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 selectedRoleAppIdx = Number(chip.dataset.roleAppIdx);
                 const chosen = r.apps[selectedRoleAppIdx];
                 card.querySelectorAll('[data-role-app-idx]').forEach((b, i) => b.classList.toggle('is-active', i === selectedRoleAppIdx));
-                playTactileCue('pop');
                 const noteEl = card.querySelector('#lp-role-app-note');
                 if (noteEl && chosen) {
                     noteEl.innerHTML = `
@@ -1670,7 +1607,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 b.classList.toggle('active', act);
                 b.setAttribute('aria-selected', String(act));
             });
-            playTactileCue('switch');
             drawRoleSpotlight();
         });
     });
@@ -1691,7 +1627,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             <div class="lp-tab-fade">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
                     <div>
-                        <div class="font-mono-subtle text-subtle-ink small mb-1">${escapeHtml(c.code)} · ${escapeHtml(c.region)}</div>
+                        <div class="font-mono-subtle text-subtle-ink small mb-1">${escapeHtml(c.code)} \u00b7 ${escapeHtml(c.region)}</div>
                         <h3 class="font-editorial h2 text-white mb-0">${escapeHtml(c.name)}</h3>
                     </div>
                     <a href="/register" data-spa-link class="btn btn-primary-minimal btn-sm px-3 lp-magnetic">Use This Preset</a>
@@ -1735,7 +1671,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                         const mid = Math.round((Number(b.min) + Number(b.max)) / 2);
                         return `
                             <button type="button" class="lobey-pill font-mono-subtle lp-band-pill ${isMatch ? 'lp-band-active' : 'text-subtle-ink'}" data-band-idx="${bIdx}" data-band-mid="${mid}">
-                                ${escapeHtml(b.grade)} (${Number(b.min)}–${Number(b.max)})
+                                ${escapeHtml(b.grade)} (${Number(b.min)}-${Number(b.max)})
                             </button>
                         `;
                     }).join('')}
@@ -1772,12 +1708,10 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         };
 
         box.querySelector('#curr-sim-slider')?.addEventListener('input', (e) => {
-            playTactileCue('tap');
             syncScoreUI(e.target.value);
         });
         box.querySelectorAll('[data-band-mid]').forEach((pill) => {
             pill.addEventListener('click', () => {
-                playTactileCue('pop');
                 syncScoreUI(pill.dataset.bandMid);
             });
         });
@@ -1787,7 +1721,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         btn.addEventListener('click', () => {
             selectedCurrCode = btn.dataset.code;
             root.querySelectorAll('.curr-pick-btn').forEach((b) => b.classList.toggle('selected', b === btn));
-            playTactileCue('switch');
             drawCurriculumInspector();
         });
     });
@@ -1806,7 +1739,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
 
         openSlideOver({
             title: `${plan.name} Tier`,
-            subtitle: `Tier ${Number(plan.tier_rank || plan.sort_order || 1)} · ${plan.max_students ? `Up to ${Number(plan.max_students).toLocaleString()} active students` : 'Unlimited active students & campuses'}`,
+            subtitle: `Tier ${Number(plan.tier_rank || plan.sort_order || 1)} \u00b7 ${plan.max_students ? `Up to ${Number(plan.max_students).toLocaleString()} active students` : 'Unlimited active students & campuses'}`,
             kicker: 'EDITIONS & PRICING',
             icon: 'sparkles',
             badge: plan.badge_label || (plan.is_featured ? 'Recommended' : ''),
@@ -1869,7 +1802,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             const displayAmount = billingCadence === 'annual' ? Math.round(baseTermly * 3 * (1 - discountPct / 100)) : baseTermly;
             const periodLabel = baseTermly <= 0
                 ? 'Forever free'
-                : (billingCadence === 'annual' ? `/ session (3 terms${discountPct > 0 ? ` · −${discountPct}%` : ''})` : '/ term');
+                : (billingCadence === 'annual' ? `/ session (3 terms${discountPct > 0 ? ` \u00b7 -${discountPct}%` : ''})` : '/ term');
             const badge = plan.badge_label || (plan.is_featured ? 'Recommended' : '');
             const modsCount = Array.isArray(plan.allowed_modules) ? plan.allowed_modules.length : 0;
             const highlights = Array.isArray(plan.highlights) ? plan.highlights : [];
@@ -1928,7 +1861,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             btn.addEventListener('click', () => {
                 const found = configuredPlans.find((p) => p.slug === btn.dataset.planSlug);
                 if (found) {
-                    playTactileCue('click');
                     openPlanDetailsDrawer(found);
                 }
             });
@@ -1936,7 +1868,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
 
         grid.querySelectorAll('.lp-plan-cta').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('click');
                 const slug = btn.dataset.planSlug;
                 const sub = (subInput?.value || '').trim();
                 const qs = new URLSearchParams({ plan: slug });
@@ -1949,7 +1880,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
     root.querySelectorAll('#lp-billing-toggle [data-cadence]').forEach((btn) => {
         btn.addEventListener('click', () => {
             billingCadence = btn.dataset.cadence;
-            playTactileCue('switch');
             root.querySelectorAll('#lp-billing-toggle [data-cadence]').forEach((b) => b.classList.toggle('active', b === btn));
             drawPlans();
         });
@@ -1966,7 +1896,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         const isCore = Number(mod.is_core_mandatory) === 1;
         openSlideOver({
             title: mod.name,
-            subtitle: `${String(mod.category || 'core').toUpperCase()} · ${isCore ? 'Core OS Module' : 'Installable Plugin'}`,
+            subtitle: `${String(mod.category || 'core').toUpperCase()} \u00b7 ${isCore ? 'Core OS Module' : 'Installable Plugin'}`,
             kicker: 'APP STORE MODULE',
             icon: modIcon,
             badge: isCore ? 'Included' : 'Optional',
@@ -2024,7 +1954,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
         `;
 
         pillsEl.querySelector('#lp-mod-cat-trigger')?.addEventListener('click', (e) => {
-            playTactileCue('click');
             openMenu({
                 trigger: e.currentTarget,
                 width: 224,
@@ -2038,7 +1967,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                             active: modCategoryFilter === cat,
                             onSelect: () => {
                                 modCategoryFilter = cat;
-                                playTactileCue('pop');
                                 drawModules();
                             }
                         };
@@ -2064,7 +1992,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                         <div class="d-flex justify-content-between align-items-center w-100 pt-2 border-top border-secondary border-opacity-10 small">
                             <span class="${Number(mod.is_core_mandatory) === 1 ? 'text-white' : 'text-subtle-ink'}">
                                 ${Number(mod.is_core_mandatory) === 1
-                                    ? 'Core · All Tiers'
+                                    ? 'Core \u00b7 All Tiers'
                                     : `Min. Tier: ${escapeHtml(mod.min_plan_name || String(mod.min_plan_slug || 'Starter').replace(/^\w/, (c) => c.toUpperCase()))}+`}
                             </span>
                             <span class="text-muted-ink d-inline-flex align-items-center gap-1 lp-card-arrow">
@@ -2080,7 +2008,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             btn.addEventListener('click', () => {
                 const found = mods.find((m) => m.slug === btn.dataset.previewMod);
                 if (found) {
-                    playTactileCue('click');
                     openModulePreview(found);
                 }
             });
@@ -2143,7 +2070,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
     root.querySelectorAll('[data-sfilter]').forEach((btn) => {
         btn.addEventListener('click', () => {
             schoolStatusFilter = btn.dataset.sfilter;
-            playTactileCue('tap');
             root.querySelectorAll('[data-sfilter]').forEach((b) => b.classList.toggle('active', b === btn));
             drawSchools();
         });

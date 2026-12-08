@@ -329,10 +329,6 @@ export async function bulkUpsertBursarySnapshot(snapshot) {
     );
 }
 
-export async function applySyncDeltas(deltas) {
-    return applyServerDeltas(deltas);
-}
-
 export async function getCachedTenantBySubdomain(subdomain) {
     return db.tenants.where('subdomain').equals(subdomain).first();
 }

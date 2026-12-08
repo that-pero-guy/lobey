@@ -105,34 +105,60 @@ jobs:
             /tmp/build_output/lobey-prod-release.tar.gz \
             "$PROD_SSH_USER@$PROD_SSH_HOST:/tmp/"
           
-          ssh -i ~/.ssh/deploy_key -p "$PROD_SSH_PORT" -o BatchMode=yes "$PROD_SSH_USER@$PROD_SSH_HOST" "
+          ssh -i ~/.ssh/deploy_key -p "$PROD_SSH_PORT" -o BatchMode=yes "$PROD_SSH_USER@$PROD_SSH_HOST" bash -s -- "$PROD_DEPLOY_PATH" "${{ github.sha }}" << 'EOF'
             set -e
-            mkdir -p $RELEASE_DIR
-            tar -xzf /tmp/lobey-prod-release.tar.gz -C $RELEASE_DIR
-            rm -f /tmp/lobey-prod-release.tar.gz
+            PROD_DEPLOY_PATH="$1"
+            SHA="$2"
+            RELEASE_DIR="$PROD_DEPLOY_PATH/releases/$SHA"
+
+            mkdir -p "$RELEASE_DIR"
+            tar -xzf "/tmp/lobey-prod-release.tar.gz" -C "$RELEASE_DIR"
+            rm -f "/tmp/lobey-prod-release.tar.gz"
 
             # Link shared persistent directories (storage & backups) and production .env
-            mkdir -p $PROD_DEPLOY_PATH/shared/storage $PROD_DEPLOY_PATH/shared/backups
+            mkdir -p "$PROD_DEPLOY_PATH/shared/storage" "$PROD_DEPLOY_PATH/shared/backups"
             if [ ! -f "$PROD_DEPLOY_PATH/shared/.env" ] && [ -f "$PROD_DEPLOY_PATH/.env" ]; then
               cp "$PROD_DEPLOY_PATH/.env" "$PROD_DEPLOY_PATH/shared/.env"
             fi
             if [ -f "$PROD_DEPLOY_PATH/shared/.env" ]; then
-              ln -nfs $PROD_DEPLOY_PATH/shared/.env $RELEASE_DIR/.env
+              ln -nfs "$PROD_DEPLOY_PATH/shared/.env" "$RELEASE_DIR/.env"
             fi
-            rm -rf $RELEASE_DIR/storage $RELEASE_DIR/backups
-            ln -nfs $PROD_DEPLOY_PATH/shared/storage $RELEASE_DIR/storage
-            ln -nfs $PROD_DEPLOY_PATH/shared/backups $RELEASE_DIR/backups
+            rm -rf "$RELEASE_DIR/storage" "$RELEASE_DIR/backups"
+            ln -nfs "$PROD_DEPLOY_PATH/shared/storage" "$RELEASE_DIR/storage"
+            ln -nfs "$PROD_DEPLOY_PATH/shared/backups" "$RELEASE_DIR/backups"
 
             # Atomic switch: symlink current -> release
-            ln -nfs $RELEASE_DIR $PROD_DEPLOY_PATH/current
+            ln -nfs "$RELEASE_DIR" "$PROD_DEPLOY_PATH/current"
+
+            # cPanel / LiteSpeed direct-root fallback: if public/ is a real directory under $PROD_DEPLOY_PATH,
+            # sync release code directly into $PROD_DEPLOY_PATH without overwriting .env, storage, backups, releases, shared, or current
+            if [ -d "$PROD_DEPLOY_PATH/public" ] && [ ! -L "$PROD_DEPLOY_PATH/public" ]; then
+              if command -v rsync >/dev/null 2>&1; then
+                rsync -a --delete "$RELEASE_DIR/public/" "$PROD_DEPLOY_PATH/public/"
+                rsync -a --delete "$RELEASE_DIR/src/" "$PROD_DEPLOY_PATH/src/"
+                rsync -a --delete "$RELEASE_DIR/database/" "$PROD_DEPLOY_PATH/database/"
+                rsync -a --delete "$RELEASE_DIR/cron/" "$PROD_DEPLOY_PATH/cron/"
+              else
+                cp -a "$RELEASE_DIR/public/." "$PROD_DEPLOY_PATH/public/"
+                cp -a "$RELEASE_DIR/src/." "$PROD_DEPLOY_PATH/src/"
+                cp -a "$RELEASE_DIR/database/." "$PROD_DEPLOY_PATH/database/"
+                cp -a "$RELEASE_DIR/cron/." "$PROD_DEPLOY_PATH/cron/"
+                rm -f \
+                  "$PROD_DEPLOY_PATH/public/assets/js/modules/website.js" \
+                  "$PROD_DEPLOY_PATH/public/assets/js/modules/website-studio.js" \
+                  "$PROD_DEPLOY_PATH/public/assets/css/website-studio.css" \
+                  "$PROD_DEPLOY_PATH/public/assets/js/ui/audio-tactile.js" \
+                  "$PROD_DEPLOY_PATH/website-studio.css"
+              fi
+            fi
 
             # Reload PHP-FPM / Apache opcache (non-fatal on shared/cPanel hosts)
             (command -v sudo >/dev/null 2>&1 && sudo -n systemctl reload php8.2-fpm) || true
             (command -v sudo >/dev/null 2>&1 && sudo -n systemctl reload apache2) || true
 
             # Keep only last 5 releases
-            cd $PROD_DEPLOY_PATH/releases && ls -1t | tail -n +6 | xargs -r rm -rf
-          "
+            cd "$PROD_DEPLOY_PATH/releases" && ls -1t | tail -n +6 | xargs -r rm -rf
+          EOF
           rm -f ~/.ssh/deploy_key
           echo "Zero-downtime production deployment completed."
 
@@ -141,4 +167,7 @@ jobs:
           PROD_URL="${{ vars.PROD_APP_URL || 'https://lobey.app' }}"
           echo "Verifying production live availability at $PROD_URL..."
           curl -sI -o /dev/null -w "%{http_code}" "$PROD_URL" || true
+          echo ""
+          LIVE_VER="$(curl -sS "$PROD_URL" | grep -oE '\?v=v[0-9]+' | head -n 1 || true)"
+          echo "Detected live asset version: ${LIVE_VER:-unknown}"
           echo "Production deployment verification complete."

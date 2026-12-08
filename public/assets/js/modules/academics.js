@@ -32,14 +32,14 @@ function computeGrade(total, gradingScale) {
         const max = Number(band.max ?? 100);
         if (score >= min && score <= max + 0.09) {
             return {
-                grade: String(band.grade ?? '—'),
+                grade: String(band.grade ?? '\u2014'),
                 remark: band.remark != null
                     ? String(band.remark)
-                    : (band.gpa != null ? `GPA ${Number(band.gpa).toFixed(1)}` : '—')
+                    : (band.gpa != null ? `GPA ${Number(band.gpa).toFixed(1)}` : '\u2014')
             };
         }
     }
-    return { grade: '—', remark: '—' };
+    return { grade: '\u2014', remark: '\u2014' };
 }
 
 function downloadCsv(filename, headers, rows) {
@@ -141,14 +141,14 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
         }
         const activeScope = getDataScope(operator);
         const scopeTag = activeScope !== 'all'
-            ? ` • <span class="font-mono-subtle text-white">${esc(activeScope.replace(/_/g, ' '))}</span>`
+            ? ` \u2022 <span class="font-mono-subtle text-white">${esc(activeScope.replace(/_/g, ' '))}</span>`
             : '';
 
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
                 <div>
                     <h2 class="font-editorial h2 text-white mb-1">Academics &amp; Directory</h2>
-                    <p class="text-muted-ink small mb-0">${esc(tenant.curriculum?.name || 'Active Curriculum')} • Offline-first academic records${scopeTag}</p>
+                    <p class="text-muted-ink small mb-0">${esc(tenant.curriculum?.name || 'Active Curriculum')} \u2022 Offline-first academic records${scopeTag}</p>
                 </div>
                 <div class="lobey-subtabs" role="tablist" aria-label="Academics sections">
                     ${allowedTabs.includes('students') ? `
@@ -216,7 +216,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
             if (!stu) return;
             DrawerManager.open({
                 title: `${stu.first_name} ${stu.last_name}`,
-                subtitle: `${stu.admission_no} · ${classMap.get(stu.class_arm_id) || 'Unassigned'}`,
+                subtitle: `${stu.admission_no} \u00b7 ${classMap.get(stu.class_arm_id) || 'Unassigned'}`,
                 kicker: 'STUDENT RECORD',
                 icon: 'students',
                 badge: stu.status || 'active',
@@ -306,7 +306,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                     <div data-drawer-tab-pane="guardian" class="d-none d-flex flex-column gap-2">
                         <div class="list-row-item d-flex justify-content-between small">
                             <span class="text-muted-ink">Primary Guardian</span>
-                            <span class="text-white fw-medium">${esc(stu.guardian_name || '—')}</span>
+                            <span class="text-white fw-medium">${esc(stu.guardian_name || '\u2014')}</span>
                         </div>
                         ${stu.guardian_phone ? `
                             <div class="list-row-item d-flex justify-content-between small">
@@ -381,7 +381,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                 ],
                 bodyHtml: `
                     ${classArms.length === 0 ? `
-                        <div class="p-3 rounded border border-warning border-opacity-25 small text-warning mb-3" style="background: var(--bg-canvas);">
+                        <div class="p-3 rounded border border-warning border-opacity-25 small text-warning mb-3" style="background: var(--lobey-bg-canvas);">
                             Create at least one Class Arm in <strong>Classes &amp; Subjects</strong> before admitting students.
                         </div>
                     ` : ''}
@@ -437,7 +437,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                             </div>
                             <div class="mb-3">
                                 <label class="lobey-label">Secondary Guardian / Emergency Contact</label>
-                                <input name="secondary_guardian" placeholder="Mr. Okafor · +234..." class="form-control lobey-input" />
+                                <input name="secondary_guardian" placeholder="Mr. Okafor \u00b7 +234..." class="form-control lobey-input" />
                             </div>
                             <div class="mb-3">
                                 <label class="lobey-label">Medical Notes / Allergies</label>
@@ -543,13 +543,13 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                                     <td class="sticky-col">
                                         <button type="button" class="btn btn-link p-0 text-start text-decoration-none acad-stu-profile-btn" data-id="${esc(s.id)}" data-tooltip="View student profile &amp; records" data-tooltip-pos="right">
                                             <div class="fw-medium text-white">${esc(s.first_name)} ${esc(s.last_name)}</div>
-                                            <div class="text-subtle-ink small">${s.gender === 'F' ? 'Female' : 'Male'} • ${esc(s.status || 'active')}</div>
+                                            <div class="text-subtle-ink small">${s.gender === 'F' ? 'Female' : 'Male'} \u2022 ${esc(s.status || 'active')}</div>
                                         </button>
                                     </td>
                                     <td class="font-mono-subtle tabular-nums text-muted-ink">${esc(s.admission_no)}</td>
                                     <td><span class="lobey-pill">${esc(classMap.get(s.class_arm_id) || 'Unassigned')}</span></td>
                                     <td class="small text-muted-ink">
-                                        <div>${esc(s.guardian_name || '—')}</div>
+                                        <div>${esc(s.guardian_name || '\u2014')}</div>
                                         <div class="text-subtle-ink font-mono-subtle">${esc(s.guardian_phone || '')}</div>
                                     </td>
                                     <td class="text-end">
@@ -868,7 +868,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                         });
                         state.selectedSubjectId = sub.id;
                         markDirty(false);
-                        toast.success('Subject added', `${sub.code} — ${sub.name} saved to device.`);
+                        toast.success('Subject added', `${sub.code} \u2014 ${sub.name} saved to device.`);
                         close(true);
                         render();
                     });
@@ -1042,7 +1042,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
             const ok = await confirmAction({
                 title: 'Delete class arm?',
                 message: `Remove ${arm.level_name} ${arm.arm_label} from active classes? Existing historical scores remain preserved.`,
-                detail: `${arm.level_name} ${arm.arm_label} · ${arm.stage_name}`,
+                detail: `${arm.level_name} ${arm.arm_label} \u00b7 ${arm.stage_name}`,
                 confirmLabel: 'Delete Class Arm',
                 destructive: true,
                 trigger: btn
@@ -1069,7 +1069,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
             const ok = await confirmAction({
                 title: 'Delete subject?',
                 message: `Remove ${sub.name} from the active subjects catalog?`,
-                detail: `${sub.code} — ${sub.name}`,
+                detail: `${sub.code} \u2014 ${sub.name}`,
                 confirmLabel: 'Delete Subject',
                 destructive: true,
                 trigger: btn
@@ -1086,7 +1086,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                 action: 'delete',
                 payload: tomb
             });
-            toast.warning('Subject removed', `${sub.code} — ${sub.name} deleted locally.`);
+            toast.warning('Subject removed', `${sub.code} \u2014 ${sub.name} deleted locally.`);
             render();
         });
     }
@@ -1110,7 +1110,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
 
         const selectedArmObj = classArms.find((c) => c.id === state.selectedClassId);
         const selectedSubObj = subjects.find((s) => s.id === state.selectedSubjectId);
-        const mobileFilterSummary = `${selectedArmObj ? `${selectedArmObj.level_name} ${selectedArmObj.arm_label}` : 'Class'} · ${selectedSubObj ? selectedSubObj.code : 'Subject'} · ${state.termLabel}`;
+        const mobileFilterSummary = `${selectedArmObj ? `${selectedArmObj.level_name} ${selectedArmObj.arm_label}` : 'Class'} \u00b7 ${selectedSubObj ? selectedSubObj.code : 'Subject'} \u00b7 ${state.termLabel}`;
 
         body.innerHTML = `
             <div class="surface-card p-3 p-md-4 mb-4">
@@ -1118,7 +1118,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                 <div class="d-flex d-md-none justify-content-between align-items-center gap-2">
                     <div class="min-w-0">
                         <div class="small fw-semibold text-white text-truncate">${esc(mobileFilterSummary)}</div>
-                        <div class="text-subtle-ink font-mono-subtle" style="font-size:0.72rem;">${esc(state.academicYear)} · ${classStudents.length} students</div>
+                        <div class="text-subtle-ink font-mono-subtle" style="font-size:0.72rem;">${esc(state.academicYear)} \u00b7 ${classStudents.length} students</div>
                     </div>
                     <button type="button" class="btn btn-ghost-minimal btn-sm d-inline-flex align-items-center gap-2 lobey-filter-toggle-btn flex-shrink-0" data-bs-toggle="collapse" data-bs-target="#assess-filters-collapse" aria-expanded="false" aria-controls="assess-filters-collapse">
                         <span>Filters</span>
@@ -1176,7 +1176,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                     ${renderCollapsibleSection({
                         id: 'assess-sec-rubric',
                         title: 'Grading Scale & Weight Breakdown',
-                        subtitle: columns.map(c => `${c.label}: ${Number(c.max)}%`).join(' · '),
+                        subtitle: columns.map(c => `${c.label}: ${Number(c.max)}%`).join(' \u00b7 '),
                         icon: 'award',
                         badgeHtml: `<span class="lobey-pill text-white">${gradingScale.length} bands</span>`,
                         open: false,
@@ -1185,7 +1185,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                                 ${gradingScale.map((band) => `
                                     <div class="surface-inset px-3 py-2 small d-inline-flex align-items-center gap-2 tabular-nums">
                                         <span class="fw-semibold text-white font-mono-subtle">${esc(band.grade)}</span>
-                                        <span class="text-muted-ink font-mono-subtle" style="font-size:0.75rem;">${Number(band.min ?? 0)}–${Number(band.max ?? 100)}</span>
+                                        <span class="text-muted-ink font-mono-subtle" style="font-size:0.75rem;">${Number(band.min ?? 0)}-${Number(band.max ?? 100)}</span>
                                         ${band.remark ? `<span class="text-subtle-ink" style="font-size:0.74rem;">${esc(band.remark)}</span>` : ''}
                                     </div>
                                 `).join('') || '<span class="small text-subtle-ink">Standard curriculum grading bands active.</span>'}
@@ -1243,9 +1243,9 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                 ` : `
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <div class="small text-muted-ink">
-                            Press <span class="sys-nav-kbd">Enter</span> or <span class="sys-nav-kbd">↑</span><span class="sys-nav-kbd">↓</span> for students, <span class="sys-nav-kbd">Tab</span> or <span class="sys-nav-kbd">←</span><span class="sys-nav-kbd">→</span> across score columns.
+                            Press <span class="sys-nav-kbd">Enter</span> or <span class="sys-nav-kbd">\u2191</span><span class="sys-nav-kbd">\u2193</span> for students, <span class="sys-nav-kbd">Tab</span> or <span class="sys-nav-kbd">\u2190</span><span class="sys-nav-kbd">\u2192</span> across score columns.
                         </div>
-                        <span id="grid-save-status" class="lobey-pill tabular-nums">${navigator.onLine ? 'All changes saved' : 'Offline · Saves to device'}</span>
+                        <span id="grid-save-status" class="lobey-pill tabular-nums">${navigator.onLine ? 'All changes saved' : 'Offline \u00b7 Saves to device'}</span>
                     </div>
                     <div class="lobey-grid-scroll">
                         <table class="table lobey-table align-middle mb-0">
@@ -1264,7 +1264,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                                     const scores = (rec && typeof rec.scores_json === 'object' && rec.scores_json) ? rec.scores_json : {};
                                     const total = columns.reduce((acc, c) => acc + (Number(scores[c.key]) || 0), 0);
                                     const hasAny = columns.some(c => scores[c.key] !== undefined && scores[c.key] !== '');
-                                    const { grade, remark } = hasAny ? computeGrade(total, gradingScale) : { grade: '—', remark: '—' };
+                                    const { grade, remark } = hasAny ? computeGrade(total, gradingScale) : { grade: '\u2014', remark: '\u2014' };
                                     return `
                                         <tr data-student-row="${esc(st.id)}">
                                             <td class="sticky-col">
@@ -1291,7 +1291,7 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                                                     />
                                                 </td>
                                             `).join('')}
-                                            <td class="text-center fw-semibold text-white font-mono-subtle tabular-nums cell-total">${hasAny ? total.toFixed(1).replace(/\.0$/, '') : '—'}</td>
+                                            <td class="text-center fw-semibold text-white font-mono-subtle tabular-nums cell-total">${hasAny ? total.toFixed(1).replace(/\.0$/, '') : '\u2014'}</td>
                                             <td class="text-center"><span class="lobey-pill cell-grade">${esc(grade)}</span></td>
                                             <td class="small text-muted-ink cell-remark">${esc(remark)}</td>
                                         </tr>
@@ -1542,8 +1542,8 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                     });
                     if (statusEl) {
                         statusEl.textContent = navigator.onLine
-                            ? 'Saved to device → Synced'
-                            : 'Saved to device · Will sync offline';
+                            ? 'Saved to device \u2192 Synced'
+                            : 'Saved to device \u00b7 Will sync offline';
                     }
                 }, 260));
             });
@@ -1574,9 +1574,9 @@ export async function renderAcademicsModule(container, { tenant, operator, initi
                 ${renderCollapsibleSection({
                     id: 'att-roll-call-sec',
                     title: 'Daily Attendance Roll-Call & Filters',
-                    subtitle: `${classStudents.length} students enrolled · ${state.attendanceDate}`,
+                    subtitle: `${classStudents.length} students enrolled \u00b7 ${state.attendanceDate}`,
                     icon: 'clipboard-check',
-                    badgeHtml: `<span class="lobey-pill text-white">${counts.present} Present · ${counts.absent} Absent · ${counts.late} Late</span>`,
+                    badgeHtml: `<span class="lobey-pill text-white">${counts.present} Present \u00b7 ${counts.absent} Absent \u00b7 ${counts.late} Late</span>`,
                     open: true,
                     bodyHtml: `
                         <div class="row g-2 align-items-end">

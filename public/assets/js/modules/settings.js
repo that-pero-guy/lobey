@@ -31,7 +31,7 @@ import {
     openDataPortabilitySlideOver
 } from './system-config.js';
 import { renderControlsSuite } from './controls-suite.js';
-import { renderAiConfigAssistant } from './ai-config-assistant.js?v=15';
+import { renderAiConfigAssistant } from './ai-config-assistant.js';
 import { showPurchaseModal, loadTokenBalance } from './ai-token-manager.js';
 import { getActiveTerminalOperator } from '../terminal-switcher.js';
 
@@ -295,7 +295,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>${escapeHtml(titleMap[previewDocType] || 'Document Preview')} — ${escapeHtml(tenant.school_name)}</title>
+<title>${escapeHtml(titleMap[previewDocType] || 'Document Preview')} \u2014 ${escapeHtml(tenant.school_name)}</title>
 <style>
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; background: #f4f4f5; color: #111; }
@@ -306,7 +306,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
 </head>
 <body>
     <div class="toolbar">
-        <strong>${escapeHtml(tenant.school_name)} · ${escapeHtml(titleMap[previewDocType] || 'Preview')}</strong>
+        <strong>${escapeHtml(tenant.school_name)} \u00b7 ${escapeHtml(titleMap[previewDocType] || 'Preview')}</strong>
         <button onclick="window.print()">Print / Save as PDF</button>
     </div>
     ${buildLivePreviewHtml()}
@@ -468,7 +468,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                     value: blk.html || '',
                     preset: 'compact',
                     minHeight: '80px',
-                    placeholder: 'Add bank details, instructions, affective domain notes, or stamp notice…',
+                    placeholder: 'Add bank details, instructions, affective domain notes, or stamp notice...',
                     mergeTokens,
                     ariaLabel: `${blk.label} content`,
                     onChange: (html) => {
@@ -508,18 +508,18 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
         const curTabMeta = settingsTabs.find((t) => t.id === activeTab) || settingsTabs[0];
 
         container.innerHTML = `
-            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 pb-3 mb-4" style="border-bottom: 1px solid var(--border-subtle);">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 pb-3 mb-4" style="border-bottom: 1px solid var(--lobey-border-subtle);">
                 <div>
                     <p class="text-subtle-ink small mb-1">
-                        System Config &amp; Billing ·
+                        System Config &amp; Billing \u00b7
                         <span class="text-uppercase font-mono-subtle">${escapeHtml(currentPlanSlug)}</span>
-                        <span class="text-subtle-ink">· ${escapeHtml(activeBillingCycle === 'annual' ? 'Annual' : 'Termly')}</span>
+                        <span class="text-subtle-ink">\u00b7 ${escapeHtml(activeBillingCycle === 'annual' ? 'Annual' : 'Termly')}</span>
                     </p>
                     <h1 class="font-editorial display-6 text-white mb-0">${escapeHtml(curTabMeta.label)}</h1>
                 </div>
 
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <button type="button" id="settings-export-workspace-btn" class="btn btn-ghost-minimal btn-sm d-inline-flex align-items-center gap-1" data-tooltip="Self-service institutional data export&#10;NDPA 2023 §38 &amp; GDPR Art 20 Data Portability" data-tooltip-pos="bottom">
+                    <button type="button" id="settings-export-workspace-btn" class="btn btn-ghost-minimal btn-sm d-inline-flex align-items-center gap-1" data-tooltip="Self-service institutional data export&#10;NDPA 2023 \u00a738 &amp; GDPR Art 20 Data Portability" data-tooltip-pos="bottom">
                         ${renderIcon('download', { size: 13 })}
                         <span>Export Workspace Data</span>
                     </button>
@@ -667,7 +667,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                         ? `Renew ${targetPlan.name}`
                         : (isSamePlan ? 'Update Billing Cycle' : `${isDowngrade ? 'Switch' : 'Upgrade'} to ${targetPlan.name}`),
                     subtitle: billingCycle === 'annual'
-                        ? `Annual Session Billing (3 terms${disc > 0 ? ` · Save ${disc}%` : ''})`
+                        ? `Annual Session Billing (3 terms${disc > 0 ? ` \u00b7 Save ${disc}%` : ''})`
                         : 'Per Term Flexible Billing',
                     kicker: 'SUBSCRIPTION & BILLING',
                     icon: 'sparkles',
@@ -684,7 +684,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                                 </div>
                             </div>
                             <div class="col-6">
-                                <div class="surface-inset p-3 h-100" style="border-color: var(--ink-primary);">
+                                <div class="surface-inset p-3 h-100" style="border-color: var(--lobey-text-primary);">
                                     <div class="text-subtle-ink" style="font-size:0.72rem;">Target Plan</div>
                                     <div class="fw-semibold text-white">${escapeHtml(targetPlan.name)}</div>
                                     <div class="small text-white font-mono-subtle tabular-nums mt-1">
@@ -778,7 +778,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                                 const pausedCnt = (data.disabled_modules || []).length;
                                 toast.success(
                                     isRenewal ? 'Subscription renewed' : 'Subscription updated',
-                                    `${targetPlan.name} (${billingCycle}) is now active${restoredCnt ? ` · ${restoredCnt} revoked app${restoredCnt === 1 ? '' : 's'} restored` : ''}${unlockedCnt ? ` · ${unlockedCnt} module${unlockedCnt === 1 ? '' : 's'} unlocked` : ''}${pausedCnt ? ` · ${pausedCnt} add-on revoked` : ''}.`
+                                    `${targetPlan.name} (${billingCycle}) is now active${restoredCnt ? ` \u00b7 ${restoredCnt} revoked app${restoredCnt === 1 ? '' : 's'} restored` : ''}${unlockedCnt ? ` \u00b7 ${unlockedCnt} module${unlockedCnt === 1 ? '' : 's'} unlocked` : ''}${pausedCnt ? ` \u00b7 ${pausedCnt} add-on revoked` : ''}.`
                                 );
                                 close();
                                 draw();
@@ -836,8 +836,8 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                                 </div>
                                 <div class="col-4">
                                     <div class="surface-inset p-2 px-3">
-                                        <div class="text-subtle-ink" style="font-size:0.7rem;">Staff · Arms</div>
-                                        <div class="fw-semibold text-white font-mono-subtle">${Number(usage.active_staff || 0)} · ${Number(usage.class_arms || 0)}</div>
+                                        <div class="text-subtle-ink" style="font-size:0.7rem;">Staff \u00b7 Arms</div>
+                                        <div class="fw-semibold text-white font-mono-subtle">${Number(usage.active_staff || 0)} \u00b7 ${Number(usage.class_arms || 0)}</div>
                                     </div>
                                 </div>
                             </div>
@@ -883,7 +883,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                             : formatCurrency(displayPrice, p.currency || 'NGN');
                         const periodText = displayPrice <= 0
                             ? 'Forever free'
-                            : (billingCycle === 'annual' ? `/ session (3 terms${disc > 0 ? ` · −${disc}%` : ''})` : '/ term');
+                            : (billingCycle === 'annual' ? `/ session (3 terms${disc > 0 ? ` \u00b7 -${disc}%` : ''})` : '/ term');
                         const exceedsCap = p.max_students !== null && activeStudents > Number(p.max_students);
                         const isUpgrade = baseTermly > Number(currentPlanObj.price_termly || 0);
                         const badge = isCurrentPlan ? (isPlanExpired ? 'Expired' : 'Current Plan') : (p.badge_label || (p.is_featured ? 'Recommended' : ''));
@@ -1116,7 +1116,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                                                 </div>
                                                 <div class="flex-grow-1 min-w-0">
                                                     <div class="small fw-medium text-white">${branding.logo_data_url ? 'Crest uploaded' : 'Drop crest image'}</div>
-                                                    <div class="text-subtle-ink" style="font-size:0.72rem;">PNG, JPG, WebP · Click or drop</div>
+                                                    <div class="text-subtle-ink" style="font-size:0.72rem;">PNG, JPG, WebP \u00b7 Click or drop</div>
                                                 </div>
                                                 ${branding.logo_data_url ? `
                                                     <button type="button" id="clear-logo-btn" data-dropzone-clear class="btn btn-ghost-minimal btn-sm py-1 px-2" title="Remove crest">
@@ -1313,7 +1313,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                             value: branding.letterhead_header_html,
                             preset: 'compact',
                             minHeight: '68px',
-                            placeholder: 'e.g. Approved by the Ministry of Education · RC 123456',
+                            placeholder: 'e.g. Approved by the Ministry of Education \u00b7 RC 123456',
                             mergeTokens: DOCUMENT_MERGE_TOKENS.letter,
                             ariaLabel: 'Letterhead sub-header note',
                             onChange: (html) => { branding.letterhead_header_html = html; refreshPreview(); }
@@ -1475,7 +1475,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
 
                         <div class="mb-3">
                             <label class="lobey-label">Next Term Resumption Date / Note</label>
-                            <input type="text" id="rep-next-term-input" value="${escapeHtml(rep.next_term_begins)}" placeholder="e.g. Monday, 12th January 2027 · 8:00 AM" class="form-control form-control-sm lobey-input" />
+                            <input type="text" id="rep-next-term-input" value="${escapeHtml(rep.next_term_begins)}" placeholder="e.g. Monday, 12th January 2027 \u00b7 8:00 AM" class="form-control form-control-sm lobey-input" />
                         </div>
 
                         <div class="mb-4 pb-3 border-bottom border-secondary border-opacity-10">
@@ -1738,14 +1738,14 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                 e.preventDefault();
                 const btn = bodyEl.querySelector('#save-branding-btn');
 
-                // ── Optimistic UI: immediately show success state ──
+                // -- Optimistic UI: immediately show success state --
                 const origHtml = btn?.innerHTML;
                 if (btn) {
                     btn.innerHTML = '<i class="fa-solid fa-check me-1" aria-hidden="true"></i> Saved';
                     btn.classList.add('btn-success');
                     btn.disabled = true;
                 }
-                toast.info('Saving Branding', 'Your customizations are being saved across all terminals…');
+                toast.info('Saving Branding', 'Your customizations are being saved across all terminals...');
 
                 try {
                     const res = await fetch('/api/v1/settings/save', {
@@ -1767,7 +1767,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                     }, 1500);
                 } catch (err) {
                     toast.error('Save failed', err.message);
-                    // ── Optimistic rollback: restore button ──
+                    // -- Optimistic rollback: restore button --
                     if (btn) {
                         btn.innerHTML = origHtml || '<i class="fa-solid fa-cloud-arrow-up me-1" aria-hidden="true"></i> Save Branding &amp; Templates';
                         btn.classList.remove('btn-success');

@@ -591,11 +591,11 @@ assertTest(
     "GET /api/v1/data/export/stream?type=bursary returns streaming financial audit trail CSV"
 );
 
-// 4. Test /api/v1/data/export with target=students
-$httpDelegatedOut = $simulateHttp('/api/v1/data/export', ['target' => 'students']);
+// 4. Test canonical /api/v1/data/export/stream?type=students
+$httpDelegatedOut = $simulateHttp('/api/v1/data/export/stream', ['type' => 'students']);
 assertTest(
     str_contains($httpDelegatedOut, 'Admission No') && str_contains($httpDelegatedOut, 'Gender'),
-    "GET /api/v1/data/export?target=students seamlessly delegates to streaming CSV"
+    "GET /api/v1/data/export/stream?type=students includes Gender column"
 );
 
 // -------------------------------------------------------------

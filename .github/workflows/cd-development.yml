@@ -88,12 +88,21 @@ jobs:
           scp -i ~/.ssh/deploy_key -P "$DEV_SSH_PORT" -o BatchMode=yes \
             /tmp/build_output/lobey-dev-build-${{ github.sha }}.tar.gz \
             "$DEV_SSH_USER@$DEV_SSH_HOST:/tmp/"
-          ssh -i ~/.ssh/deploy_key -p "$DEV_SSH_PORT" -o BatchMode=yes "$DEV_SSH_USER@$DEV_SSH_HOST" "
-            mkdir -p $DEV_DEPLOY_PATH
-            tar -xzf /tmp/lobey-dev-build-${{ github.sha }}.tar.gz -C $DEV_DEPLOY_PATH
-            rm -f /tmp/lobey-dev-build-${{ github.sha }}.tar.gz
-            chmod -R 775 $DEV_DEPLOY_PATH/storage $DEV_DEPLOY_PATH/backups
-          "
+          ssh -i ~/.ssh/deploy_key -p "$DEV_SSH_PORT" -o BatchMode=yes "$DEV_SSH_USER@$DEV_SSH_HOST" bash -s -- "$DEV_DEPLOY_PATH" "${{ github.sha }}" << 'EOF'
+            set -e
+            DEV_DEPLOY_PATH="$1"
+            SHA="$2"
+            mkdir -p "$DEV_DEPLOY_PATH"
+            tar -xzf "/tmp/lobey-dev-build-$SHA.tar.gz" -C "$DEV_DEPLOY_PATH"
+            rm -f "/tmp/lobey-dev-build-$SHA.tar.gz"
+            rm -f \
+              "$DEV_DEPLOY_PATH/public/assets/js/modules/website.js" \
+              "$DEV_DEPLOY_PATH/public/assets/js/modules/website-studio.js" \
+              "$DEV_DEPLOY_PATH/public/assets/css/website-studio.css" \
+              "$DEV_DEPLOY_PATH/public/assets/js/ui/audio-tactile.js" \
+              "$DEV_DEPLOY_PATH/website-studio.css"
+            chmod -R 775 "$DEV_DEPLOY_PATH/storage" "$DEV_DEPLOY_PATH/backups"
+          EOF
           rm -f ~/.ssh/deploy_key
           echo "Development deployment completed successfully."
 

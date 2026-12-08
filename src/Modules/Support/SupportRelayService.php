@@ -11,7 +11,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — School Support Workspace <-> Office Superadmin Relay Service.
+ * Lobey OS - School Support Workspace <-> Office Superadmin Relay Service.
  * Relays school tickets, threaded messages, and device diagnostic snapshots
  * directly to platform_superadmins while keeping internal ops notes isolated.
  */
@@ -543,12 +543,12 @@ class SupportRelayService {
         if (isset($changes['status']) && in_array((string)$changes['status'], self::STATUSES, true)) {
             $sets[] = 'status = :st';
             $params[':st'] = (string)$changes['status'];
-            $summaryParts[] = 'status → ' . $changes['status'];
+            $summaryParts[] = 'status -> ' . $changes['status'];
         }
         if (isset($changes['priority']) && in_array((string)$changes['priority'], self::PRIORITIES, true)) {
             $sets[] = 'priority = :prio';
             $params[':prio'] = (string)$changes['priority'];
-            $summaryParts[] = 'priority → ' . $changes['priority'];
+            $summaryParts[] = 'priority -> ' . $changes['priority'];
         }
         if (!empty($changes['assign_to_me'])) {
             $sets[] = 'assigned_admin_id = :aid';

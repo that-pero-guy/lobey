@@ -20,7 +20,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Office Superadmin Command Center Service.
+ * Lobey OS - Office Superadmin Command Center Service.
  * Handles platform_superadmin authentication, immutable audit logging,
  * global telemetry & sync health, tenant lifecycle controls, global registry
  * management (Curricula, App Store, Plans), and system-wide broadcast banners.
@@ -476,7 +476,7 @@ class SuperadminService {
         $entitlement = PlanEntitlementGuard::evaluateAndEnforce($this->pdo, $tenantId);
 
         $label = $expireNow
-            ? ' (expired immediately — ineligible apps revoked)'
+            ? ' (expired immediately - ineligible apps revoked)'
             : ($trialDays ? " ({$trialDays}-day comp trial)" : '');
         $this->logAudit(
             $admin,
@@ -1279,7 +1279,7 @@ class SuperadminService {
             } catch (Throwable) {}
         }
 
-        $this->logAudit($admin, 'marketplace_module_saved', 'module', $slug, "Updated App Store module {$name} ({$slug}) · minimum tier {$minPlan}+");
+        $this->logAudit($admin, 'marketplace_module_saved', 'module', $slug, "Updated App Store module {$name} ({$slug}) | minimum tier {$minPlan}+");
         return ['slug' => $slug, 'name' => $name, 'min_plan_slug' => $minPlan, 'runtime_mode' => $body['runtime_mode'] ?? 'workflow_integration'];
     }
 
@@ -1540,15 +1540,16 @@ class SuperadminService {
             FROM platform_workflow_apps a
             ORDER BY a.updated_at DESC
         ");
-        $apps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $rawApps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $apps = array_map(fn(array $a) => $this->hydratePlatformWorkflowRow($a), $rawApps);
 
         $totalRunsCount = (int)$this->pdo->query("SELECT COUNT(*) FROM platform_workflow_runs")->fetchColumn();
-        $successfulRuns = (int)$this->pdo->query("SELECT COUNT(*) FROM platform_workflow_runs WHERE status = 'success'")->fetchColumn();
+        $successfulRuns = (int)$this->pdo->query("SELECT COUNT(*) FROM platform_workflow_runs WHERE status IN ('success', 'dry_run')")->fetchColumn();
 
         $kpis = [
             'total_apps' => count($apps),
             'active_apps' => count(array_filter($apps, fn($a) => $a['status'] === 'active')),
-            'draft_apps' => count(array_filter($apps, fn($a) => $a['status'] === 'draft')),
+            'draft_apps' => count(array_filter($apps, fn($a) => $a['status'] !== 'active')),
             'total_runs' => $totalRunsCount,
             'success_rate' => $totalRunsCount > 0 ? (int)round(($successfulRuns / $totalRunsCount) * 100) : 100
         ];
@@ -1557,9 +1558,42 @@ class SuperadminService {
 
         return [
             'apps' => $apps,
+            'workflows' => $apps,
             'kpis' => $kpis,
             'module_integrations' => $moduleIntegrations,
         ];
+    }
+
+    private function hydratePlatformWorkflowRow(array $a): array {
+        $nodes = is_array($a['nodes_json'] ?? null)
+            ? $a['nodes_json']
+            : (json_decode((string)($a['nodes_json'] ?? '[]'), true) ?: []);
+        $edges = is_array($a['edges_json'] ?? null)
+            ? $a['edges_json']
+            : (json_decode((string)($a['edges_json'] ?? '[]'), true) ?: []);
+        $settings = is_array($a['settings_json'] ?? null)
+            ? $a['settings_json']
+            : (json_decode((string)($a['settings_json'] ?? '{}'), true) ?: []);
+
+        $a['icon'] = !empty($a['icon']) ? $a['icon'] : 'workflow';
+        $a['color'] = !empty($a['color']) ? $a['color'] : '#ff6d5a';
+        $a['nodes'] = $nodes;
+        $a['edges'] = $edges;
+        $a['settings'] = $settings;
+        $a['node_count'] = count($nodes);
+        $a['edge_count'] = count($edges);
+        $a['total_runs'] = (int)($a['total_runs'] ?? 0);
+        $a['last_run_at'] = !empty($a['last_run_at']) ? (int)$a['last_run_at'] : null;
+        $a['created_at'] = (int)($a['created_at'] ?? 0);
+        $a['updated_at'] = (int)($a['updated_at'] ?? 0);
+        $a['definition'] = [
+            'nodes' => $nodes,
+            'edges' => $edges,
+            'settings' => $settings,
+            'icon' => $a['icon'],
+            'color' => $a['color'],
+        ];
+        return $a;
     }
 
     public function listModuleIntegrations(): array {
@@ -1788,7 +1822,7 @@ class SuperadminService {
         }
 
         $runsStmt = $this->pdo->prepare("
-            SELECT id, trigger_type, status, started_at, finished_at, duration_ms, error_message, triggered_by
+            SELECT id, trigger_type, trigger_type AS trigger_event, status, started_at, finished_at, duration_ms, error_message, triggered_by
             FROM platform_workflow_runs
             WHERE app_id = :aid
             ORDER BY started_at DESC
@@ -1797,15 +1831,16 @@ class SuperadminService {
         $runsStmt->execute([':aid' => $app['id']]);
         $app['recent_runs'] = $runsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        return $app;
+        return $this->hydratePlatformWorkflowRow($app);
     }
 
     public function saveWorkflowApp(array $admin, array $payload): array {
         Phase14Migrator::ensure($this->pdo);
+        $payload = $payload['workflow'] ?? $payload['app'] ?? $payload;
 
-        $name = trim((string)($payload['name'] ?? 'Untitled Workflow App'));
+        $name = trim((string)($payload['name'] ?? 'Untitled Workflow'));
         if ($name === '') {
-            throw new RuntimeException('App name cannot be empty.', 422);
+            throw new RuntimeException('Workflow name cannot be empty.', 422);
         }
 
         $id = trim((string)($payload['id'] ?? ''));
@@ -1816,14 +1851,15 @@ class SuperadminService {
         }
 
         $category = trim((string)($payload['category'] ?? 'automation'));
-        $icon = trim((string)($payload['icon'] ?? 'zap'));
-        $color = trim((string)($payload['color'] ?? '#6366f1'));
+        $icon = trim((string)($payload['icon'] ?? 'workflow'));
+        $color = trim((string)($payload['color'] ?? '#ff6d5a'));
         $status = in_array($payload['status'] ?? '', ['active', 'draft', 'paused']) ? $payload['status'] : 'draft';
         $description = trim((string)($payload['description'] ?? ''));
 
-        $nodes = $payload['nodes'] ?? $payload['nodes_json'] ?? [];
-        $edges = $payload['edges'] ?? $payload['edges_json'] ?? [];
-        $settings = $payload['settings'] ?? $payload['settings_json'] ?? [];
+        $rawDef = is_array($payload['definition'] ?? null) ? $payload['definition'] : [];
+        $nodes = $payload['nodes'] ?? $payload['nodes_json'] ?? $rawDef['nodes'] ?? [];
+        $edges = $payload['edges'] ?? $payload['edges_json'] ?? $rawDef['edges'] ?? [];
+        $settings = $payload['settings'] ?? $payload['settings_json'] ?? $rawDef['settings'] ?? [];
 
         $nodesJson = is_string($nodes) ? $nodes : json_encode($nodes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $edgesJson = is_string($edges) ? $edges : json_encode($edges, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -1963,11 +1999,21 @@ class SuperadminService {
         array $admin,
         string $id,
         array $payload = [],
-        string $triggerType = 'manual'
+        string $triggerType = 'manual',
+        ?array $inlineWorkflow = null
     ): array {
         Phase14Migrator::ensure($this->pdo);
 
-        $app = $this->getWorkflowApp($id);
+        $app = ($id !== '') ? $this->getWorkflowApp($id) : null;
+        if (is_array($inlineWorkflow) && !empty($inlineWorkflow['nodes'])) {
+            $app = array_merge($app ?? ['id' => $id, 'name' => 'Inline Workflow'], [
+                'id' => $id !== '' ? $id : (string)($inlineWorkflow['id'] ?? ''),
+                'name' => (string)($inlineWorkflow['name'] ?? ($app['name'] ?? 'Inline Workflow')),
+                'nodes' => $inlineWorkflow['nodes'],
+                'edges' => $inlineWorkflow['edges'] ?? ($app['edges'] ?? []),
+                'settings' => $inlineWorkflow['settings'] ?? ($app['settings'] ?? []),
+            ]);
+        }
         if (!$app) {
             throw new RuntimeException("Workflow app not found: {$id}", 404);
         }
@@ -1979,7 +2025,7 @@ class SuperadminService {
             $admin,
             'workflow_app_executed',
             'workflow_app',
-            $app['id'],
+            (string)($app['id'] ?: 'inline'),
             "Executed {$app['name']} via {$triggerType} (Status: {$result['status']}, {$result['duration_ms']}ms)"
         );
 
@@ -1990,7 +2036,8 @@ class SuperadminService {
         Phase14Migrator::ensure($this->pdo);
 
         $stmt = $this->pdo->prepare("
-            SELECT id, app_id, trigger_type, status, started_at, finished_at, duration_ms, error_message, triggered_by
+            SELECT id, app_id, app_id AS workflow_id, trigger_type, trigger_type AS trigger_event,
+                   status, started_at, finished_at, duration_ms, error_message, triggered_by
             FROM platform_workflow_runs
             WHERE app_id = :aid
             ORDER BY started_at DESC

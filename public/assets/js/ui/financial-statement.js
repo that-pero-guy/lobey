@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — STUDENT FINANCIAL STATEMENT & WATERFALL ALLOCATION ENGINE
+ * LOBEY OS - STUDENT FINANCIAL STATEMENT & WATERFALL ALLOCATION ENGINE
  * Deterministic payment waterfall algorithm (FIFO Arrears-First & GL Priority)
  * + Chronological Running-Balance Statement of Account (SOA)
  * + Interactive Slide-Over Inspector, CSV Export & Official A4 Print Sheet.
@@ -77,9 +77,9 @@ function downloadCsv(filename, headers, rows) {
  * Pure Payment Waterfall Allocation Engine
  *
  * Modes:
- * - 'fifo'     : Standard GAAP/School FIFO — Oldest session/term & earliest due date first,
+ * - 'fifo'     : Standard GAAP/School FIFO - Oldest session/term & earliest due date first,
  *                then mandatory before optional, then GL priority (Tuition -> Levy -> Exam -> ...).
- * - 'priority' : GL Priority First — Settles highest-priority mandatory obligations (Tuition, Levy, Exam)
+ * - 'priority' : GL Priority First - Settles highest-priority mandatory obligations (Tuition, Levy, Exam)
  *                across terms first, breaking ties chronologically.
  */
 export function computeStudentWaterfallStatement({
@@ -241,7 +241,7 @@ export function computeStudentWaterfallStatement({
             : (allocated > 0.005 ? 'partial' : (isOverdue ? 'overdue' : 'unpaid'));
         const statusLabel = status === 'paid'
             ? 'PAID'
-            : (status === 'partial' ? (isOverdue ? 'PARTIAL · OVERDUE' : 'PARTIAL') : (isOverdue ? 'OVERDUE' : 'UNPAID'));
+            : (status === 'partial' ? (isOverdue ? 'PARTIAL \u00b7 OVERDUE' : 'PARTIAL') : (isOverdue ? 'OVERDUE' : 'UNPAID'));
 
         return {
             ...ob,
@@ -314,7 +314,7 @@ function openPrintableStudentStatement({ tenant, branding, student, className, c
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Financial Statement — ${escapeHtml(student.first_name)} ${escapeHtml(student.last_name)}</title>
+<title>Financial Statement \u2014 ${escapeHtml(student.first_name)} ${escapeHtml(student.last_name)}</title>
 <style>
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; margin: 0; padding: 24px; background: #f4f4f5; }
@@ -341,7 +341,7 @@ function openPrintableStudentStatement({ tenant, branding, student, className, c
 export async function openStudentFinancialStatementDrawer({
     tenant,
     student,
-    className = '—',
+    className = '\u2014',
     entries = null,
     feeStructures = null,
     currency = 'NGN',
@@ -365,11 +365,11 @@ export async function openStudentFinancialStatementDrawer({
     let journalPageSize = 10;
     let currentStatement = null;
 
-    const disp = (v) => (maskFinance ? '••••••' : formatCurrency(v, currency));
+    const disp = (v) => (maskFinance ? '\u2022\u2022\u2022\u2022\u2022\u2022' : formatCurrency(v, currency));
 
     openSlideOver({
         title: `${student.first_name} ${student.last_name}`,
-        subtitle: `${student.admission_no || 'Student'} · ${className} · Financial Statement`,
+        subtitle: `${student.admission_no || 'Student'} \u00b7 ${className} \u00b7 Financial Statement`,
         kicker: 'BURSARY WATERFALL STATEMENT',
         icon: 'file-invoice',
         badge: 'Waterfall SOA',
@@ -548,7 +548,7 @@ export async function openStudentFinancialStatementDrawer({
                                                         ${!item.isMandatory ? '<span class="lobey-pill text-subtle-ink" style="font-size:0.64rem;">Optional</span>' : ''}
                                                     </div>
                                                     <div class="text-subtle-ink" style="font-size:0.72rem;">
-                                                        ${escapeHtml([item.academicYear, item.termLabel, item.dueDate ? `Due ${item.dueDate}` : ''].filter(Boolean).join(' · '))}
+                                                        ${escapeHtml([item.academicYear, item.termLabel, item.dueDate ? `Due ${item.dueDate}` : ''].filter(Boolean).join(' \u00b7 '))}
                                                     </div>
                                                 </div>
                                                 <span class="lobey-pill font-mono-subtle ${pillCls}" style="font-size:0.68rem;">${escapeHtml(item.statusLabel)}</span>
@@ -571,7 +571,7 @@ export async function openStudentFinancialStatementDrawer({
                                                 <div class="d-flex flex-wrap gap-1 mt-2 pt-2 border-top border-secondary border-opacity-10">
                                                     ${item.allocations.map((a) => `
                                                         <span class="lobey-pill font-mono-subtle text-muted-ink" style="font-size:0.68rem;">
-                                                            ${escapeHtml(a.ref)} · ${escapeHtml(disp(a.amount))}
+                                                            ${escapeHtml(a.ref)} \u00b7 ${escapeHtml(disp(a.amount))}
                                                         </span>
                                                     `).join('')}
                                                 </div>
@@ -598,7 +598,7 @@ export async function openStudentFinancialStatementDrawer({
                                         </div>
                                         ${unappliedTranches.length > 0 ? `
                                             <div class="d-flex flex-wrap gap-1 mt-2">
-                                                ${unappliedTranches.map((t) => `<span class="lobey-pill font-mono-subtle text-success" style="font-size:0.68rem;">${escapeHtml(t.ref)} · ${escapeHtml(disp(t.amount))}</span>`).join('')}
+                                                ${unappliedTranches.map((t) => `<span class="lobey-pill font-mono-subtle text-success" style="font-size:0.68rem;">${escapeHtml(t.ref)} \u00b7 ${escapeHtml(disp(t.amount))}</span>`).join('')}
                                             </div>
                                         ` : ''}
                                     </div>
@@ -627,10 +627,10 @@ export async function openStudentFinancialStatementDrawer({
                                             </td>
                                             <td class="small">
                                                 <div class="text-white">${escapeHtml(row.title)}</div>
-                                                <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml([row.academicYear, row.termLabel].filter(Boolean).join(' · '))}</div>
+                                                <div class="text-subtle-ink" style="font-size:0.72rem;">${escapeHtml([row.academicYear, row.termLabel].filter(Boolean).join(' \u00b7 '))}</div>
                                             </td>
-                                            <td class="text-end font-mono-subtle small text-warning">${row.debit > 0 ? escapeHtml(disp(row.debit)) : '—'}</td>
-                                            <td class="text-end font-mono-subtle small text-success">${row.credit > 0 ? escapeHtml(disp(row.credit)) : '—'}</td>
+                                            <td class="text-end font-mono-subtle small text-warning">${row.debit > 0 ? escapeHtml(disp(row.debit)) : '\u2014'}</td>
+                                            <td class="text-end font-mono-subtle small text-success">${row.credit > 0 ? escapeHtml(disp(row.credit)) : '\u2014'}</td>
                                             <td class="text-end font-mono-subtle small fw-semibold ${row.runningBalance > 0.01 ? 'text-warning' : 'text-white'}">${escapeHtml(disp(row.runningBalance))}</td>
                                         </tr>
                                     `).join('') || '<tr><td colspan="5" class="text-center small text-muted-ink py-4">No ledger entries recorded.</td></tr>'}

@@ -9,7 +9,7 @@ use PDOException;
 use RuntimeException;
 
 /**
- * Lobey OS — Per-Tenant AI Token Usage, Monthly Quota & Balance Tracker.
+ * Lobey OS - Per-Tenant AI Token Usage, Monthly Quota & Balance Tracker.
  * Manages atomic monthly token consumption and purchases in `ai_usage`.
  */
 class AIUsageTracker {
@@ -155,7 +155,7 @@ class AIUsageTracker {
      */
     public function verifyBalance(string $tenantId, int $requiredTokens = 1): void {
         if (!$this->hasSufficientBalance($tenantId, $requiredTokens)) {
-            throw new RuntimeException('AI token quota exhausted – purchase more tokens.', 400);
+            throw new RuntimeException('AI token quota exhausted - purchase more tokens.', 400);
         }
     }
 }

@@ -10,7 +10,7 @@ use PDO;
 use RuntimeException;
 
 /**
- * Lobey OS — Single-Tenant Paystack Gateway Plugin.
+ * Lobey OS - Single-Tenant Paystack Gateway Plugin.
  *
  * Enforces:
  * - Zero `tenant_id` scoping in ledger SQL or gateway metadata.

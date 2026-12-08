@@ -4,7 +4,7 @@ import { openSlideOver } from './overlays.js';
 import { toast } from './notifications.js';
 
 /**
- * Lobey OS — Floating Dock System Tray, Navigation Layout & Dock Customizer
+ * Lobey OS - Floating Dock System Tray, Navigation Layout & Dock Customizer
  * Features:
  *  - Dynamic Battery Status (Web Battery API live events + 15s refresh poll + charging/low/time-left)
  *  - Live Wi-Fi / Connectivity indicator (clicks through to Sync Drawer)
@@ -38,10 +38,9 @@ export function getDockPreferences() {
         parsed = {};
     }
 
-    // Back-compat migration from legacy 'lobey-dock-hidden' flag if navLayout not yet saved
     let navLayout = parsed.navLayout;
     if (!['both', 'dock', 'sidebar'].includes(navLayout)) {
-        navLayout = localStorage.getItem('lobey-dock-hidden') === '1' ? 'sidebar' : 'both';
+        navLayout = 'both';
     }
 
     return {
@@ -68,10 +67,6 @@ export function applyWorkspaceNavLayout(prefs = getDockPreferences()) {
     document.body.classList.toggle('os-dock-size-sm', prefs.dockSize === 'sm');
     document.body.classList.toggle('os-dock-size-lg', prefs.dockSize === 'lg');
     document.body.classList.toggle('os-dock-autohide', Boolean(prefs.autoHide) && !dockHidden);
-
-    try {
-        localStorage.setItem('lobey-dock-hidden', dockHidden ? '1' : '0');
-    } catch { /* ignore restricted storage */ }
 }
 
 export function saveDockPreferences(patch = {}) {
@@ -155,7 +150,7 @@ function buildBatterySvg(pct, charging) {
             <path d="M21.5 6v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             <rect class="os-dock-bat-fill" x="4" y="5" width="${fillW.toFixed(1)}" height="6" rx="1.1" fill="currentColor" />
             ${charging ? `
-                <path d="M11.6 3.5 8.7 8.4h2.4l-.8 4.2 3-4.9h-2.4l.7-4.2z" fill="var(--bg-canvas)" stroke="var(--bg-canvas)" stroke-width="0.6" stroke-linejoin="round" />
+                <path d="M11.6 3.5 8.7 8.4h2.4l-.8 4.2 3-4.9h-2.4l.7-4.2z" fill="var(--lobey-bg-canvas)" stroke="var(--lobey-bg-canvas)" stroke-width="0.6" stroke-linejoin="round" />
             ` : ''}
         </svg>
     `;
@@ -193,7 +188,7 @@ export function renderDockStatusTrayMarkup(prefs = getDockPreferences()) {
                 <button type="button"
                     class="os-dock-tray-item os-dock-wifi ${online ? 'is-online' : 'is-offline'}"
                     id="os-dock-wifi-btn"
-                    data-tooltip="${online ? 'Wi-Fi · Online' : 'Offline · Local Mode'}"
+                    data-tooltip="${online ? 'Wi-Fi \u00b7 Online' : 'Offline \u00b7 Local Mode'}"
                     data-tooltip-pos="top"
                     aria-label="${online ? 'Online' : 'Offline'}">
                     <span class="os-dock-wifi-icon">${buildWifiSvg(online)}</span>
@@ -204,11 +199,11 @@ export function renderDockStatusTrayMarkup(prefs = getDockPreferences()) {
                 <button type="button"
                     class="os-dock-tray-item os-dock-battery"
                     id="os-dock-battery-el"
-                    data-tooltip="Battery · Reading level..."
+                    data-tooltip="Battery \u00b7 Reading level..."
                     data-tooltip-pos="top"
                     aria-label="Battery status">
                     <span class="os-dock-bat-icon">${buildBatterySvg(100, false)}</span>
-                    <span class="os-dock-bat-pct tabular-nums" id="os-dock-bat-pct">—</span>
+                    <span class="os-dock-bat-pct tabular-nums" id="os-dock-bat-pct">\u2014</span>
                 </button>
             ` : ''}
 
@@ -267,10 +262,10 @@ export function mountDockStatusTray(dockEl, { onCustomize = null } = {}) {
         const online = navigator.onLine;
         const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         const netType = conn?.effectiveType ? conn.effectiveType.toUpperCase() : '';
-        const downlink = conn?.downlink ? ` · ${conn.downlink} Mbps` : '';
+        const downlink = conn?.downlink ? ` \u00b7 ${conn.downlink} Mbps` : '';
         const label = online
-            ? (netType ? `Online · ${netType}${downlink}` : 'Wi-Fi · Online')
-            : 'Offline · Working Locally';
+            ? (netType ? `Online \u00b7 ${netType}${downlink}` : 'Wi-Fi \u00b7 Online')
+            : 'Offline \u00b7 Working Locally';
 
         wifiBtn.classList.toggle('is-online', online);
         wifiBtn.classList.toggle('is-offline', !online);
@@ -303,7 +298,7 @@ export function mountDockStatusTray(dockEl, { onCustomize = null } = {}) {
 
         if (batIcon) {
             const existingFill = batIcon.querySelector('.os-dock-bat-fill');
-            const hadBolt = Boolean(batIcon.querySelector('path[fill="var(--bg-canvas)"]'));
+            const hadBolt = Boolean(batIcon.querySelector('path[fill="var(--lobey-bg-canvas)"]'));
             if (existingFill && hadBolt === charging) {
                 const fillW = Math.max(1.2, (pct / 100) * 13);
                 existingFill.setAttribute('width', fillW.toFixed(1));
@@ -315,13 +310,13 @@ export function mountDockStatusTray(dockEl, { onCustomize = null } = {}) {
 
         let detail = '';
         if (charging && Number.isFinite(bat.chargingTime) && bat.chargingTime > 0 && bat.chargingTime !== Infinity) {
-            detail = ` · ${formatDurationMinutes(bat.chargingTime)} to full`;
+            detail = ` \u00b7 ${formatDurationMinutes(bat.chargingTime)} to full`;
         } else if (!charging && Number.isFinite(bat.dischargingTime) && bat.dischargingTime > 0 && bat.dischargingTime !== Infinity) {
-            detail = ` · ${formatDurationMinutes(bat.dischargingTime)} left`;
+            detail = ` \u00b7 ${formatDurationMinutes(bat.dischargingTime)} left`;
         }
         const tip = charging
-            ? `Battery · ${pct}% (Charging${detail})`
-            : `Battery · ${pct}%${detail}`;
+            ? `Battery \u00b7 ${pct}% (Charging${detail})`
+            : `Battery \u00b7 ${pct}%${detail}`;
         lastBatteryTip = tip;
         batEl.setAttribute('data-tooltip', tip);
         batEl.setAttribute('aria-label', tip);
@@ -336,7 +331,7 @@ export function mountDockStatusTray(dockEl, { onCustomize = null } = {}) {
         if (typeof navigator.getBattery !== 'function') {
             if (batIcon) batIcon.innerHTML = buildBatterySvg(100, true);
             if (batPctEl) batPctEl.textContent = 'AC';
-            lastBatteryTip = 'Power · Connected (AC / Browser telemetry restricted)';
+            lastBatteryTip = 'Power \u00b7 Connected (AC / Browser telemetry restricted)';
             batEl.setAttribute('data-tooltip', lastBatteryTip);
             return;
         }
@@ -360,7 +355,7 @@ export function mountDockStatusTray(dockEl, { onCustomize = null } = {}) {
             if (destroyed || !batEl) return;
             if (batIcon) batIcon.innerHTML = buildBatterySvg(100, true);
             if (batPctEl) batPctEl.textContent = 'AC';
-            lastBatteryTip = 'Power · Connected (AC)';
+            lastBatteryTip = 'Power \u00b7 Connected (AC)';
             batEl.setAttribute('data-tooltip', lastBatteryTip);
         });
     };

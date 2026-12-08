@@ -115,7 +115,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                 <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-10">
                     <div>
                         <div class="small fw-semibold text-white">Default Structure Preview</div>
-                        <div class="text-subtle-ink" style="font-size:0.76rem;">${escapeHtml(curr.name)} • You can customize weights later</div>
+                        <div class="text-subtle-ink" style="font-size:0.76rem;">${escapeHtml(curr.name)} \u2022 You can customize weights later</div>
                     </div>
                     <span class="font-mono-subtle text-muted-ink">${escapeHtml(curr.code)}</span>
                 </div>
@@ -139,7 +139,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                         <div class="col-12">
                             <div class="text-subtle-ink mb-1" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.05em;">Class Stages</div>
                             <div class="text-muted-ink">
-                                ${stages.map((s) => `<span class="text-white">${escapeHtml(s.stage)}</span> (${s.classes.length})`).join(' · ')}
+                                ${stages.map((s) => `<span class="text-white">${escapeHtml(s.stage)}</span> (${s.classes.length})`).join(' \u00b7 ')}
                             </div>
                         </div>
                     ` : ''}
@@ -148,7 +148,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                         <div class="col-12">
                             <div class="text-subtle-ink mb-1" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.05em;">Grading Scale Sample</div>
                             <div class="d-flex flex-wrap gap-2 text-muted-ink" style="font-size:0.78rem;">
-                                ${topGrades.map((g) => `<span><strong class="text-white">${escapeHtml(g.grade)}</strong> (${g.min}–${g.max}%)</span>`).join(' · ')}
+                                ${topGrades.map((g) => `<span><strong class="text-white">${escapeHtml(g.grade)}</strong> (${g.min}-${g.max}%)</span>`).join(' \u00b7 ')}
                             </div>
                         </div>
                     ` : ''}
@@ -179,7 +179,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
         },
         steps: [
             // ----------------------------------------------------------------
-            // STEP 1 — Workspace Identity & Plan Tier Choice
+            // STEP 1 - Workspace Identity & Plan Tier Choice
             // ----------------------------------------------------------------
             {
                 id: 'identity',
@@ -255,10 +255,10 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                                             </div>
                                             <div class="text-white fw-bold mb-2">0 <span class="text-subtle-ink font-mono-subtle small fw-normal">NGN</span></div>
                                             <ul class="list-unstyled text-muted-ink mb-0" style="font-size:0.74rem; line-height: 1.5;">
-                                                <li>✓ Up to 200 Students</li>
-                                                <li>✓ 0ms Offline PWA</li>
-                                                <li>✓ Continuous Assessment</li>
-                                                <li>✓ Receipts &amp; Invoices</li>
+                                                <li>\u2713 Up to 200 Students</li>
+                                                <li>\u2713 0ms Offline PWA</li>
+                                                <li>\u2713 Continuous Assessment</li>
+                                                <li>\u2713 Receipts &amp; Invoices</li>
                                             </ul>
                                         </div>
                                     </button>
@@ -272,10 +272,10 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                                             </div>
                                             <div class="text-white fw-bold mb-2">45,000 <span class="text-subtle-ink font-mono-subtle small fw-normal">NGN/term</span></div>
                                             <ul class="list-unstyled text-muted-ink mb-0" style="font-size:0.74rem; line-height: 1.5;">
-                                                <li>✓ Up to 1,500 Students</li>
-                                                <li>✓ Paystack Parent Checkout</li>
-                                                <li>✓ CBT Exam Studio</li>
-                                                <li>✓ Multi-Staff RBAC</li>
+                                                <li>\u2713 Up to 1,500 Students</li>
+                                                <li>\u2713 Paystack Parent Checkout</li>
+                                                <li>\u2713 CBT Exam Studio</li>
+                                                <li>\u2713 Multi-Staff RBAC</li>
                                             </ul>
                                         </div>
                                     </button>
@@ -289,10 +289,10 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                                             </div>
                                             <div class="text-white fw-bold mb-2">Custom <span class="text-subtle-ink font-mono-subtle small fw-normal">Tier</span></div>
                                             <ul class="list-unstyled text-muted-ink mb-0" style="font-size:0.74rem; line-height: 1.5;">
-                                                <li>✓ Unlimited Students</li>
-                                                <li>✓ Multi-Campus Mesh</li>
-                                                <li>✓ Custom Domain</li>
-                                                <li>✓ Priority 24/7 SLA</li>
+                                                <li>\u2713 Unlimited Students</li>
+                                                <li>\u2713 Multi-Campus Mesh</li>
+                                                <li>\u2713 Custom Domain</li>
+                                                <li>\u2713 Priority 24/7 SLA</li>
                                             </ul>
                                         </div>
                                     </button>
@@ -406,7 +406,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
             },
 
             // ----------------------------------------------------------------
-            // STEP 2 — Domain Configuration (Curriculum & Academic Structure)
+            // STEP 2 - Domain Configuration (Curriculum & Academic Structure)
             // ----------------------------------------------------------------
             {
                 id: 'domain',
@@ -463,7 +463,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
             },
 
             // ----------------------------------------------------------------
-            // STEP 3 — Administrator & Offline Security Setup
+            // STEP 3 - Administrator & Offline Security Setup
             // ----------------------------------------------------------------
             {
                 id: 'admin',
@@ -547,12 +547,12 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
 
                         <div class="mb-4">
                             <label for="reg-owner-pin" class="lobey-label d-flex justify-content-between align-items-center">
-                                <span>Offline Terminal Switcher PIN (4–6 digits)</span>
+                                <span>Offline Terminal Switcher PIN (4-6 digits)</span>
                                 <span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:0.65rem;">0ms Switch</span>
                             </label>
                             <div class="input-group" style="max-width: 260px;">
                                 <input id="reg-owner-pin" name="owner_pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"
-                                    value="${escapeHtml(state.owner_pin)}" placeholder="••••"
+                                    value="${escapeHtml(state.owner_pin)}" placeholder="\u2022\u2022\u2022\u2022"
                                     class="form-control lobey-input font-mono-subtle text-center" style="letter-spacing: 0.35em;" />
                                 <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#reg-owner-pin" aria-label="Show PIN">
                                     <i class="fa-regular fa-eye" aria-hidden="true"></i>
@@ -685,7 +685,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
             },
 
             // ----------------------------------------------------------------
-            // STEP 4 — Review & Commit Summary (before Verification Gate Handoff)
+            // STEP 4 - Review & Commit Summary (before Verification Gate Handoff)
             // ----------------------------------------------------------------
             {
                 id: 'review',
@@ -718,8 +718,8 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                                 editStepIndex: 1,
                                 rows: [
                                     { label: 'Curriculum', value: curr ? curr.name : state.curriculum_preset_id },
-                                    { label: 'Calendar', value: curr?.calendar?.labels?.join(' · ') || 'Standard Terms' },
-                                    { label: 'Assessment Split', value: curr?.assessments?.columns?.map((c) => `${c.label} (${c.max}%)`).join(' · ') || '100%' }
+                                    { label: 'Calendar', value: curr?.calendar?.labels?.join(' \u00b7 ') || 'Standard Terms' },
+                                    { label: 'Assessment Split', value: curr?.assessments?.columns?.map((c) => `${c.label} (${c.max}%)`).join(' \u00b7 ') || '100%' }
                                 ]
                             },
                             {
@@ -729,7 +729,7 @@ export async function mountRegisterWizard({ mountEl, overviewData, navigateTo })
                                     { label: 'Full Name', value: state.owner_name },
                                     { label: 'Email', value: state.owner_email },
                                     ...(state.owner_phone ? [{ label: 'Phone', value: state.owner_phone }] : []),
-                                    { label: 'Offline Terminal PIN', value: `${'•'.repeat(state.owner_pin.length)} (${state.owner_pin.length} digits configured)` },
+                                    { label: 'Offline Terminal PIN', value: `${'\u2022'.repeat(state.owner_pin.length)} (${state.owner_pin.length} digits configured)` },
                                     { label: 'Activation Mode', value: state.verify_immediately ? 'Immediate Activation (Verified)' : 'Standard Superadmin Review' }
                                 ]
                             }
@@ -1029,7 +1029,7 @@ export async function mountPlatformLoginPage({ mountEl, baseDomain, navigateTo }
                             </div>
                             <div class="min-w-0 flex-grow-1">
                                 <div class="small fw-semibold text-white text-truncate">${escapeHtml(activeAdmin.full_name || 'Office Superadmin')}</div>
-                                <div class="text-subtle-ink text-truncate" style="font-size:0.74rem;">${escapeHtml(activeAdmin.email || '')} · Active Office Session</div>
+                                <div class="text-subtle-ink text-truncate" style="font-size:0.74rem;">${escapeHtml(activeAdmin.email || '')} \u00b7 Active Office Session</div>
                             </div>
                         </div>
                         <div class="d-flex flex-wrap gap-2">

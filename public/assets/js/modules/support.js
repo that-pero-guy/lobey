@@ -97,7 +97,7 @@ export async function flushOfflineSupportQueue(tenant, operator) {
 
 /**
  * ============================================================================
- * School Support Workspace (/support) — Direct Relay to Office Superadmins
+ * School Support Workspace (/support) - Direct Relay to Office Superadmins
  * ============================================================================
  */
 export async function renderSupportWorkspace(container, { tenant, operator }) {
@@ -126,7 +126,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
             pending_local_changes: pendingCount,
             sync_errors_count: Array.isArray(syncErrs) ? syncErrs.length : 0,
             online: navigator.onLine,
-            viewport: `${window.innerWidth}×${window.innerHeight}`,
+            viewport: `${window.innerWidth}\u00d7${window.innerHeight}`,
             captured_at: new Date().toISOString()
         };
     }
@@ -182,7 +182,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
             bodyHtml: `
                 ${isOffline ? `
                     <div class="mb-3">
-                        ${renderOfflineGuardrail({ message: 'You are offline — your request will be saved to this device and relayed automatically once connected.' })}
+                        ${renderOfflineGuardrail({ message: 'You are offline \u2014 your request will be saved to this device and relayed automatically once connected.' })}
                     </div>
                 ` : ''}
                 <form id="sup-new-ticket-form" novalidate>
@@ -219,7 +219,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
                     ${renderBsCollapse({
                         id: 'sup-diag-collapse',
                         title: 'Attached Device Diagnostics',
-                        subtitle: `${diag.plan} · ${diag.curriculum} · ${diag.pending_local_changes} local pending`,
+                        subtitle: `${diag.plan} \u00b7 ${diag.curriculum} \u00b7 ${diag.pending_local_changes} local pending`,
                         badge: 'Included',
                         expanded: false,
                         bodyHtml: `
@@ -229,8 +229,8 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
                             </div>
                             <div class="d-flex flex-column gap-1 small font-mono-subtle text-muted-ink">
                                 <div class="d-flex justify-content-between"><span>School</span><span class="text-white">${escapeHtml(diag.subdomain)}</span></div>
-                                <div class="d-flex justify-content-between"><span>Plan / Curriculum</span><span class="text-white">${escapeHtml(diag.plan)} · ${escapeHtml(diag.curriculum)}</span></div>
-                                <div class="d-flex justify-content-between"><span>Local Saved Queue</span><span class="text-white tabular-nums">${diag.pending_local_changes} pending · ${diag.sync_errors_count} errors</span></div>
+                                <div class="d-flex justify-content-between"><span>Plan / Curriculum</span><span class="text-white">${escapeHtml(diag.plan)} \u00b7 ${escapeHtml(diag.curriculum)}</span></div>
+                                <div class="d-flex justify-content-between"><span>Local Saved Queue</span><span class="text-white tabular-nums">${diag.pending_local_changes} pending \u00b7 ${diag.sync_errors_count} errors</span></div>
                                 <div class="d-flex justify-content-between"><span>Viewport</span><span class="text-white tabular-nums">${escapeHtml(diag.viewport)}</span></div>
                             </div>
                         `
@@ -317,7 +317,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
         const localMatch = tickets.find((t) => t.id === ticketId);
 
         const api = DrawerManager.open({
-            title: localMatch ? `${localMatch.ticket_no} · ${localMatch.subject}` : 'Support Conversation',
+            title: localMatch ? `${localMatch.ticket_no} \u00b7 ${localMatch.subject}` : 'Support Conversation',
             subtitle: 'Direct relay with Lobey Office Superadmins',
             kicker: 'SUPPORT CONVERSATION',
             icon: 'help-circle',
@@ -358,7 +358,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
                 const messages = Array.isArray(data.messages) ? data.messages : [];
                 const isResolved = tk.status === 'resolved' || tk.status === 'closed';
 
-                api.setTitle(`${tk.ticket_no} · ${tk.subject}`, `${CATEGORY_META[tk.category]?.label || tk.category} · ${tk.assigned_admin_name ? `Handled by ${tk.assigned_admin_name}` : 'Relayed to Office Superadmins'}`);
+                api.setTitle(`${tk.ticket_no} \u00b7 ${tk.subject}`, `${CATEGORY_META[tk.category]?.label || tk.category} \u00b7 ${tk.assigned_admin_name ? `Handled by ${tk.assigned_admin_name}` : 'Relayed to Office Superadmins'}`);
 
                 api.setBody(`
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom border-secondary border-opacity-10">
@@ -376,7 +376,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
                             ${renderBsCollapse({
                                 id: `sup-tk-diag-${tk.id}`,
                                 title: 'Attached Diagnostics Snapshot',
-                                subtitle: `${tk.diagnostics.plan || ''} · ${tk.diagnostics.curriculum || ''}`,
+                                subtitle: `${tk.diagnostics.plan || ''} \u00b7 ${tk.diagnostics.curriculum || ''}`,
                                 expanded: false,
                                 bodyHtml: `
                                     <div class="d-flex flex-column gap-1 small font-mono-subtle text-muted-ink">
@@ -398,7 +398,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
                                 return `
                                     <div class="lobey-thread-system">
                                         <span>${escapeHtml(m.body)}</span>
-                                        <span class="tabular-nums opacity-75">· ${escapeHtml(formatRelativeTime(m.created_at_ms))}</span>
+                                        <span class="tabular-nums opacity-75">\u00b7 ${escapeHtml(formatRelativeTime(m.created_at_ms))}</span>
                                     </div>
                                 `;
                             }
@@ -519,7 +519,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
         container.innerHTML = `<div id="support-workspace-root">
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">${escapeHtml(tenant.school_name)} · Direct Superadmin Relay</p>
+                    <p class="text-subtle-ink small mb-1">${escapeHtml(tenant.school_name)} \u00b7 Direct Superadmin Relay</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Support Workspace</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -535,7 +535,7 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
             ${offlineQueued.length > 0 ? `
                 <div class="mb-4">
                     ${renderOfflineGuardrail({
-                        message: `${offlineQueued.length} support request${offlineQueued.length === 1 ? '' : 's'} saved on this device — will relay to Lobey Superadmins automatically when online`,
+                        message: `${offlineQueued.length} support request${offlineQueued.length === 1 ? '' : 's'} saved on this device \u2014 will relay to Lobey Superadmins automatically when online`,
                         actionLabel: navigator.onLine ? 'Relay Now' : '',
                         actionId: 'sup-flush-queue-btn'
                     })}

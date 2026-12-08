@@ -1,17 +1,11 @@
 /**
- * Lobey OS — Shared UI/UX Foundation Components & Form Helpers
+ * Lobey OS - Shared UI/UX Foundation Components & Form Helpers
  * Reusable across any modern multi-tenant SaaS web application.
  */
 import { renderIcon } from './icons.js';
-
-export function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
+import { escapeHtml as _escapeHtml, TrustedHtml, rawHtml, isSafeUrl } from './html.js';
+export function escapeHtml(str) { return _escapeHtml(str); }
+export { TrustedHtml, rawHtml };
 
 /**
  * Strip or normalize pasted inline white backgrounds / pure-black CMS text
@@ -19,22 +13,30 @@ export function escapeHtml(value) {
  */
 export function normalizeMonochromeContent(content) {
     if (!content) return '';
-    if (typeof content !== 'string') {
-        if (content instanceof HTMLElement || content?.querySelectorAll) {
-            content.querySelectorAll('*').forEach((el) => {
-                if (
-                    el.hasAttribute('data-preserve-style') ||
-                    el.classList.contains('theme-swatch') ||
-                    el.classList.contains('sys-nav-swatch') ||
-                    el.classList.contains('wb-swatch')
-                ) {
-                    return;
-                }
+    const isLight = typeof document !== 'undefined' && document.documentElement?.getAttribute('data-theme') === 'light';
+    const normalizeRoot = (rootEl) => {
+        if (!rootEl?.querySelectorAll) return;
+        rootEl.querySelectorAll('*').forEach((el) => {
+            const tag = el.tagName?.toLowerCase();
+            if (
+                tag === 'textarea' ||
+                tag === 'pre' ||
+                tag === 'code' ||
+                tag === 'script' ||
+                tag === 'style' ||
+                el.hasAttribute('data-preserve-style') ||
+                el.classList.contains('theme-swatch') ||
+                el.classList.contains('sys-nav-swatch') ||
+                el.classList.contains('wb-swatch')
+            ) {
+                return;
+            }
+            if (!isLight) {
                 const s = el.getAttribute('style');
                 if (s) {
                     const cleaned = s
-                        .replace(/(background(?:-color)?)\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|#f(?:8f9fa|9fafb|afafa|5f5f5))\s*;?/gi, '$1: transparent;')
-                        .replace(/(color)\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|#(?:111111|212529|222222|333333))\s*;?/gi, '$1: inherit;');
+                        .replace(/(?<![a-z-])(background(?:-color)?)\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|#f(?:8f9fa|9fafb|afafa|5f5f5))\s*;?/gi, '$1: transparent;')
+                        .replace(/(?<![a-z-])(color)\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|#(?:111111|212529|222222|333333))\s*;?/gi, '$1: inherit;');
                     el.setAttribute('style', cleaned);
                 }
                 if (el.classList.contains('bg-light') || el.classList.contains('bg-white')) {
@@ -45,17 +47,19 @@ export function normalizeMonochromeContent(content) {
                     el.classList.remove('text-dark');
                     el.classList.add('text-white');
                 }
-            });
-        }
+            }
+        });
+    };
+
+    if (typeof content !== 'string') {
+        normalizeRoot(content);
         return content;
     }
-
-    return content
-        .replace(/(style\s*=\s*["'][^"']*)(?:background(?:-color)?)\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|#f(?:8f9fa|9fafb|afafa|5f5f5))\s*;?/gi, '$1background-color: transparent;')
-        .replace(/(style\s*=\s*["'][^"']*)(?:color)\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|#(?:111111|212529|222222|333333))\s*;?/gi, '$1color: inherit;')
-        .replace(/\bbg-light\b/g, 'badge-neutral')
-        .replace(/\bbg-white\b/g, 'badge-neutral')
-        .replace(/\btext-dark\b/g, 'text-white');
+    if (isLight || typeof document === 'undefined') return content;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = content;
+    normalizeRoot(tpl.content);
+    return tpl.innerHTML;
 }
 
 /**
@@ -146,20 +150,25 @@ export function safeHtml(strings, ...values) {
         result += strings[i];
         if (i < values.length) {
             const val = values[i];
-            result += Array.isArray(val) ? val.join('') : escapeHtml(val);
+            if (val instanceof TrustedHtml) {
+                result += val.html;
+            } else if (Array.isArray(val)) {
+                result += val.map((item) => (item instanceof TrustedHtml ? item.html : escapeHtml(item))).join('');
+            } else {
+                result += escapeHtml(val);
+            }
         }
     }
     return result;
 }
 
 /**
- * Format monetary amounts in NGN, USD, or GBP cleanly
+ * Format monetary amounts in any ISO-4217 currency code cleanly
  */
 export function formatCurrency(amount, currency = 'NGN') {
     const num = Number(amount) || 0;
-    const code = ['NGN', 'USD', 'GBP'].includes(String(currency).toUpperCase())
-        ? String(currency).toUpperCase()
-        : 'NGN';
+    const rawCode = String(currency || 'NGN').trim().toUpperCase();
+    const code = /^[A-Z]{3}$/.test(rawCode) ? rawCode : 'NGN';
     const locale = code === 'NGN' ? 'en-NG' : (code === 'GBP' ? 'en-GB' : 'en-US');
     try {
         return new Intl.NumberFormat(locale, {
@@ -303,12 +312,14 @@ export function setButtonLoading(btn, isLoading, loadingText = 'Working...') {
     if (!btn) return;
     if (isLoading) {
         if (!btn.dataset.originalHtml) {
-            btn.dataset.originalHtml = btn.innerHTML;
+            const clone = btn.cloneNode(true);
+            clone.querySelectorAll('.micro-ripple-layer').forEach((n) => n.remove());
+            btn.dataset.originalHtml = clone.innerHTML;
         }
         btn.disabled = true;
         btn.classList.add('lobey-btn-loading');
         btn.setAttribute('aria-busy', 'true');
-        btn.innerHTML = `<span class="lobey-btn-loading-inner"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>${escapeHtml(loadingText)}</span></span>`;
+        btn.innerHTML = `<span class="lobey-btn-loading-inner"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>${escapeHtml(loadingText)}</span></span>`;
     } else {
         btn.disabled = false;
         btn.classList.remove('lobey-btn-loading');
@@ -327,8 +338,14 @@ export function clearFieldError(inputEl) {
     if (!inputEl) return;
     inputEl.classList.remove('is-invalid');
     inputEl.removeAttribute('aria-invalid');
-    const wrapper = inputEl.closest('.mb-3, .mb-4, .col, .col-6, .col-7, .col-5, .col-md-6, .lobey-field') || inputEl.parentElement;
-    wrapper?.querySelectorAll('.lobey-field-error').forEach((el) => el.remove());
+    const errId = inputEl.getAttribute('aria-describedby');
+    if (errId) {
+        const linked = document.getElementById(errId);
+        if (linked?.classList.contains('lobey-field-error')) {
+            linked.remove();
+        }
+        inputEl.removeAttribute('aria-describedby');
+    }
 }
 
 export function setFieldError(inputEl, message) {
@@ -336,10 +353,13 @@ export function setFieldError(inputEl, message) {
     clearFieldError(inputEl);
     inputEl.classList.add('is-invalid');
     inputEl.setAttribute('aria-invalid', 'true');
+    const errId = `lobey-err-${Math.random().toString(36).slice(2, 9)}`;
     const err = document.createElement('div');
+    err.id = errId;
     err.className = 'lobey-field-error';
     err.setAttribute('role', 'alert');
     err.innerHTML = `${renderIcon('alert-circle', { size: 14 })}<span>${escapeHtml(message)}</span>`;
+    inputEl.setAttribute('aria-describedby', errId);
 
     const group = inputEl.closest('.input-group');
     if (group && group.parentElement) {
@@ -392,11 +412,8 @@ export function renderCollapsibleSection({
 } = {}) {
     const safeId = escapeHtml(id || `col-${Math.random().toString(36).slice(2, 8)}`);
     const panelId = `${safeId}-panel`;
-    const cleanText = (s) => (typeof s === 'string'
-        ? s.replace(/&amp;/g, '&').replace(/&#39;|&#x27;/gi, "'").replace(/&quot;/g, '"')
-        : '');
     return `
-        <section class="lobey-collapsible ${open ? 'is-open' : ''} ${extraClass}" data-collapsible-id="${safeId}">
+        <section class="lobey-collapsible ${open ? 'is-open' : ''} ${escapeHtml(extraClass)}" data-collapsible-id="${safeId}">
             <button
                 type="button"
                 class="lobey-collapsible-trigger"
@@ -405,8 +422,8 @@ export function renderCollapsibleSection({
             >
                 ${icon ? `<span class="lobey-collapsible-icon">${renderIcon(icon, { size: 16 })}</span>` : ''}
                 <span class="lobey-collapsible-meta">
-                    <span class="lobey-collapsible-title">${escapeHtml(cleanText(title))}</span>
-                    ${subtitle ? `<span class="lobey-collapsible-sub">${escapeHtml(cleanText(subtitle))}</span>` : ''}
+                    <span class="lobey-collapsible-title">${escapeHtml(title)}</span>
+                    ${subtitle ? `<span class="lobey-collapsible-sub">${escapeHtml(subtitle)}</span>` : ''}
                 </span>
                 ${badgeHtml ? `<span class="lobey-collapsible-badge">${badgeHtml}</span>` : ''}
                 <span class="lobey-collapsible-chevron" aria-hidden="true">${renderIcon('chevron-down', { size: 16 })}</span>
@@ -497,7 +514,6 @@ export function applySchoolFavicon(tenantOrLogo = null, fallbackName = 'Lobey') 
     };
 
     setOrCreateLink('lobey-favicon', 'icon');
-    setOrCreateLink('lobey-shortcut-icon', 'shortcut icon');
     setOrCreateLink('lobey-apple-icon', 'apple-touch-icon');
 }
 
@@ -605,7 +621,7 @@ export function renderPinKeypad(targetSelector) {
                     return `<button type="button" class="lobey-pin-key lobey-pin-key--util" data-pin-key="clear" aria-label="Clear PIN">Clear</button>`;
                 }
                 if (k === 'back') {
-                    return `<button type="button" class="lobey-pin-key lobey-pin-key--util" data-pin-key="back" aria-label="Delete last digit"><i class="fa-solid fa-delete-left" aria-hidden="true"></i></button>`;
+                    return `<button type="button" class="lobey-pin-key lobey-pin-key--util" data-pin-key="back" aria-label="Delete last digit">${renderIcon('delete-left', { size: 16 })}</button>`;
                 }
                 return `<button type="button" class="lobey-pin-key" data-pin-key="${k}">${k}</button>`;
             }).join('')}
@@ -623,7 +639,12 @@ export function bindPinKeypad(root = document) {
         pad.dataset.boundPinpad = '1';
         const selector = pad.dataset.pinKeypad;
         delegateEvent(pad, 'click', '[data-pin-key]', (e, btn) => {
-            const input = root.querySelector(selector) || document.querySelector(selector);
+            let input = null;
+            try {
+                input = root.querySelector(selector) || document.querySelector(selector);
+            } catch {
+                return;
+            }
             if (!input || input.disabled) return;
             const key = btn.dataset.pinKey;
             const maxLen = Number(input.getAttribute('maxlength')) || 6;
@@ -635,7 +656,6 @@ export function bindPinKeypad(root = document) {
                 input.value += key;
             }
             input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.focus();
         });
     });
 }

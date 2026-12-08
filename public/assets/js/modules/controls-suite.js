@@ -195,7 +195,7 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
 
         openSlideOver({
             title: `${student.first_name} ${student.last_name}`,
-            subtitle: `${student.admission_no} · ${arm ? `${arm.level_name} ${arm.arm_label}` : 'Unassigned'} · ${selectedTerm} (${selectedYear})`,
+            subtitle: `${student.admission_no} \u00b7 ${arm ? `${arm.level_name} ${arm.arm_label}` : 'Unassigned'} \u00b7 ${selectedTerm} (${selectedYear})`,
             kicker: 'SUBJECT ENROLLMENT',
             icon: 'academics',
             badge: sec ? sec.name : 'Subjects',
@@ -207,8 +207,8 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                         <span class="text-muted-ink">Section Policy</span>
                         <span class="text-white fw-medium">
                             ${pol.has_compulsory_subjects ? `${compSet.size} compulsory` : 'No compulsory lock'}
-                            ${pol.min_subjects > 0 ? ` · Min ${pol.min_subjects}` : ''}
-                            ${pol.max_subjects > 0 ? ` · Max ${pol.max_subjects}` : ''}
+                            ${pol.min_subjects > 0 ? ` \u00b7 Min ${pol.min_subjects}` : ''}
+                            ${pol.max_subjects > 0 ? ` \u00b7 Max ${pol.max_subjects}` : ''}
                         </span>
                     </div>
                 </div>
@@ -321,11 +321,11 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                 <div class="d-flex align-items-center gap-2 flex-wrap small">
                     ${isDirty ? '<span class="lobey-dirty-dot" aria-hidden="true"></span>' : renderIcon('shield-check', { size: 15 })}
                     <span class="text-white fw-medium">Institutional Controls Suite</span>
-                    <span class="text-subtle-ink">·</span>
+                    <span class="text-subtle-ink">\u00b7</span>
                     <span class="lobey-pill text-white" style="font-size:0.7rem;">
                         ${isStudentSelfMode ? 'Student Dashboard Self-Config (Per Term)' : 'Administrator-Assigned Subjects'}
                     </span>
-                    <span class="text-subtle-ink d-none d-md-inline">· ${sectionsWithCompulsory} of ${sections.length} section${sections.length === 1 ? '' : 's'} with compulsory subjects</span>
+                    <span class="text-subtle-ink d-none d-md-inline">\u00b7 ${sectionsWithCompulsory} of ${sections.length} section${sections.length === 1 ? '' : 's'} with compulsory subjects</span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <button type="button" id="ctrl-save-all-btn" class="btn btn-primary-minimal btn-sm px-3" data-tooltip="Commit controls configuration to database" data-tooltip-variant="success" data-tooltip-pos="bottom" ${!navigator.onLine ? 'disabled' : ''}>
@@ -512,7 +512,7 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                         <div class="surface-card p-4">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <h3 class="h6 fw-semibold text-white mb-0">Quick Section Summary</h3>
-                                <button type="button" class="btn btn-link p-0 small text-white text-decoration-none" id="ctrl-goto-sections-btn">Configure Matrix →</button>
+                                <button type="button" class="btn btn-link p-0 small text-white text-decoration-none" id="ctrl-goto-sections-btn">Configure Matrix \u2192</button>
                             </div>
                             <div class="d-flex flex-column gap-2">
                                 ${sections.map((sec) => {
@@ -521,7 +521,7 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                                         <div class="surface-inset p-2 px-3 d-flex justify-content-between align-items-center gap-2 small">
                                             <span class="text-white fw-medium text-truncate">${escapeHtml(sec.name)}</span>
                                             <span class="text-subtle-ink flex-shrink-0" style="font-size:0.72rem;">
-                                                ${p.has_compulsory_subjects ? `${p.compulsory_subject_ids.length} compulsory` : 'No compulsory'} · ${isStudentSelfMode && p.allow_student_self_select ? 'Student Self-Select' : 'Admin Assigned'}
+                                                ${p.has_compulsory_subjects ? `${p.compulsory_subject_ids.length} compulsory` : 'No compulsory'} \u00b7 ${isStudentSelfMode && p.allow_student_self_select ? 'Student Self-Select' : 'Admin Assigned'}
                                             </span>
                                         </div>
                                     `;
@@ -586,7 +586,7 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                                             </div>
                                             <div class="text-subtle-ink" style="font-size:0.72rem;">
                                                 ${p.has_compulsory_subjects
-                                                    ? `${p.compulsory_subject_ids.length} compulsory · ${p.elective_subject_ids.length || 'All other'} electives`
+                                                    ? `${p.compulsory_subject_ids.length} compulsory \u00b7 ${p.elective_subject_ids.length || 'All other'} electives`
                                                     : 'No compulsory subjects'}
                                             </div>
                                         </button>
@@ -606,13 +606,13 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                             <div class="surface-card p-4">
                                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                                     <div>
-                                        <div class="text-subtle-ink small mb-1">${escapeHtml((activeSec.levels || []).join(' · ') || 'Section Levels')}</div>
+                                        <div class="text-subtle-ink small mb-1">${escapeHtml((activeSec.levels || []).join(' \u00b7 ') || 'Section Levels')}</div>
                                         <h2 class="h5 fw-semibold text-white mb-0">${escapeHtml(activeSec.name)} Subject Rules</h2>
                                     </div>
                                     <span class="lobey-pill text-white">
                                         ${pol.has_compulsory_subjects ? `${compSet.size} Compulsory` : 'No Compulsory Lock'}
-                                        ${pol.min_subjects > 0 ? ` · Min ${pol.min_subjects}` : ''}
-                                        ${pol.max_subjects > 0 ? ` · Max ${pol.max_subjects}` : ''}
+                                        ${pol.min_subjects > 0 ? ` \u00b7 Min ${pol.min_subjects}` : ''}
+                                        ${pol.max_subjects > 0 ? ` \u00b7 Max ${pol.max_subjects}` : ''}
                                     </span>
                                 </div>
 
@@ -620,7 +620,7 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                                     ${renderCollapsibleSection({
                                         id: 'ctrl-sec-rules',
                                         title: 'Section Policy & Enrollment Limits',
-                                        subtitle: pol.has_compulsory_subjects ? 'Compulsory subjects active · Limits enforced' : 'No compulsory lock',
+                                        subtitle: pol.has_compulsory_subjects ? 'Compulsory subjects active \u00b7 Limits enforced' : 'No compulsory lock',
                                         icon: 'sliders',
                                         badgeHtml: `<span class="lobey-pill text-white">${pol.has_compulsory_subjects ? `${compSet.size} compulsory` : 'Open'}</span>`,
                                         open: true,
@@ -671,7 +671,7 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                                         title: `Assign Subject Roles for ${activeSec.name}`,
                                         subtitle: 'Classify curriculum courses as Compulsory, Elective, or Unassigned',
                                         icon: 'academics',
-                                        badgeHtml: `<span class="lobey-pill text-white">${compSet.size} core · ${elecSet.size} elec</span>`,
+                                        badgeHtml: `<span class="lobey-pill text-white">${compSet.size} core \u00b7 ${elecSet.size} elec</span>`,
                                         open: true,
                                         bodyHtml: `
                                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -867,7 +867,7 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                         </select>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        ${armSec ? `<span class="lobey-pill">${escapeHtml(armSec.name)} · ${armPol.has_compulsory_subjects ? `${armPol.compulsory_subject_ids.length} compulsory` : 'No compulsory'}</span>` : ''}
+                        ${armSec ? `<span class="lobey-pill">${escapeHtml(armSec.name)} \u00b7 ${armPol.has_compulsory_subjects ? `${armPol.compulsory_subject_ids.length} compulsory` : 'No compulsory'}</span>` : ''}
                         ${activeArm && armStudents.length > 0 && subjects.length > 0 ? `
                             <button type="button" id="ctrl-bulk-assign-btn" class="btn btn-primary-minimal btn-sm px-3" ${!navigator.onLine ? 'disabled' : ''}>
                                 Bulk Assign Class Subjects
@@ -881,9 +881,9 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <div>
                             <h2 class="h6 fw-semibold text-white mb-0">
-                                ${activeArm ? `${escapeHtml(activeArm.level_name)} ${escapeHtml(activeArm.arm_label)}` : 'Class'} — ${escapeHtml(selectedTerm)} (${escapeHtml(selectedYear)})
+                                ${activeArm ? `${escapeHtml(activeArm.level_name)} ${escapeHtml(activeArm.arm_label)}` : 'Class'} \u2014 ${escapeHtml(selectedTerm)} (${escapeHtml(selectedYear)})
                             </h2>
-                            <div class="small text-subtle-ink">${armStudents.length} active student${armStudents.length === 1 ? '' : 's'} · ${loadingEnrollments ? 'Refreshing...' : `${armStudents.filter((s) => enrByStudent.has(s.id)).length} configured`}</div>
+                            <div class="small text-subtle-ink">${armStudents.length} active student${armStudents.length === 1 ? '' : 's'} \u00b7 ${loadingEnrollments ? 'Refreshing...' : `${armStudents.filter((s) => enrByStudent.has(s.id)).length} configured`}</div>
                         </div>
                     </div>
 
@@ -924,12 +924,12 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                                                 </td>
                                                 <td class="small text-muted-ink">
                                                     ${sids.length > 0
-                                                        ? `<span class="text-white fw-medium">${sids.length} subject${sids.length === 1 ? '' : 's'}</span> · ${escapeHtml(previewNames)}${extraCnt > 0 ? ` +${extraCnt} more` : ''}`
+                                                        ? `<span class="text-white fw-medium">${sids.length} subject${sids.length === 1 ? '' : 's'}</span> \u00b7 ${escapeHtml(previewNames)}${extraCnt > 0 ? ` +${extraCnt} more` : ''}`
                                                         : (armPol.has_compulsory_subjects && armPol.compulsory_subject_ids.length > 0
                                                             ? `<span class="text-subtle-ink">Inherits ${armPol.compulsory_subject_ids.length} compulsory subject(s)</span>`
                                                             : '<span class="text-subtle-ink">None assigned yet</span>')}
                                                 </td>
-                                                <td class="small text-capitalize text-muted-ink">${enr ? escapeHtml(enr.configured_by_role || 'admin') : '—'}</td>
+                                                <td class="small text-capitalize text-muted-ink">${enr ? escapeHtml(enr.configured_by_role || 'admin') : '\u2014'}</td>
                                                 <td>${stBadge}</td>
                                                 <td class="text-end text-nowrap">
                                                     ${enr && enr.approval_status === 'pending_approval' ? `
@@ -1008,8 +1008,8 @@ export async function renderControlsSuite(container, tenant, { refreshTenantCach
                 if (!activeArm) return;
                 const compSet = new Set(armPol.has_compulsory_subjects ? armPol.compulsory_subject_ids : []);
                 openSlideOver({
-                    title: `Bulk Assign — ${activeArm.level_name} ${activeArm.arm_label}`,
-                    subtitle: `${selectedTerm} (${selectedYear}) · Applies to all ${armStudents.length} active students`,
+                    title: `Bulk Assign \u2014 ${activeArm.level_name} ${activeArm.arm_label}`,
+                    subtitle: `${selectedTerm} (${selectedYear}) \u00b7 Applies to all ${armStudents.length} active students`,
                     kicker: 'BATCH OPERATIONS',
                     icon: 'layers',
                     size: 'md',

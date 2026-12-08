@@ -187,9 +187,9 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         : 0;
 
     const gradeBands = [
-        { label: 'Distinction (75–100%)', count: 0, fill: '' },
-        { label: 'Merit / Credit (60–74%)', count: 0, fill: '' },
-        { label: 'Pass (45–59%)', count: 0, fill: 'is-sync' },
+        { label: 'Distinction (75-100%)', count: 0, fill: '' },
+        { label: 'Merit / Credit (60-74%)', count: 0, fill: '' },
+        { label: 'Pass (45-59%)', count: 0, fill: 'is-sync' },
         { label: 'Needs Support (< 45%)', count: 0, fill: 'is-warning' }
     ];
     for (const a of assessments) {
@@ -228,7 +228,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
     const openAlertsDrawer = () => {
         openSlideOver({
             title: 'Workspace Advisories & Setup',
-            subtitle: `${tenant.school_name} · Actionable notifications`,
+            subtitle: `${tenant.school_name} \u00b7 Actionable notifications`,
             kicker: 'WORKSPACE ADVISORIES',
             icon: 'bell',
             badge: alertsCount > 0 ? `${alertsCount} active` : 'All clear',
@@ -296,7 +296,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         const dt = new Date(Number(receipt.created_at_ms) || Date.now()).toLocaleString();
         openSlideOver({
             title: receipt.receipt_no || 'Bursary Receipt',
-            subtitle: `${stName} · ${receipt.academic_year || ''} ${receipt.term_label || ''}`.trim(),
+            subtitle: `${stName} \u00b7 ${receipt.academic_year || ''} ${receipt.term_label || ''}`.trim(),
             kicker: 'OFFICIAL RECEIPT',
             icon: 'receipt',
             badge: String(receipt.payment_channel || 'cash').replace(/_/g, ' '),
@@ -364,7 +364,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         if (!sec) return;
         openSlideOver({
             title: sec.name,
-            subtitle: `${sec.armCount} class arm${sec.armCount === 1 ? '' : 's'} · ${sec.count} active student${sec.count === 1 ? '' : 's'}`,
+            subtitle: `${sec.armCount} class arm${sec.armCount === 1 ? '' : 's'} \u00b7 ${sec.count} active student${sec.count === 1 ? '' : 's'}`,
             kicker: 'SECTION DIRECTORY',
             icon: 'sections',
             size: 'sm',
@@ -408,7 +408,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                 <div class="d-flex align-items-start gap-2">
-                    <span class="text-subtle-ink mt-0.5">${renderIcon('bursary', { size: 18 })}</span>
+                    <span class="text-subtle-ink mt-1">${renderIcon('bursary', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Bursary Collections (6 Days)</h2>
                         <p class="small text-subtle-ink mb-0">Verified online gateways &amp; offline minted receipts</p>
@@ -452,7 +452,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         <div class="surface-card p-4 h-100 d-flex flex-column justify-content-between">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
                 <div class="d-flex align-items-start gap-2">
-                    <span class="text-subtle-ink mt-0.5">${renderIcon('sections', { size: 18 })}</span>
+                    <span class="text-subtle-ink mt-1">${renderIcon('sections', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Enrollment by Section</h2>
                         <p class="small text-subtle-ink mb-0">Click any section to inspect arms in overlay</p>
@@ -494,7 +494,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         <div class="surface-card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="d-flex align-items-start gap-2">
-                    <span class="text-subtle-ink mt-0.5">${renderIcon('academics', { size: 18 })}</span>
+                    <span class="text-subtle-ink mt-1">${renderIcon('academics', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Grade Performance Bands</h2>
                         <p class="small text-subtle-ink mb-0">Evaluated from ${assessments.length} continuous assessment records</p>
@@ -526,7 +526,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
                 <div>
                     <div class="small fw-semibold text-white">Promotion Mapping Matrix</div>
                     <div class="text-subtle-ink" style="font-size:0.75rem;">
-                        ${mappedArmsCount}/${effectiveMatrix.length} mapped · ${graduatingArmsCount} graduating arm${graduatingArmsCount === 1 ? '' : 's'}
+                        ${mappedArmsCount}/${effectiveMatrix.length} mapped \u00b7 ${graduatingArmsCount} graduating arm${graduatingArmsCount === 1 ? '' : 's'}
                     </div>
                 </div>
                 <a href="/sections" data-spa-link class="lobey-icon-btn" data-tooltip="Configure Promotion Mapping" aria-label="Configure Promotion Mapping">
@@ -540,7 +540,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
         <div class="surface-card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="d-flex align-items-start gap-2">
-                    <span class="text-subtle-ink mt-0.5">${renderIcon('receipt', { size: 18 })}</span>
+                    <span class="text-subtle-ink mt-1">${renderIcon('receipt', { size: 18 })}</span>
                     <div>
                         <h2 class="h6 fw-semibold text-white mb-0">Recent Bursary Receipts</h2>
                         <p class="small text-subtle-ink mb-0">Click a receipt row to inspect details in slide-over</p>
@@ -592,7 +592,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
             <!-- Greeting, Lens Switcher & Contextual Menus Header -->
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">${escapeHtml(curr.name || 'Executive Workspace')} · ${escapeHtml(curr.calendar?.labels?.[0] || 'Active Term')}</p>
+                    <p class="text-subtle-ink small mb-1">${escapeHtml(curr.name || 'Executive Workspace')} \u00b7 ${escapeHtml(curr.calendar?.labels?.[0] || 'Active Term')}</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Executive Analytics</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -636,7 +636,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
                         </div>
                         <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
                             <div class="lobey-kpi-value">${students.length}</div>
-                            <span class="lobey-kpi-delta">${femaleCount}F · ${maleCount}M</span>
+                            <span class="lobey-kpi-delta">${femaleCount}F \u00b7 ${maleCount}M</span>
                         </div>
                         <div>
                             <div class="lobey-progress-track mb-1">
@@ -681,12 +681,12 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
                             <span class="lobey-kpi-icon">${renderIcon('clipboard-check', { size: 17 })}</span>
                         </div>
                         <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
-                            <div class="lobey-kpi-value">${todayLogs.length > 0 ? `${attendanceRate}%` : '—'}</div>
+                            <div class="lobey-kpi-value">${todayLogs.length > 0 ? `${attendanceRate}%` : '\u2014'}</div>
                             <div>${buildMiniSparklineSvg(attSparkValues)}</div>
                         </div>
                         <div class="d-flex justify-content-between text-subtle-ink" style="font-size:0.72rem;">
-                            <span>${todayLogs.length > 0 ? `${presentToday} present · ${absentToday} absent` : 'No roll-call logged today'}</span>
-                            <a href="/academics" data-spa-link class="text-muted-ink text-decoration-none">Log →</a>
+                            <span>${todayLogs.length > 0 ? `${presentToday} present \u00b7 ${absentToday} absent` : 'No roll-call logged today'}</span>
+                            <a href="/academics" data-spa-link class="text-muted-ink text-decoration-none">Log \u2192</a>
                         </div>
                     </div>
                 </div>
@@ -698,12 +698,12 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
                             <span class="lobey-kpi-icon">${renderIcon('analytics', { size: 17 })}</span>
                         </div>
                         <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
-                            <div class="lobey-kpi-value">${assessments.length > 0 ? `${avgScore.toFixed(1)}%` : '—'}</div>
+                            <div class="lobey-kpi-value">${assessments.length > 0 ? `${avgScore.toFixed(1)}%` : '\u2014'}</div>
                             <span class="lobey-kpi-delta">${sections.length} Sections</span>
                         </div>
                         <div class="d-flex justify-content-between text-subtle-ink" style="font-size:0.72rem;">
-                            <span>${assessments.length} graded entries · ${classArms.length} arms</span>
-                            <a href="/academics" data-spa-link class="text-muted-ink text-decoration-none">Grid →</a>
+                            <span>${assessments.length} graded entries \u00b7 ${classArms.length} arms</span>
+                            <a href="/academics" data-spa-link class="text-muted-ink text-decoration-none">Grid \u2192</a>
                         </div>
                     </div>
                 </div>
@@ -1007,7 +1007,7 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
                                         </div>
                                         <div class="col-12">
                                             <label for="stu-sec-guardian" class="lobey-label">Secondary Guardian / Emergency Contact</label>
-                                            <input id="stu-sec-guardian" placeholder="Mr. Okafor · +234..." class="form-control lobey-input" />
+                                            <input id="stu-sec-guardian" placeholder="Mr. Okafor \u00b7 +234..." class="form-control lobey-input" />
                                         </div>
                                     </div>
                                 `
@@ -1100,7 +1100,7 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
             if (!stu) return;
             openSlideOver({
                 title: `${stu.first_name} ${stu.last_name}`,
-                subtitle: `${stu.admission_no} · ${armMap.get(stu.class_arm_id) || 'Unassigned'}`,
+                subtitle: `${stu.admission_no} \u00b7 ${armMap.get(stu.class_arm_id) || 'Unassigned'}`,
                 kicker: 'STUDENT RECORD',
                 icon: 'students',
                 badge: stu.status || 'active',
@@ -1126,7 +1126,7 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
                         ${renderCollapsibleSection({
                             id: 'stu-ov-sec-academic',
                             title: 'Enrollment & Academic Placement',
-                            subtitle: `${stu.admission_no} · ${stu.gender === 'F' ? 'Female' : 'Male'}`,
+                            subtitle: `${stu.admission_no} \u00b7 ${stu.gender === 'F' ? 'Female' : 'Male'}`,
                             icon: 'academics',
                             open: true,
                             bodyHtml: `
@@ -1161,7 +1161,7 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
                                 <div class="d-flex flex-column gap-2 small">
                                     <div class="list-row-item d-flex justify-content-between">
                                         <span class="text-muted-ink">Guardian</span>
-                                        <span class="text-white">${escapeHtml(stu.guardian_name || '—')}</span>
+                                        <span class="text-white">${escapeHtml(stu.guardian_name || '\u2014')}</span>
                                     </div>
                                     ${stu.guardian_phone ? `
                                         <div class="list-row-item d-flex justify-content-between">
@@ -1332,7 +1332,7 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
                                             </td>
                                             <td class="font-mono-subtle tabular-nums text-muted-ink table-col-adm">${escapeHtml(s.admission_no)}</td>
                                             <td class="table-col-nowrap"><span class="lobey-pill">${escapeHtml(armMap.get(s.class_arm_id) || 'Unassigned')}</span></td>
-                                            <td class="small text-muted-ink table-col-name">${escapeHtml(s.guardian_name || '—')}</td>
+                                            <td class="small text-muted-ink table-col-name">${escapeHtml(s.guardian_name || '\u2014')}</td>
                                             <td class="text-end table-col-actions">
                                                 <button type="button" class="lobey-icon-btn" data-stu-menu="${escapeHtml(s.id)}" aria-label="Student actions" aria-haspopup="menu" aria-expanded="false">
                                                     ${renderIcon('more-horizontal', { size: 16 })}
@@ -1589,7 +1589,7 @@ export async function mountMarketplaceView({ mountEl, tenant, navigateTo }) {
     let catalog = tenant.marketplace_catalog || [];
     if (navigator.onLine) {
         try {
-            const res = await fetch('/api/v1/marketplace/catalog');
+            const res = await fetch('/api/v1/marketplace');
             if (res.ok) {
                 const json = await res.json();
                 if (Array.isArray(json.modules)) {
@@ -1642,7 +1642,7 @@ export async function mountMarketplaceView({ mountEl, tenant, navigateTo }) {
                                         const isSecret = Boolean(f.secret || f.type === 'password' || f.type === 'secret');
                                         const inputId = `cfg-${mod.slug}-${f.key}`;
                                         const existingVal = !isSecret ? (mod.public_settings?.[f.key] ?? '') : '';
-                                        const placeholder = isSecret && mod.has_secrets ? '•••••••• (saved in vault — leave blank to keep)' : (f.label || f.key);
+                                        const placeholder = isSecret && mod.has_secrets ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (saved in vault \u2014 leave blank to keep)' : (f.label || f.key);
                                         return `
                                             <div class="mb-2">
                                                 <label for="${escapeHtml(inputId)}" class="lobey-label">${escapeHtml(f.label || f.key)}</label>
@@ -1663,7 +1663,7 @@ export async function mountMarketplaceView({ mountEl, tenant, navigateTo }) {
                                 </form>
                             ` : `
                                 <div class="mt-auto pt-3 border-top border-secondary border-opacity-10 small text-subtle-ink">
-                                    Core system module — active offline.
+                                    Core system module \u2014 active offline.
                                 </div>
                             `}
                         </div>
@@ -1701,7 +1701,7 @@ export async function mountMarketplaceView({ mountEl, tenant, navigateTo }) {
 
             setButtonLoading(btn, true, 'Encrypting...');
             try {
-                const res = await fetch('/api/v1/modules/configure', {
+                const res = await fetch('/api/v1/marketplace/configure', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ module_slug: slug, is_enabled: true, public_settings, secrets })
@@ -1836,7 +1836,7 @@ export async function mountTerminalsView({ mountEl, tenant, operator, navigateTo
                                         <span class="lobey-kpi-icon">${renderIcon('terminals', { size: 17 })}</span>
                                         <div>
                                             <div class="fw-medium text-white small">${escapeHtml(t.device_label)}</div>
-                                            <div class="font-mono-subtle text-subtle-ink">${escapeHtml(t.device_fingerprint.slice(0, 16))}…</div>
+                                            <div class="font-mono-subtle text-subtle-ink">${escapeHtml(t.device_fingerprint.slice(0, 16))}...</div>
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2">

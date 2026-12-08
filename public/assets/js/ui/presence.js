@@ -42,7 +42,7 @@ export function renderPresenceDot(status = 'offline', extraClass = '') {
 export function renderPresenceBadge(status = 'offline', { heartbeatMs = null, showHeartbeat = false } = {}) {
     const s = normalizePresenceStatus(status);
     const meta = PRESENCE_META[s];
-    const hbText = showHeartbeat && heartbeatMs ? ` · ${formatHeartbeatAgo(heartbeatMs)}` : '';
+    const hbText = showHeartbeat && heartbeatMs ? ` \u00b7 ${formatHeartbeatAgo(heartbeatMs)}` : '';
     return `
         <span class="lobey-presence-pill ${meta.pillClass}">
             <span class="lobey-presence-dot ${meta.dotClass}" aria-hidden="true"></span>
@@ -671,7 +671,7 @@ class LobeyPresenceTracker {
             }
             return data;
         } catch {
-            // Transient network blip — keep running, retry next cycle
+            // Transient network blip - keep running, retry next cycle
             return null;
         }
     }

@@ -461,7 +461,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
         if (setupStatus.dismissed) await resumeFirstRunSetup(tenant.id);
         openSlideOver({
             title: 'Workspace Setup Checklist',
-            subtitle: `${tenant.school_name} · First-run onboarding`,
+            subtitle: `${tenant.school_name} \u00b7 First-run onboarding`,
             kicker: 'WORKSPACE ONBOARDING',
             icon: 'sparkles',
             size: 'lg',
@@ -510,7 +510,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                     <div>
                         <p class="text-subtle-ink small mb-1 d-flex align-items-center gap-2">
                             <span>${escapeHtml(tenant.school_name)}</span>
-                            <span>·</span>
+                            <span>\u00b7</span>
                             <span>${escapeHtml(curr.calendar?.labels?.[0] || 'Active Term')}</span>
                         </p>
                         <h1 class="font-editorial display-5 text-white mb-0">
@@ -583,7 +583,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                                 <div class="small fw-semibold text-white">Assigned Academic Desk</div>
                                 <div class="text-subtle-ink" style="font-size:0.75rem;">
                                     ${assignedArmsLabels.length > 0 ? `Classes: <span class="text-white">${escapeHtml(assignedArmsLabels.join(', '))}</span>` : 'All Class Arms'}
-                                    ${assignedSubjectsLabels.length > 0 ? ` · Subjects: <span class="text-white">${escapeHtml(assignedSubjectsLabels.join(', '))}</span>` : ''}
+                                    ${assignedSubjectsLabels.length > 0 ? ` \u00b7 Subjects: <span class="text-white">${escapeHtml(assignedSubjectsLabels.join(', '))}</span>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -658,7 +658,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                                         <span>Attendance Today</span>
                                         ${renderIcon('clipboard-check', { size: 15 })}
                                     </div>
-                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${attPct !== null ? `${attPct}%` : '—'}</div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${attPct !== null ? `${attPct}%` : '\u2014'}</div>
                                 </a>
                             </div>
                             <div class="col-6 col-md-3">
@@ -686,7 +686,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                                         <span>Attendance Today</span>
                                         ${renderIcon('clipboard-check', { size: 15 })}
                                     </div>
-                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${attPct !== null ? `${attPct}%` : '—'}</div>
+                                    <div class="h5 fw-semibold text-white mb-0 mt-1 tabular-nums">${attPct !== null ? `${attPct}%` : '\u2014'}</div>
                                 </a>
                             </div>
                             <div class="col-6 col-md-3">
@@ -732,7 +732,7 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                         <button type="button" id="os-system-section-toggle" class="os-section-collapse-btn mb-3" aria-expanded="${(activeCategory === 'system' || systemExpanded) ? 'true' : 'false'}">
                             <span class="d-flex align-items-center gap-2">
                                 <span class="small fw-semibold text-subtle-ink text-uppercase" style="letter-spacing:0.08em;">Admin &amp; Settings</span>
-                                <span class="lobey-pill text-subtle-ink" style="font-size:0.68rem;">${systemApps.length} tools · ${escapeHtml((tenant.plan?.name || 'Starter'))}</span>
+                                <span class="lobey-pill text-subtle-ink" style="font-size:0.68rem;">${systemApps.length} tools \u00b7 ${escapeHtml((tenant.plan?.name || 'Starter'))}</span>
                             </span>
                             <span class="text-subtle-ink d-inline-flex align-items-center gap-1 small">
                                 <span class="d-md-none" style="font-size:0.74rem;">${(activeCategory === 'system' || systemExpanded) ? 'Hide' : 'Show'}</span>

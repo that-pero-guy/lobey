@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — AUTHENTIC N8N WORKFLOW STUDIO MODULE
+ * LOBEY OS - AUTHENTIC N8N WORKFLOW STUDIO MODULE
  * Visual Node-Based Automation Canvas:
  *  - Uniform 96x96 n8n node tiles (D-shaped triggers w/ bolt, centered icons)
  *  - Mathematical port coordinates & adaptive Bezier/loop SVG connectors
@@ -16,6 +16,7 @@ import { escapeHtml, setButtonLoading } from '../ui/components.js';
 import { renderIcon } from '../ui/icons.js';
 import { toast, confirmDialog } from '../ui/notifications.js';
 import { openSlideOver, openMenu, closeAllSlideOvers } from '../ui/overlays.js';
+import { renderWorkflowStudioSkeleton } from '../ui/skeletons.js';
 
 // ============================================================================
 // 0. CANVAS GEOMETRY & LAYOUT CONSTANTS (Even n8n Proportions)
@@ -1145,8 +1146,11 @@ export function renderWorkflowStudio(container, {
     }
 
     async function apiCall(endpoint, opts = {}) {
+        const serializedBody = (opts.body !== undefined && opts.body !== null)
+            ? (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body))
+            : undefined;
         if (typeof officeFetch === 'function' && endpoint.includes('/superadmin/')) {
-            return officeFetch(endpoint, opts);
+            return officeFetch(endpoint, { ...opts, body: serializedBody });
         }
         const tid = tenant?.id || '';
         const token = localStorage.getItem(`lobey_jwt_${tid}`) || '';
@@ -1157,7 +1161,7 @@ export function renderWorkflowStudio(container, {
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 ...(opts.headers || {})
             },
-            body: opts.body ? (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)) : undefined
+            body: serializedBody
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Workflow request failed.');
@@ -1340,12 +1344,9 @@ export function renderWorkflowStudio(container, {
 
     async function init() {
         cleanupCanvasListeners();
-        container.innerHTML = `
-            <div class="p-5 text-center" style="color:var(--ink-secondary);">
-                <div class="spinner-border spinner-border-sm mb-2" style="color:#ff6d5a;"></div>
-                <div class="small">Loading Workflow Studio...</div>
-            </div>
-        `;
+        if (!container.querySelector('.wf-catalog-wrap')) {
+            container.innerHTML = renderWorkflowStudioSkeleton();
+        }
         try {
             const endpoint = isTenantWorkspace ? '/api/v1/workflows/list' : '/api/v1/superadmin/workflows';
             const res = await apiCall(endpoint);
@@ -1421,11 +1422,11 @@ export function renderWorkflowStudio(container, {
         const standaloneCount = moduleIntegrations.length - integrationCount;
 
         return `
-            <div class="p-3.5 rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3" style="background:var(--n8n-chrome-bg); border:1px solid var(--n8n-border-strong);">
+            <div class="p-3 rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3" style="background:var(--n8n-chrome-bg); border:1px solid var(--n8n-border-strong);">
                 <div>
                     <div class="d-flex align-items-center gap-2 mb-1">
                         <span class="wf-brand-pill">${MICRO_SVG.bolt}<span>SCHOOL MODULE INTEGRATIONS REGISTRY</span></span>
-                        <span class="wf-mono small" style="color:var(--n8n-ink-muted);">${integrationCount} Workflow Integrations · ${standaloneCount} Standalone Native</span>
+                        <span class="wf-mono small" style="color:var(--n8n-ink-muted);">${integrationCount} Workflow Integrations \u00b7 ${standaloneCount} Standalone Native</span>
                     </div>
                     <div class="small" style="color:var(--n8n-ink-muted);">
                         All 20 school modules are available as configurable n8n Workflow Studio integrations while retaining 100% of their standalone native code for instant 1-click revert.
@@ -1443,13 +1444,13 @@ export function renderWorkflowStudio(container, {
                         </button>
                     </div>
                 ` : `
-                    <span class="wf-mono small px-2.5 py-1 rounded-2" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border); color:var(--n8n-ink-muted);">
+                    <span class="wf-mono small px-3 py-1 rounded-2" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border); color:var(--n8n-ink-muted);">
                         ${renderIcon('lock', { size: 12 })} Runtime Mode Managed by Superadmin
                     </span>
                 `}
             </div>
 
-            <div class="d-flex flex-wrap align-items-center gap-1.5 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                 ${groups.map((grp) => `
                     <button type="button" class="wf-filter-pill wf-mod-group-pill ${selectedModuleGroup === grp.key ? 'is-active' : ''}" data-mod-group="${grp.key}" style="padding:0.28rem 0.72rem; font-size:0.74rem;">
                         ${escapeHtml(grp.label)}
@@ -1472,7 +1473,7 @@ export function renderWorkflowStudio(container, {
                                             </div>
                                             <div class="min-w-0">
                                                 <h6 class="fw-bold mb-0 text-truncate" style="color:var(--n8n-ink); max-width:205px;">${escapeHtml(mod.name)}</h6>
-                                                <span class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-faint);">${escapeHtml(mod.route)} · ${escapeHtml(mod.module_slug)}</span>
+                                                <span class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-faint);">${escapeHtml(mod.route)} \u00b7 ${escapeHtml(mod.module_slug)}</span>
                                             </div>
                                         </div>
 
@@ -1481,19 +1482,19 @@ export function renderWorkflowStudio(container, {
                                         </span>
                                     </div>
 
-                                    <p class="small mb-2.5" style="color:var(--n8n-ink-muted); font-size:0.76rem; min-height:2.3em;">
+                                    <p class="small mb-3" style="color:var(--n8n-ink-muted); font-size:0.76rem; min-height:2.3em;">
                                         ${escapeHtml(mod.description)}
                                     </p>
 
                                     <div class="p-2 rounded-2 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-1 wf-mono" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border); font-size:0.68rem;">
-                                        <span style="color:var(--n8n-ink);">${escapeHtml(mod.default_resource)} → <strong>${escapeHtml(mod.default_operation)}</strong></span>
+                                        <span style="color:var(--n8n-ink);">${escapeHtml(mod.default_resource)} \u2192 <strong>${escapeHtml(mod.default_operation)}</strong></span>
                                         <span style="color:var(--n8n-brand);">${escapeHtml(mod.trigger_event)}</span>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div class="d-flex align-items-center justify-content-between py-2 mb-2.5 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.69rem; color:var(--n8n-ink-muted);">
-                                        <span>${(mod.resources || []).length} resources · ${(mod.operations || []).length} ops</span>
+                                    <div class="d-flex align-items-center justify-content-between py-2 mb-3 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.69rem; color:var(--n8n-ink-muted);">
+                                        <span>${(mod.resources || []).length} resources \u00b7 ${(mod.operations || []).length} ops</span>
                                         <span>${mod.allow_native_fallback !== false ? 'Native fallback: ON' : 'Strict workflow'}</span>
                                     </div>
 
@@ -1596,8 +1597,8 @@ export function renderWorkflowStudio(container, {
                                 </div>
 
                                 <div>
-                                    <div class="d-flex align-items-center justify-content-between py-2 mb-2.5 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.7rem; color:var(--n8n-ink-muted);">
-                                        <span>${app.nodes.length} nodes · ${app.edges.length} connectors</span>
+                                    <div class="d-flex align-items-center justify-content-between py-2 mb-3 wf-mono" style="border-top:1px solid var(--n8n-border); font-size:0.7rem; color:var(--n8n-ink-muted);">
+                                        <span>${app.nodes.length} nodes \u00b7 ${app.edges.length} connectors</span>
                                         <span>${app.total_runs || 0} runs</span>
                                     </div>
 
@@ -1637,19 +1638,19 @@ export function renderWorkflowStudio(container, {
         ];
 
         openSlideOver({
-            title: `${mod.name} — Integration Config`,
+            title: `${mod.name} \u2014 Integration Config`,
             subtitle: `Configure n8n workflow integration parameters or revert to standalone module code`,
             kicker: 'SUPERADMIN MODULE INTEGRATION',
             icon: mod.icon || 'sliders',
             size: 'md',
             bodyHtml: `
-                <div class="p-3 rounded-3 mb-3" style="background:var(--bg-elevated); border:1px solid var(--border-subtle);">
+                <div class="p-3 rounded-3 mb-3" style="background:var(--lobey-bg-elevated); border:1px solid var(--lobey-border-subtle);">
                     <div class="wf-field-label mb-1">Execution Runtime Mode</div>
                     <select id="wf-mod-cfg-mode" class="wf-select mb-2" ${isSuperadminMode ? '' : 'disabled'}>
                         <option value="workflow_integration" ${mod.runtime_mode !== 'standalone' ? 'selected' : ''}>N8N Workflow Studio Integration (Active)</option>
                         <option value="standalone" ${mod.runtime_mode === 'standalone' ? 'selected' : ''}>Standalone Native App Code (Instant Revert)</option>
                     </select>
-                    <label class="d-flex align-items-center gap-2 small" style="color:var(--ink-secondary); cursor:pointer;">
+                    <label class="d-flex align-items-center gap-2 small" style="color:var(--lobey-text-secondary); cursor:pointer;">
                         <input type="checkbox" id="wf-mod-cfg-fallback" ${mod.allow_native_fallback !== false ? 'checked' : ''} ${isSuperadminMode ? '' : 'disabled'} />
                         <span>Retain "Switch to Classic Native View" button for school operators</span>
                     </label>
@@ -1697,7 +1698,7 @@ export function renderWorkflowStudio(container, {
                 </div>
 
                 <div class="wf-field-group">
-                    <label class="d-flex align-items-center gap-2 small mb-1.5" style="cursor:pointer;">
+                    <label class="d-flex align-items-center gap-2 small mb-2" style="cursor:pointer;">
                         <input type="checkbox" id="wf-mod-cfg-autosync" ${cfg.auto_sync !== false ? 'checked' : ''} />
                         <span>Auto-sync mutations with offline Dexie outbox &amp; tenant ledger</span>
                     </label>
@@ -2047,7 +2048,7 @@ export function renderWorkflowStudio(container, {
                                 <span style="color:var(--n8n-brand);">${renderIcon('workflow', { size: 15 })}</span>
                             </div>
                             <div class="wf-kpi-value">${kpis.total_apps}</div>
-                            <div class="wf-kpi-sub">${kpis.active_apps} active · ${kpis.draft_apps} draft</div>
+                            <div class="wf-kpi-sub">${kpis.active_apps} active \u00b7 ${kpis.draft_apps} draft</div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
@@ -2326,7 +2327,7 @@ export function renderWorkflowStudio(container, {
                             <button type="button" id="wf-execute-btn" class="wf-execute-cta" ${isExecuting ? 'disabled' : ''}>
                                 ${renderIcon('play', { size: 14 })}
                                 <span>${isExecuting ? 'Executing...' : 'Test workflow'}</span>
-                                <span class="wf-kbd-chip d-none d-xl-inline">Ctrl ↵</span>
+                                <span class="wf-kbd-chip d-none d-xl-inline">Ctrl \u21b5</span>
                             </button>
                             ${lastExecutionResult ? `
                                 <button type="button" id="wf-toggle-dock-btn" class="wf-btn-ghost" style="background:var(--n8n-chrome-bg); box-shadow:0 6px 18px rgba(0,0,0,0.35);">
@@ -2355,8 +2356,9 @@ export function renderWorkflowStudio(container, {
                 confirmDialog({
                     title: 'Unsaved Changes',
                     message: 'Save changes to this workflow before returning to the list?',
-                    confirmText: 'Save & Exit',
-                    cancelText: 'Discard',
+                    confirmLabel: 'Save & Exit',
+                    cancelLabel: 'Discard',
+                    variant: 'primary',
                     onConfirm: async () => {
                         await saveCurrentApp();
                         activeView = 'catalog';
@@ -2750,7 +2752,7 @@ export function renderWorkflowStudio(container, {
                 return;
             }
 
-            if (e.key === 'Tab') {
+            if (e.key === 'N' && e.shiftKey) {
                 e.preventDefault();
                 toggleCreatorDrawer();
                 return;
@@ -2940,16 +2942,16 @@ export function renderWorkflowStudio(container, {
             } else if (nodeResult) {
                 if (nodeResult.status === 'success') {
                     statusClass = 'node-success';
-                    cornerBadge = `<span class="wf-tile-status-badge is-success" title="Succeeded in ${nodeResult.duration_ms || 1}ms">✓</span>`;
+                    cornerBadge = `<span class="wf-tile-status-badge is-success" title="Succeeded in ${nodeResult.duration_ms || 1}ms">\u2713</span>`;
                     const outData = nodeResult.output ?? nodeResult.output_payload;
                     const count = Array.isArray(outData?.rows) ? outData.rows.length : (Array.isArray(outData) ? outData.length : 1);
-                    timingPill = `<div class="wf-node-timing is-success">${count} ${count === 1 ? 'item' : 'items'} · ${nodeResult.duration_ms || 1}ms</div>`;
+                    timingPill = `<div class="wf-node-timing is-success">${count} ${count === 1 ? 'item' : 'items'} \u00b7 ${nodeResult.duration_ms || 1}ms</div>`;
                 } else if (nodeResult.status === 'error') {
                     statusClass = 'node-error';
                     cornerBadge = `<span class="wf-tile-status-badge is-error" title="${escapeHtml(nodeResult.error || 'Error')}">!</span>`;
                     timingPill = `<div class="wf-node-timing is-error">Error</div>`;
                 } else if (nodeResult.status === 'skipped') {
-                    cornerBadge = `<span class="wf-tile-status-badge is-skipped" title="Deactivated — skipped">–</span>`;
+                    cornerBadge = `<span class="wf-tile-status-badge is-skipped" title="Deactivated \u2014 skipped">-</span>`;
                 }
             }
 
@@ -3064,7 +3066,7 @@ export function renderWorkflowStudio(container, {
             case 'student_admitted':
                 return `status: ${c.target_status || 'active'}`;
             case 'fee_receipt_minted':
-                return Number(c.min_amount) > 0 ? `min ₦${Number(c.min_amount).toLocaleString()}` : 'any receipt';
+                return Number(c.min_amount) > 0 ? `min \u20a6${Number(c.min_amount).toLocaleString()}` : 'any receipt';
             case 'paystack_webhook_verified':
                 return c.event_type || 'charge.success';
             case 'student_marked_absent':
@@ -3096,11 +3098,11 @@ export function renderWorkflowStudio(container, {
             case 'db_action':
                 return c.action || 'audit log';
             case 'notification':
-                return `${c.severity || 'info'} · ${c.channel || 'banner'}`;
+                return `${c.severity || 'info'} \u00b7 ${c.channel || 'banner'}`;
             case 'mint_official_receipt_pdf':
                 return c.receipt_format || 'A4_duplex';
             case 'post_ledger_adjustment':
-                return `${c.entry_type || 'credit'} ₦${c.amount || 0}`;
+                return `${c.entry_type || 'credit'} \u20a6${c.amount || 0}`;
             case 'response_view':
                 return c.title || 'App card';
             default:
@@ -4067,7 +4069,7 @@ export function renderWorkflowStudio(container, {
                             </span>
                             <div class="min-w-0">
                                 <input type="text" id="wf-ndv-title" class="wf-title-input p-0" style="font-size:0.95rem;" value="${escapeHtml(node.label || spec.label)}" />
-                                <div style="font-size:0.7rem; color:var(--n8n-ink-muted);">${escapeHtml(spec.categoryLabel)} · ${escapeHtml(spec.subtitle)}</div>
+                                <div style="font-size:0.7rem; color:var(--n8n-ink-muted);">${escapeHtml(spec.categoryLabel)} \u00b7 ${escapeHtml(spec.subtitle)}</div>
                             </div>
                         </div>
 
@@ -4161,7 +4163,7 @@ export function renderWorkflowStudio(container, {
                                 <span>Output</span>
                                 ${nodeResult ? `
                                     <span class="badge ${nodeResult.status === 'success' ? 'bg-success bg-opacity-25 text-success' : (nodeResult.status === 'skipped' ? 'bg-secondary bg-opacity-25 text-muted' : 'bg-danger bg-opacity-25 text-danger')} wf-mono" style="font-size:0.64rem;">
-                                        ${nodeResult.status === 'success' ? `✓ ${nodeResult.duration_ms || 1}ms` : nodeResult.status}
+                                        ${nodeResult.status === 'success' ? `\u2713 ${nodeResult.duration_ms || 1}ms` : nodeResult.status}
                                     </span>
                                 ` : `<span class="wf-mono" style="font-size:0.66rem; color:var(--n8n-ink-faint);">Not executed</span>`}
                             </div>
@@ -4266,7 +4268,7 @@ export function renderWorkflowStudio(container, {
                         lastFocusedInput.setSelectionRange(start + token.length, start + token.length);
                     } else {
                         navigator.clipboard?.writeText(token);
-                        toast.info('Token Copied', `${token} copied — focus any parameter field to insert directly.`);
+                        toast.info('Token Copied', `${token} copied \u2014 focus any parameter field to insert directly.`);
                     }
                 });
             });
@@ -4302,7 +4304,7 @@ export function renderWorkflowStudio(container, {
             case 'fee_receipt_minted':
                 return `
                     <div class="wf-field-group">
-                        <label class="wf-field-label">Minimum Receipt Amount (₦)</label>
+                        <label class="wf-field-label">Minimum Receipt Amount (\u20a6)</label>
                         <input type="number" class="wf-input wf-mono" data-config-key="min_amount" value="${config.min_amount ?? 0}" />
                     </div>
                 `;
@@ -4631,7 +4633,7 @@ export function renderWorkflowStudio(container, {
                         </div>
                         <div class="col-6">
                             <div class="wf-field-group">
-                                <label class="wf-field-label">Amount (₦)</label>
+                                <label class="wf-field-label">Amount (\u20a6)</label>
                                 <input type="text" class="wf-input wf-mono" data-config-key="amount" value="${escapeHtml(String(config.amount ?? 0))}" />
                             </div>
                         </div>
@@ -4667,7 +4669,7 @@ export function renderWorkflowStudio(container, {
                         <div class="p-2 rounded-3 mb-3 d-flex align-items-center justify-content-between" style="background:var(--n8n-panel-inset); border:1px solid var(--n8n-border);">
                             <div>
                                 <div class="small fw-semibold" style="color:var(--n8n-ink);">${escapeHtml(spec.label)} Integration</div>
-                                <div class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-muted);">Route: ${escapeHtml(spec.route || '/')} · Module: ${escapeHtml(spec.moduleSlug || node.type)}</div>
+                                <div class="wf-mono" style="font-size:0.68rem; color:var(--n8n-ink-muted);">Route: ${escapeHtml(spec.route || '/')} \u00b7 Module: ${escapeHtml(spec.moduleSlug || node.type)}</div>
                             </div>
                             <span class="wf-brand-pill">N8N MODULE</span>
                         </div>
@@ -4893,7 +4895,9 @@ export function renderWorkflowStudio(container, {
                     mock_payload: runPayload
                 } : {
                     id: currentApp.id,
+                    workflow: currentApp,
                     payload: runPayload,
+                    mock_payload: runPayload,
                     trigger_type: soloNodeId ? 'solo_step' : 'test_run'
                 }
             });
@@ -5000,7 +5004,7 @@ export function renderWorkflowStudio(container, {
             <div class="wf-exec-dock-head">
                 <div class="d-flex align-items-center gap-2">
                     <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono" style="font-size:0.66rem;">
-                        ${ok ? '✓ SUCCEEDED' : '✕ FAILED'}
+                        ${ok ? '\u2713 SUCCEEDED' : '\u2715 FAILED'}
                     </span>
                     <span class="fw-semibold" style="color:var(--n8n-ink);">${executedNids.length} steps executed</span>
                     <span class="wf-mono" style="color:var(--n8n-ink-muted); font-size:0.7rem;">${lastExecutionResult.duration_ms || 1}ms</span>
@@ -5125,7 +5129,7 @@ export function renderWorkflowStudio(container, {
                             <span class="small fw-semibold" style="color:var(--n8n-ink);">${escapeHtml((r.trigger_event || r.trigger_type || 'manual').toUpperCase())}</span>
                             <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono" style="font-size:0.64rem;">${escapeHtml(r.status)}</span>
                         </div>
-                        <div class="wf-mono" style="font-size:0.69rem; color:var(--n8n-ink-muted);">${ts.toLocaleString()} · ${r.duration_ms || 1}ms</div>
+                        <div class="wf-mono" style="font-size:0.69rem; color:var(--n8n-ink-muted);">${ts.toLocaleString()} \u00b7 ${r.duration_ms || 1}ms</div>
                     </div>
                 `;
             }).join('')}
@@ -5172,7 +5176,7 @@ export function renderWorkflowStudio(container, {
                             <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono">${escapeHtml(run.status)}</span>
                             <span class="fw-bold" style="color:var(--n8n-ink);">Run ${escapeHtml(String(run.id || '').slice(0, 8))}</span>
                         </div>
-                        <div class="wf-mono small" style="color:var(--n8n-ink-muted);">Trigger: ${escapeHtml(run.trigger_event || run.trigger_type || 'manual')} · Duration: ${run.duration_ms || 1}ms</div>
+                        <div class="wf-mono small" style="color:var(--n8n-ink-muted);">Trigger: ${escapeHtml(run.trigger_event || run.trigger_type || 'manual')} \u00b7 Duration: ${run.duration_ms || 1}ms</div>
                     </div>
                     <button type="button" id="wf-replay-run-canvas" class="wf-btn-n8n">
                         ${renderIcon('workflow', { size: 14 })}
@@ -5258,7 +5262,7 @@ export function renderWorkflowStudio(container, {
                             `).join('')}
                         </div>
                     ` : `
-                        <div class="p-3 rounded-3 small mb-3" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); color:var(--ink-secondary);">
+                        <div class="p-3 rounded-3 small mb-3" style="background:var(--lobey-bg-elevated); border:1px solid var(--lobey-border-subtle); color:var(--lobey-text-secondary);">
                             This workflow runs with its configured trigger defaults. Click <strong>Run Now</strong> below.
                         </div>
                     `}
@@ -5289,13 +5293,13 @@ export function renderWorkflowStudio(container, {
                             method: 'POST',
                             body: isTenantWorkspace
                                 ? { workflow: app, mock_payload: payload }
-                                : { id: app.id, payload, trigger_type: 'app_runner' }
+                                : { id: app.id, workflow: app, payload, mock_payload: payload, trigger_type: 'app_runner' }
                         });
                         const runRes = res.result || res;
                         const ok = ['success', 'ok', 'dry_run', 'executed'].includes(runRes.status) && !runRes.error;
                         outMount.classList.remove('d-none');
                         outMount.innerHTML = `
-                            <div class="mt-3 pt-3" style="border-top:1px solid var(--border-subtle);">
+                            <div class="mt-3 pt-3" style="border-top:1px solid var(--lobey-border-subtle);">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <span class="wf-field-label mb-0">Execution Result (${runRes.duration_ms || 1}ms)</span>
                                     <span class="badge ${ok ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'} wf-mono" style="font-size:0.65rem;">${escapeHtml(runRes.status)}</span>
@@ -5336,15 +5340,15 @@ export function renderWorkflowStudio(container, {
             {
                 name: 'High-Value Tuition Receipt Router (IF Branch)',
                 category: 'automation',
-                description: 'Fires on fee receipt minting, branches via IF (>= ₦50,000) to generate an official sealed PDF or send a standard guardian receipt email.',
+                description: 'Fires on fee receipt minting, branches via IF (>= \u20a650,000) to generate an official sealed PDF or send a standard guardian receipt email.',
                 icon: 'receipt',
                 color: '#f59e0b',
                 trigger_event: 'fee_receipt_minted',
                 nodes: [
                     { id: 'node_trigger', type: 'fee_receipt_minted', label: 'Fee Receipt Minted', category: 'trigger', icon: 'receipt', color: '#10b981', x: 100, y: 220, config: { min_amount: 1000 } },
-                    { id: 'node_cond', type: 'if_else_condition', label: 'Amount >= ₦50k?', category: 'logic', icon: 'filter', color: '#f59e0b', x: 360, y: 220, config: { field: '{{ $trigger.receipt.amount }}', operator: '>=', value: '50000' } },
+                    { id: 'node_cond', type: 'if_else_condition', label: 'Amount >= \u20a650k?', category: 'logic', icon: 'filter', color: '#f59e0b', x: 360, y: 220, config: { field: '{{ $trigger.receipt.amount }}', operator: '>=', value: '50000' } },
                     { id: 'node_receipt', type: 'mint_official_receipt_pdf', label: 'Mint Sealed PDF', category: 'action', icon: 'file-text', color: '#3b82f6', x: 620, y: 120, config: { receipt_format: 'A4_duplex' } },
-                    { id: 'node_email', type: 'send_school_email', label: 'Email Confirmation', category: 'action', icon: 'mail', color: '#3b82f6', x: 620, y: 320, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Official Payment Receipt', body: 'Tuition payment of ₦{{ $trigger.receipt.amount }} confirmed.' } }
+                    { id: 'node_email', type: 'send_school_email', label: 'Email Confirmation', category: 'action', icon: 'mail', color: '#3b82f6', x: 620, y: 320, config: { to_email: '{{ $trigger.student.guardian_email }}', subject: 'Official Payment Receipt', body: 'Tuition payment of \u20a6{{ $trigger.receipt.amount }} confirmed.' } }
                 ],
                 edges: [
                     { id: 'bp_f1', from_node: 'node_trigger', from_port: 'out', to_node: 'node_cond', to_port: 'in' },
@@ -5382,17 +5386,17 @@ export function renderWorkflowStudio(container, {
             bodyHtml: `
                 <div class="d-flex flex-column gap-3">
                     ${blueprints.map((bp, idx) => `
-                        <div class="p-3 rounded-3 d-flex flex-column gap-2" style="background:var(--bg-elevated); border:1px solid var(--border-subtle);">
+                        <div class="p-3 rounded-3 d-flex flex-column gap-2" style="background:var(--lobey-bg-elevated); border:1px solid var(--lobey-border-subtle);">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="wf-app-icon-badge" style="width:36px;height:36px;background:${bp.color};">
                                     ${renderIcon(bp.icon, { size: 16 })}
                                 </span>
                                 <div>
-                                    <div class="small fw-bold" style="color:var(--ink-primary);">${escapeHtml(bp.name)}</div>
-                                    <div class="wf-mono" style="font-size:0.68rem; color:var(--ink-secondary);">${bp.nodes.length} nodes · ${bp.edges.length} connectors</div>
+                                    <div class="small fw-bold" style="color:var(--lobey-text-primary);">${escapeHtml(bp.name)}</div>
+                                    <div class="wf-mono" style="font-size:0.68rem; color:var(--lobey-text-secondary);">${bp.nodes.length} nodes \u00b7 ${bp.edges.length} connectors</div>
                                 </div>
                             </div>
-                            <p class="small mb-2" style="color:var(--ink-secondary); font-size:0.76rem;">${escapeHtml(bp.description)}</p>
+                            <p class="small mb-2" style="color:var(--lobey-text-secondary); font-size:0.76rem;">${escapeHtml(bp.description)}</p>
                             <button type="button" class="wf-btn-n8n w-100 wf-clone-blueprint-btn" data-bpidx="${idx}">
                                 Clone &amp; Open in Editor
                             </button>
@@ -5512,6 +5516,7 @@ export function renderWorkflowStudio(container, {
                     <label class="wf-field-label">Category</label>
                     <select id="wf-create-cat" class="wf-select">
                         <option value="automation">Automation</option>
+                        <option value="school_module">Module Workflow</option>
                         <option value="integration">Integration</option>
                         <option value="ai_assistant">AI Assistant</option>
                     </select>
@@ -5605,6 +5610,7 @@ export function renderWorkflowStudio(container, {
                     <label class="wf-field-label">Category</label>
                     <select id="wf-set-cat" class="wf-select">
                         <option value="automation" ${currentApp.category === 'automation' ? 'selected' : ''}>Automation</option>
+                        <option value="school_module" ${currentApp.category === 'school_module' ? 'selected' : ''}>Module Workflow</option>
                         <option value="integration" ${currentApp.category === 'integration' ? 'selected' : ''}>Integration</option>
                         <option value="ai_assistant" ${currentApp.category === 'ai_assistant' ? 'selected' : ''}>AI Assistant</option>
                     </select>
@@ -5693,8 +5699,8 @@ export function renderWorkflowStudio(container, {
         confirmDialog({
             title: 'Delete Workflow?',
             message: 'Are you sure you want to permanently delete this workflow and its execution history?',
-            confirmText: 'Delete Permanently',
-            danger: true,
+            confirmLabel: 'Delete Permanently',
+            variant: 'danger',
             onConfirm: async () => {
                 try {
                     const endpoint = isTenantWorkspace ? '/api/v1/workflows/delete' : '/api/v1/superadmin/workflows/delete';

@@ -17,8 +17,8 @@ import { toast } from './notifications.js';
  * Calm, confidence-inspiring human language:
  *  - All changes saved (Saved to device -> Synced)
  *  - Syncing N changes...
- *  - Offline · Saved to device
- *  - Offline · N changes saved offline — will sync automatically
+ *  - Offline | Saved to device
+ *  - Offline | N changes saved offline - will sync automatically
  *  - N changes need attention
  */
 export class SyncStatusBar {
@@ -101,9 +101,9 @@ export class SyncStatusBar {
         if (!online) {
             return {
                 state: 'offline',
-                pillText: n > 0 ? `Offline · ${n} saved locally` : 'Offline · Saved to device',
+                pillText: n > 0 ? `Offline \u00b7 ${n} saved locally` : 'Offline \u00b7 Saved to device',
                 headline: n > 0
-                    ? `${n} change${n === 1 ? '' : 's'} saved offline — will sync automatically`
+                    ? `${n} change${n === 1 ? '' : 's'} saved offline \u2014 will sync automatically`
                     : 'All changes saved on this device',
                 flowBadge: 'Saved to device'
             };
@@ -114,7 +114,7 @@ export class SyncStatusBar {
                 state: 'syncing',
                 pillText: `Syncing ${c} change${c === 1 ? '' : 's'}...`,
                 headline: `Syncing ${c} saved change${c === 1 ? '' : 's'} to your school workspace...`,
-                flowBadge: 'Saved to device → Syncing'
+                flowBadge: 'Saved to device \u2192 Syncing'
             };
         }
         if (errN > 0) {
@@ -122,22 +122,22 @@ export class SyncStatusBar {
                 state: 'error',
                 pillText: `${errN} change${errN === 1 ? ' needs' : 's need'} attention`,
                 headline: `${errN} saved change${errN === 1 ? '' : 's'} could not finish syncing`,
-                flowBadge: 'Saved to device · Attention needed'
+                flowBadge: 'Saved to device \u00b7 Attention needed'
             };
         }
         if (n > 0) {
             return {
                 state: 'pending',
                 pillText: `${n} saved locally`,
-                headline: `${n} change${n === 1 ? '' : 's'} saved on device — syncing automatically`,
-                flowBadge: 'Saved to device → Syncing'
+                headline: `${n} change${n === 1 ? '' : 's'} saved on device \u2014 syncing automatically`,
+                flowBadge: 'Saved to device \u2192 Syncing'
             };
         }
         return {
             state: 'synced',
             pillText: 'All changes saved',
             headline: 'All changes saved',
-            flowBadge: 'Saved to device → Synced'
+            flowBadge: 'Saved to device \u2192 Synced'
         };
     }
 

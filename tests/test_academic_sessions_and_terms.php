@@ -115,11 +115,11 @@ echo "\n--- TEST SUITE 3: HTTP API Parameter Contract Simulation ---\n";
 
 // Simulate /api/v1/academics/terms endpoint validation logic
 function simulateAcademicsTermsEndpoint(array $queryParams, TenantConfigService $service): array {
-    $sessionId = trim((string)($queryParams['session_id'] ?? $queryParams['academic_year'] ?? ''));
+    $sessionId = trim((string)($queryParams['session_id'] ?? ''));
     if ($sessionId === '') {
         return [
             'status_code' => 422,
-            'body'        => ['error' => 'Academic terms belong to a session. session_id (or academic_year) query parameter is required before terms can be fetched.']
+            'body'        => ['error' => 'Academic terms belong to a session. session_id query parameter is required before terms can be fetched.']
         ];
     }
     try {
@@ -136,10 +136,10 @@ function simulateAcademicsTermsEndpoint(array $queryParams, TenantConfigService 
     }
 }
 
-// 1. Missing session_id or academic_year must return 422
+// 1. Missing session_id must return 422
 $respEmpty = simulateAcademicsTermsEndpoint([], $cfgService);
 assertTest($respEmpty['status_code'] === 422, 'Academics terms endpoint rejects request with 422 when session_id is omitted');
-assertTest(str_contains($respEmpty['body']['error'], 'session_id (or academic_year) query parameter is required'), 'Error message informs user session parameter is required');
+assertTest(str_contains($respEmpty['body']['error'], 'session_id query parameter is required'), 'Error message informs user session parameter is required');
 
 // 2. Whitespace-only session_id must return 422
 $respWhitespace = simulateAcademicsTermsEndpoint(['session_id' => '   '], $cfgService);
@@ -151,10 +151,10 @@ assertTest($respValid['status_code'] === 200, 'Academics terms endpoint returns 
 assertTest($respValid['body']['session_id'] === '2026/2027', 'Returned payload echoes back session_id');
 assertTest(count($respValid['body']['terms']) > 0, 'Returned payload contains array of terms belonging to session');
 
-// 4. Passing academic_year alias returns 200 with terms
+// 4. Passing legacy academic_year alias without session_id returns 422
 $respAlias = simulateAcademicsTermsEndpoint(['academic_year' => '2026/2027'], $cfgService);
-assertTest($respAlias['status_code'] === 200, 'Academics terms endpoint accepts academic_year alias');
-assertTest($respAlias['body']['session_id'] === '2026/2027', 'Alias properly resolves to session_id in response');
+assertTest($respAlias['status_code'] === 422, 'Academics terms endpoint rejects legacy academic_year alias without session_id');
+assertTest(!isset($respAlias['body']['session_id']), 'Rejected alias response does not return session_id');
 
 echo "\n=========================================================\n";
 echo "  SUMMARY: {$passed} Passed, {$failed} Failed\n";

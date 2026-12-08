@@ -9,7 +9,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — N8N-style Visual Workflow Execution Engine.
+ * Lobey OS - N8N-style Visual Workflow Execution Engine.
  *
  * Traverses visual node graphs, evaluates trigger/action/logic/AI components,
  * interpolates dynamic expression tokens ({{$json.*}}, {{$input.*}}, {{$form.*}}),
@@ -133,11 +133,18 @@ class WorkflowExecutionEngine {
             // Disabled node bypass (n8n semantics)
             if (!empty($node['disabled'])) {
                 $nodeResults[$nid] = [
+                    'node_id' => $nid,
+                    'node_label' => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type' => $node['type'] ?? 'action',
+                    'category' => $node['category'] ?? 'action',
                     'status' => 'skipped',
                     'duration_ms' => 0,
                     'input' => $nodeInput,
                     'output' => $nodeInput,
+                    'input_payload' => $nodeInput,
+                    'output_payload' => $nodeInput,
                     'active_port' => 'out',
+                    'notes' => 'Node is deactivated - bypassed cleanly',
                     'error' => null,
                 ];
                 $context['nodes'][$nid] = $nodeResults[$nid];
@@ -159,13 +166,21 @@ class WorkflowExecutionEngine {
                 $nodeEndMs = (int)(microtime(true) * 1000);
                 $nodeDurMs = max(1, $nodeEndMs - $nodeStartMs);
                 $activePort = (string)($evalRes['active_port'] ?? 'out');
+                $outPayload = $evalRes['output'] ?? [];
 
                 $nodeResults[$nid] = [
+                    'node_id' => $nid,
+                    'node_label' => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type' => $node['type'] ?? 'action',
+                    'category' => $node['category'] ?? 'action',
                     'status' => 'success',
                     'duration_ms' => $nodeDurMs,
                     'input' => $nodeInput,
-                    'output' => $evalRes['output'] ?? [],
+                    'output' => $outPayload,
+                    'input_payload' => $nodeInput,
+                    'output_payload' => $outPayload,
                     'active_port' => $activePort,
+                    'notes' => $evalRes['notes'] ?? 'Executed successfully',
                     'error' => null
                 ];
 
@@ -203,10 +218,16 @@ class WorkflowExecutionEngine {
                 $errorMessage = "Node [{$nid}] failed: " . $e->getMessage();
 
                 $nodeResults[$nid] = [
+                    'node_id' => $nid,
+                    'node_label' => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type' => $node['type'] ?? 'action',
+                    'category' => $node['category'] ?? 'action',
                     'status' => 'error',
                     'duration_ms' => $nodeDurMs,
                     'input' => $nodeInput,
                     'output' => null,
+                    'input_payload' => $nodeInput,
+                    'output_payload' => null,
                     'error' => (($e instanceof \PDOException) ? (error_log('[Superadmin/WorkflowExecutionEngine.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage())
                 ];
                 break; // halt on unhandled error
@@ -219,23 +240,37 @@ class WorkflowExecutionEngine {
             $nodeStartMs = (int)(microtime(true) * 1000);
             try {
                 $evalRes = $this->evaluateNode($node, $cleanPayload, $context);
+                $soloOut = $evalRes['output'] ?? [];
                 $nodeResults[$soloNodeId] = [
+                    'node_id' => $soloNodeId,
+                    'node_label' => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type' => $node['type'] ?? 'action',
+                    'category' => $node['category'] ?? 'action',
                     'status' => 'success',
                     'duration_ms' => max(1, (int)(microtime(true) * 1000) - $nodeStartMs),
                     'input' => $cleanPayload,
-                    'output' => $evalRes['output'] ?? [],
+                    'output' => $soloOut,
+                    'input_payload' => $cleanPayload,
+                    'output_payload' => $soloOut,
                     'active_port' => (string)($evalRes['active_port'] ?? 'out'),
+                    'notes' => $evalRes['notes'] ?? 'Executed solo step',
                     'error' => null,
                 ];
-                $context['last_output'] = $evalRes['output'] ?? [];
+                $context['last_output'] = $soloOut;
             } catch (Throwable $e) {
                 $overallStatus = 'failed';
                 $errorMessage = "Node [{$soloNodeId}] failed: " . $e->getMessage();
                 $nodeResults[$soloNodeId] = [
+                    'node_id' => $soloNodeId,
+                    'node_label' => $node['label'] ?? $node['name'] ?? $node['type'] ?? 'Node',
+                    'node_type' => $node['type'] ?? 'action',
+                    'category' => $node['category'] ?? 'action',
                     'status' => 'error',
                     'duration_ms' => max(1, (int)(microtime(true) * 1000) - $nodeStartMs),
                     'input' => $cleanPayload,
                     'output' => null,
+                    'input_payload' => $cleanPayload,
+                    'output_payload' => null,
                     'error' => (($e instanceof \PDOException) ? (error_log('[Superadmin/WorkflowExecutionEngine.php] ' . $e->getMessage()) ? 'Internal database error.' : 'Internal database error.') : $e->getMessage()),
                 ];
             }
@@ -278,12 +313,14 @@ class WorkflowExecutionEngine {
         return [
             'run_id' => $runId,
             'app_id' => $appId,
+            'workflow_id' => $appId,
             'app_name' => $app['name'] ?? 'Untitled Workflow',
             'status' => $overallStatus,
             'duration_ms' => $totalDurMs,
             'started_at' => $startedAtMs,
             'finished_at' => $finishedAtMs,
             'steps_executed' => count($nodeResults),
+            'trace' => array_values($nodeResults),
             'node_results' => $nodeResults,
             'final_output' => $context['last_output'],
             'error' => $errorMessage

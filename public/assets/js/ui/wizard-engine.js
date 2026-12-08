@@ -257,7 +257,7 @@ export class WizardEngine {
                         <dl class="row mb-0 g-2 small">
                             ${sec.rows.map((r) => `
                                 <dt class="col-sm-4 text-subtle-ink fw-normal">${escapeHtml(r.label)}</dt>
-                                <dd class="col-sm-8 text-white mb-0 ${r.mono ? 'font-mono-subtle' : ''}">${r.html ?? escapeHtml(r.value ?? '—')}</dd>
+                                <dd class="col-sm-8 text-white mb-0 ${r.mono ? 'font-mono-subtle' : ''}">${r.html ?? escapeHtml(r.value ?? '\u2014')}</dd>
                             `).join('')}
                         </dl>
                     </div>
@@ -279,7 +279,7 @@ export class WizardEngine {
             const isActive = idx === this.currentIndex;
             const canClick = idx < this.currentIndex || (idx <= this.highestVisited && idx !== this.currentIndex);
             const stateClass = isActive ? 'active' : (isCompleted ? 'completed' : '');
-            const sep = idx < this.steps.length - 1 ? '<span class="step-pill-sep" aria-hidden="true">—</span>' : '';
+            const sep = idx < this.steps.length - 1 ? '<span class="step-pill-sep" aria-hidden="true">\u2014</span>' : '';
             return `
                 <button
                     type="button"

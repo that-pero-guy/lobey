@@ -8,7 +8,7 @@ import {
 } from '../ui/permissions.js';
 
 /**
- * Lobey OS — Teacher Portal & Dashboard (/teacher-portal)
+ * Lobey OS - Teacher Portal & Dashboard (/teacher-portal)
  * Installable Marketplace App (`teacher_portal`).
  * Scoped automatically to the logged-in teacher's assigned class arms & subjects.
  */
@@ -53,7 +53,7 @@ export async function renderTeacherPortalApp(container, { tenant, operator, navi
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Teacher Portal &amp; Dashboard · ${escapeHtml(currentYear)} (${escapeHtml(currentTerm)})</p>
+                    <p class="text-subtle-ink small mb-1">Teacher Portal &amp; Dashboard \u00b7 ${escapeHtml(currentYear)} (${escapeHtml(currentTerm)})</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Welcome, ${escapeHtml(operator.full_name || 'Teacher')}</h1>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
@@ -175,8 +175,8 @@ export async function renderTeacherPortalApp(container, { tenant, operator, navi
                                             <tr>
                                                 <td class="font-mono-subtle text-muted-ink small">${escapeHtml(st.admission_no)}</td>
                                                 <td class="fw-medium text-white small">${escapeHtml(st.first_name)} ${escapeHtml(st.last_name)}</td>
-                                                <td><span class="lobey-pill">${escapeHtml(classMap.get(st.class_arm_id) || '—')}</span></td>
-                                                <td class="small text-muted-ink">${escapeHtml(st.guardian_name || '—')} ${st.guardian_phone ? `· ${escapeHtml(st.guardian_phone)}` : ''}</td>
+                                                <td><span class="lobey-pill">${escapeHtml(classMap.get(st.class_arm_id) || '\u2014')}</span></td>
+                                                <td class="small text-muted-ink">${escapeHtml(st.guardian_name || '\u2014')} ${st.guardian_phone ? `\u00b7 ${escapeHtml(st.guardian_phone)}` : ''}</td>
                                             </tr>
                                         `).join('')}
                                     </tbody>

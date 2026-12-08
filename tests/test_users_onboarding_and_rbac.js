@@ -295,10 +295,9 @@ it('assessPasswordStrength grades password entropy accurately', () => {
 // -------------------------------------------------------------
 console.log('\n--- TEST SUITE 5: Mandatory Onboarding Gate Logic ---');
 
-function checkMandatoryOnboardingRequired(tenant, armCount = 0, subjectCount = 0) {
+function checkMandatoryOnboardingRequired(tenant) {
     if (!tenant?.id) return false;
     if (tenant.onboarding_status?.completed === true) return false;
-    if (armCount > 0 && subjectCount > 0) return false;
     return true;
 }
 
@@ -312,9 +311,9 @@ it('checkMandatoryOnboardingRequired permits school when onboarding_status.compl
     assert.equal(checkMandatoryOnboardingRequired(completedTenant, 0, 0), false, 'Does not block completed school');
 });
 
-it('checkMandatoryOnboardingRequired is backward-compatible with legacy schools having arms and subjects', () => {
+it('checkMandatoryOnboardingRequired requires explicit onboarding_status.completed without legacy bypass', () => {
     const legacyTenant = { id: 't-legacy', school_name: 'Legacy School' };
-    assert.equal(checkMandatoryOnboardingRequired(legacyTenant, 5, 12), false, 'Legacy school with classes and subjects auto-passes');
+    assert.equal(checkMandatoryOnboardingRequired(legacyTenant), true, 'School without onboarding_status.completed must complete onboarding');
 });
 
 console.log('\n=======================================================================');

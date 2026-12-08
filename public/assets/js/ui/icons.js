@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — MODERN CONTEXTUAL SVG ICON SYSTEM
+ * LOBEY OS - MODERN CONTEXTUAL SVG ICON SYSTEM
  * Crisp 24x24 geometric & duotone contextual SVGs (0ms offline, zero-dependency).
  * Also seamlessly upgrades legacy Font Awesome icon identifiers to modern SVGs.
  * ============================================================================
@@ -1260,24 +1260,24 @@ export function resolveIconName(nameOrFa) {
  * @param {object} opts { size?: number|string, className?: string, strokeWidth?: number, title?: string }
  */
 export function renderIcon(nameOrFa, { size = 18, className = '', strokeWidth = 1.7, title = '' } = {}) {
+    const escAttr = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const key = resolveIconName(nameOrFa);
     if (!key) {
         // Fallback safely to Font Awesome if an unmapped specialized icon class is passed
         const rawStr = String(nameOrFa || 'fa-solid fa-cube').trim();
-        const safeClass = (/\bfa-/.test(rawStr) ? rawStr : `fa-solid fa-${rawStr}`).replace(/"/g, '&quot;');
-        const extra = className ? ` ${className}` : '';
+        const safeClass = escAttr(/\bfa-/.test(rawStr) ? rawStr : `fa-solid fa-${rawStr}`);
+        const extra = className ? ` ${escAttr(className)}` : '';
         return `<i class="${safeClass}${extra}" aria-hidden="true"></i>`;
     }
     const def = ICONS[key];
-    const cls = ['lobey-icon', className].filter(Boolean).join(' ');
+    const cls = ['lobey-icon', className ? escAttr(className) : ''].filter(Boolean).join(' ');
     const a11y = title
-        ? `role="img" aria-label="${String(title).replace(/"/g, '&quot;')}"`
+        ? `role="img" aria-label="${escAttr(title)}"`
         : 'aria-hidden="true"';
 
-    return `<svg class="${cls}" data-lobey-icon="${key}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" ${a11y}>${def.body}</svg>`;
+    return `<svg class="${cls}" data-lobey-icon="${key}" width="${escAttr(size)}" height="${escAttr(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${escAttr(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round" ${a11y}>${def.body}</svg>`;
 }
 
-export const icon = renderIcon;
 export { ICONS };
 
 const FA_SIZE_TO_EM = {

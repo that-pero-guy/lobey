@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lobey-os-shell-v106';
-const API_CACHE_NAME = 'lobey-os-api-v106';
+const CACHE_NAME = 'lobey-os-shell-v108';
+const API_CACHE_NAME = 'lobey-os-api-v108';
 const APP_SHELL_ASSETS = [
     '/',
     '/login',
@@ -10,14 +10,12 @@ const APP_SHELL_ASSETS = [
     '/assets/css/app.css',
     '/assets/css/coconut-ui.css',
     '/assets/css/workflow-studio.css',
-    '/assets/css/website-studio.css',
     '/assets/js/app.js',
     '/assets/js/db.js',
     '/assets/js/sync.js',
     '/assets/js/terminal-switcher.js',
     '/assets/js/ui/coconut-ui.js',
     '/assets/js/ui/app-preview-stage.js',
-    '/assets/js/ui/audio-tactile.js',
     '/assets/js/ui/thinking-orb.js',
     '/assets/js/ui/thinking-orbs-core.js',
     '/assets/js/ui/components.js',
@@ -25,6 +23,7 @@ const APP_SHELL_ASSETS = [
     '/assets/js/ui/disclosure.js',
     '/assets/js/ui/dock-status-tray.js',
     '/assets/js/ui/icons.js',
+    '/assets/js/ui/html.js',
     '/assets/js/ui/interactions.js',
     '/assets/js/ui/overlays.js',
     '/assets/js/ui/pagination.js',
@@ -43,6 +42,8 @@ const APP_SHELL_ASSETS = [
     '/assets/js/ui/tour-guide.js',
     '/assets/js/ui/wizard-engine.js',
     '/assets/js/modules/os-launcher.js',
+    '/assets/js/modules/academic-session.js',
+    '/assets/js/modules/workflow-studio.js',
     '/assets/js/modules/report-cards.js',
     '/assets/js/modules/academics.js',
     '/assets/js/modules/bursary.js',
@@ -143,7 +144,23 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 3. Cache-First for the App Shell (CSS, JS modules, Bootstrap, Font Awesome)
+    // 3. Network-First for same-origin /assets/ (so deploys take effect immediately online, with offline Cache fallback)
+    if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
+        event.respondWith(
+            fetch(event.request)
+                .then((res) => {
+                    if (res && res.status === 200) {
+                        const copy = res.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                    }
+                    return res;
+                })
+                .catch(() => caches.match(event.request))
+        );
+        return;
+    }
+
+    // 4. Cache-First for external CDN assets (Bootstrap, Font Awesome, Dexie) and manifest/icons
     // Guarantees UI loads instantly, even on 2G connections or offline
     event.respondWith(
         caches.match(event.request).then((cached) => {

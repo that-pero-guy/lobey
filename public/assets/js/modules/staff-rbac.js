@@ -105,7 +105,7 @@ function emptyMatrix() {
 }
 
 /**
- * User Configuration Suite — Parents, Student Portals, Teachers & Staff, and Custom Roles Studio (/users & /staff)
+ * User Configuration Suite - Parents, Student Portals, Teachers & Staff, and Custom Roles Studio (/users & /staff)
  */
 export async function renderStaffRbacModule(container, { tenant, operator, initialTab = 'parents' }) {
     if (!canAccessPage(operator, 'settings.roles') && !hasCapability(operator, 'can_manage_staff')) {
@@ -295,7 +295,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                 <!-- Left Role List -->
                 <div class="col-lg-4">
                     <div class="surface-card p-3">
-                        <div class="d-flex justify-content-between align-items-center px-2 pb-2 mb-2" style="border-bottom:1px solid var(--border-subtle);">
+                        <div class="d-flex justify-content-between align-items-center px-2 pb-2 mb-2" style="border-bottom:1px solid var(--lobey-border-subtle);">
                             <span class="small fw-semibold text-white">School Roles (${roles.length})</span>
                             <button type="button" id="new-custom-role-btn" class="btn btn-primary-minimal btn-sm py-0 px-2">
                                 <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>New Role
@@ -328,7 +328,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                             <div>
                                 <h2 class="h5 fw-semibold text-white mb-0">${creatingNewRole ? 'Create Custom School Role' : escapeHtml(role?.name || 'Edit Role')}</h2>
-                                <div class="small text-subtle-ink">${role?.is_system_default ? 'System preset role — permissions fully customizable for your school.' : 'Custom institutional role.'}</div>
+                                <div class="small text-subtle-ink">${role?.is_system_default ? 'System preset role \u2014 permissions fully customizable for your school.' : 'Custom institutional role.'}</div>
                             </div>
                             <div class="d-flex gap-2">
                                 ${!creatingNewRole && role?.id ? `
@@ -354,7 +354,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                         <div class="lobey-collapsible-stack mb-4">
                             ${renderCollapsibleSection({
                                 id: 'role-sec-pages',
-                                title: 'Dimension A — App & Page Access',
+                                title: 'Dimension A \u2014 App & Page Access',
                                 subtitle: 'Controls which OS workspaces and internal modules appear for staff',
                                 icon: 'layout-grid',
                                 open: true,
@@ -390,7 +390,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
 
                             ${renderCollapsibleSection({
                                 id: 'role-sec-scope',
-                                title: 'Dimension B — Record Data Scope',
+                                title: 'Dimension B \u2014 Record Data Scope',
                                 subtitle: 'Filters IndexedDB queries and SyncProcessor commits by staff assignment',
                                 icon: 'database',
                                 open: true,
@@ -572,7 +572,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
             <div class="row g-4">
                 <div class="col-lg-4">
                     <div class="surface-card p-3">
-                        <div class="d-flex justify-content-between align-items-center px-1 pb-2 mb-2" style="border-bottom:1px solid var(--border-subtle);">
+                        <div class="d-flex justify-content-between align-items-center px-1 pb-2 mb-2" style="border-bottom:1px solid var(--lobey-border-subtle);">
                             <span class="small fw-semibold text-white">Parents &amp; Guardians (${parentUsers.length})</span>
                             <button type="button" id="quick-add-parent-btn" class="btn btn-primary-minimal btn-sm py-0 px-2">
                                 <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Add Parent
@@ -620,7 +620,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                         <h2 class="h5 fw-semibold text-white mb-0">${escapeHtml(selected.full_name)}</h2>
                                         ${renderPresenceBadge(selected.presence_status || 'offline', { heartbeatMs: selected.last_heartbeat_at, showHeartbeat: Boolean(selected.last_heartbeat_at) })}
                                     </div>
-                                    <div class="small text-subtle-ink font-mono-subtle">${escapeHtml(selected.staff_or_student_code)} · Guardian Account${selected.last_heartbeat_at ? ` · Last ping ${escapeHtml(formatHeartbeatAgo(selected.last_heartbeat_at))}` : ''}</div>
+                                    <div class="small text-subtle-ink font-mono-subtle">${escapeHtml(selected.staff_or_student_code)} \u00b7 Guardian Account${selected.last_heartbeat_at ? ` \u00b7 Last ping ${escapeHtml(formatHeartbeatAgo(selected.last_heartbeat_at))}` : ''}</div>
                                 </div>
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input" type="checkbox" role="switch" id="parent-active-switch" ${selected.is_active ? 'checked' : ''} />
@@ -659,11 +659,11 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                                 const fullLabel = `${st.first_name} ${st.last_name} ${st.admission_no} ${cls}`.toLowerCase();
                                                 return `
                                                     <div class="col-md-6 parent-ward-row" data-ward-search="${escapeHtml(fullLabel)}">
-                                                        <label class="d-flex align-items-center gap-2 p-2 rounded border border-secondary border-opacity-25 small text-white" style="cursor:pointer; background: var(--bg-canvas);">
+                                                        <label class="d-flex align-items-center gap-2 p-2 rounded border border-secondary border-opacity-25 small text-white" style="cursor:pointer; background: var(--lobey-bg-canvas);">
                                                             <input type="checkbox" class="form-check-input mt-0 parent-ward-cb" value="${escapeHtml(st.id)}" ${linkedSet.has(st.id) ? 'checked' : ''} />
                                                             <div class="min-w-0">
                                                                 <div class="fw-medium text-truncate">${escapeHtml(st.first_name)} ${escapeHtml(st.last_name)}</div>
-                                                                <div class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">${escapeHtml(st.admission_no)} · ${escapeHtml(cls)}</div>
+                                                                <div class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">${escapeHtml(st.admission_no)} \u00b7 ${escapeHtml(cls)}</div>
                                                             </div>
                                                         </label>
                                                     </div>
@@ -824,7 +824,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                 ${cbtEnabled ? 'Active' : (!studentPortalMod || !cbtMod ? 'App Needed' : 'Deactivated')}
                             </span>
                         </div>
-                        <div class="d-flex align-items-center justify-content-between pt-2" style="border-top:1px solid var(--border-subtle);">
+                        <div class="d-flex align-items-center justify-content-between pt-2" style="border-top:1px solid var(--lobey-border-subtle);">
                             ${studentPortalMod && cbtMod ? `
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input" type="checkbox" role="switch" id="suite-cbt-portal-toggle" ${cbtEnabled ? 'checked' : ''} />
@@ -850,7 +850,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                 Automatically create student portal logins using each student's Admission No. and a shared initial password.
                             </div>
                         </div>
-                        <div class="d-flex flex-wrap align-items-center gap-2 pt-2" style="border-top:1px solid var(--border-subtle);">
+                        <div class="d-flex flex-wrap align-items-center gap-2 pt-2" style="border-top:1px solid var(--lobey-border-subtle);">
                             <input name="default_password" value="Student@2026" minlength="6" required placeholder="Initial password" class="form-control form-control-sm lobey-input font-mono-subtle" style="width:165px;" />
                             <button type="submit" id="bulk-provision-btn" class="btn btn-primary-minimal btn-sm px-3" ${unprovisionedCount === 0 ? 'disabled' : ''}>
                                 <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>
@@ -864,7 +864,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
             <div class="row g-4">
                 <div class="col-lg-4">
                     <div class="surface-card p-3">
-                        <div class="d-flex justify-content-between align-items-center px-1 pb-2 mb-2" style="border-bottom:1px solid var(--border-subtle);">
+                        <div class="d-flex justify-content-between align-items-center px-1 pb-2 mb-2" style="border-bottom:1px solid var(--lobey-border-subtle);">
                             <span class="small fw-semibold text-white">Student Logins (${studentUsers.length})</span>
                             <button type="button" id="quick-add-student-user-btn" class="btn btn-ghost-minimal btn-sm py-0 px-2">
                                 <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Manual
@@ -882,7 +882,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                                 ${renderPresenceDot(u.presence_status || 'offline')}
                                                 <span class="text-truncate">${escapeHtml(u.full_name)}</span>
                                             </div>
-                                            <div class="text-subtle-ink font-mono-subtle text-truncate" style="font-size:0.7rem;">${escapeHtml(u.staff_or_student_code)} · ${escapeHtml(u.email)}</div>
+                                            <div class="text-subtle-ink font-mono-subtle text-truncate" style="font-size:0.7rem;">${escapeHtml(u.staff_or_student_code)} \u00b7 ${escapeHtml(u.email)}</div>
                                         </div>
                                         ${!u.is_active ? `<span class="text-danger small" style="font-size:0.65rem;">Disabled</span>` : `<span class="lobey-pill" style="font-size:0.65rem;">Active</span>`}
                                     </div>
@@ -905,7 +905,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                         <h2 class="h5 fw-semibold text-white mb-0">${escapeHtml(selected.full_name)}</h2>
                                         ${renderPresenceBadge(selected.presence_status || 'offline', { heartbeatMs: selected.last_heartbeat_at, showHeartbeat: Boolean(selected.last_heartbeat_at) })}
                                     </div>
-                                    <div class="small text-subtle-ink font-mono-subtle">${escapeHtml(selected.staff_or_student_code)} · Student Portal Account${selected.last_heartbeat_at ? ` · Last ping ${escapeHtml(formatHeartbeatAgo(selected.last_heartbeat_at))}` : ''}</div>
+                                    <div class="small text-subtle-ink font-mono-subtle">${escapeHtml(selected.staff_or_student_code)} \u00b7 Student Portal Account${selected.last_heartbeat_at ? ` \u00b7 Last ping ${escapeHtml(formatHeartbeatAgo(selected.last_heartbeat_at))}` : ''}</div>
                                 </div>
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input" type="checkbox" role="switch" id="student-user-active-switch" ${selected.is_active ? 'checked' : ''} />
@@ -928,7 +928,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                         <option value="">Match automatically by Admission Code (${escapeHtml(selected.staff_or_student_code)})</option>
                                         ${students.map((st) => `
                                             <option value="${escapeHtml(st.id)}" ${linkedSet.has(st.id) ? 'selected' : ''}>
-                                                ${escapeHtml(st.first_name)} ${escapeHtml(st.last_name)} (${escapeHtml(st.admission_no)} · ${escapeHtml(armMap.get(st.class_arm_id) || 'Unassigned')})
+                                                ${escapeHtml(st.first_name)} ${escapeHtml(st.last_name)} (${escapeHtml(st.admission_no)} \u00b7 ${escapeHtml(armMap.get(st.class_arm_id) || 'Unassigned')})
                                             </option>
                                         `).join('')}
                                     </select>
@@ -1104,7 +1104,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
             <div class="row g-4">
                 <div class="col-lg-4">
                     <div class="surface-card p-3">
-                        <div class="d-flex justify-content-between align-items-center px-1 pb-2 mb-2" style="border-bottom:1px solid var(--border-subtle);">
+                        <div class="d-flex justify-content-between align-items-center px-1 pb-2 mb-2" style="border-bottom:1px solid var(--lobey-border-subtle);">
                             <span class="small fw-semibold text-white">Teachers &amp; Staff (${staffUsers.length})</span>
                             <button type="button" id="quick-add-staff-btn" class="btn btn-primary-minimal btn-sm py-0 px-2">
                                 <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Add Staff
@@ -1144,7 +1144,7 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                         <h2 class="h5 fw-semibold text-white mb-0">${escapeHtml(selected.full_name)}</h2>
                                         ${renderPresenceBadge(selected.presence_status || 'offline', { heartbeatMs: selected.last_heartbeat_at, showHeartbeat: Boolean(selected.last_heartbeat_at) })}
                                     </div>
-                                    <div class="small text-subtle-ink font-mono-subtle">${escapeHtml(selected.staff_or_student_code)} · ${escapeHtml(selected.email)}${selected.last_heartbeat_at ? ` · Last ping ${escapeHtml(formatHeartbeatAgo(selected.last_heartbeat_at))}` : ''}</div>
+                                    <div class="small text-subtle-ink font-mono-subtle">${escapeHtml(selected.staff_or_student_code)} \u00b7 ${escapeHtml(selected.email)}${selected.last_heartbeat_at ? ` \u00b7 Last ping ${escapeHtml(formatHeartbeatAgo(selected.last_heartbeat_at))}` : ''}</div>
                                 </div>
                                 ${!isOwnerRow ? `
                                     <div class="form-check form-switch mb-0">
@@ -1261,8 +1261,8 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                     <input name="temporary_password" type="password" minlength="6" placeholder="Leave blank to keep current" class="form-control form-control-sm lobey-input" />
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="lobey-label" style="font-size:0.72rem;">Offline PIN (4–6 digits)</label>
-                                    <input name="offline_pin" type="password" inputmode="numeric" maxlength="6" placeholder="${selected.has_pin ? '•••• (Configured)' : 'Set 4–6 digit PIN'}" class="form-control form-control-sm lobey-input font-mono-subtle" />
+                                    <label class="lobey-label" style="font-size:0.72rem;">Offline PIN (4-6 digits)</label>
+                                    <input name="offline_pin" type="password" inputmode="numeric" maxlength="6" placeholder="${selected.has_pin ? '\u2022\u2022\u2022\u2022 (Configured)' : 'Set 4-6 digit PIN'}" class="form-control form-control-sm lobey-input font-mono-subtle" />
                                 </div>
                                 <div class="col-md-3">
                                     <button type="submit" id="staff-admin-reset-btn" class="btn btn-primary-minimal btn-sm w-100 py-2">
@@ -1433,10 +1433,10 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
                                     </div>
                                     <div class="col-md-6">
                                         <label class="lobey-label">Online Password (6+ chars)</label>
-                                        <input name="password" type="password" required minlength="6" placeholder="••••••••" class="form-control form-control-sm lobey-input" />
+                                        <input name="password" type="password" required minlength="6" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" class="form-control form-control-sm lobey-input" />
                                     </div>
                                     <div class="col-md-6" id="create-pin-col" style="${isPortalRole ? 'display:none;' : ''}">
-                                        <label class="lobey-label">Offline Terminal PIN (4–6 digits)</label>
+                                        <label class="lobey-label">Offline Terminal PIN (4-6 digits)</label>
                                         <input name="offline_pin" inputmode="numeric" maxlength="6" placeholder="e.g. 2468" class="form-control form-control-sm lobey-input font-mono-subtle" />
                                     </div>
                                 </div>

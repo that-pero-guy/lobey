@@ -53,7 +53,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'center'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Est. Academic Tradition · Excellence & Character',
+            hero_eyebrow: 'Est. Academic Tradition \u00b7 Excellence & Character',
             hero_title: `Welcome to ${schoolName}`,
             hero_subtitle: 'A distinguished learning community cultivating scholarship, integrity, and principled leadership across every stage of education.',
             primary_cta_label: 'School Portal Sign In',
@@ -87,7 +87,7 @@ export const WEBSITE_PRESETS = [
     {
         id: 'modern_campus',
         name: 'Modern Campus',
-        category: 'Contemporary K–12',
+        category: 'Contemporary K-12',
         mode: 'light',
         description: 'Crisp daylight surfaces, royal cobalt highlights, and a split hero built for forward-thinking schools.',
         defaultAccent: '#1D4ED8',
@@ -101,18 +101,18 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'split'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Accredited K–12 Learning Community',
+            hero_eyebrow: 'Accredited K-12 Learning Community',
             hero_title: `Future-ready learning at ${schoolName}`,
             hero_subtitle: 'Empowering students with modern STEM laboratories, creative studios, and personalized academic guidance in a welcoming campus.',
             primary_cta_label: 'Open Portal',
             secondary_cta_label: 'Our Programs',
             about_heading: 'Active, student-centered learning.',
-            about_text: `At ${schoolName}, every classroom is designed around curiosity, collaboration, and measurable academic mastery—supported by real-time parent communication and dedicated educators.`,
+            about_text: `At ${schoolName}, every classroom is designed around curiosity, collaboration, and measurable academic mastery\u2014supported by real-time parent communication and dedicated educators.`,
             principal_quote: 'When students feel known, challenged, and supported every day, remarkable academic growth follows naturally.',
             principal_name: 'School Leadership Team',
             principal_title: 'Principal & Academic Dean',
-            admissions_title: 'Now Enrolling — New Academic Session',
-            admissions_note: 'Discover our classrooms, meet our teachers, and begin your child’s admission assessment with our Registrar.',
+            admissions_title: 'Now Enrolling \u2014 New Academic Session',
+            admissions_note: 'Discover our classrooms, meet our teachers, and begin your child\'s admission assessment with our Registrar.',
             admissions_cta: 'Contact Admissions',
             contact_heading: `Connect with ${schoolName}`,
             stats: [
@@ -197,7 +197,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'band'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Nurturing Minds · Growing Leaders',
+            hero_eyebrow: 'Nurturing Minds \u00b7 Growing Leaders',
             hero_title: `Where every learner thrives at ${schoolName}`,
             hero_subtitle: 'A vibrant, supportive school environment blending strong foundational literacy, outdoor discovery, and purposeful academics.',
             primary_cta_label: 'Sign In to Portal',
@@ -207,7 +207,7 @@ export const WEBSITE_PRESETS = [
             principal_quote: 'Every child carries unique potential; our calling is to provide the soil, discipline, and encouragement for it to flourish.',
             principal_name: 'Head of School',
             principal_title: `${schoolName} Leadership`,
-            admissions_title: 'Applications Open — Join Our Community',
+            admissions_title: 'Applications Open \u2014 Join Our Community',
             admissions_note: 'Schedule a family visit to meet our educators and learn about enrollment openings across our school divisions.',
             admissions_cta: 'Plan a Visit',
             contact_heading: `Welcome to ${schoolName}`,
@@ -224,7 +224,7 @@ export const WEBSITE_PRESETS = [
             ],
             announcements: [
                 { tag: 'Community', title: 'Parent-Teacher Partnership Forum', summary: 'Join faculty and school leaders as we review learning goals and upcoming campus initiatives.' },
-                { tag: 'Admissions', title: 'Sibling & Early Entry Applications', summary: 'Priority placement slots are open for the upcoming session—contact the office for details.' }
+                { tag: 'Admissions', title: 'Sibling & Early Entry Applications', summary: 'Priority placement slots are open for the upcoming session\u2014contact the office for details.' }
             ]
         })
     },
@@ -252,7 +252,7 @@ export const WEBSITE_PRESETS = [
             secondary_cta_label: 'Academic Divisions',
             about_heading: 'High expectations paired with unwavering support.',
             about_text: `${schoolName} prepares scholars for competitive national and international examinations through structured mastery tracking, seminar coaching, and vibrant house leadership.`,
-            principal_quote: 'Excellence is a daily habit—cultivated through clear expectations, attentive teaching, and pride in honest work.',
+            principal_quote: 'Excellence is a daily habit\u2014cultivated through clear expectations, attentive teaching, and pride in honest work.',
             principal_name: 'Office of the Headmaster',
             principal_title: 'Academic Administration',
             admissions_title: 'Entrance Examination Dates Announced',
@@ -272,7 +272,7 @@ export const WEBSITE_PRESETS = [
             ],
             announcements: [
                 { tag: 'Examinations', title: 'Scholarship & Entrance Examination Registration', summary: 'Merit scholarships and general admission sittings are open for eligible candidates.' },
-                { tag: 'Honors', title: 'Termly Dean’s List & Academic Commendations', summary: 'Celebrating top-performing scholars across every division at our end-of-term assembly.' }
+                { tag: 'Honors', title: 'Termly Dean\'s List & Academic Commendations', summary: 'Celebrating top-performing scholars across every division at our end-of-term assembly.' }
             ]
         })
     },
@@ -299,7 +299,7 @@ export const WEBSITE_PRESETS = [
         sampleContent: (schoolName) => ({
             hero_eyebrow: 'Center for Applied Engineering, Computing & Science',
             hero_title: `Innovating tomorrow at ${schoolName}`,
-            hero_subtitle: 'Fostering tomorrow’s inventors, computational thinkers, and scientific pioneers through research-grade laboratories and project mentorship.',
+            hero_subtitle: 'Fostering tomorrow\'s inventors, computational thinkers, and scientific pioneers through research-grade laboratories and project mentorship.',
             primary_cta_label: 'Student & Lab Portal',
             secondary_cta_label: 'STEM Curriculum',
             about_heading: 'Hands-on discovery, computational rigour.',
@@ -349,7 +349,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'center'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Nurturing Wonder · Sensory & Whole-Child Growth',
+            hero_eyebrow: 'Nurturing Wonder \u00b7 Sensory & Whole-Child Growth',
             hero_title: `Joyful beginnings at ${schoolName}`,
             hero_subtitle: 'A warm, curiosity-driven sanctuary where young children explore foundational literacy, nature, art, and collaborative friendship at their natural pace.',
             primary_cta_label: 'Parent & Family Portal',
@@ -453,7 +453,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'split-dark'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Classical Lyceum · Conservatory of Arts & Letters',
+            hero_eyebrow: 'Classical Lyceum \u00b7 Conservatory of Arts & Letters',
             hero_title: `Refined scholarship at ${schoolName}`,
             hero_subtitle: 'Cultivating eloquence, musical mastery, visual artistry, and philosophical inquiry in an inspiring collegiate atmosphere.',
             primary_cta_label: 'Conservatory Sign In',
@@ -480,7 +480,7 @@ export const WEBSITE_PRESETS = [
             ],
             announcements: [
                 { tag: 'Concert', title: 'Annual Symphony & Choral Gala Night', summary: 'Tickets and table reservations now available for our end-of-term musical showcase.' },
-                { tag: 'Scholarship', title: 'Dean’s Fine Arts & Literature Fellowships', summary: 'Merit bursaries awarded to distinguished incoming student artists and performers.' }
+                { tag: 'Scholarship', title: 'Dean\'s Fine Arts & Literature Fellowships', summary: 'Merit bursaries awarded to distinguished incoming student artists and performers.' }
             ]
         })
     },
@@ -505,7 +505,7 @@ export const WEBSITE_PRESETS = [
             heroAlign: 'left'
         },
         sampleContent: (schoolName) => ({
-            hero_eyebrow: 'Clarity · Essential Knowledge · Modern Pedagogy',
+            hero_eyebrow: 'Clarity \u00b7 Essential Knowledge \u00b7 Modern Pedagogy',
             hero_title: `Essential learning at ${schoolName}`,
             hero_subtitle: 'A clutter-free, purposeful educational environment designed for deep concentration, critical discernment, and independent inquiry.',
             primary_cta_label: 'Access School Portal',
@@ -727,26 +727,8 @@ export const PROGRAM_ICON_OPTIONS = [
     { value: 'fa-solid fa-brain', label: 'Philosophy & Logic' }
 ];
 
-const LEGACY_PRESET_MAP = {
-    editorial: 'obsidian_editorial',
-    classic: 'heritage_ivory',
-    modern: 'modern_campus',
-    community: 'emerald_scholar',
-    stem: 'sapphire_polytech',
-    polytech: 'sapphire_polytech',
-    early: 'pastel_montessori',
-    montessori: 'pastel_montessori',
-    ocean: 'pacific_academy',
-    pacific: 'pacific_academy',
-    arts: 'regal_amethyst',
-    amethyst: 'regal_amethyst',
-    minimal: 'nordic_minimal',
-    nordic: 'nordic_minimal'
-};
-
 export function getWebsitePreset(presetId) {
-    const mapped = LEGACY_PRESET_MAP[presetId] || presetId;
-    return WEBSITE_PRESETS.find((p) => p.id === mapped) || WEBSITE_PRESETS[0];
+    return WEBSITE_PRESETS.find((p) => p.id === presetId) || WEBSITE_PRESETS[0];
 }
 
 function sanitizeHexColor(val, fallback) {
@@ -777,10 +759,7 @@ function isSafeImageDataUrl(val) {
 export function normalizeWebsiteConfig(tenant) {
     const raw = (tenant && typeof tenant.website_config === 'object' && tenant.website_config) || {};
     const schoolName = tenant?.school_name || 'Our School';
-    // Legacy published sites with no preset stay on obsidian_editorial for seamless compatibility;
-    // fresh sites default to heritage_ivory so schools immediately see a warm academy preset.
-    const defaultPresetId = (raw.is_published && !raw.preset) ? 'obsidian_editorial' : 'heritage_ivory';
-    const preset = getWebsitePreset(raw.preset || defaultPresetId);
+    const preset = getWebsitePreset(raw.preset || 'heritage_ivory');
     const sample = preset.sampleContent(schoolName);
 
     const rawSections = (raw.sections && typeof raw.sections === 'object') ? raw.sections : {};
@@ -830,7 +809,7 @@ export function normalizeWebsiteConfig(tenant) {
 
     const defaultTestimonials = [
         { quote: 'Lobey OS provided our daughter with an intellectually challenging yet deeply caring academic environment.', author: 'Dr. Sarah Al-Mansour', role: "Parent of Class of '25", rating: 5 },
-        { quote: 'The faculty here does not just teach the syllabus — they taught me how to think critically and lead with empathy.', author: 'David Okonjo', role: 'Head Prefect & Cambridge Scholar', rating: 5 }
+        { quote: 'The faculty here does not just teach the syllabus \u2014 they taught me how to think critically and lead with empathy.', author: 'David Okonjo', role: 'Head Prefect & Cambridge Scholar', rating: 5 }
     ];
 
     const testimonials = Array.isArray(raw.testimonials)
@@ -916,7 +895,7 @@ export function normalizeWebsiteConfig(tenant) {
         contact_heading: raw.contact_heading !== undefined ? String(raw.contact_heading) : sample.contact_heading,
         contact_hours: raw.contact_hours !== undefined && String(raw.contact_hours).trim() !== ''
             ? String(raw.contact_hours)
-            : 'Monday – Friday, 7:30 AM – 4:00 PM',
+            : 'Monday - Friday, 7:30 AM - 4:00 PM',
         contact_address: raw.contact_address !== undefined ? String(raw.contact_address) : '',
         contact_phone: raw.contact_phone !== undefined ? String(raw.contact_phone) : '',
         contact_email: raw.contact_email !== undefined ? String(raw.contact_email) : '',
@@ -1435,7 +1414,7 @@ export function buildWebsiteMarkup(tenant, config, { isPreview = false, isEmbedd
                     <div class="ss-container ss-preview-bar-inner">
                         <div class="ss-preview-bar-info">
                             <span class="ss-preview-pill">Preview Mode</span>
-                            <span>Preset: <strong>${escapeHtml(preset.name)}</strong> · ${config.is_published ? 'Published Live' : 'Draft (not public yet)'}</span>
+                            <span>Preset: <strong>${escapeHtml(preset.name)}</strong> \u00b7 ${config.is_published ? 'Published Live' : 'Draft (not public yet)'}</span>
                         </div>
                         <a href="/settings?tab=website" data-spa-link class="ss-preview-back">
                             <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Back to Website Builder
@@ -1614,7 +1593,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
             <div class="wb-fullscreen-bar">
                 <div class="d-flex align-items-center gap-2 min-w-0">
                     <span class="wb-status-pill ${draft.is_published ? 'wb-status-live' : ''}">${draft.is_published ? 'Published' : 'Draft Preview'}</span>
-                    <span class="small text-white fw-medium text-truncate">${escapeHtml(preset.name)} — ${escapeHtml(tenant.subdomain)}.${escapeHtml(tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local')}</span>
+                    <span class="small text-white fw-medium text-truncate">${escapeHtml(preset.name)} \u2014 ${escapeHtml(tenant.subdomain)}.${escapeHtml(tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local')}</span>
                     ${isDirty() ? `<span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25">Unsaved changes</span>` : ''}
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -2483,11 +2462,11 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                     </div>
                     <div class="mb-3">
                         <label class="lobey-label">Small Eyebrow Label</label>
-                        <input type="text" class="form-control form-control-sm lobey-input" data-wb-field="hero_eyebrow" value="${escapeHtml(draft.hero_eyebrow)}" placeholder="e.g. Est. Academic Tradition · Excellence & Character" />
+                        <input type="text" class="form-control form-control-sm lobey-input" data-wb-field="hero_eyebrow" value="${escapeHtml(draft.hero_eyebrow)}" placeholder="e.g. Est. Academic Tradition \u00b7 Excellence & Character" />
                     </div>
                     <div class="mb-3">
                         <label class="lobey-label">Homepage Headline <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm lobey-input" data-wb-field="hero_title" value="${escapeHtml(draft.hero_title)}" placeholder="e.g. Welcome to St. Jude’s Academy" required />
+                        <input type="text" class="form-control form-control-sm lobey-input" data-wb-field="hero_title" value="${escapeHtml(draft.hero_title)}" placeholder="e.g. Welcome to St. Jude's Academy" required />
                     </div>
                     <div class="mb-3">
                         <label class="lobey-label">Hero Mission Statement / Subtitle</label>
@@ -2591,7 +2570,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                     value: draft.hero_subtitle,
                     preset: 'compact',
                     minHeight: '72px',
-                    placeholder: 'Share your school mission statement or tagline…',
+                    placeholder: 'Share your school mission statement or tagline...',
                     ariaLabel: 'Hero subtitle',
                     onChange: (html) => { draft.hero_subtitle = html; schedulePreviewRefresh(); }
                 }),
@@ -2599,7 +2578,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                     value: draft.about_text,
                     preset: 'full',
                     minHeight: '148px',
-                    placeholder: 'Tell families about your school history, values, and academic culture…',
+                    placeholder: 'Tell families about your school history, values, and academic culture...',
                     ariaLabel: 'About our school',
                     onChange: (html) => { draft.about_text = html; schedulePreviewRefresh(); }
                 }),
@@ -2607,7 +2586,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                     value: draft.principal_quote,
                     preset: 'full',
                     minHeight: '112px',
-                    placeholder: 'Share a brief welcome message from school leadership…',
+                    placeholder: 'Share a brief welcome message from school leadership...',
                     ariaLabel: 'Principal welcome quote',
                     onChange: (html) => { draft.principal_quote = html; schedulePreviewRefresh(); }
                 })
@@ -2717,7 +2696,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                                 </div>
                                 <div>
                                     <label class="lobey-label" style="font-size:0.68rem;">Pillar Description</label>
-                                    <textarea class="form-control form-control-sm lobey-input wb-feature-input" rows="2" data-idx="${idx}" data-prop="description" placeholder="Short description of this facility or academic strength…">${escapeHtml(ft.description)}</textarea>
+                                    <textarea class="form-control form-control-sm lobey-input wb-feature-input" rows="2" data-idx="${idx}" data-prop="description" placeholder="Short description of this facility or academic strength...">${escapeHtml(ft.description)}</textarea>
                                 </div>
                             </div>
                         `).join('') || `<div class="small text-subtle-ink py-2">No pillar cards yet. Click "Add Pillar Card" to highlight your facilities or values.</div>`}
@@ -2785,7 +2764,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                                 </div>
                                 <div>
                                     <label class="lobey-label" style="font-size:0.68rem;">Description</label>
-                                    <textarea class="form-control form-control-sm lobey-input wb-program-input" rows="2" data-idx="${idx}" data-prop="description" placeholder="Describe the academic curriculum or division…">${escapeHtml(prog.description)}</textarea>
+                                    <textarea class="form-control form-control-sm lobey-input wb-program-input" rows="2" data-idx="${idx}" data-prop="description" placeholder="Describe the academic curriculum or division...">${escapeHtml(prog.description)}</textarea>
                                 </div>
                             </div>
                         `).join('') || `<div class="small text-subtle-ink py-2">No programs yet. Click "Add Program Card" to showcase your subjects or divisions.</div>`}
@@ -2839,9 +2818,9 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                                     <div class="col-sm-3">
                                         <label class="lobey-label" style="font-size:0.68rem;">Star Rating</label>
                                         <select class="form-select form-select-sm lobey-input wb-testimonial-input" data-idx="${idx}" data-prop="rating">
-                                            <option value="5" ${t.rating === 5 ? 'selected' : ''}>5 Stars ★★★★★</option>
-                                            <option value="4" ${t.rating === 4 ? 'selected' : ''}>4 Stars ★★★★☆</option>
-                                            <option value="3" ${t.rating === 3 ? 'selected' : ''}>3 Stars ★★★☆☆</option>
+                                            <option value="5" ${t.rating === 5 ? 'selected' : ''}>5 Stars \u2605\u2605\u2605\u2605\u2605</option>
+                                            <option value="4" ${t.rating === 4 ? 'selected' : ''}>4 Stars \u2605\u2605\u2605\u2605\u2606</option>
+                                            <option value="3" ${t.rating === 3 ? 'selected' : ''}>3 Stars \u2605\u2605\u2605\u2606\u2606</option>
                                         </select>
                                     </div>
                                 </div>
@@ -3345,7 +3324,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                     </div>
                     <div class="mb-3">
                         <label class="lobey-label">Office &amp; Visiting Hours</label>
-                        <input type="text" class="form-control form-control-sm lobey-input" data-wb-field="contact_hours" value="${escapeHtml(draft.contact_hours)}" placeholder="Monday – Friday, 7:30 AM – 4:00 PM" />
+                        <input type="text" class="form-control form-control-sm lobey-input" data-wb-field="contact_hours" value="${escapeHtml(draft.contact_hours)}" placeholder="Monday - Friday, 7:30 AM - 4:00 PM" />
                     </div>
                     <div class="mb-3">
                         <label class="lobey-label">Campus Address Override <span class="text-subtle-ink">(leave blank to use Document Branding)</span></label>
@@ -3402,7 +3381,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                         value: draft.announcements[idx].summary,
                         preset: 'compact',
                         minHeight: '72px',
-                        placeholder: 'Brief details of this announcement…',
+                        placeholder: 'Brief details of this announcement...',
                         ariaLabel: `Announcement ${idx + 1} details`,
                         onChange: (html) => {
                             if (draft.announcements[idx]) {
@@ -3457,7 +3436,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                     value: draft.admissions_note,
                     preset: 'compact',
                     minHeight: '68px',
-                    placeholder: 'Share admission dates, assessment requirements, or tour scheduling…',
+                    placeholder: 'Share admission dates, assessment requirements, or tour scheduling...',
                     ariaLabel: 'Admissions notice details',
                     onChange: (html) => { draft.admissions_note = html; schedulePreviewRefresh(); }
                 }),
@@ -3465,7 +3444,7 @@ export function renderWebsiteBuilder(bodyEl, tenant, { onTenantUpdated = null, r
                     value: draft.footer_note,
                     preset: 'inline',
                     minHeight: '42px',
-                    placeholder: 'Accredited Member · All rights reserved.',
+                    placeholder: 'Accredited Member \u00b7 All rights reserved.',
                     ariaLabel: 'Custom footer note',
                     onChange: (html) => { draft.footer_note = html; schedulePreviewRefresh(); }
                 })

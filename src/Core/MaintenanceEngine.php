@@ -7,7 +7,7 @@ use PDO;
 use Throwable;
 
 /**
- * Lobey OS — Platform Maintenance & Hygiene Engine.
+ * Lobey OS - Platform Maintenance & Hygiene Engine.
  * Executes scheduled platform maintenance tasks:
  *  1. Pruning stale sessions, support tokens, expired rate limits, and token tables.
  *  2. Cleaning orphaned temporary files older than 24 hours in lobey/storage/temp/.

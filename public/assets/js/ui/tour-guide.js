@@ -42,10 +42,10 @@ function stopAnyActiveTour() {
 }
 
 /**
- * Lobey OS — Adaptive Spotlight Tour Engine
+ * Lobey OS - Adaptive Spotlight Tour Engine
  * Supports two distinct modes:
- *  1. 'app'  — Full institutional OS tour with chapter table-of-contents, route jump triggers, and comprehensive features.
- *  2. 'page' — Contextual micro-tour highlighting icon-only controls, page actions, and active school configurations.
+ *  1. 'app'  - Full institutional OS tour with chapter table-of-contents, route jump triggers, and comprehensive features.
+ *  2. 'page' - Contextual micro-tour highlighting icon-only controls, page actions, and active school configurations.
  */
 export class TourGuide {
     constructor({ steps = [], navigateTo = null, onFinish = null, onSkip = null, mode = 'app', pageTitle = '' } = {}) {
@@ -448,7 +448,7 @@ export class TourGuide {
                             </button>
                         ` : `
                             <span class="text-subtle-ink d-none d-sm-inline" style="font-size:0.68rem;">
-                                ← / → keys to navigate
+                                \u2190 / \u2192 keys to navigate
                             </span>
                         `}
                     </div>
@@ -582,7 +582,7 @@ export class TourGuide {
                         </button>
                     ` : `
                         <span class="text-subtle-ink d-none d-sm-inline" style="font-size:0.7rem;">
-                            ← / → keys · T for chapters
+                            \u2190 / \u2192 keys \u00b7 T for chapters
                         </span>
                     `}
                 </div>
@@ -791,21 +791,21 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
         // CHAPTER 1: OS WORKSPACE & OFFLINE ARCHITECTURE
         // --------------------------------------------------------------------
         {
-            chapter: '1 · OS Workspace',
+            chapter: '1 \u00b7 OS Workspace',
             icon: 'school',
             target: null,
             title: `Welcome to ${tenant?.school_name || 'Lobey OS'}`,
             description: `A fast, calm operating system running locally on your device (${tenant?.subdomain || 'workspace'}.lobey.app) with zero internet dependency.`,
             highlights: [
                 `Active curriculum: ${currName} with automated grading scales and termly broadsheets.`,
-                '0ms local storage in IndexedDB — admit students, enter grades, and issue receipts offline.'
+                '0ms local storage in IndexedDB \u2014 admit students, enter grades, and issue receipts offline.'
             ],
             tip: isCompactViewport
                 ? 'Swipe left or tap Next to navigate steps. Replay anytime via the help button.'
-                : 'Use Arrow keys (← / →) to navigate, or press T to open the chapter index.'
+                : 'Use Arrow keys (\u2190 / \u2192) to navigate, or press T to open the chapter index.'
         },
         {
-            chapter: '1 · OS Workspace',
+            chapter: '1 \u00b7 OS Workspace',
             icon: 'compass',
             target: isCompactViewport
                 ? ['#os-home-search-bar', '#os-mobile-nav-btn', '#os-sysnav-trigger']
@@ -819,9 +819,9 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: isCompactViewport ? 'Tap Search above anytime to find apps and students.' : 'Press Ctrl+K (Cmd+K on Mac) from any screen to open the command palette.'
         },
         {
-            chapter: '1 · OS Workspace',
+            chapter: '1 \u00b7 OS Workspace',
             icon: 'plus',
-            target: ['#os-tools-menu-btn', '#os-quick-create-btn'],
+            target: ['#os-menu-workspace-btn'],
             title: 'Quick Create & Actions Menu (+)',
             description: 'An icon-only action button in the topbar for your most frequent daily operations.',
             highlights: [
@@ -831,7 +831,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Tap + from anywhere to start a new task in one tap.'
         },
         {
-            chapter: '1 · OS Workspace',
+            chapter: '1 \u00b7 OS Workspace',
             icon: 'wifi',
             target: ['#tenant-sync-slot'],
             title: 'Live Connectivity, Thinking Orbs & Sync',
@@ -843,7 +843,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Open the sync drawer anytime to inspect pending offline mutations and last sync time.'
         },
         {
-            chapter: '1 · OS Workspace',
+            chapter: '1 \u00b7 OS Workspace',
             icon: 'menu',
             target: isCompactViewport ? ['#os-sidebar-toggle'] : ['#os-sidebar', '#os-sidebar-toggle'],
             title: isCompactViewport ? 'Slide-Out Navigation Drawer' : 'Collapsible Navigation Sidebar',
@@ -857,7 +857,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Click the top-left menu icon anytime to expand or collapse the sidebar.'
         },
         {
-            chapter: '1 · OS Workspace',
+            chapter: '1 \u00b7 OS Workspace',
             icon: 'dock',
             target: isCompactViewport ? ['.os-mobile-tabbar', '.os-dock'] : ['.os-dock', '.os-mobile-tabbar'],
             title: isCompactViewport ? 'Bottom Mobile Tab Bar' : 'Quick-Switch App Dock & Mobile Tabs',
@@ -868,26 +868,26 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
                 'Jump straight between All Apps, Academics, Bursary/Directory, and the System Navigator.',
                 'Respects mobile notch and gesture insets so controls never collide.'
             ],
-            tip: 'Customize your layout between Both, Dock Only, or Sidebar Only in Account → Preferences.'
+            tip: 'Customize your layout between Both, Dock Only, or Sidebar Only in Account \u2192 Preferences.'
         },
 
         // --------------------------------------------------------------------
         // CHAPTER 2: CORE SCHOOL OPERATIONS & ACADEMICS
         // --------------------------------------------------------------------
         {
-            chapter: '2 · School Operations',
+            chapter: '2 \u00b7 School Operations',
             icon: 'app-launcher',
-            target: ['.os-app-grid', '#os-apps-overlay-btn'],
+            target: ['.os-app-grid', '#os-dock-apps-btn'],
             title: 'Role-Filtered App Launcher & Telemetry',
             description: 'Your calm OS home showing local telemetry alongside the school apps permitted for your role.',
             highlights: [
                 'Telemetry cards display active students, class arms, and sync health directly from IndexedDB.',
                 'Clean separation between everyday School Apps and administrative System & Studio tools.'
             ],
-            tip: 'You can set any app as your default landing screen in Profile Setup → Preferences.'
+            tip: 'You can set any app as your default landing screen in Profile Setup \u2192 Preferences.'
         },
         ...(hasRoute('/overview') ? [{
-            chapter: '2 · School Operations',
+            chapter: '2 \u00b7 School Operations',
             icon: 'analytics',
             target: ['a[data-nav-route="/overview"]', '.os-app-tile[href="/overview"]', 'a[href="/overview"]'],
             route: '/overview',
@@ -901,7 +901,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Principals and school owners can set Executive Analytics as their starting screen.'
         }] : []),
         ...(hasRoute('/directory') ? [{
-            chapter: '2 · School Operations',
+            chapter: '2 \u00b7 School Operations',
             icon: 'directory',
             target: ['a[data-nav-route="/directory"]', '.os-app-tile[href="/directory"]', 'a[href="/directory"]'],
             route: '/directory',
@@ -915,7 +915,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Use Data & Sync Inspector to bulk-import an entire CSV student roster in one step.'
         }] : []),
         ...(hasRoute('/sections') ? [{
-            chapter: '2 · School Operations',
+            chapter: '2 \u00b7 School Operations',
             icon: 'sections',
             target: ['a[data-nav-route="/sections"]', '.os-app-tile[href="/sections"]', 'a[href="/sections"]'],
             route: '/sections',
@@ -929,7 +929,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Configure your class arms here first so Academics and Report Cards map cleanly.'
         }] : []),
         ...(hasRoute('/academics') ? [{
-            chapter: '2 · School Operations',
+            chapter: '2 \u00b7 School Operations',
             icon: 'academics',
             target: ['a[data-nav-route="/academics"]', '.os-app-tile[href="/academics"]', 'a[href="/academics"]'],
             route: '/academics',
@@ -943,7 +943,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Teachers with assigned subjects see focused grading rosters automatically enforced by RBAC.'
         }] : []),
         ...(hasRoute('/report-cards') ? [{
-            chapter: '2 · School Operations',
+            chapter: '2 \u00b7 School Operations',
             icon: 'report-cards',
             target: ['a[data-nav-route="/report-cards"]', '.os-app-tile[href="/report-cards"]', 'a[href="/report-cards"]'],
             route: '/report-cards',
@@ -954,10 +954,10 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
                 'Computes subject totals, class positions, and overall averages from IndexedDB.',
                 'Stamps your school crest, attendance summary, and signatory signature automatically.'
             ],
-            tip: 'Customize your crest and signature dropzones in System & Studio → Document Branding.'
+            tip: 'Customize your crest and signature dropzones in System & Studio \u2192 Document Branding.'
         }] : []),
         ...(hasRoute('/cbt') ? [{
-            chapter: '2 · School Operations',
+            chapter: '2 \u00b7 School Operations',
             icon: 'cbt',
             target: ['a[data-nav-route="/cbt"]', '.os-app-tile[href="/cbt"]', 'a[href="/cbt"]'],
             route: '/cbt',
@@ -975,7 +975,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
         // CHAPTER 3: BURSARY, PAYMENTS & PARENT PORTAL
         // --------------------------------------------------------------------
         ...(hasRoute('/bursary') ? [{
-            chapter: '3 · Bursary & Finance',
+            chapter: '3 \u00b7 Bursary & Finance',
             icon: 'bursary',
             target: ['a[data-nav-route="/bursary"]', '.os-app-tile[href="/bursary"]', 'a[href="/bursary"]'],
             route: '/bursary',
@@ -989,7 +989,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Bursary permissions (post invoices, issue receipts) are controllable per staff member.'
         }] : []),
         ...(hasRoute('/checkout') ? [{
-            chapter: '3 · Bursary & Finance',
+            chapter: '3 \u00b7 Bursary & Finance',
             icon: 'checkout',
             target: ['a[data-nav-route="/checkout"]', '.os-app-tile[href="/checkout"]', 'a[href="/checkout"]'],
             route: '/checkout',
@@ -1007,7 +1007,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
         // CHAPTER 4: ADMINISTRATION, DATA & STUDIO
         // --------------------------------------------------------------------
         ...(hasRoute('/staff') ? [{
-            chapter: '4 · Admin & Studio',
+            chapter: '4 \u00b7 Admin & Studio',
             icon: 'staff-rbac',
             target: ['a[data-nav-route="/staff"]', '.os-app-tile[href="/staff"]', 'a[href="/staff"]'],
             route: '/staff',
@@ -1016,12 +1016,12 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             description: 'Fine-grained access control enforced across both frontend UI and API mutations.',
             highlights: [
                 'Provision Principals, Bursars, Teachers, and Students with unique ID codes.',
-                'Issue 4–6 digit Offline Terminal PINs so teachers can share staffroom tablets securely.'
+                'Issue 4-6 digit Offline Terminal PINs so teachers can share staffroom tablets securely.'
             ],
             tip: 'Use Offline PINs so staff can switch profiles on shared devices in 1 second.'
         }] : []),
         ...(hasRoute('/data-tools') ? [{
-            chapter: '4 · Admin & Studio',
+            chapter: '4 \u00b7 Admin & Studio',
             icon: 'data-tools',
             target: ['a[data-nav-route="/data-tools"]', '.os-app-tile[href="/data-tools"]', 'a[href="/data-tools"]'],
             route: '/data-tools',
@@ -1035,7 +1035,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Download the built-in Sample CSV template inside Bulk CSV Import to format rosters.'
         }] : []),
         ...(hasRoute('/settings') ? [{
-            chapter: '4 · Admin & Studio',
+            chapter: '4 \u00b7 Admin & Studio',
             icon: 'website',
             target: ['a[data-nav-route="/settings"]', '.os-app-tile[href^="/settings"]', 'a[href^="/settings"]'],
             route: '/settings',
@@ -1049,7 +1049,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
             tip: 'Click Fullscreen Preview in Website Builder to inspect your public site before publishing.'
         }] : []),
         ...(hasRoute('/marketplace') ? [{
-            chapter: '4 · Admin & Studio',
+            chapter: '4 \u00b7 Admin & Studio',
             icon: 'appstore',
             target: ['a[data-nav-route="/marketplace"]', '.os-app-tile[href="/marketplace"]', 'a[href="/marketplace"]'],
             route: '/marketplace',
@@ -1067,7 +1067,7 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
         // CHAPTER 5: PERSONAL PROFILE, THEMES & TERMINAL SWITCHING
         // --------------------------------------------------------------------
         {
-            chapter: '5 · Your Account',
+            chapter: '5 \u00b7 Your Account',
             icon: 'user',
             target: ['#os-account-menu-btn', '#switch-user-btn'],
             route: '/profile',
@@ -1136,7 +1136,7 @@ export const PAGE_TOUR_REGISTRY = {
         const roleLabel = (operator?.role || 'Staff').replace(/_/g, ' ');
         return [
             {
-                target: ['#os-tools-menu-btn', '#os-quick-create-btn'],
+                target: ['#os-menu-workspace-btn'],
                 icon: 'plus',
                 iconOnly: true,
                 title: 'Quick Create Action Menu (+)',
@@ -1394,7 +1394,7 @@ export const PAGE_TOUR_REGISTRY = {
                 icon: 'checkout',
                 title: 'Online Settlements & Direct Debits',
                 description: `Collect tuition online with automated split settlements in ${currency} flowing directly into your school bank account.`,
-                configNotice: 'Connect Paystack or Mono credentials in App Store → Secret Vault to activate instant online checkout.'
+                configNotice: 'Connect Paystack or Mono credentials in App Store \u2192 Secret Vault to activate instant online checkout.'
             },
             {
                 target: ['.btn-receipt-print', '.official-receipt-wrap'],
@@ -1450,7 +1450,7 @@ export const PAGE_TOUR_REGISTRY = {
                 target: ['[data-staff-tab="pins"]', '[data-staff-tab="roles"]'],
                 icon: 'unlock',
                 title: 'Offline Terminal PIN Switching',
-                description: 'Configure 4–6 digit PINs so multiple teachers can share one staffroom laptop or tablet securely without needing passwords.'
+                description: 'Configure 4-6 digit PINs so multiple teachers can share one staffroom laptop or tablet securely without needing passwords.'
             }
         ];
     },

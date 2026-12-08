@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOBEY OS — DISCLOSURE ARCHITECTURE CONTROLLER (Modals, Drawers, Collapsibles)
+ * LOBEY OS - DISCLOSURE ARCHITECTURE CONTROLLER (Modals, Drawers, Collapsibles)
  * ============================================================================
  * Centralized Vanilla JS ES Module wrapping Bootstrap 5.3 Modals, Offcanvas,
  * and Collapse/Accordion with strict anti-clutter discipline:
@@ -51,7 +51,7 @@ function restoreFocusSafe(el) {
 }
 
 // ============================================================================
-// 1. SINGLETON CENTERED MODAL MANAGER (Bootstrap 5.3 Modal, max 460–560px)
+// 1. SINGLETON CENTERED MODAL MANAGER (Bootstrap 5.3 Modal, max 460-560px)
 // ============================================================================
 class ModalManagerClass {
     constructor() {
@@ -360,7 +360,7 @@ class ModalManagerClass {
 export const ModalManager = new ModalManagerClass();
 
 // ============================================================================
-// 2. SINGLETON SLIDE-OVER DRAWER MANAGER (Bootstrap 5.3 Offcanvas, 420–540px)
+// 2. SINGLETON SLIDE-OVER DRAWER MANAGER (Bootstrap 5.3 Offcanvas, 420-540px)
 // ============================================================================
 class DrawerManagerClass {
     constructor() {
@@ -624,7 +624,7 @@ class DrawerManagerClass {
             {
                 label: 'Print Drawer View',
                 icon: 'printer',
-                shortcut: '⌘P',
+                shortcut: '\u2318P',
                 onClick: () => window.print()
             },
             {
@@ -633,10 +633,13 @@ class DrawerManagerClass {
                 onClick: async () => {
                     const title = (this._el.querySelector(`#${DRAWER_ID}-title`)?.textContent || '').trim();
                     const subtitle = (this._el.querySelector(`#${DRAWER_ID}-subtitle`)?.textContent || '').trim();
-                    const headerLine = subtitle ? `${title} — ${subtitle}` : title;
+                    const headerLine = subtitle ? `${title} \u2014 ${subtitle}` : title;
                     const text = `${headerLine}\n${window.location.href}`;
                     try {
-                        await navigator.clipboard?.writeText(text);
+                        if (!navigator.clipboard?.writeText) {
+                            throw new Error('Clipboard unavailable');
+                        }
+                        await navigator.clipboard.writeText(text);
                         const { toast } = await import('./notifications.js');
                         toast.success('Copied', 'Drawer summary copied to clipboard');
                     } catch {
@@ -832,29 +835,43 @@ class DrawerManagerClass {
                     const cancelBtn = footerEl.querySelector('[data-inline-cancel]');
                     const confirmBtn = footerEl.querySelector('[data-inline-confirm]');
 
+                    let unbindHold = null;
+                    const origSettle = settle;
+                    const safeSettle = (val) => {
+                        unbindHold?.();
+                        unbindHold = null;
+                        origSettle(val);
+                    };
+
                     cancelBtn?.addEventListener('click', () => {
                         restoreFooter();
                         onCancel?.();
-                        settle(false);
+                        safeSettle(false);
                     });
 
                     if (isCritical && confirmBtn) {
-                        bindLongPressButton(confirmBtn, async () => {
-                            if (onConfirm) {
-                                await onConfirm(confirmBtn, restoreFooter);
+                        unbindHold = bindLongPressButton(confirmBtn, async () => {
+                            try {
+                                if (onConfirm) {
+                                    await onConfirm(confirmBtn, restoreFooter);
+                                }
+                            } finally {
+                                safeSettle(true);
                             }
-                            settle(true);
                         });
                     } else {
                         confirmBtn?.addEventListener('click', async () => {
-                            if (onConfirm) {
-                                await onConfirm(confirmBtn, restoreFooter);
+                            try {
+                                if (onConfirm) {
+                                    await onConfirm(confirmBtn, restoreFooter);
+                                }
+                            } finally {
+                                safeSettle(true);
                             }
-                            settle(true);
                         });
                     }
 
-                    confirmBtn?.focus?.({ preventScroll: true });
+                    (isCritical ? cancelBtn : confirmBtn)?.focus?.({ preventScroll: true });
                 });
             },
             close: (force = false) => (force ? self.forceClose() : self.close())
@@ -896,7 +913,7 @@ class DrawerManagerClass {
     }
 
     /**
-     * Open a right-hand slide-over drawer (420px–740px+) in the singleton Bootstrap Offcanvas.
+     * Open a right-hand slide-over drawer (420px-740px+) in the singleton Bootstrap Offcanvas.
      * Always viewport-pinned regardless of page scroll position.
      */
     open({
@@ -1087,16 +1104,17 @@ export function confirmAction({
 
         const isCritical = holdToConfirm === true || (holdToConfirm !== false && (destructive || /delete|uninstall|remove|purge|drop|destroy|reset|archive/i.test(`${confirmLabel} ${title}`)));
 
+        const safeConfirmLabel = String(confirmLabel || 'Confirm');
         let confirmBtnHtml = '';
         if (isCritical) {
-            const rawLabel = confirmLabel.startsWith('Hold to')
-                ? confirmLabel
-                : (/delete|uninstall|remove|purge|drop|destroy/i.test(`${confirmLabel} ${title}`)
-                    ? `Hold to ${confirmLabel.replace(/^(Confirm|Yes,?\s*)/i, '').trim() || 'Delete'}`
-                    : `Hold to ${confirmLabel}`);
+            const rawLabel = safeConfirmLabel.startsWith('Hold to')
+                ? safeConfirmLabel
+                : (/delete|uninstall|remove|purge|drop|destroy/i.test(`${safeConfirmLabel} ${title}`)
+                    ? `Hold to ${safeConfirmLabel.replace(/^(Confirm|Yes,?\s*)/i, '').trim() || 'Delete'}`
+                    : `Hold to ${safeConfirmLabel}`);
 
             confirmBtnHtml = `
-                <button type="button" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-1" id="modal-confirm-destructive" data-confirm-ok data-asanshay-longpress data-duration="${Number(durationMs)}" autofocus>
+                <button type="button" class="asanshay-long-press asanshay-long-press--danger lobey-hold-to-delete px-3 py-1" id="modal-confirm-destructive" data-confirm-ok data-asanshay-longpress data-duration="${Number(durationMs)}">
                     <span class="asanshay-long-press-fill" aria-hidden="true"></span>
                     <span class="asanshay-long-press-content d-inline-flex align-items-center gap-2">
                         <span class="asanshay-long-press-icon">${renderIcon('trash', { size: 14 })}</span>
@@ -1106,9 +1124,10 @@ export function confirmAction({
                 </button>
             `;
         } else {
-            confirmBtnHtml = `<button type="button" class="btn ${destructive ? 'btn-danger-minimal' : 'btn-primary-minimal'} btn-sm px-3" data-confirm-ok autofocus>${escapeHtml(confirmLabel)}</button>`;
+            confirmBtnHtml = `<button type="button" class="btn ${destructive ? 'btn-danger-minimal' : 'btn-primary-minimal'} btn-sm px-3" data-confirm-ok ${destructive ? '' : 'autofocus'}>${escapeHtml(safeConfirmLabel)}</button>`;
         }
 
+        let unbindHold = null;
         ModalManager.open({
             title,
             icon: isCritical || destructive ? 'alert-triangle' : 'info',
@@ -1121,7 +1140,7 @@ export function confirmAction({
                 ${isCritical ? `<div class="lobey-modal-critical-hint mt-3"><span class="text-danger flex-shrink-0">${renderIcon('alert-triangle', { size: 13 })}</span><span>Press and hold button for ${(Number(durationMs) / 1000).toFixed(1)}s to permanently execute</span></div>` : ''}
             `,
             footerHtml: `
-                <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-confirm-cancel>${escapeHtml(cancelLabel)}</button>
+                <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-confirm-cancel ${(isCritical || destructive) ? 'autofocus' : ''}>${escapeHtml(cancelLabel)}</button>
                 ${confirmBtnHtml}
             `,
             onMount: ({ footerEl, close }) => {
@@ -1131,7 +1150,7 @@ export function confirmAction({
                 });
                 const okBtn = footerEl.querySelector('[data-confirm-ok]');
                 if (isCritical && okBtn) {
-                    bindLongPressButton(okBtn, () => {
+                    unbindHold = bindLongPressButton(okBtn, () => {
                         finish(true);
                         close();
                     });
@@ -1142,7 +1161,11 @@ export function confirmAction({
                     });
                 }
             },
-            onClose: () => finish(false)
+            onClose: () => {
+                unbindHold?.();
+                unbindHold = null;
+                finish(false);
+            }
         });
     });
 }
@@ -1167,7 +1190,7 @@ export function openTerminalPinSwitchModal({
 
     ModalManager.open({
         title: initialStaff ? `Unlock ${initialStaff.full_name}` : 'Switch Staff Operator',
-        subtitle: `${tenant?.school_name || 'Shared Terminal'} · 0ms Offline PIN unlock`,
+        subtitle: `${tenant?.school_name || 'Shared Terminal'} \u00b7 0ms Offline PIN unlock`,
         kicker: 'SHARED TERMINAL',
         icon: 'lock',
         size: 'sm',
@@ -1185,7 +1208,7 @@ export function openTerminalPinSwitchModal({
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label for="qs-pin-input" class="lobey-label">Terminal PIN (4–6 digits)</label>
+                    <label for="qs-pin-input" class="lobey-label">Terminal PIN (4-6 digits)</label>
                     <div class="input-group">
                         <input
                             id="qs-pin-input"
@@ -1194,7 +1217,7 @@ export function openTerminalPinSwitchModal({
                             maxlength="6"
                             autofocus
                             required
-                            placeholder="••••"
+                            placeholder="\u2022\u2022\u2022\u2022"
                             class="form-control lobey-input text-center font-mono-subtle fs-5"
                             style="letter-spacing: 0.45em;"
                         />
@@ -1266,7 +1289,7 @@ export function openFirstLoginPasswordResetModal({
 
     ModalManager.open({
         title: 'First-Login Security Setup',
-        subtitle: `Welcome ${user?.full_name || 'Staff'} · Please configure your permanent credentials`,
+        subtitle: `Welcome ${user?.full_name || 'Staff'} \u00b7 Please configure your permanent credentials`,
         kicker: 'SECURITY SETUP',
         icon: 'shield-check',
         iconTone: 'warning',
@@ -1275,13 +1298,13 @@ export function openFirstLoginPasswordResetModal({
         bodyHtml: `
             <div class="mb-3 p-2 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25 text-warning small d-flex align-items-start gap-2">
                 <span class="flex-shrink-0 mt-1" aria-hidden="true">${renderIcon('shield-check', { size: 14 })}</span>
-                <span>You were assigned a temporary password. Please set your own private password and a 4–6 digit offline terminal PIN.</span>
+                <span>You were assigned a temporary password. Please set your own private password and a 4-6 digit offline terminal PIN.</span>
             </div>
             <form id="${formId}" novalidate>
                 <div class="mb-3">
                     <label for="fl-new-pass" class="lobey-label">New Password (6+ chars)</label>
                     <div class="input-group">
-                        <input id="fl-new-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" class="form-control lobey-input" />
+                        <input id="fl-new-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" class="form-control lobey-input" />
                         <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#fl-new-pass" aria-label="Show password">
                             ${renderIcon('eye', { size: 16 })}
                         </button>
@@ -1290,16 +1313,16 @@ export function openFirstLoginPasswordResetModal({
                 <div class="mb-3">
                     <label for="fl-confirm-pass" class="lobey-label">Confirm New Password</label>
                     <div class="input-group">
-                        <input id="fl-confirm-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" class="form-control lobey-input" />
+                        <input id="fl-confirm-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" class="form-control lobey-input" />
                         <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#fl-confirm-pass" aria-label="Show password">
                             ${renderIcon('eye', { size: 16 })}
                         </button>
                     </div>
                 </div>
                 <div class="mb-3">
-                    <label for="fl-pin" class="lobey-label">Personal Offline Terminal PIN (4–6 digits)</label>
+                    <label for="fl-pin" class="lobey-label">Personal Offline Terminal PIN (4-6 digits)</label>
                     <div class="input-group">
-                        <input id="fl-pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="form-control lobey-input text-center font-mono-subtle fs-5" style="letter-spacing: 0.35em;" />
+                        <input id="fl-pin" type="password" inputmode="numeric" maxlength="6" placeholder="\u2022\u2022\u2022\u2022" class="form-control lobey-input text-center font-mono-subtle fs-5" style="letter-spacing: 0.35em;" />
                         <button type="button" class="btn btn-ghost-minimal px-3" data-toggle-secret="#fl-pin" aria-label="Show PIN">
                             ${renderIcon('eye', { size: 16 })}
                         </button>
@@ -1383,9 +1406,6 @@ export function openFirstLoginPasswordResetModal({
 // ============================================================================
 // 5. INLINE COLLAPSIBLE & ACCORDION MARKUP HELPERS (Bootstrap 5 Collapse)
 // ============================================================================
-const cleanDisclosureText = (s) => (typeof s === 'string'
-    ? s.replace(/&amp;/g, '&').replace(/&#39;|&#x27;/gi, "'").replace(/&quot;/g, '"')
-    : '');
 
 /**
  * Render an inline Bootstrap 5 collapsible section with a smoothly rotating chevron.
@@ -1400,12 +1420,12 @@ export function renderBsCollapse({
     bodyHtml = '',
     className = ''
 } = {}) {
-    const safeId = escapeHtml(id || `lobey-col-${Math.random().toString(36).slice(2, 8)}`);
+    const safeId = String(id || `lobey-col-${Math.random().toString(36).slice(2, 8)}`).replace(/[^a-zA-Z0-9_-]/g, '');
     return `
-        <div class="lobey-bs-collapse-card ${className}">
+        <div class="lobey-bs-collapse-card ${escapeHtml(className)}">
             <button
                 type="button"
-                class="lobey-collapse-trigger"
+                class="lobey-collapse-trigger ${expanded ? '' : 'collapsed'}"
                 data-bs-toggle="collapse"
                 data-bs-target="#${safeId}"
                 aria-expanded="${expanded ? 'true' : 'false'}"
@@ -1413,10 +1433,10 @@ export function renderBsCollapse({
             >
                 <span class="min-w-0 text-start flex-grow-1">
                     <span class="d-flex align-items-center gap-2">
-                        <span class="small fw-semibold text-white">${escapeHtml(cleanDisclosureText(title))}</span>
-                        ${badge ? `<span class="lobey-pill">${escapeHtml(cleanDisclosureText(badge))}</span>` : ''}
+                        <span class="small fw-semibold text-white">${escapeHtml(title)}</span>
+                        ${badge ? `<span class="lobey-pill">${escapeHtml(badge)}</span>` : ''}
                     </span>
-                    ${subtitle ? `<span class="d-block text-subtle-ink" style="font-size:0.75rem;">${escapeHtml(cleanDisclosureText(subtitle))}</span>` : ''}
+                    ${subtitle ? `<span class="d-block text-subtle-ink" style="font-size:0.75rem;">${escapeHtml(subtitle)}</span>` : ''}
                 </span>
                 ${renderIcon('chevron-down', { size: 15, className: 'lobey-chevron' })}
             </button>

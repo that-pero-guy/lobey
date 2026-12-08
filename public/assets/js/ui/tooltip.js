@@ -1,7 +1,7 @@
 import { escapeHtml } from './components.js';
 
 /**
- * Lobey OS — Bootstrap 5.3 & Popper.js Tooltip Architecture
+ * Lobey OS - Bootstrap 5.3 & Popper.js Tooltip Architecture
  *
  * Implements 6 core architectural pillars:
  * 1. Lazy Initialization & Memory Optimization (The "Zero-Lag" Rule)
@@ -121,8 +121,7 @@ class TooltipManager {
 
     _isTouchOnlyDevice() {
         if (typeof window === 'undefined') return false;
-        const coarseNoHover = Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches);
-        return coarseNoHover || window.innerWidth < 992;
+        return Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches);
     }
 
     init() {
@@ -181,10 +180,6 @@ class TooltipManager {
                 dismissInstant();
             }
         });
-
-        // Purge on custom SPA view / route events
-        window.addEventListener('lobey:route-change', () => this.cleanAll());
-        window.addEventListener('lobey:view-unmount', () => this.cleanAll());
     }
 
     /**
@@ -301,7 +296,7 @@ class TooltipManager {
 
         // Check if tabular numbers should be applied (finances, grades, scores, percentages, or explicit flag)
         const isTabular = target.hasAttribute('data-tooltip-tabular') ||
-            /[\$₦€£%]|(\b\d+[\.,]\d+\b)|(\b\d+\/\d+\b)|\b(marks?|pts?|score|grade|bal|fee|debt|total|max)\b/i.test(text);
+            /[\$\u20a6\u20ac\u00a3%]|(\b\d+[\.,]\d+\b)|(\b\d+\/\d+\b)|\b(marks?|pts?|score|grade|bal|fee|debt|total|max)\b/i.test(text);
 
         const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const bodyHtml = lines.map(line => {
@@ -319,7 +314,9 @@ class TooltipManager {
      * Resolves theme and semantic variant classes.
      */
     _buildCustomClass(target) {
-        const curTheme = document.documentElement.getAttribute('data-theme') || localStorage.getItem('lobey-theme') || 'default';
+        let savedTheme = 'default';
+        try { savedTheme = localStorage.getItem('lobey-theme') || 'default'; } catch {}
+        const curTheme = document.documentElement.getAttribute('data-theme') || savedTheme;
         const variant = target.getAttribute('data-tooltip-variant') ||
             (target.matches('.btn-danger, .text-danger, .lobey-ai-btn-icon--danger, [data-action*="delete"], [data-action*="rollback"]') ? 'danger' :
              target.matches('.btn-warning, .text-warning, .lobey-ai-btn-icon--warning') ? 'warning' :
@@ -359,15 +356,15 @@ class TooltipManager {
         const target = this._findTarget(e.target);
         if (!target) return;
 
+        if (e.relatedTarget && target.contains(e.relatedTarget)) {
+            return;
+        }
+
         if (target === this.pendingElement) {
             this._clearPending();
         }
 
         if (target === this.activeElement) {
-            // Check if cursor moved to a descendant of the target
-            if (e.relatedTarget && target.contains(e.relatedTarget)) {
-                return;
-            }
             this.dismissActive();
         }
     }
@@ -378,6 +375,9 @@ class TooltipManager {
     _handleFocusIn(e) {
         const target = this._findTarget(e.target);
         if (!target) return;
+        try {
+            if (!target.matches(':focus-visible')) return;
+        } catch {}
 
         this._upgradeTarget(target);
         if (this._shouldSkip(target)) return;
@@ -418,12 +418,11 @@ class TooltipManager {
 
         if (target) {
             this._upgradeTarget(target);
-            const isCritical = target.hasAttribute('data-tooltip-critical') ||
-                               target.getAttribute('data-tooltip-critical') === 'true' ||
+            const isCritical = (target.hasAttribute('data-tooltip-critical') && target.getAttribute('data-tooltip-critical') !== 'false') ||
                                target.hasAttribute('data-lobey-tooltip-touch') ||
                                target.classList.contains('tooltip-critical');
 
-            if (isTouchScreen && isCritical) {
+            if (isTouchScreen && isCritical && !this._shouldSkip(target, true)) {
                 if (this.activeElement === target) {
                     this.dismissActive();
                 } else {
@@ -434,10 +433,7 @@ class TooltipManager {
             }
         }
 
-        // Tap outside dismisses active tooltip
-        if (this.activeElement && (!target || target !== this.activeElement)) {
-            this.dismissActive();
-        }
+        this.dismissActive();
     }
 
     /**
@@ -483,7 +479,6 @@ class TooltipManager {
                 fallbackPlacements: ['top', 'bottom', 'right', 'left'],
                 container: 'body',
                 trigger: 'manual', // Controlled explicitly for zero-lag and zero-leak lifecycle
-                delay: { show: 400, hide: 50 },
                 animation: true,
                 customClass: customClass,
                 offset: [0, 8],

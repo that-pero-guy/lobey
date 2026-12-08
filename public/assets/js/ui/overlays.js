@@ -4,7 +4,7 @@ import { DrawerManager, ModalManager } from './disclosure.js';
 
 /**
  * ============================================================================
- * LOBEY OS — MENUS & OVERLAYS ENGINE
+ * LOBEY OS - MENUS & OVERLAYS ENGINE
  * Reusable floating contextual menus, slide-over drawers, and app overlays
  * that keep dashboards and workspace layouts spacious and uncluttered.
  * ============================================================================
@@ -194,21 +194,22 @@ export function openMenu({
     // Position smartly within viewport bounds
     const positionMenu = () => {
         const rect = trigger.getBoundingClientRect();
-        const menuRect = menuEl.getBoundingClientRect();
+        const menuW = menuEl.offsetWidth || menuEl.getBoundingClientRect().width;
+        const menuH = menuEl.offsetHeight || menuEl.getBoundingClientRect().height;
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const gap = 8;
         const margin = 10;
 
-        let left = align === 'left' ? rect.left : rect.right - menuRect.width;
-        left = Math.max(margin, Math.min(vw - menuRect.width - margin, left));
+        let left = align === 'left' ? rect.left : rect.right - menuW;
+        left = Math.max(margin, Math.min(vw - menuW - margin, left));
 
         let top = rect.bottom + gap;
-        if (top + menuRect.height > vh - margin && rect.top - gap - menuRect.height > margin) {
-            top = rect.top - gap - menuRect.height;
+        if (top + menuH > vh - margin && rect.top - gap - menuH > margin) {
+            top = rect.top - gap - menuH;
             menuEl.dataset.placement = 'top';
         } else {
-            top = Math.max(margin, Math.min(vh - menuRect.height - margin, top));
+            top = Math.max(margin, Math.min(vh - menuH - margin, top));
             menuEl.dataset.placement = 'bottom';
         }
 
@@ -271,16 +272,17 @@ export function openMenu({
         parentBtn.setAttribute('aria-expanded', 'true');
 
         const bRect = parentBtn.getBoundingClientRect();
-        const sRect = subEl.getBoundingClientRect();
+        const sWidth = subEl.offsetWidth || subEl.getBoundingClientRect().width;
+        const sHeight = subEl.offsetHeight || subEl.getBoundingClientRect().height;
         const vw = window.innerWidth;
         const vh = window.innerHeight;
 
         let sLeft = bRect.right + 4;
-        if (sLeft + sRect.width > vw - 10) {
-            sLeft = Math.max(10, bRect.left - sRect.width - 4);
+        if (sLeft + sWidth > vw - 10) {
+            sLeft = Math.max(10, bRect.left - sWidth - 4);
         }
         let sTop = bRect.top - 4;
-        sTop = Math.max(10, Math.min(vh - sRect.height - 10, sTop));
+        sTop = Math.max(10, Math.min(vh - sHeight - 10, sTop));
 
         subEl.style.left = `${Math.round(sLeft)}px`;
         subEl.style.top = `${Math.round(sTop)}px`;
@@ -291,6 +293,7 @@ export function openMenu({
             clearTimeout(hoverCloseTimer);
         });
         subEl.addEventListener('mouseleave', () => {
+            clearTimeout(hoverCloseTimer);
             hoverCloseTimer = setTimeout(() => {
                 if (!parentBtn.matches(':hover')) {
                     closeSubmenu();
@@ -507,7 +510,9 @@ export function openMenu({
 export function closeAllSlideOvers() {
     DrawerManager.forceClose();
     if (ModalManager.isOpen()) ModalManager.close();
-    document.getElementById('lobey-marketplace-overlays')?.remove();
+    document.getElementById('lobey-launcher-overlay')?.remove();
+    document.getElementById('lobey-shortcuts-overlay')?.remove();
+    document.getElementById('asanshay-showcase-modal')?.remove();
     document.body.classList.remove('lobey-overlay-lock');
 }
 
@@ -558,16 +563,6 @@ export function openSlideOver({
     });
 }
 
-export function openDrawer(opts = {}) {
-    const origOnMount = opts.onMount;
-    return openSlideOver({
-        ...opts,
-        onMount: origOnMount
-            ? (api) => (origOnMount.length >= 2 ? origOnMount(api.el, api) : origOnMount(api))
-            : null
-    });
-}
-
 // ============================================================================
 // 3. FLOATING APP LAUNCHER OVERLAY (Quick App Switcher from any page)
 // ============================================================================
@@ -602,10 +597,16 @@ export function openAppLauncherOverlay({
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'All Apps Overlay');
 
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.classList.add('lobey-overlay-lock');
+
     const close = () => {
         document.removeEventListener('keydown', onKeyDown);
+        document.body.classList.remove('lobey-overlay-lock');
         activeLauncherClose = null;
+        overlay.removeAttribute('id');
         overlay.classList.add('closing');
+        prevFocus?.focus?.();
         setTimeout(() => overlay.remove(), 160);
     };
     activeLauncherClose = close;
@@ -618,7 +619,7 @@ export function openAppLauncherOverlay({
     };
 
     const renderAppCard = (app) => {
-        const baseHref = app.href.split('?')[0];
+        const baseHref = String(app?.href || '').split('?')[0];
         const isCurrent = activePath === baseHref;
         return `
             <button type="button" class="lobey-ov-app-card ${isCurrent ? 'is-current' : ''}" data-ov-href="${escapeHtml(app.href)}">

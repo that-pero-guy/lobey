@@ -1,5 +1,5 @@
 /**
- * Lobey OS — Reusable Drag-and-Drop Primitives
+ * Lobey OS - Reusable Drag-and-Drop Primitives
  * Supports both pointer drag-and-drop reordering (with visual insertion indicators),
  * keyboard/touch move controls, and drag-and-drop file upload dropzones.
  */

@@ -1,5 +1,5 @@
 /**
- * Lobey OS — Unified Customizable Document Template Engine
+ * Lobey OS - Unified Customizable Document Template Engine
  * Single source of truth for Document Branding, Fee Receipts, Termly Report Cards,
  * and Official Letterheads across Settings Preview, Bursary, Checkout, and Report Cards.
  */
@@ -164,7 +164,7 @@ function getCrestPx(logoSize) {
 }
 
 function ordinalNum(n) {
-    if (!n || Number.isNaN(Number(n))) return '—';
+    if (!n || Number.isNaN(Number(n))) return '\u2014';
     const s = ['th', 'st', 'nd', 'rd'];
     const v = n % 100;
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
@@ -172,7 +172,7 @@ function ordinalNum(n) {
 
 function fmtScoreVal(n) {
     const v = Number(n);
-    if (Number.isNaN(v)) return '—';
+    if (Number.isNaN(v)) return '\u2014';
     return v.toFixed(1).replace(/\.0$/, '');
 }
 
@@ -477,7 +477,7 @@ export function buildSharedDocumentCss(branding, { maxWidth = '760px', isThermal
 }
 
 function renderSharedLetterheadBlock({ schoolName, branding, mergeVars, badgeText = '' }) {
-    const contactLine = [branding.address, branding.phone, branding.email].filter(Boolean).join(' • ');
+    const contactLine = [branding.address, branding.phone, branding.email].filter(Boolean).join(' \u2022 ');
     const mottoHtml = renderRichHtml(branding.motto || '', mergeVars);
     const headerNoteHtml = renderRichHtml(branding.letterhead_header_html || '', mergeVars);
     const isCenter = branding.header_alignment === 'center';
@@ -520,8 +520,8 @@ export function buildReceiptSheetMarkup({
     schoolName,
     branding: rawBranding,
     studentName,
-    admissionNo = '—',
-    className = '—',
+    admissionNo = '\u2014',
+    className = '\u2014',
     entry,
     currency = 'NGN',
     balanceAfter = 0,
@@ -537,8 +537,8 @@ export function buildReceiptSheetMarkup({
         school_name: schoolName,
         school_motto: (branding.motto || '').replace(/<[^>]+>/g, '').trim(),
         student_name: studentName || 'Registered Student',
-        admission_no: admissionNo || '—',
-        class_arm: className || '—',
+        admission_no: admissionNo || '\u2014',
+        class_arm: className || '\u2014',
         receipt_no: entry.receipt_no || 'RECEIPT',
         amount: amountFormatted,
         term_label: entry.term_label || '',
@@ -550,7 +550,7 @@ export function buildReceiptSheetMarkup({
 
     const introHtml = renderRichHtml(branding.receipt_intro_html || '', mergeVars);
     const footerHtml = renderRichHtml(
-        branding.receipt_footer || `Official payment receipt • ${entry.receipt_no || ''}`,
+        branding.receipt_footer || `Official payment receipt \u2022 ${entry.receipt_no || ''}`,
         mergeVars
     );
 
@@ -581,9 +581,9 @@ export function buildReceiptSheetMarkup({
         if (block.type === 'payer_meta') {
             const rows = [
                 ['Student / Payer', escapeHtml(studentName || 'Registered Student')],
-                f.show_admission_no ? ['Admission No.', `<span class="doc-mono">${escapeHtml(admissionNo || '—')}</span>`] : null,
-                f.show_class_arm ? ['Class Arm', escapeHtml(className || '—')] : null,
-                f.show_session_term ? ['Academic Session', escapeHtml(`${entry.academic_year || ''} • ${entry.term_label || ''}`)] : null,
+                f.show_admission_no ? ['Admission No.', `<span class="doc-mono">${escapeHtml(admissionNo || '\u2014')}</span>`] : null,
+                f.show_class_arm ? ['Class Arm', escapeHtml(className || '\u2014')] : null,
+                f.show_session_term ? ['Academic Session', escapeHtml(`${entry.academic_year || ''} \u2022 ${entry.term_label || ''}`)] : null,
                 f.show_description ? ['Description', escapeHtml(entry.title || 'School Fee Payment')] : null,
                 f.show_channel ? ['Payment Channel', `<span style="text-transform:uppercase;">${escapeHtml(String(entry.payment_channel || 'cash').replace(/_/g, ' '))}</span>`] : null,
                 (f.show_reference && entry.external_reference) ? ['Reference', `<span class="doc-mono">${escapeHtml(entry.external_reference)}</span>`] : null,
@@ -696,7 +696,7 @@ export function buildSingleReportCardSheetMarkup({
                     schoolName: tenant.school_name || 'School',
                     branding,
                     mergeVars,
-                    badgeText: `${academicYear} · ${termLabel}`
+                    badgeText: `${academicYear} \u00b7 ${termLabel}`
                 })}
                 <div class="doc-title-bar" style="margin-bottom:10px;">
                     <span class="doc-title-label">${escapeHtml(cfg.title || 'TERMLY ACADEMIC REPORT CARD')}</span>
@@ -716,9 +716,9 @@ export function buildSingleReportCardSheetMarkup({
                 pf.show_admission_no ? ['Admission No.', `<span class="doc-mono">${escapeHtml(report.student.admission_no)}</span>`] : null,
                 pf.show_class_arm ? ['Class Arm', escapeHtml(report.classLabel)] : null,
                 pf.show_position ? ['Class Position', `${ordinalNum(report.rank)} of ${report.classSize}`] : null,
-                pf.show_average ? ['Overall Average', `${Number(report.average || 0).toFixed(1)}% (${escapeHtml(report.overallGrade?.grade || '—')})`] : null,
+                pf.show_average ? ['Overall Average', `${Number(report.average || 0).toFixed(1)}% (${escapeHtml(report.overallGrade?.grade || '\u2014')})`] : null,
                 pf.show_total_score ? ['Total Score', `${fmtScoreVal(report.totalPoints)} / ${report.rows.length * 100}`] : null,
-                pf.show_attendance ? ['Attendance', `${report.attPresent} Present · ${report.attAbsent} Absent`] : null,
+                pf.show_attendance ? ['Attendance', `${report.attPresent} Present \u00b7 ${report.attAbsent} Absent`] : null,
                 pf.show_curriculum ? ['Curriculum', escapeHtml(currCode)] : null
             ].filter(Boolean);
 
@@ -758,7 +758,7 @@ export function buildSingleReportCardSheetMarkup({
                         ` : report.rows.map((row) => `
                             <tr>
                                 <td><strong>${escapeHtml(row.subjectName)}</strong></td>
-                                ${tc.show_ca_breakdown ? columns.map((c) => `<td class="num">${row.scores[c.key] ?? '—'}</td>`).join('') : ''}
+                                ${tc.show_ca_breakdown ? columns.map((c) => `<td class="num">${row.scores[c.key] ?? '\u2014'}</td>`).join('') : ''}
                                 <td class="num"><strong>${fmtScoreVal(row.total)}</strong></td>
                                 ${tc.show_class_avg ? `<td class="num">${Number(row.classAvg || 0).toFixed(1)}</td>` : ''}
                                 ${tc.show_high_low ? `<td class="num">${fmtScoreVal(row.highest)} / ${fmtScoreVal(row.lowest)}</td>` : ''}
@@ -777,7 +777,7 @@ export function buildSingleReportCardSheetMarkup({
             return `
                 <div class="doc-grade-key">
                     <strong>Grading Scale:</strong>
-                    ${gradingScale.map((g) => `<span><strong>${escapeHtml(g.grade)}</strong> (${g.min}–${g.max}%)</span>`).join('')}
+                    ${gradingScale.map((g) => `<span><strong>${escapeHtml(g.grade)}</strong> (${g.min}-${g.max}%)</span>`).join('')}
                 </div>
             `;
         }
@@ -874,8 +874,8 @@ export function buildTermInvoiceSheetMarkup({
     const mergeVars = {
         school_name: schoolName || '',
         student_name: studentName,
-        admission_no: student?.admission_no || '—',
-        class_arm: className || '—',
+        admission_no: student?.admission_no || '\u2014',
+        class_arm: className || '\u2014',
         academic_year: academicYear || '',
         term_label: termLabel || '',
         date: issueDate || new Date().toLocaleDateString()
@@ -895,10 +895,10 @@ export function buildTermInvoiceSheetMarkup({
 
                 <div class="doc-profile-grid">
                     <div><div class="k">Billed To</div><div class="v">${escapeHtml(studentName)}</div></div>
-                    <div><div class="k">Admission No.</div><div class="v doc-mono">${escapeHtml(student?.admission_no || '—')}</div></div>
-                    <div><div class="k">Class Arm</div><div class="v">${escapeHtml(className || '—')}</div></div>
-                    <div><div class="k">Guardian</div><div class="v">${escapeHtml(student?.guardian_name || '—')}</div></div>
-                    <div><div class="k">Session &amp; Term</div><div class="v">${escapeHtml(academicYear || '')} · ${escapeHtml(termLabel || '')}</div></div>
+                    <div><div class="k">Admission No.</div><div class="v doc-mono">${escapeHtml(student?.admission_no || '\u2014')}</div></div>
+                    <div><div class="k">Class Arm</div><div class="v">${escapeHtml(className || '\u2014')}</div></div>
+                    <div><div class="k">Guardian</div><div class="v">${escapeHtml(student?.guardian_name || '\u2014')}</div></div>
+                    <div><div class="k">Session &amp; Term</div><div class="v">${escapeHtml(academicYear || '')} \u00b7 ${escapeHtml(termLabel || '')}</div></div>
                     <div><div class="k">Invoice Date</div><div class="v doc-mono">${escapeHtml(issueDate || new Date().toLocaleDateString())}</div></div>
                     <div><div class="k">Payment Due Date</div><div class="v doc-mono">${escapeHtml(dueDate || 'Upon Receipt')}</div></div>
                     <div><div class="k">Currency</div><div class="v doc-mono">${escapeHtml(currency)}</div></div>
@@ -1003,19 +1003,19 @@ export function buildBalanceSheetMarkup({
                 <div class="doc-title-bar">
                     <div>
                         <div class="doc-title-label">STATEMENT OF FINANCIAL POSITION (BALANCE SHEET)</div>
-                        <div style="font-size:11px;color:#52525b;margin-top:2px;">Period: ${escapeHtml(periodLabel)} · As of ${escapeHtml(asOfDate)} · Reporting Currency: ${escapeHtml(currency)}</div>
+                        <div style="font-size:11px;color:#52525b;margin-top:2px;">Period: ${escapeHtml(periodLabel)} \u00b7 As of ${escapeHtml(asOfDate)} \u00b7 Reporting Currency: ${escapeHtml(currency)}</div>
                     </div>
                     <span class="doc-paid-stamp" style="border-color:${balanced ? '#15803d' : '#b45309'}; color:${balanced ? '#15803d' : '#b45309'};">
-                        ${balanced ? 'BALANCED ✓' : 'VARIANCE'}
+                        ${balanced ? 'BALANCED \u2713' : 'VARIANCE'}
                     </span>
                 </div>
 
                 <!-- ASSETS -->
                 <div class="doc-box">
-                    <div class="doc-box-title">1. Assets — Current Assets</div>
+                    <div class="doc-box-title">1. Assets \u2014 Current Assets</div>
                     ${cashRows.map((c) => `
                         <div class="doc-kv-row">
-                            <span class="doc-kv-k">Cash &amp; Bank Equivalents — ${escapeHtml(c.label)}</span>
+                            <span class="doc-kv-k">Cash &amp; Bank Equivalents \u2014 ${escapeHtml(c.label)}</span>
                             <span class="doc-kv-v doc-mono">${escapeHtml(formatCurrency(c.amount, currency))}</span>
                         </div>
                     `).join('')}
@@ -1024,11 +1024,11 @@ export function buildBalanceSheetMarkup({
                         <span class="doc-kv-v doc-mono"><strong>${escapeHtml(formatCurrency(assets.totalCash || 0, currency))}</strong></span>
                     </div>
                     <div class="doc-kv-row">
-                        <span class="doc-kv-k">Accounts Receivable — Student Fee Debtors (Current)</span>
+                        <span class="doc-kv-k">Accounts Receivable \u2014 Student Fee Debtors (Current)</span>
                         <span class="doc-kv-v doc-mono">${escapeHtml(formatCurrency(assets.arCurrent || 0, currency))}</span>
                     </div>
                     <div class="doc-kv-row">
-                        <span class="doc-kv-k">Accounts Receivable — Overdue Tuition Debtors</span>
+                        <span class="doc-kv-k">Accounts Receivable \u2014 Overdue Tuition Debtors</span>
                         <span class="doc-kv-v doc-mono">${escapeHtml(formatCurrency(assets.arOverdue || 0, currency))}</span>
                     </div>
                 </div>
@@ -1042,7 +1042,7 @@ export function buildBalanceSheetMarkup({
                 <div class="doc-box">
                     <div class="doc-box-title">2. Liabilities &amp; Institutional Fund Equity</div>
                     <div class="doc-kv-row">
-                        <span class="doc-kv-k">Current Liabilities — Unearned Fee Revenue (Student Credit Prepayments)</span>
+                        <span class="doc-kv-k">Current Liabilities \u2014 Unearned Fee Revenue (Student Credit Prepayments)</span>
                         <span class="doc-kv-v doc-mono">${escapeHtml(formatCurrency(liabilitiesAndEquity.unearnedPrepayments || 0, currency))}</span>
                     </div>
                     <div class="doc-kv-row">
@@ -1050,7 +1050,7 @@ export function buildBalanceSheetMarkup({
                         <span class="doc-kv-v doc-mono">${escapeHtml(formatCurrency(liabilitiesAndEquity.grossBilledRevenue || 0, currency))}</span>
                     </div>
                     <div class="doc-kv-row">
-                        <span class="doc-kv-k">Less: Contra-Revenue — Scholarships &amp; Fee Waivers</span>
+                        <span class="doc-kv-k">Less: Contra-Revenue \u2014 Scholarships &amp; Fee Waivers</span>
                         <span class="doc-kv-v doc-mono">(${escapeHtml(formatCurrency(liabilitiesAndEquity.waiversGranted || 0, currency))})</span>
                     </div>
                     <div class="doc-kv-row">
@@ -1140,8 +1140,8 @@ export function buildStudentStatementSheetMarkup({
     const mergeVars = {
         school_name: schoolName || '',
         student_name: studentName,
-        admission_no: student?.admission_no || '—',
-        class_arm: className || '—',
+        admission_no: student?.admission_no || '\u2014',
+        class_arm: className || '\u2014',
         date: asOfDate || new Date().toLocaleDateString()
     };
     const footerHtml = renderRichHtml(
@@ -1163,16 +1163,16 @@ export function buildStudentStatementSheetMarkup({
                 <div class="doc-title-bar">
                     <div>
                         <div class="doc-title-label">STUDENT FINANCIAL STATEMENT &amp; WATERFALL ALLOCATION</div>
-                        <div style="font-size:11px;color:#52525b;margin-top:2px;">Allocation Method: ${escapeHtml(modeLabel)} · As of ${escapeHtml(asOfDate || new Date().toLocaleDateString())}</div>
+                        <div style="font-size:11px;color:#52525b;margin-top:2px;">Allocation Method: ${escapeHtml(modeLabel)} \u00b7 As of ${escapeHtml(asOfDate || new Date().toLocaleDateString())}</div>
                     </div>
                     <span class="doc-paid-stamp" style="border-color:${statusColor}; color:${statusColor};">${statusLabel}</span>
                 </div>
 
                 <div class="doc-profile-grid">
                     <div><div class="k">Student Name</div><div class="v">${escapeHtml(studentName)}</div></div>
-                    <div><div class="k">Admission No.</div><div class="v doc-mono">${escapeHtml(student?.admission_no || '—')}</div></div>
-                    <div><div class="k">Class Arm</div><div class="v">${escapeHtml(className || '—')}</div></div>
-                    <div><div class="k">Guardian</div><div class="v">${escapeHtml(student?.guardian_name || '—')}</div></div>
+                    <div><div class="k">Admission No.</div><div class="v doc-mono">${escapeHtml(student?.admission_no || '\u2014')}</div></div>
+                    <div><div class="k">Class Arm</div><div class="v">${escapeHtml(className || '\u2014')}</div></div>
+                    <div><div class="k">Guardian</div><div class="v">${escapeHtml(student?.guardian_name || '\u2014')}</div></div>
                     <div><div class="k">Total Billed (Dr)</div><div class="v doc-mono">${escapeHtml(formatCurrency(summary?.totalDebits || 0, currency))}</div></div>
                     <div><div class="k">Total Paid / Waived (Cr)</div><div class="v doc-mono" style="color:#15803d;">${escapeHtml(formatCurrency(summary?.totalCredits || 0, currency))}</div></div>
                     <div><div class="k">Settlement Rate</div><div class="v doc-mono">${Number(summary?.settlementPct || 0)}%</div></div>
@@ -1199,7 +1199,7 @@ export function buildStudentStatementSheetMarkup({
                                     <td class="doc-mono">${item.step}</td>
                                     <td>
                                         <strong>${escapeHtml(item.title)}</strong>
-                                        <div style="font-size:10px;color:#71717a;">${escapeHtml(item.academicYear)} · ${escapeHtml(item.termLabel)} · ${escapeHtml(item.feeCode)}${item.dueDate ? ` · Due ${escapeHtml(item.dueDate)}` : ''}</div>
+                                        <div style="font-size:10px;color:#71717a;">${escapeHtml(item.academicYear)} \u00b7 ${escapeHtml(item.termLabel)} \u00b7 ${escapeHtml(item.feeCode)}${item.dueDate ? ` \u00b7 Due ${escapeHtml(item.dueDate)}` : ''}</div>
                                     </td>
                                     <td class="doc-mono" style="text-align:right;">${escapeHtml(formatCurrency(item.originalAmount, currency))}</td>
                                     <td class="doc-mono" style="text-align:right;color:#15803d;">${escapeHtml(formatCurrency(item.allocatedAmount, currency))}</td>
@@ -1237,10 +1237,10 @@ export function buildStudentStatementSheetMarkup({
                                     <td class="doc-mono">${escapeHtml(row.ref)}</td>
                                     <td>
                                         <div>${escapeHtml(row.title)}</div>
-                                        <div style="font-size:10px;color:#71717a;">${escapeHtml(row.academicYear)} · ${escapeHtml(row.termLabel)}</div>
+                                        <div style="font-size:10px;color:#71717a;">${escapeHtml(row.academicYear)} \u00b7 ${escapeHtml(row.termLabel)}</div>
                                     </td>
-                                    <td class="doc-mono" style="text-align:right;">${row.debit > 0 ? escapeHtml(formatCurrency(row.debit, currency)) : '—'}</td>
-                                    <td class="doc-mono" style="text-align:right;color:#15803d;">${row.credit > 0 ? escapeHtml(formatCurrency(row.credit, currency)) : '—'}</td>
+                                    <td class="doc-mono" style="text-align:right;">${row.debit > 0 ? escapeHtml(formatCurrency(row.debit, currency)) : '\u2014'}</td>
+                                    <td class="doc-mono" style="text-align:right;color:#15803d;">${row.credit > 0 ? escapeHtml(formatCurrency(row.credit, currency)) : '\u2014'}</td>
                                     <td class="doc-mono" style="text-align:right;font-weight:700;">${escapeHtml(formatCurrency(row.runningBalance, currency))}</td>
                                 </tr>
                             `).join('') || `

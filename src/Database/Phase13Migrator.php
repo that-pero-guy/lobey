@@ -92,7 +92,7 @@ class Phase13Migrator {
         $now = (int)(microtime(true) * 1000);
         $docs = [
             'terms_of_service' => [
-                'title' => 'Lobey OS — Platform Terms of Service',
+                'title' => 'Lobey OS - Platform Terms of Service',
                 'content' => [
                     [
                         'heading' => '1. Institutional License & Workspace Scope',
@@ -117,7 +117,7 @@ class Phase13Migrator {
                 ]
             ],
             'privacy_policy' => [
-                'title' => 'Lobey OS — Student & Staff Privacy Policy',
+                'title' => 'Lobey OS - Student & Staff Privacy Policy',
                 'content' => [
                     [
                         'heading' => '1. Scope & Privacy Commitment',
@@ -241,7 +241,7 @@ class Phase13Migrator {
 
         $stmt = $pdo->prepare("
             INSERT INTO platform_changelogs (id, version_tag, release_date_ms, title, features_json, is_published, created_at, updated_at)
-            VALUES (:id, :ver, :rel, :title, :features, 1, :now, :now)
+            VALUES (:id, :ver, :rel, :title, :features, 1, :now_created, :now_updated)
         ");
 
         $id = sprintf(
@@ -257,9 +257,10 @@ class Phase13Migrator {
             ':id'       => $id,
             ':ver'      => 'v2.4.0',
             ':rel'      => $now,
-            ':title'    => 'Lobey OS 2.4.0 — Global Content CMS & Support Impersonation Engine',
-            ':features' => json_encode($features, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-            ':now'      => $now
+            ':title'    => 'Lobey OS 2.4.0 - Global Content CMS & Support Impersonation Engine',
+            ':features'    => json_encode($features, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            ':now_created' => $now,
+            ':now_updated' => $now
         ]);
     }
 }

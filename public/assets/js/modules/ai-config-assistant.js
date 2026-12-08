@@ -1,10 +1,10 @@
 /**
  * ============================================================================
- * LOBEY OS — SLEEK CONVERSATIONAL AI CONFIGURATION COCKPIT
+ * LOBEY OS - SLEEK CONVERSATIONAL AI CONFIGURATION COCKPIT
  * Features:
  * - Powered by Jakub Antalik's genuine 'thinking-orbs' engine (as in STACK-ED-INFRA)
  * - Clean, sleek glassmorphic cockpit with ambient orbs and dynamic reasoning
- * - Interactive Before → After split diff cards with granular action selection
+ * - Interactive Before -> After split diff cards with granular action selection
  * - 1-Click Rollback snapshot history inspection with cryptographically safe undo
  * - Multi-format spreadsheet & schema staging (CSV, TSV, JSON, SQL, XLSX)
  * - Live token balance integration with Paystack recharge drawer
@@ -20,7 +20,6 @@ import { parseUploadedFile, buildFileConfigurationPayload } from './migration-en
 import { getActiveTerminalOperator } from '../terminal-switcher.js';
 import { renderThinkingOrb } from '../ui/thinking-orb.js';
 import { openSlideOver, openMenu } from '../ui/overlays.js';
-import { playTactileCue } from '../ui/audio-tactile.js';
 import { showPurchaseModal, getTokenBalance } from './ai-token-manager.js';
 import { cleanTooltips } from '../ui/tooltip.js';
 
@@ -90,7 +89,7 @@ const QUICK_PROMPTS = [
         category: 'Grading Policy',
         icon: 'sliders',
         label: '30/70 CA-Exam + WAEC Scale',
-        prompt: 'Switch assessment weights to 30% CA and 70% Exam, and apply the WAEC A1–F9 grading scale.'
+        prompt: 'Switch assessment weights to 30% CA and 70% Exam, and apply the WAEC A1-F9 grading scale.'
     },
     {
         id: 'class_arms_subjects',
@@ -121,7 +120,7 @@ const QUICK_PROMPTS = [
 const REASONING_STEPS = [
     { text: 'Analyzing curriculum policy, grading scale & fee structures...', state: 'searching' },
     { text: 'Validating RBAC clearances & 100% total assessment constraint...', state: 'solving' },
-    { text: 'Formulating cryptographic Before → After diff snapshot...', state: 'connecting' }
+    { text: 'Formulating cryptographic Before \u2192 After diff snapshot...', state: 'connecting' }
 ];
 
 function buildAuthHeaders(tenantId, operator) {
@@ -149,7 +148,7 @@ function formatMarkdown(text) {
         return escapeHtml(str)
             .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white fw-semibold">$1</strong>')
             .replace(/\*(.*?)\*/g, '<em class="text-light opacity-75">$1</em>')
-            .replace(/`([^`]+)`/g, '<code class="font-mono-subtle px-1.5 py-0.5 rounded bg-black bg-opacity-50 text-info" style="font-size:0.8em;">$1</code>');
+            .replace(/`([^`]+)`/g, '<code class="font-mono-subtle px-2 py-1 rounded bg-black bg-opacity-50 text-info" style="font-size:0.8em;">$1</code>');
     }
 
     while (i < lines.length) {
@@ -223,10 +222,10 @@ function formatMarkdown(text) {
         }
 
         // Bullet list
-        if (/^[-*•]\s+/.test(trimmed)) {
+        if (/^[-*\u2022]\s+/.test(trimmed)) {
             const listItems = [];
-            while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
-                listItems.push(lines[i].trim().replace(/^[-*•]\s+/, ''));
+            while (i < lines.length && /^[-*\u2022]\s+/.test(lines[i].trim())) {
+                listItems.push(lines[i].trim().replace(/^[-*\u2022]\s+/, ''));
                 i++;
             }
             htmlPieces.push(`<ul class="lobey-ai-list">${listItems.map((item) => `<li>${formatInline(item)}</li>`).join('')}</ul>`);
@@ -252,7 +251,7 @@ function formatMarkdown(text) {
             !lines[i].trim().startsWith('|') &&
             !lines[i].trim().startsWith('>') &&
             !lines[i].trim().startsWith('#') &&
-            !/^[-*•]\s+/.test(lines[i].trim()) &&
+            !/^[-*\u2022]\s+/.test(lines[i].trim()) &&
             !/^\d+\.\s+/.test(lines[i].trim()) &&
             !/^---{2,}$/.test(lines[i].trim())
         ) {
@@ -324,7 +323,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 id: `msg_welcome_${Date.now()}`,
                 sender: 'assistant',
                 time: 'Just now',
-                text: `Hello! I am your **Lobey AI Workspace Copilot** for **${schoolName}**.\n\nI can configure your academic terms, CA/Exam weight ratios, grading systems, class hierarchies, and tuition fees—or synthesize institutional settings directly from an uploaded file.\n\nHow would you like to configure your workspace today?`,
+                text: `Hello! I am your **Lobey AI Workspace Copilot** for **${schoolName}**.\n\nI can configure your academic terms, CA/Exam weight ratios, grading systems, class hierarchies, and tuition fees\u2014or synthesize institutional settings directly from an uploaded file.\n\nHow would you like to configure your workspace today?`,
                 showQuickGrid: true
             }
         ];
@@ -457,7 +456,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         activePlan = session.activePlan || null;
         selectedIndices = new Set(session.selectedIndices || []);
         activeView = 'chat';
-        playTactileCue('pop');
         draw();
         toast.info('Chat Entered', `Resumed: ${session.title}`);
         setTimeout(() => {
@@ -503,7 +501,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     }
 
     function deleteSession(sessionId) {
-        playTactileCue('click');
         chatSessions = chatSessions.filter((s) => s.id !== sessionId);
         saveSessionsToStorage();
         if (activeSessionId === sessionId) {
@@ -565,10 +562,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     }
 
     function openHistorySlideOver() {
-        playTactileCue('click');
         openSlideOver({
             title: 'Configuration History & Undo',
-            subtitle: `${schoolName} · ${recentRuns.length} logged run(s)`,
+            subtitle: `${schoolName} \u00b7 ${recentRuns.length} logged run(s)`,
             kicker: 'AI AUDIT TRAIL',
             icon: 'vault',
             size: 'md',
@@ -602,7 +598,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                     <div class="small text-white mb-2" style="line-height:1.45;">${escapeHtml(promptText)}</div>
                                     <div class="d-flex justify-content-between align-items-center">
                                         <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                            ${actions.length} action(s) · ${escapeHtml(run.created_at || 'Recently')}
+                                            ${actions.length} action(s) \u00b7 ${escapeHtml(run.created_at || 'Recently')}
                                         </span>
                                         ${(isApplied && !isRolledBack) ? `
                                             <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--warning ai-rollback-btn" data-run-id="${escapeHtml(run.id)}" data-tooltip="Undo Run #${escapeHtml(run.id.slice(0, 8))}" aria-label="Undo Run #${escapeHtml(run.id.slice(0, 8))}">
@@ -622,7 +618,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     btn.addEventListener('click', async () => {
                         const runId = btn.dataset.runId;
 
-                        // ── Optimistic UI: immediately update card appearance & close drawer ──
+                        // -- Optimistic UI: immediately update card appearance & close drawer --
                         const cardEl = btn.closest('.surface-inset');
                         if (cardEl) {
                             cardEl.classList.add('opacity-60');
@@ -630,16 +626,15 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                             if (pill) {
                                 pill.className = 'lobey-pill text-subtle-ink';
                                 pill.style.fontSize = '0.68rem';
-                                pill.textContent = 'Rolling back…';
+                                pill.textContent = 'Rolling back...';
                             }
                         }
                         btn.remove();
-                        playTactileCue('click');
 
                         // Close drawer optimistically
                         close();
 
-                        // ── Optimistic: add pending message to thread ──
+                        // -- Optimistic: add pending message to thread --
                         const run = recentRuns.find(r => r.id === runId);
                         const origStatus = run?.status;
                         const origRolledBackAt = run?.rolled_back_at;
@@ -653,7 +648,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                             id: optimisticId,
                             sender: 'assistant',
                             time: 'Just now',
-                            text: `Rolling back run **#${runId.slice(0, 8)}**…`,
+                            text: `Rolling back run **#${runId.slice(0, 8)}**...`,
                             isOptimistic: true
                         });
                         draw();
@@ -667,7 +662,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                             const result = await res.json();
                             if (!res.ok) throw new Error(result.error || 'Rollback failed');
                             toast.success('Run Rolled Back', `Reverted ${result.rolled_back_count} change(s).`);
-                            playTactileCue('success');
 
                             // Replace optimistic message with confirmed
                             const optIdx = messages.findIndex(m => m.id === optimisticId);
@@ -685,9 +679,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                             draw();
                         } catch (err) {
                             toast.error('Rollback Error', err.message);
-                            playTactileCue('warn');
 
-                            // ── Optimistic rollback: restore state ──
+                            // -- Optimistic rollback: restore state --
                             if (run) {
                                 run.status = origStatus;
                                 if (origRolledBackAt === undefined) {
@@ -715,10 +708,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     }
 
     function openPastChatsSlideOver() {
-        playTactileCue('click');
         openSlideOver({
             title: 'Saved Conversations',
-            subtitle: `${schoolName} · ${chatSessions.length} conversation(s)`,
+            subtitle: `${schoolName} \u00b7 ${chatSessions.length} conversation(s)`,
             kicker: 'AI ARCHIVE',
             icon: 'clock-rotate-left',
             size: 'md',
@@ -743,7 +735,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                             return `
                                 <div class="surface-inset p-3 rounded-3" style="border: 1px solid ${isActive ? 'rgba(56, 189, 248, 0.45)' : 'rgba(255, 255, 255, 0.08)'}; background: ${isActive ? 'rgba(14, 28, 44, 0.7)' : 'rgba(18, 20, 24, 0.85)'};">
-                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1.5">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                             <span class="small fw-semibold text-white">${escapeHtml(s.title || 'Conversation')}</span>
                                             ${isActive ? `
@@ -759,11 +751,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                         </div>
                                         <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                             <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
-                                            <span>·</span>
+                                            <span>\u00b7</span>
                                             <span>${escapeHtml(dateStr)}</span>
                                         </div>
                                     </div>
-                                    <div class="text-subtle-ink small text-truncate mb-2.5 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
+                                    <div class="text-subtle-ink small text-truncate mb-3 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
                                         ${escapeHtml(snippet)}
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary border-opacity-10">
@@ -830,7 +822,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             inputEl.value = '';
             inputEl.style.height = 'auto';
         }
-        playTactileCue('click');
 
         // Add user prompt to thread
         messages.push({
@@ -910,9 +901,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             if (consumedTokens) {
                 try {
                     if (typeof toast?.info === 'function') {
-                        toast.info('AI Tokens Consumed', `Used ${consumedTokens} token(s) · ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`, { duration: 3500 });
+                        toast.info('AI Tokens Consumed', `Used ${consumedTokens} token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`, { duration: 3500 });
                     } else if (typeof toast === 'function') {
-                        toast(`Used ${consumedTokens} AI token(s) · ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`);
+                        toast(`Used ${consumedTokens} AI token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`);
                     }
                 } catch {
                     // Non-critical toast indicator
@@ -943,7 +934,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
             stagedFilePayload = null;
             stagedFileName = '';
-            playTactileCue('pop');
         } catch (err) {
             clearInterval(thinkingTimer);
             messages.push({
@@ -953,7 +943,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 text: `I encountered an issue generating the plan: **${escapeHtml(err.message)}**.\n\nPlease refine your prompt or inspect system connectivity.`,
                 isError: true
             });
-            playTactileCue('warn');
         } finally {
             isThinking = false;
             persistActiveSession();
@@ -971,9 +960,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         isApplying = true;
         setButtonLoading(btn, true);
-        playTactileCue('click');
 
-        // ── Optimistic UI: snapshot state, show instant success ──
+        // -- Optimistic UI: snapshot state, show instant success --
         const savedPlan = activePlan;
         const savedIndices = new Set(selectedIndices);
         const optimisticId = `msg_opt_apply_${Date.now()}`;
@@ -982,7 +970,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             id: optimisticId,
             sender: 'assistant',
             time: 'Just now',
-            text: `Applying **${toExecute.length} change(s)** to your workspace…\n\nYour configuration is being committed.`,
+            text: `Applying **${toExecute.length} change(s)** to your workspace...\n\nYour configuration is being committed.`,
             isOptimistic: true
         });
         activePlan = null;
@@ -1010,7 +998,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             if (!res.ok) throw new Error(result.error || 'Failed to apply configuration');
 
             const appliedCount = result.executed_count ?? result.applied_count ?? (Array.isArray(result.results) ? result.results.length : 0);
-            playTactileCue('success');
             toast.success('Configuration Applied', `Executed ${appliedCount} change(s). Rollback snapshot logged.`);
 
             // Replace optimistic message with confirmed message
@@ -1029,10 +1016,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             await refreshWorkspaceAfterChange();
             await loadMeta();
         } catch (err) {
-            playTactileCue('warn');
             toast.error('Execution Failed', err.message);
 
-            // ── Optimistic rollback: restore plan + indices, swap message ──
+            // -- Optimistic rollback: restore plan + indices, swap message --
             activePlan = savedPlan;
             selectedIndices = savedIndices;
             const optIdx = messages.findIndex(m => m.id === optimisticId);
@@ -1041,7 +1027,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     id: `msg_apply_err_${Date.now()}`,
                     sender: 'assistant',
                     time: 'Just now',
-                    text: `Execution failed: **${escapeHtml(err.message)}**\n\nYour plan has been restored — you can retry or modify it.`,
+                    text: `Execution failed: **${escapeHtml(err.message)}**\n\nYour plan has been restored \u2014 you can retry or modify it.`,
                     isError: true
                 };
             }
@@ -1054,7 +1040,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     }
 
     function resetThread() {
-        playTactileCue('click');
         const newSession = createNewSession();
         enterSession(newSession.id);
     }
@@ -1078,7 +1063,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     function draw() {
         const isAiConfigured = Boolean(aiStatus?.configured);
         let providerShortTitle = 'Local Rules';
-        let providerTooltip = 'Local Rules Engine · 0ms latency';
+        let providerTooltip = 'Local Rules Engine \u00b7 0ms latency';
         if (isAiConfigured) {
             const rawModel = String(aiStatus.model || '').toLowerCase();
             const rawProvider = String(aiStatus.provider || 'Gemini').toUpperCase();
@@ -1091,7 +1076,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             } else {
                 providerShortTitle = 'Gemini AI';
             }
-            providerTooltip = `${rawProvider} · ${aiStatus.model || 'Flash'} · Autonomous reasoning active`;
+            providerTooltip = `${rawProvider} \u00b7 ${aiStatus.model || 'Flash'} \u00b7 Autonomous reasoning active`;
         }
 
         const remainingTokens = tokenBalance?.remaining ?? 0;
@@ -1126,9 +1111,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                         <span>${escapeHtml(providerShortTitle)}</span>
                                     </span>
                                 </div>
-                                <div class="gemini-subtitle lobey-ai-subtitle" data-tooltip="${escapeHtml(schoolName)} · ${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})" data-tooltip-pos="bottom">
+                                <div class="gemini-subtitle lobey-ai-subtitle" data-tooltip="${escapeHtml(schoolName)} \u00b7 ${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})" data-tooltip-pos="bottom">
                                     <span class="lobey-ai-subtitle-school">${escapeHtml(schoolName)}</span>
-                                    <span class="opacity-40">·</span>
+                                    <span class="opacity-40">\u00b7</span>
                                     <span class="lobey-ai-subtitle-term">${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})</span>
                                 </div>
                             </div>
@@ -1136,7 +1121,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     </div>
 
                     <div class="text-subtle-ink font-mono-subtle small cursor-pointer ai-header-brand-click ai-header-brand-click-hint ${isCollapsed ? 'd-inline' : 'd-none'}">
-                        <i class="fa-solid fa-circle-info me-1 text-info opacity-75"></i>Copilot docked · Click to expand
+                        <i class="fa-solid fa-circle-info me-1 text-info opacity-75"></i>Copilot docked \u00b7 Click to expand
                     </div>
 
                     <!-- Center: Segmented Navigation Switcher (Chat, Past Chats, Audit Log) -->
@@ -1167,7 +1152,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                         </button>
 
                         <!-- Token Balance Pill -->
-                        <button type="button" id="ai-token-balance-btn" class="gemini-token-chip lobey-ai-token-chip ${isCollapsed ? 'd-none' : ''}" data-tooltip="AI Tokens Balance — Click to recharge" data-tooltip-pos="bottom" aria-label="AI Tokens Balance — Click to recharge">
+                        <button type="button" id="ai-token-balance-btn" class="gemini-token-chip lobey-ai-token-chip ${isCollapsed ? 'd-none' : ''}" data-tooltip="AI Tokens Balance \u2014 Click to recharge" data-tooltip-pos="bottom" aria-label="AI Tokens Balance \u2014 Click to recharge">
                             <i class="fa-solid fa-bolt-lightning text-warning"></i>
                             <span>${isUnlimited ? 'Unlimited' : `${remainingTokens.toLocaleString()} tokens`}</span>
                         </button>
@@ -1189,8 +1174,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-chat-thread lobey-ai-chat-thread" id="ai-chat-thread">
                     <!-- Minimalist Hero Greeting (when starting or few messages) -->
                     ${messages.length <= 1 ? `
-                        <div class="gemini-hero-box lobey-ai-hero-box p-3.5 mb-2 bg-surface-2 rounded-3 border border-secondary border-opacity-25">
-                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1.5">
+                        <div class="gemini-hero-box lobey-ai-hero-box p-3 mb-2 bg-surface-2 rounded-3 border border-secondary border-opacity-25">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="text-white fw-semibold small">What would you like to configure today?</span>
                                     <span class="badge bg-secondary bg-opacity-25 text-muted font-mono-subtle" style="font-size:0.65rem;">Copilot Ready</span>
@@ -1211,14 +1196,14 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                     ${isUser ? `
                                         <div class="d-flex align-items-center justify-content-end gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
                                             <span class="text-white fw-medium">${escapeHtml(operator?.name?.split(' ')[0] || 'Admin')}</span>
-                                            <span>·</span>
+                                            <span>\u00b7</span>
                                             <span>${escapeHtml(msg.time || 'Just now')}</span>
                                         </div>
                                     ` : `
                                         <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
                                             <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
                                             <span class="text-white fw-medium">Lobey Copilot</span>
-                                            <span>·</span>
+                                            <span>\u00b7</span>
                                             <span>${escapeHtml(msg.time || 'Just now')}</span>
                                         </div>
                                     `}
@@ -1316,7 +1301,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                         ` : ''}
 
                                         ${msg.runId ? `
-                                            <div class="mt-2.5 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-between align-items-center">
+                                            <div class="mt-3 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-between align-items-center">
                                                 <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">Run #${escapeHtml(msg.runId.slice(0, 8))}</span>
                                                 <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--sm lobey-ai-btn-icon--warning ai-msg-undo-btn" data-run-id="${escapeHtml(msg.runId)}" data-tooltip="Undo / Rollback Run #${escapeHtml(msg.runId.slice(0, 8))}" data-tooltip-variant="warning" data-tooltip-pos="top" aria-label="Undo Run #${escapeHtml(msg.runId.slice(0, 8))}">
                                                     <i class="fa-solid fa-rotate-left"></i>
@@ -1334,7 +1319,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                 <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
                                     <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
                                     <span class="text-white fw-medium">Lobey Copilot</span>
-                                    <span>·</span>
+                                    <span>\u00b7</span>
                                     <span>Analyzing</span>
                                 </div>
                                 <div class="gemini-assistant-body lobey-ai-bubble">
@@ -1414,7 +1399,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                                     return `
                                         <div class="lobey-ai-session-card ${isActive ? 'is-active' : ''}">
-                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1.5">
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                                     <span class="fw-semibold text-white small">${escapeHtml(s.title || 'Conversation')}</span>
                                                     ${isActive ? `
@@ -1430,11 +1415,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                 </div>
                                                 <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                                     <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
-                                                    <span>·</span>
+                                                    <span>\u00b7</span>
                                                     <span>${escapeHtml(dateStr)}</span>
                                                 </div>
                                             </div>
-                                            <div class="text-subtle-ink small text-truncate mb-2.5 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
+                                            <div class="text-subtle-ink small text-truncate mb-3 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
                                                 ${escapeHtml(snippet)}
                                             </div>
                                             <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary border-opacity-10">
@@ -1466,9 +1451,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                 <span class="lobey-pill text-info font-mono-subtle" style="font-size:0.68rem;">${recentRuns.length} Total Runs</span>
                             </div>
                             <div class="d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-sm ${historyFilter === 'all' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-3 ai-hist-filter-btn" data-filter="all" style="font-size:0.72rem;">All (${recentRuns.length})</button>
-                                <button type="button" class="btn btn-sm ${historyFilter === 'applied' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-3 ai-hist-filter-btn" data-filter="applied" style="font-size:0.72rem;">Applied (${appliedCount})</button>
-                                <button type="button" class="btn btn-sm ${historyFilter === 'rolled_back' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-0.5 px-3 ai-hist-filter-btn" data-filter="rolled_back" style="font-size:0.72rem;">Rolled Back (${rolledBackCount})</button>
+                                <button type="button" class="btn btn-sm ${historyFilter === 'all' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-1 px-3 ai-hist-filter-btn" data-filter="all" style="font-size:0.72rem;">All (${recentRuns.length})</button>
+                                <button type="button" class="btn btn-sm ${historyFilter === 'applied' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-1 px-3 ai-hist-filter-btn" data-filter="applied" style="font-size:0.72rem;">Applied (${appliedCount})</button>
+                                <button type="button" class="btn btn-sm ${historyFilter === 'rolled_back' ? 'btn-primary-minimal' : 'btn-ghost-minimal'} py-1 px-3 ai-hist-filter-btn" data-filter="rolled_back" style="font-size:0.72rem;">Rolled Back (${rolledBackCount})</button>
                             </div>
                         </div>
 
@@ -1491,7 +1476,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                                     return `
                                         <div class="lobey-ai-history-card ${isRolledBack ? 'is-rolled-back' : ''}">
-                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1.5">
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                                     <span class="font-mono-subtle text-white fw-bold small">#${escapeHtml(run.id.slice(0, 8))}</span>
                                                     <span class="lobey-pill ${isRolledBack ? 'text-subtle-ink' : (isApplied ? 'text-success' : 'text-warning')}" style="font-size:0.65rem;">
@@ -1509,7 +1494,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                             <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary border-opacity-10">
                                                 <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
                                                     <span>${actions.length} action(s)</span>
-                                                    <span>·</span>
+                                                    <span>\u00b7</span>
                                                     <span>${escapeHtml(run.model_used || 'gemini')}</span>
                                                 </div>
                                                 <div class="d-flex align-items-center gap-2">
@@ -1534,8 +1519,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                     <div class="pt-2 mt-1">
                                                         ${actions.map((act) => `
                                                             <div class="lobey-ai-history-action-row">
-                                                                <div class="text-white fw-medium mb-0.5">${escapeHtml(act.title || act.name || 'Action')}</div>
-                                                                <div class="text-subtle-ink opacity-90"><span class="opacity-60">Before:</span> ${escapeHtml(act.before || 'None')} → <span class="text-info">After:</span> ${escapeHtml(act.after || 'Configured')}</div>
+                                                                <div class="text-white fw-medium mb-1">${escapeHtml(act.title || act.name || 'Action')}</div>
+                                                                <div class="text-subtle-ink opacity-90"><span class="opacity-60">Before:</span> ${escapeHtml(act.before || 'None')} \u2192 <span class="text-info">After:</span> ${escapeHtml(act.after || 'Configured')}</div>
                                                             </div>
                                                         `).join('')}
                                                     </div>
@@ -1564,7 +1549,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         // Tab navigation switcher
         container.querySelectorAll('.lobey-ai-tab-btn[data-view]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('click');
                 activeView = btn.dataset.view;
                 draw();
             });
@@ -1573,7 +1557,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         // Switch to Past Chats shortcut button in session banner
         container.querySelectorAll('.ai-switch-to-chats-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('click');
                 activeView = 'chats';
                 draw();
             });
@@ -1602,16 +1585,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             });
         });
 
-        // Past chats drawer trigger
-        container.querySelector('#ai-past-chats-btn')?.addEventListener('click', openPastChatsSlideOver);
-
-        // History slide-over trigger
-        container.querySelector('#ai-history-toggle-btn')?.addEventListener('click', openHistorySlideOver);
-
         // Start New Chat button (header + inline)
         container.querySelectorAll('#ai-new-chat-btn, .ai-new-chat-inline-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('click');
                 const session = createNewSession();
                 enterSession(session.id);
             });
@@ -1619,16 +1595,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         // Token balance purchase modal handler
         const handleTokenTopUp = () => {
-            playTactileCue('click');
             showPurchaseModal({
                 tenant,
                 operator,
                 currentBalance: remainingTokens,
                 onPurchased: async () => {
-                    await loadMeta();
-                    draw();
-                },
-                onSuccess: async () => {
                     await loadMeta();
                     draw();
                 }
@@ -1638,7 +1609,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         // Toggle Collapse / Expand
         const toggleCollapse = () => {
-            playTactileCue('click');
             isCollapsed = !isCollapsed;
             const cockpit = container.querySelector('.lobey-ai-cockpit');
             const collapseBtn = container.querySelector('#ai-toggle-collapse-btn');
@@ -1646,8 +1616,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             const newChatBtn = container.querySelector('#ai-new-chat-btn');
             const tokenBtn = container.querySelector('#ai-token-balance-btn');
             const centerNav = container.querySelector('.lobey-ai-header-center');
-            const pastChatsBtn = container.querySelector('#ai-past-chats-btn');
-            const historyBtn = container.querySelector('#ai-history-toggle-btn');
             const moreBtn = container.querySelector('#ai-header-more-btn');
 
             if (cockpit) {
@@ -1662,8 +1630,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             if (newChatBtn) newChatBtn.classList.toggle('d-none', isCollapsed);
             if (tokenBtn) tokenBtn.classList.toggle('d-none', isCollapsed);
             if (centerNav) centerNav.classList.toggle('d-none', isCollapsed);
-            if (pastChatsBtn) pastChatsBtn.classList.toggle('d-none', isCollapsed);
-            if (historyBtn) historyBtn.classList.toggle('d-none', isCollapsed);
             if (moreBtn) moreBtn.classList.toggle('d-none', isCollapsed);
         };
         container.querySelector('#ai-toggle-collapse-btn')?.addEventListener('click', toggleCollapse);
@@ -1675,7 +1641,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         // Header More Options Menu (Hosts Detach, Reset Thread, Recharge, Past Chats & Audit Log)
         container.querySelector('#ai-header-more-btn')?.addEventListener('click', (e) => {
-            playTactileCue('click');
             openMenu({
                 trigger: e.currentTarget,
                 align: 'right',
@@ -1729,7 +1694,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         if (backdrop) {
             backdrop.addEventListener('click', (e) => {
                 if (e.target === backdrop) {
-                    playTactileCue('click');
                     isDetached = false;
                     draw();
                 }
@@ -1739,7 +1703,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         // History Filters
         container.querySelectorAll('.ai-hist-filter-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('click');
                 historyFilter = btn.dataset.filter;
                 draw();
             });
@@ -1748,7 +1711,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         // History Details Accordion Toggle
         container.querySelectorAll('.ai-toggle-hist-details').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('click');
                 const runId = btn.dataset.runId;
                 const detailsEl = container.querySelector(`#ai-hist-details-${runId}`);
                 const icon = btn.querySelector('i');
@@ -1775,7 +1737,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         const executeRollback = async (runId, triggerBtn = null) => {
             if (triggerBtn) setButtonLoading(triggerBtn, true);
 
-            // ── Optimistic UI: immediately mark as rolled back ──
+            // -- Optimistic UI: immediately mark as rolled back --
             const run = recentRuns.find(r => r.id === runId);
             const origStatus = run?.status;
             const origRolledBackAt = run?.rolled_back_at;
@@ -1789,7 +1751,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 id: optimisticId,
                 sender: 'assistant',
                 time: 'Just now',
-                text: `Rolling back run **#${runId.slice(0, 8)}**…`,
+                text: `Rolling back run **#${runId.slice(0, 8)}**...`,
                 isOptimistic: true
             });
             draw();
@@ -1803,7 +1765,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 const result = await res.json();
                 if (!res.ok) throw new Error(result.error || 'Rollback failed');
                 toast.success('Run Rolled Back', `Reverted ${result.rolled_back_count} change(s).`);
-                playTactileCue('success');
 
                 // Replace optimistic message with confirmed
                 const optIdx = messages.findIndex(m => m.id === optimisticId);
@@ -1820,9 +1781,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 await loadMeta();
             } catch (err) {
                 toast.error('Rollback Error', err.message);
-                playTactileCue('warn');
 
-                // ── Optimistic rollback: restore original status ──
+                // -- Optimistic rollback: restore original status --
                 if (run) {
                     run.status = origStatus;
                     if (origRolledBackAt === undefined) {
@@ -1851,7 +1811,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         container.querySelectorAll('.ai-hist-more-menu-btn').forEach((btn) => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                playTactileCue('click');
                 const runId = btn.dataset.runId;
                 const run = recentRuns.find((r) => r.id === runId);
                 const promptText = run?.prompt_text || run?.prompt || '';
@@ -1902,7 +1861,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         // Reuse prompt from history
         container.querySelectorAll('.ai-reuse-prompt-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                playTactileCue('pop');
                 const prompt = btn.dataset.prompt;
                 activeView = 'chat';
                 draw();
@@ -1971,18 +1929,15 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 stagedFilePayload = buildFileConfigurationPayload(parsed);
                 stagedFileName = file.name;
                 toast.info('File Staged', `${file.name} ready for configuration analysis.`);
-                playTactileCue('pop');
                 draw();
             } catch (err) {
                 toast.error('File Error', err.message);
-                playTactileCue('warn');
             }
         });
 
         container.querySelector('#ai-remove-file')?.addEventListener('click', () => {
             stagedFilePayload = null;
             stagedFileName = '';
-            playTactileCue('click');
             draw();
         });
 
@@ -2002,7 +1957,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         // Toggle all checkboxes
         container.querySelector('#ai-toggle-all-btn')?.addEventListener('click', () => {
-            playTactileCue('click');
             const cbs = container.querySelectorAll('.ai-act-cb:not(:disabled)');
             const allChecked = Array.from(cbs).every((cb) => cb.checked);
             cbs.forEach((cb) => {
@@ -2027,7 +1981,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         container.querySelector('.ai-dismiss-plan-btn')?.addEventListener('click', () => {
             activePlan = null;
             selectedIndices.clear();
-            playTactileCue('click');
             draw();
         });
 
@@ -2048,7 +2001,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     const result = await res.json();
                     if (!res.ok) throw new Error(result.error || 'Rollback failed');
                     toast.success('Run Rolled Back', `Reverted ${result.rolled_back_count} change(s).`);
-                    playTactileCue('success');
                     messages.push({
                         id: `msg_undo_${Date.now()}`,
                         sender: 'assistant',
@@ -2060,7 +2012,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     await loadMeta();
                 } catch (err) {
                     toast.error('Rollback Error', err.message);
-                    playTactileCue('warn');
                 } finally {
                     setButtonLoading(btn, false);
                     draw();
@@ -2095,7 +2046,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     } catch {}
                 }
                 if (copied) {
-                    playTactileCue('pop');
                     const origHtml = btn.innerHTML;
                     const origTooltip = btn.getAttribute('data-tooltip') || 'Copy response';
                     btn.innerHTML = '<i class="fa-solid fa-check text-success"></i>';
@@ -2132,11 +2082,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     stagedFilePayload = buildFileConfigurationPayload(parsed);
                     stagedFileName = file.name;
                     toast.info('File Staged', `${file.name} ready for configuration analysis.`);
-                    playTactileCue('pop');
                     draw();
                 } catch (err) {
                     toast.error('File Error', err.message);
-                    playTactileCue('warn');
                 }
             });
         }

@@ -1,5 +1,5 @@
 /* ============================================================================
-   LOBEY OS — AUTHENTIC N8N WORKFLOW STUDIO STYLESHEET
+   LOBEY OS - AUTHENTIC N8N WORKFLOW STUDIO STYLESHEET
    True n8n visual language: full-bleed reactive dotted canvas, uniform 96x96
    icon tile nodes (D-shaped triggers with bolt), mathematical port alignment,
    real SVG Bezier connectors with arrowheads, trailing '+' stubs, midpoint
@@ -14,6 +14,11 @@
     overflow: hidden;
 }
 
+/* Hide floating OS dock while full-bleed n8n Canvas editor is mounted so bottom HUD & Test workflow CTA stay unobstructed */
+body:has(.workflow-studio-root) .os-dock-wrap {
+    display: none !important;
+}
+
 /* 1. Theme Tokens & Studio Shell */
 .workflow-studio-root,
 .wf-catalog-wrap {
@@ -23,7 +28,7 @@
     --n8n-brand-ring: rgba(255, 109, 90, 0.24);
     --n8n-canvas-bg: #16181d;
     --n8n-canvas-dot: rgba(255, 255, 255, 0.15);
-    --n8n-chrome-bg: var(--bg-surface, #121418);
+    --n8n-chrome-bg: var(--lobey-bg-surface, #121418);
     --n8n-panel-bg: #1b1e25;
     --n8n-panel-inset: #111318;
     --n8n-node-bg: #262932;
@@ -31,11 +36,11 @@
     --n8n-node-border: rgba(255, 255, 255, 0.16);
     --n8n-node-border-hover: rgba(255, 255, 255, 0.34);
     --n8n-node-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 1px 2px rgba(0, 0, 0, 0.35);
-    --n8n-ink: var(--ink-primary, #F3F2EE);
-    --n8n-ink-muted: var(--ink-secondary, #9AA0AD);
-    --n8n-ink-faint: var(--ink-tertiary, #6C7280);
-    --n8n-border: var(--border-subtle, rgba(255, 255, 255, 0.09));
-    --n8n-border-strong: var(--border-strong, rgba(255, 255, 255, 0.18));
+    --n8n-ink: var(--lobey-text-primary, #F3F2EE);
+    --n8n-ink-muted: var(--lobey-text-secondary, #9AA0AD);
+    --n8n-ink-faint: var(--lobey-text-muted, #6C7280);
+    --n8n-border: var(--lobey-border-subtle, rgba(255, 255, 255, 0.09));
+    --n8n-border-strong: var(--lobey-border-strong, rgba(255, 255, 255, 0.18));
     --n8n-wire: #828899;
     --n8n-wire-hover: #ff6d5a;
     --n8n-wire-success: #22c55e;
@@ -68,6 +73,37 @@
     --n8n-border-strong: rgba(15, 23, 42, 0.2);
     --n8n-wire: #7d8597;
     --n8n-stub: #9aa2b4;
+    --n8n-brand: #d94330;
+    --n8n-brand-hover: #c03422;
+    --n8n-wire-true: #15803d;
+    --n8n-wire-false: #b45309;
+    --n8n-success: #15803d;
+    --n8n-warning: #b45309;
+    --n8n-danger: #b91c1c;
+}
+
+[data-theme="light"] .wf-webhook-chip code {
+    color: #0369a1;
+}
+
+[data-theme="light"] .wf-save-btn:hover {
+    background: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="light"] .wf-node.is-disabled .wf-node-tile {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 7px,
+        rgba(15, 23, 42, 0.05) 7px,
+        rgba(15, 23, 42, 0.05) 14px
+    );
+}
+
+.workflow-studio-root :focus-visible,
+.wf-catalog-wrap :focus-visible {
+    outline: 2px solid var(--n8n-brand);
+    outline-offset: 2px;
 }
 
 .workflow-studio-root {
@@ -82,7 +118,7 @@
     position: relative;
     user-select: none;
     -webkit-user-select: none;
-    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+    font-family: var(--lobey-font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
 }
 
 /* 2. Catalog / Workflows Dashboard View */
@@ -114,7 +150,7 @@
     background: var(--n8n-brand-soft);
     border: 1px solid rgba(255, 109, 90, 0.3);
     color: var(--n8n-brand);
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -169,7 +205,7 @@
 }
 
 .wf-btn-ghost:hover {
-    background: var(--bg-elevated, rgba(255, 255, 255, 0.06));
+    background: var(--lobey-bg-elevated, rgba(255, 255, 255, 0.06));
     border-color: var(--n8n-node-border-hover);
 }
 
@@ -195,7 +231,7 @@
 }
 
 .wf-kpi-sub {
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.72rem;
     color: var(--n8n-ink-muted);
     margin-top: 0.25rem;
@@ -499,7 +535,7 @@
     border-radius: 7px;
     background: var(--n8n-panel-inset);
     border: 1px solid var(--n8n-border);
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.69rem;
     color: var(--n8n-ink-muted);
     min-width: 0;
@@ -754,7 +790,7 @@
     background: rgba(22, 101, 52, 0.92);
     border: 1px solid rgba(34, 197, 94, 0.65);
     color: #dcfce7;
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 10px;
     font-weight: 600;
     white-space: nowrap;
@@ -769,7 +805,7 @@
     left: 0;
     width: 0;
     height: 0;
-    z-index: 4;
+    z-index: auto;
 }
 
 .wf-node {
@@ -923,7 +959,7 @@
     background: rgba(15, 23, 42, 0.86);
     border: 1px solid var(--n8n-border-strong);
     color: var(--n8n-ink-muted);
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -1046,7 +1082,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
 }
 
 .wf-node-timing {
@@ -1056,7 +1092,7 @@
     margin-top: 4px;
     padding: 1px 6px;
     border-radius: 999px;
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 9.5px;
     font-weight: 600;
 }
@@ -1159,7 +1195,7 @@
     position: absolute;
     left: 108px;
     transform: translateY(-50%);
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.03em;
@@ -1347,7 +1383,7 @@
 }
 
 .wf-kbd-chip {
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.64rem;
     font-weight: 600;
     padding: 1px 5px;
@@ -1417,7 +1453,7 @@
     min-width: 42px;
     width: auto;
     padding: 0 4px;
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.69rem;
     font-weight: 600;
 }
@@ -1591,12 +1627,12 @@
 
 /* 10. Authentic 3-Column n8n Node Detail View (NDV Modal) */
 .wf-ndv-backdrop {
-    position: absolute;
+    position: fixed;
     inset: 0;
     background: rgba(8, 10, 14, 0.72);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    z-index: 40;
+    z-index: 1068;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1720,7 +1756,7 @@
 }
 
 .wf-mono {
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.77rem;
 }
 
@@ -1730,7 +1766,7 @@
     border: 1px solid var(--n8n-border);
     border-radius: 8px;
     padding: 0.8rem 0.9rem;
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.74rem;
     color: #7dd3fc;
     overflow: auto;
@@ -1760,7 +1796,7 @@
     border: 1px solid rgba(255, 109, 90, 0.35);
     border-radius: 5px;
     color: var(--n8n-brand);
-    font-family: var(--font-mono, monospace);
+    font-family: var(--lobey-font-mono, monospace);
     font-size: 0.69rem;
     font-weight: 500;
     cursor: pointer;
@@ -1917,13 +1953,53 @@
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18);
 }
 
-@media (min-width: 768px) {
-    body:not(.os-layout-sidebar-only):not(.os-dock-hidden) .wf-ndv-backdrop {
-        padding-bottom: 4.75rem;
+@media (min-width: 992px) {
+    body:not(.os-layout-sidebar-only):not(.os-dock-hidden):not(.os-dock-autohide) .wf-bottom-hud,
+    body:not(.os-layout-sidebar-only):not(.os-dock-hidden):not(.os-dock-autohide) .wf-minimap {
+        bottom: 76px;
+    }
+    body:not(.os-layout-sidebar-only):not(.os-dock-hidden):not(.os-dock-autohide) .wf-exec-dock,
+    body:not(.os-layout-sidebar-only):not(.os-dock-hidden):not(.os-dock-autohide) .wf-creator-list {
+        padding-bottom: 64px;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .os-viewport:has(> .workflow-studio-root) {
+        height: calc(100dvh - 58px - env(safe-area-inset-top, 0px) - 60px - env(safe-area-inset-bottom, 0px));
+        min-height: 360px;
+    }
+}
+
+@media (max-width: 860px) {
+    .wf-ndv-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+    }
+    .wf-ndv-col {
+        border-right: none;
+        border-bottom: 1px solid var(--n8n-border);
     }
 }
 
 @media (max-width: 767.98px) {
+    .wf-editor-header {
+        height: auto;
+        min-height: 52px;
+        padding: 0.45rem 0.65rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+    .wf-header-center {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+    }
+    .wf-title-input {
+        min-width: 0;
+        flex: 1;
+    }
     .wf-exec-dock-body,
     .wf-executions-view {
         grid-template-columns: 1fr;
@@ -1935,6 +2011,20 @@
         border-right: none;
         border-bottom: 1px solid var(--n8n-border);
         max-height: 150px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .wf-bottom-hud {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    .wf-canvas-nav-controls {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+    .wf-ndv-backdrop {
+        padding: 0.5rem;
     }
 }
 

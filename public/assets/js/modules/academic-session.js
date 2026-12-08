@@ -1,5 +1,5 @@
 /**
- * LOBEY OS — Academic Session & Term Dependency Engine
+ * LOBEY OS - Academic Session & Term Dependency Engine
  *
  * Enforces strict educational ERP rule:
  * Academic Terms strictly belong to an Academic Session.
@@ -194,7 +194,7 @@ export function wireSessionTermSelects({
 
         const reqId = ++loadSeq;
         termSelect.disabled = true;
-        termSelect.innerHTML = '<option value="">Loading terms…</option>';
+        termSelect.innerHTML = '<option value="">Loading terms...</option>';
 
         try {
             const terms = await fetchTermsForSession(tenant, sid);

@@ -6,13 +6,11 @@ declare(strict_types=1);
  */
 
 $cssPath = __DIR__ . '/../public/assets/css/app.css';
-$wbCssPath = __DIR__ . '/../public/assets/css/website-studio.css';
 $componentsJsPath = __DIR__ . '/../public/assets/js/ui/components.js';
 $disclosureJsPath = __DIR__ . '/../public/assets/js/ui/disclosure.js';
 $indexPhpPath = __DIR__ . '/../public/index.php';
 
 $appCss = file_get_contents($cssPath);
-$wbCss = file_get_contents($wbCssPath);
 $componentsJs = file_get_contents($componentsJsPath);
 $disclosureJs = file_get_contents($disclosureJsPath);
 $indexPhp = file_get_contents($indexPhpPath);
@@ -83,9 +81,8 @@ assertCondition(preg_match('/\.bg-white.*?var\(--lobey-bg-elevated\)/s', $appCss
 assertCondition(preg_match('/\.text-dark.*?var\(--lobey-text-primary\)/s', $appCss), '.text-dark globally overridden to var(--lobey-text-primary)');
 
 echo "\n--- SECTION 3: Studio Stylesheets & Dynamic Content Sanitization ---\n";
-assertCondition(strpos($wbCss, 'color-scheme: dark;') !== false, 'website-studio.css set to color-scheme: dark');
-assertCondition(strpos($wbCss, '--wb-surface: var(--lobey-bg-canvas') !== false, 'website-studio.css uses --lobey-bg-canvas');
-assertCondition(strpos($wbCss, '--wb-surface-raised: var(--lobey-bg-elevated') !== false, 'website-studio.css uses --lobey-bg-elevated');
+assertCondition(strpos($appCss, 'var(--lobey-bg-canvas') !== false, 'app.css uses --lobey-bg-canvas');
+assertCondition(strpos($appCss, 'var(--lobey-bg-elevated') !== false, 'app.css uses --lobey-bg-elevated');
 assertCondition(strpos($componentsJs, 'normalizeMonochromeContent') !== false, 'components.js exports normalizeMonochromeContent');
 assertCondition(strpos($disclosureJs, 'normalizeMonochromeContent(bodyHtml)') !== false, 'disclosure.js sanitizes modal & drawer bodyHtml');
 assertCondition(strpos($indexPhp, "document.documentElement.setAttribute('data-bs-theme', 'dark');") !== false, 'index.php locks data-bs-theme="dark" early');

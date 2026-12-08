@@ -200,7 +200,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
                                         </td>
                                         <td class="text-muted-ink small">${escapeHtml(CHANNEL_LABELS[row.payment_channel] || row.payment_channel)}</td>
                                         <td class="text-end font-mono-subtle tabular-nums ${isDebit ? 'text-warning' : 'text-white'} fw-medium">
-                                            ${isDebit ? '−' : '+'}${escapeHtml(formatCurrency(row.amount, savedCurrency))}
+                                            ${isDebit ? '-' : '+'}${escapeHtml(formatCurrency(row.amount, savedCurrency))}
                                         </td>
                                         <td class="text-end text-nowrap">
                                             <button type="button" class="btn btn-ghost-minimal btn-sm py-1 px-2 me-1" data-print-entry="${escapeHtml(row.id)}" title="Print receipt">
@@ -247,7 +247,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
                 const ok = await confirmDialog({
                     title: 'Void receipt entry?',
                     message: 'Because the bursary ledger is append-only, voiding records a reversing debit entry so the audit trail stays intact.',
-                    detail: `${entry.receipt_no} • ${formatCurrency(entry.amount, savedCurrency)}`,
+                    detail: `${entry.receipt_no} \u2022 ${formatCurrency(entry.amount, savedCurrency)}`,
                     confirmLabel: 'Record Reversal',
                     variant: 'danger'
                 });
@@ -330,7 +330,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
         },
         steps: [
             // ----------------------------------------------------------------
-            // STEP 1 — Order & Payer Summary
+            // STEP 1 - Order & Payer Summary
             // ----------------------------------------------------------------
             {
                 id: 'summary',
@@ -407,7 +407,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
                             </div>
                             <div class="d-flex justify-content-between align-items-center pt-1 small">
                                 <span class="text-subtle-ink">Previously Credited</span>
-                                <span class="text-success">−${escapeHtml(formatCurrency(bill.alreadyPaid, state.currency))}</span>
+                                <span class="text-success">-${escapeHtml(formatCurrency(bill.alreadyPaid, state.currency))}</span>
                             </div>
                             <div class="d-flex justify-content-between align-items-baseline pt-3 mt-2 border-top border-secondary border-opacity-25">
                                 <span class="fw-semibold text-white">Net Balance Due</span>
@@ -523,7 +523,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
             },
 
             // ----------------------------------------------------------------
-            // STEP 2 — Payment Method Selection (Online & Offline Bursary)
+            // STEP 2 - Payment Method Selection (Online & Offline Bursary)
             // ----------------------------------------------------------------
             {
                 id: 'method',
@@ -582,7 +582,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
                         </div>
 
                         <div class="mb-4">
-                            <div class="lobey-label mb-2">Offline Bursary Recording <span class="text-subtle-ink fw-normal">(Instant 0ms receipt · Syncs automatically)</span></div>
+                            <div class="lobey-label mb-2">Offline Bursary Recording <span class="text-subtle-ink fw-normal">(Instant 0ms receipt \u00b7 Syncs automatically)</span></div>
                             <div class="row g-2">
                                 ${offlineMethods.map((m) => `
                                     <div class="col-md-6">
@@ -648,7 +648,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
             },
 
             // ----------------------------------------------------------------
-            // STEP 3 — Review & Commit Summary (before Processing & Receipt)
+            // STEP 3 - Review & Commit Summary (before Processing & Receipt)
             // ----------------------------------------------------------------
             {
                 id: 'review',
@@ -665,7 +665,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
                                 rows: [
                                     { label: 'Student', value: state.payer_name },
                                     { label: 'Payer Email', value: state.payer_email },
-                                    { label: 'Billing Period', value: `${state.academic_year} · ${state.term_label}` },
+                                    { label: 'Billing Period', value: `${state.academic_year} \u00b7 ${state.term_label}` },
                                     { label: 'Payment Type', value: state.partial_enabled ? 'Partial Installment' : 'Full Balance Settlement' }
                                 ]
                             },
@@ -709,7 +709,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
         const channel = overrideChannel || (['bank_transfer', 'pos', 'cash', 'waiver'].includes(state.payment_method) ? state.payment_method : 'bank_transfer');
         const receiptNo = generateOfflineReceiptNo(receiptPrefix);
         const title = state.payment_note
-            ? `${state.term_label} Fees — ${state.payment_note}`
+            ? `${state.term_label} Fees \u2014 ${state.payment_note}`
             : `${state.term_label} School Fees${state.partial_enabled ? ' (Partial)' : ''}`;
 
         const entry = {

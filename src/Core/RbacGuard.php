@@ -141,22 +141,7 @@ class RbacGuard {
         }
 
         if ($userId === null || $userId === '' || $userId === 'terminal') {
-            try {
-                $ownerStmt = $pdo->prepare("
-                    SELECT id FROM users
-                    WHERE tenant_id = :tid AND role = 'school_owner' AND is_active = 1 AND is_deleted = 0
-                    ORDER BY updated_at ASC LIMIT 1
-                ");
-                $ownerStmt->execute([':tid' => $tenantId]);
-                $defOwner = $ownerStmt->fetchColumn();
-                if ($defOwner) {
-                    $userId = (string)$defOwner;
-                } else {
-                    return null;
-                }
-            } catch (Throwable) {
-                return null;
-            }
+            return null;
         }
 
         $stmt = $pdo->prepare("
@@ -205,6 +190,16 @@ class RbacGuard {
                 exit;
             }
             return null;
+        }
+
+        if (!empty($actor['is_support_read_only'])) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode([
+                'error' => 'Support read-only audit sessions cannot perform mutations.',
+                'code'  => 'SUPPORT_READ_ONLY',
+            ], JSON_UNESCAPED_SLASHES);
+            exit;
         }
 
         if ($actor['role'] === 'school_owner' || $actor['role'] === 'platform_superadmin') {

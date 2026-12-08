@@ -1,12 +1,12 @@
 /* ============================================================================
-   COCONUT UI — MICROINTERACTION & POLISH LAYER
+   COCONUT UI - MICROINTERACTION & POLISH LAYER
    Layered on top of Lobey OS design system. Respects all CSS variables.
    Principles: calm tactility, spring physics, optical centering, visual rhythm.
-   Version 1.0 · 2026-11-23
+   Version 1.0 | 2026-11-23
    ============================================================================ */
 
 /* ============================================================================
-   0. COCONUT TOKENS — extend Lobey OS design tokens
+   0. COCONUT TOKENS - extend Lobey OS design tokens
    ============================================================================ */
 :root {
     /* Spring physics curves */
@@ -42,7 +42,7 @@
 
 
 /* ============================================================================
-   1. BUTTON SYSTEM — SPRING PRESS + FOCUS RING + RIPPLE HOST
+   1. BUTTON SYSTEM - SPRING PRESS + FOCUS RING + RIPPLE HOST
    ============================================================================ */
 
 /* Universal button: smooth hover lift without transform conflicts */
@@ -77,7 +77,7 @@
 .btn-success-minimal {
     background-color: rgba(88, 184, 132, 0.1);
     border: 1px solid rgba(88, 184, 132, 0.3);
-    color: var(--status-success);
+    color: var(--lobey-status-success);
     border-radius: 0.45rem;
     padding: 0.4rem 0.9rem;
     font-size: 0.82rem;
@@ -125,9 +125,9 @@
     width: 2.25rem;
     height: 2.25rem;
     border-radius: 50%;
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--lobey-border-subtle);
     background: transparent;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     cursor: pointer;
     transition:
         background-color var(--co-dur-fast) var(--co-ease-out),
@@ -137,8 +137,8 @@
 }
 .btn-icon-round:hover {
     background-color: rgba(255,255,255,0.06);
-    border-color: var(--border-strong);
-    color: var(--ink-primary);
+    border-color: var(--lobey-border-strong);
+    color: var(--lobey-text-primary);
     transform: scale(1.07);
 }
 .btn-icon-round:active {
@@ -147,14 +147,14 @@
 
 
 /* ============================================================================
-   2. INPUT FIELD SYSTEM — FLOAT LABEL + FOCUS GLOW + INLINE VALIDATION STATES
+   2. INPUT FIELD SYSTEM - FLOAT LABEL + FOCUS GLOW + INLINE VALIDATION STATES
    ============================================================================ */
 
 /* Focus glow that blends with the existing lobey-input style */
 .lobey-input:focus,
 .form-control:focus,
 .form-select:focus {
-    border-color: var(--border-strong) !important;
+    border-color: var(--lobey-border-strong) !important;
     box-shadow:
         0 0 0 3px rgba(255,255,255,0.08),
         0 2px 10px rgba(0,0,0,0.3) !important;
@@ -167,18 +167,18 @@
 /* Validation state rings */
 .lobey-input.is-valid,
 .form-control.is-valid {
-    border-color: var(--status-success) !important;
+    border-color: var(--lobey-status-success) !important;
     box-shadow: 0 0 0 3px var(--co-glow-success) !important;
 }
 .lobey-input.is-invalid,
 .form-control.is-invalid {
-    border-color: var(--status-danger) !important;
+    border-color: var(--lobey-status-danger) !important;
     box-shadow: 0 0 0 3px var(--co-glow-danger) !important;
     animation: co-shake 0.32s var(--co-snap) both;
 }
 .lobey-input.is-warning,
 .form-control.is-warning {
-    border-color: var(--status-warning) !important;
+    border-color: var(--lobey-status-warning) !important;
     box-shadow: 0 0 0 3px var(--co-glow-warning) !important;
 }
 
@@ -198,7 +198,7 @@
     top: 50%;
     transform: translateY(-50%);
     font-size: 0.85rem;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     pointer-events: none;
     transition:
         top           var(--co-dur-normal) var(--co-spring),
@@ -212,11 +212,11 @@
 .co-field .co-input:not(:placeholder-shown) ~ .co-label {
     top: 0.35rem;
     font-size: 0.68rem;
-    color: var(--ink-tertiary);
+    color: var(--lobey-text-muted);
     transform: translateY(0);
 }
 .co-field .co-input:focus ~ .co-label {
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
 }
 .co-field .co-input {
     padding-top: 1.35rem;
@@ -226,14 +226,14 @@
 /* Character counter */
 .co-char-counter {
     font-size: 0.72rem;
-    color: var(--ink-tertiary);
+    color: var(--lobey-text-muted);
     text-align: right;
     margin-top: 0.25rem;
     font-variant-numeric: tabular-nums;
     transition: color var(--co-dur-fast) ease;
 }
-.co-char-counter.is-near-limit { color: var(--status-warning); }
-.co-char-counter.is-at-limit   { color: var(--status-danger); }
+.co-char-counter.is-near-limit { color: var(--lobey-status-warning); }
+.co-char-counter.is-at-limit   { color: var(--lobey-status-danger); }
 
 
 /* ============================================================================
@@ -255,30 +255,30 @@
         border-color     var(--co-dur-fast) ease,
         transform        var(--co-dur-fast) var(--co-spring);
 }
-.co-badge-neutral  { background: rgba(255,255,255,0.07); border-color: var(--border-subtle); color: var(--ink-secondary); }
-.co-badge-success  { background: var(--status-success-bg); border-color: rgba(88,184,132,0.3); color: var(--status-success); }
-.co-badge-warning  { background: var(--status-warning-bg); border-color: rgba(216,162,74,0.3); color: var(--status-warning); }
-.co-badge-danger   { background: var(--status-danger-bg);  border-color: rgba(223,108,108,0.3); color: var(--status-danger); }
-.co-badge-sync     { background: var(--status-sync-bg);    border-color: rgba(143,168,214,0.3); color: var(--status-sync); }
-.co-badge-primary  { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.22); color: var(--ink-primary); }
+.co-badge-neutral  { background: rgba(255,255,255,0.07); border-color: var(--lobey-border-subtle); color: var(--lobey-text-secondary); }
+.co-badge-success  { background: var(--lobey-status-success-bg); border-color: rgba(88,184,132,0.3); color: var(--lobey-status-success); }
+.co-badge-warning  { background: var(--lobey-status-warning-bg); border-color: rgba(216,162,74,0.3); color: var(--lobey-status-warning); }
+.co-badge-danger   { background: var(--lobey-status-danger-bg);  border-color: rgba(223,108,108,0.3); color: var(--lobey-status-danger); }
+.co-badge-sync     { background: var(--lobey-status-sync-bg);    border-color: rgba(143,168,214,0.3); color: var(--lobey-status-sync); }
+.co-badge-primary  { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.22); color: var(--lobey-text-primary); }
 
-/* Dismissable chip (×) */
+/* Dismissable chip (x) */
 .co-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.3em;
     padding: 0.22em 0.55em 0.22em 0.65em;
     border-radius: 999px;
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--lobey-border-subtle);
     background: rgba(255,255,255,0.05);
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     font-size: 0.75rem;
     font-weight: 500;
     white-space: nowrap;
     cursor: default;
     transition: background-color var(--co-dur-fast) ease, border-color var(--co-dur-fast) ease;
 }
-.co-chip:hover { background: rgba(255,255,255,0.09); border-color: var(--border-strong); color: var(--ink-primary); }
+.co-chip:hover { background: rgba(255,255,255,0.09); border-color: var(--lobey-border-strong); color: var(--lobey-text-primary); }
 .co-chip-dismiss {
     display: inline-flex;
     align-items: center;
@@ -295,16 +295,16 @@
 
 
 /* ============================================================================
-   4. SKELETON LOADING — ENHANCED SHIMMER PULSE
+   4. SKELETON LOADING - ENHANCED SHIMMER PULSE
    ============================================================================ */
 .co-skeleton {
     border-radius: 6px;
     background:
         linear-gradient(
             90deg,
-            var(--bg-elevated) 0%,
+            var(--lobey-bg-elevated) 0%,
             rgba(255,255,255,0.055) 40%,
-            var(--bg-elevated) 80%
+            var(--lobey-bg-elevated) 80%
         )
         0 0 / 300% 100%;
     animation: co-skeleton-shine 1.4s linear infinite;
@@ -339,15 +339,15 @@
 
 
 /* ============================================================================
-   5. DISCLOSURE / ACCORDION — SMOOTH SPRING EXPAND
+   5. DISCLOSURE / ACCORDION - SMOOTH SPRING EXPAND
    ============================================================================ */
 .co-disclosure {
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--lobey-border-subtle);
     border-radius: 0.6rem;
     overflow: hidden;
     transition: border-color var(--co-dur-fast) ease;
 }
-.co-disclosure:hover { border-color: var(--border-strong); }
+.co-disclosure:hover { border-color: var(--lobey-border-strong); }
 
 .co-disclosure-trigger {
     display: flex;
@@ -357,7 +357,7 @@
     padding: 0.75rem 1rem;
     background: transparent;
     border: none;
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
     font-size: 0.88rem;
     font-weight: 500;
     cursor: pointer;
@@ -371,7 +371,7 @@
 .co-disclosure-chevron {
     flex-shrink: 0;
     font-size: 0.72rem;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     transition: transform var(--co-dur-normal) var(--co-spring);
 }
 .co-disclosure.is-open .co-disclosure-chevron {
@@ -389,7 +389,7 @@
 .co-disclosure-inner {
     min-height: 0;
     padding: 0 1rem;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     font-size: 0.83rem;
     line-height: 1.6;
     transition: padding-bottom var(--co-dur-normal) var(--co-spring);
@@ -400,7 +400,7 @@
 
 
 /* ============================================================================
-   6. TOAST / SNACKBAR SYSTEM — SPRING ENTER + SWIPE EXIT
+   6. TOAST / SNACKBAR SYSTEM - SPRING ENTER + SWIPE EXIT
    ============================================================================ */
 .co-toast-region {
     position: fixed;
@@ -423,14 +423,14 @@
     gap: 0.65rem;
     padding: 0.65rem 1rem;
     border-radius: 0.65rem;
-    border: 1px solid var(--border-subtle);
-    background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+    border: 1px solid var(--lobey-border-subtle);
+    background: color-mix(in srgb, var(--lobey-bg-elevated) 94%, transparent);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
     font-size: 0.83rem;
     font-weight: 500;
-    box-shadow: 0 10px 32px -6px rgba(0,0,0,0.45), 0 0 0 1px var(--border-subtle);
+    box-shadow: 0 10px 32px -6px rgba(0,0,0,0.45), 0 0 0 1px var(--lobey-border-subtle);
     pointer-events: all;
     animation: co-toast-in var(--co-dur-enter) var(--co-spring) both;
     min-width: 200px;
@@ -459,10 +459,10 @@
     flex-shrink: 0;
     font-size: 0.75rem;
 }
-.co-toast-success .co-toast-icon { background: var(--co-glow-success); color: var(--status-success); }
-.co-toast-warning .co-toast-icon { background: var(--co-glow-warning); color: var(--status-warning); }
-.co-toast-danger  .co-toast-icon { background: var(--co-glow-danger);  color: var(--status-danger); }
-.co-toast-sync    .co-toast-icon { background: var(--co-glow-sync);    color: var(--status-sync); }
+.co-toast-success .co-toast-icon { background: var(--co-glow-success); color: var(--lobey-status-success); }
+.co-toast-warning .co-toast-icon { background: var(--co-glow-warning); color: var(--lobey-status-warning); }
+.co-toast-danger  .co-toast-icon { background: var(--co-glow-danger);  color: var(--lobey-status-danger); }
+.co-toast-sync    .co-toast-icon { background: var(--co-glow-sync);    color: var(--lobey-status-sync); }
 
 @keyframes co-toast-in {
     0%   { opacity: 0; transform: translateY(16px) scale(0.92); }
@@ -486,14 +486,14 @@
 .co-progress-bar {
     height: 100%;
     border-radius: 999px;
-    background: var(--ink-primary);
+    background: var(--lobey-text-primary);
     transition: width var(--co-dur-slow) var(--co-spring);
     will-change: width;
 }
-.co-progress-bar.is-success { background: var(--status-success); }
-.co-progress-bar.is-warning { background: var(--status-warning); }
-.co-progress-bar.is-danger  { background: var(--status-danger); }
-.co-progress-bar.is-sync    { background: var(--status-sync); }
+.co-progress-bar.is-success { background: var(--lobey-status-success); }
+.co-progress-bar.is-warning { background: var(--lobey-status-warning); }
+.co-progress-bar.is-danger  { background: var(--lobey-status-danger); }
+.co-progress-bar.is-sync    { background: var(--lobey-status-sync); }
 
 /* Indeterminate loading bar */
 .co-progress-bar.is-indeterminate {
@@ -521,14 +521,14 @@
     width: 2rem;
     height: 2rem;
     border-radius: 50%;
-    border: 2px solid var(--border-subtle);
-    background: var(--bg-surface);
+    border: 2px solid var(--lobey-border-subtle);
+    background: var(--lobey-bg-surface);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 0.72rem;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     flex-shrink: 0;
     transition:
         background-color var(--co-dur-normal) var(--co-spring),
@@ -539,24 +539,24 @@
     z-index: 1;
 }
 .co-step.is-active .co-step-dot {
-    border-color: var(--ink-primary);
-    background: var(--bg-elevated);
-    color: var(--ink-primary);
+    border-color: var(--lobey-text-primary);
+    background: var(--lobey-bg-elevated);
+    color: var(--lobey-text-primary);
     transform: scale(1.1);
 }
 .co-step.is-done .co-step-dot {
-    border-color: var(--status-success);
+    border-color: var(--lobey-status-success);
     background: var(--co-glow-success);
-    color: var(--status-success);
+    color: var(--lobey-status-success);
 }
 .co-step-line {
     flex: 1;
     height: 2px;
-    background: var(--border-subtle);
+    background: var(--lobey-border-subtle);
     transition: background-color var(--co-dur-slow) var(--co-spring);
     margin: 0 0.1rem;
 }
-.co-step.is-done .co-step-line { background: var(--status-success); }
+.co-step.is-done .co-step-line { background: var(--lobey-status-success); }
 
 
 /* ============================================================================
@@ -568,10 +568,10 @@
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: var(--bg-elevated);
-    border: 1.5px solid var(--border-subtle);
+    background: var(--lobey-bg-elevated);
+    border: 1.5px solid var(--lobey-border-subtle);
     overflow: visible;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     font-weight: 600;
     font-size: 0.75rem;
     flex-shrink: 0;
@@ -586,7 +586,7 @@
 .co-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 
 .co-avatar:hover {
-    border-color: var(--border-strong);
+    border-color: var(--lobey-border-strong);
     transform: scale(1.07);
 }
 
@@ -597,7 +597,7 @@
 }
 .co-avatar-stack .co-avatar {
     margin-left: -0.6rem;
-    border: 2px solid var(--bg-canvas);
+    border: 2px solid var(--lobey-bg-canvas);
     transition: transform var(--co-dur-fast) var(--co-spring), z-index 0s;
 }
 .co-avatar-stack .co-avatar:first-child { margin-left: 0; }
@@ -612,8 +612,8 @@
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    background: var(--status-success);
-    border: 2px solid var(--bg-canvas);
+    background: var(--lobey-status-success);
+    border: 2px solid var(--lobey-bg-canvas);
     animation: co-presence-pulse 2.5s ease infinite;
 }
 @keyframes co-presence-pulse {
@@ -626,13 +626,13 @@
     bottom: 1px; right: 1px;
     width: 0.55rem; height: 0.55rem;
     border-radius: 50%;
-    background: var(--status-warning);
-    border: 2px solid var(--bg-canvas);
+    background: var(--lobey-status-warning);
+    border: 2px solid var(--lobey-bg-canvas);
 }
 
 
 /* ============================================================================
-   9. TOOLTIP SYSTEM — SPRING APPEAR
+   9. TOOLTIP SYSTEM - SPRING APPEAR
    ============================================================================ */
 [data-co-tooltip] {
     position: relative;
@@ -651,9 +651,9 @@
     border-radius: 0.4rem;
     font-size: 0.72rem;
     font-weight: 500;
-    color: var(--ink-primary);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-subtle);
+    color: var(--lobey-text-primary);
+    background: var(--lobey-bg-elevated);
+    border: 1px solid var(--lobey-border-subtle);
     box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     pointer-events: none;
     opacity: 0;
@@ -681,10 +681,10 @@
 
 
 /* ============================================================================
-   10. DRAG & DROP TARGETS — VISUAL AFFORDANCE
+   10. DRAG & DROP TARGETS - VISUAL AFFORDANCE
    ============================================================================ */
 .co-drop-target {
-    border: 2px dashed var(--border-subtle);
+    border: 2px dashed var(--lobey-border-subtle);
     border-radius: 0.75rem;
     background: rgba(255,255,255,0.015);
     display: flex;
@@ -693,7 +693,7 @@
     justify-content: center;
     gap: 0.5rem;
     padding: 2rem;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     font-size: 0.83rem;
     cursor: pointer;
     transition:
@@ -703,12 +703,12 @@
 }
 .co-drop-target:hover,
 .co-drop-target.is-dragging-over {
-    border-color: var(--border-strong);
+    border-color: var(--lobey-border-strong);
     background: rgba(255,255,255,0.04);
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
 }
 .co-drop-target.is-dragging-over {
-    border-color: var(--status-sync);
+    border-color: var(--lobey-status-sync);
     background: var(--co-glow-sync);
     animation: co-drop-pulse 0.8s var(--co-ease-out) infinite alternate;
 }
@@ -719,7 +719,7 @@
 
 
 /* ============================================================================
-   11. EMPTY STATES — CENTERED, CALM, PURPOSEFUL
+   11. EMPTY STATES - CENTERED, CALM, PURPOSEFUL
    ============================================================================ */
 .co-empty {
     display: flex;
@@ -736,11 +736,11 @@
     height: 3.5rem;
     border-radius: 1rem;
     background: rgba(255,255,255,0.05);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--lobey-border-subtle);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     font-size: 1.3rem;
     animation: co-empty-float 4s var(--co-ease-out) infinite alternate;
 }
@@ -751,13 +751,13 @@
 .co-empty-title {
     font-size: 0.95rem;
     font-weight: 600;
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
     margin: 0;
     text-wrap: balance;
 }
 .co-empty-desc {
     font-size: 0.82rem;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     max-width: 28ch;
     margin: 0;
     line-height: 1.55;
@@ -767,7 +767,7 @@
 
 /* ============================================================================
    12. SECTION CENTERING & LAYOUT POLISH
-   Modern optical centering — containers, grids, page sections.
+   Modern optical centering - containers, grids, page sections.
    ============================================================================ */
 
 /* Page-level content max-width centering */
@@ -851,23 +851,23 @@
 .co-section-title {
     font-size: 1rem;
     font-weight: 600;
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
     margin: 0;
     line-height: 1.25;
 }
 .co-section-sub {
     font-size: 0.8rem;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     margin: 0.15rem 0 0;
 }
 
 
 /* ============================================================================
-   13. STAT / KPI CARD — ENHANCED HOVER MAGNETISM
+   13. STAT / KPI CARD - ENHANCED HOVER MAGNETISM
    ============================================================================ */
 .co-stat-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
+    background: var(--lobey-bg-surface);
+    border: 1px solid var(--lobey-border-subtle);
     border-radius: 0.75rem;
     padding: 1.25rem;
     display: flex;
@@ -881,21 +881,21 @@
         transform    var(--co-dur-normal) var(--co-spring);
 }
 .co-stat-card:hover {
-    border-color: var(--border-strong);
+    border-color: var(--lobey-border-strong);
     box-shadow: 0 12px 32px -8px rgba(0,0,0,0.5);
     transform: translateY(-2px);
 }
 .co-stat-label {
     font-size: 0.75rem;
     font-weight: 500;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     letter-spacing: 0.03em;
     text-transform: uppercase;
 }
 .co-stat-value {
     font-size: 1.75rem;
     font-weight: 700;
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
     line-height: 1;
     font-variant-numeric: tabular-nums;
 }
@@ -906,9 +906,9 @@
     font-size: 0.75rem;
     font-weight: 600;
 }
-.co-stat-delta.is-up    { color: var(--status-success); }
-.co-stat-delta.is-down  { color: var(--status-danger); }
-.co-stat-delta.is-flat  { color: var(--ink-secondary); }
+.co-stat-delta.is-up    { color: var(--lobey-status-success); }
+.co-stat-delta.is-down  { color: var(--lobey-status-danger); }
+.co-stat-delta.is-flat  { color: var(--lobey-text-secondary); }
 
 
 /* ============================================================================
@@ -916,14 +916,14 @@
    ============================================================================ */
 .co-divider {
     border: none;
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--lobey-border-subtle);
     margin: 1.25rem 0;
 }
 .co-divider-label {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     font-size: 0.72rem;
     font-weight: 500;
     letter-spacing: 0.04em;
@@ -935,12 +935,12 @@
     content: '';
     flex: 1;
     height: 1px;
-    background: var(--border-subtle);
+    background: var(--lobey-border-subtle);
 }
 
 
 /* ============================================================================
-   15. SCROLL REVEAL — ENHANCED VARIANTS
+   15. SCROLL REVEAL - ENHANCED VARIANTS
    ============================================================================ */
 [data-co-reveal] {
     opacity: 0;
@@ -973,7 +973,7 @@
 
 
 /* ============================================================================
-   16. LIST ROW ITEM — HOVER ACCENT SLIDE
+   16. LIST ROW ITEM - HOVER ACCENT SLIDE
    ============================================================================ */
 .co-list-row {
     display: flex;
@@ -999,7 +999,7 @@
     width: 2.5px;
     height: 60%;
     border-radius: 999px;
-    background: var(--ink-primary);
+    background: var(--lobey-text-primary);
     transition: transform var(--co-dur-normal) var(--co-spring);
 }
 .co-list-row:hover::before,
@@ -1012,12 +1012,12 @@
 
 
 /* ============================================================================
-   17. FOCUS-VISIBLE — ENHANCED ACCESSIBLE RING (Theme-Safe)
+   17. FOCUS-VISIBLE - ENHANCED ACCESSIBLE RING (Theme-Safe)
    ============================================================================ */
 :is(a, button, input, select, textarea, [tabindex], summary, [role="button"]):focus-visible {
-    outline: 2px solid var(--lobey-focus-ring, var(--ink-primary)) !important;
+    outline: 2px solid var(--lobey-focus-ring, var(--lobey-text-primary)) !important;
     outline-offset: 2px !important;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--lobey-focus-ring, var(--ink-primary)) 16%, transparent) !important;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--lobey-focus-ring, var(--lobey-text-primary)) 16%, transparent) !important;
 }
 
 
@@ -1072,7 +1072,7 @@
     line-height: 1.1;
     letter-spacing: -0.025em;
     text-wrap: balance;
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
 }
 .co-heading-lg {
     font-size: clamp(1.5rem, 3vw, 2.25rem);
@@ -1080,7 +1080,7 @@
     line-height: 1.15;
     letter-spacing: -0.02em;
     text-wrap: balance;
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
 }
 .co-heading-md {
     font-size: 1.15rem;
@@ -1088,12 +1088,12 @@
     line-height: 1.25;
     letter-spacing: -0.01em;
     text-wrap: balance;
-    color: var(--ink-primary);
+    color: var(--lobey-text-primary);
 }
 .co-subheading {
     font-size: 0.95rem;
     font-weight: 400;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     line-height: 1.6;
     text-wrap: pretty;
     max-width: 55ch;
@@ -1112,7 +1112,7 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--ink-secondary);
+    color: var(--lobey-text-secondary);
     padding-block: 0.6rem;
     vertical-align: middle;
 }
@@ -1176,7 +1176,7 @@
 
 /* Sidebar link active state width fix */
 .os-sb-link.active {
-    color: var(--ink-primary) !important;
+    color: var(--lobey-text-primary) !important;
 }
 
 /* Responsive padding reset for mobile */
@@ -1285,7 +1285,7 @@
 .os-app-tile.is-co-tilting,
 .appstore-card.is-co-tilting,
 .wb-preset-card.is-co-tilting {
-    transform: perspective(1000px) rotateX(var(--co-tilt-x, 0deg)) rotateY(var(--co-tilt-y, 0deg));
+    transform: perspective(1000px) translateY(-2px) rotateX(var(--co-tilt-x, 0deg)) rotateY(var(--co-tilt-y, 0deg));
     transition: transform 0.16s var(--co-spring), box-shadow 0.22s ease, border-color 0.18s ease;
 }
 
@@ -1320,7 +1320,7 @@
     padding: 1.5rem !important;
 }
 
-/* 21.2 Empty States — Perfectly Centered Visual Anchors */
+/* 21.2 Empty States - Perfectly Centered Visual Anchors */
 .lobey-empty-state,
 .empty-state,
 .co-empty {
@@ -1330,7 +1330,7 @@
     justify-content: center !important;
     text-align: center !important;
     padding: clamp(2.5rem, 6vw, 4rem) 1.5rem !important;
-    border: 1px dashed var(--border-subtle) !important;
+    border: 1px dashed var(--lobey-border-subtle) !important;
     border-radius: 0.85rem !important;
     background-color: rgba(255, 255, 255, 0.015) !important;
     min-height: 240px !important;
@@ -1349,9 +1349,9 @@
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    background-color: var(--bg-elevated) !important;
-    border: 1px solid var(--border-subtle) !important;
-    color: var(--ink-secondary) !important;
+    background-color: var(--lobey-bg-elevated) !important;
+    border: 1px solid var(--lobey-border-subtle) !important;
+    color: var(--lobey-text-secondary) !important;
     font-size: 1.2rem !important;
     flex-shrink: 0 !important;
     transition: transform var(--co-dur-normal) var(--co-spring), border-color var(--co-dur-fast) ease, color var(--co-dur-fast) ease !important;
@@ -1361,8 +1361,8 @@
 .empty-state:hover .empty-state-icon,
 .co-empty:hover .co-empty-icon {
     transform: translateY(-3px) scale(1.08) !important;
-    border-color: var(--border-strong) !important;
-    color: var(--ink-primary) !important;
+    border-color: var(--lobey-border-strong) !important;
+    color: var(--lobey-text-primary) !important;
 }
 
 .lobey-empty-state h3,
@@ -1370,7 +1370,7 @@
 .co-empty-title {
     font-size: 0.98rem !important;
     font-weight: 600 !important;
-    color: var(--ink-primary) !important;
+    color: var(--lobey-text-primary) !important;
     margin-bottom: 0.5rem !important;
     text-wrap: balance !important;
 }
@@ -1382,7 +1382,7 @@
     margin-inline: auto !important;
     margin-bottom: 1.25rem !important;
     font-size: 0.83rem !important;
-    color: var(--ink-secondary) !important;
+    color: var(--lobey-text-secondary) !important;
     line-height: 1.6 !important;
     text-wrap: pretty !important;
 }
@@ -1396,7 +1396,7 @@
     margin-inline: auto !important;
 }
 
-/* 21.3 Modals & Dialogs — True Optical Centering & Smooth Entrance */
+/* 21.3 Modals & Dialogs - True Optical Centering & Smooth Entrance */
 .modal-dialog:not(.modal-fullscreen):not(.modal-fullscreen-sm-down):not(.modal-fullscreen-md-down):not(.modal-fullscreen-lg-down),
 .modal.lobey-bs-modal .modal-dialog:not(.modal-fullscreen) {
     display: flex;
@@ -1417,7 +1417,7 @@
     margin: auto;
     width: 100%;
     border-radius: 1rem !important;
-    border: 1px solid var(--border-strong) !important;
+    border: 1px solid var(--lobey-border-strong) !important;
     box-shadow:
         0 28px 72px -12px rgba(0, 0, 0, 0.72),
         0 0 0 1px rgba(255, 255, 255, 0.05),
@@ -1495,7 +1495,7 @@
     flex-shrink: 0;
 }
 
-/* 21.6 Data Tables — Status Badges, Numeric Tabular Values & Actions */
+/* 21.6 Data Tables - Status Badges, Numeric Tabular Values & Actions */
 .lobey-table th,
 .table th {
     vertical-align: middle !important;
@@ -1574,9 +1574,9 @@
 
 .lobey-brand-monogram {
     border-radius: 0.5rem !important;
-    background-color: var(--bg-surface) !important;
-    border: 1px solid var(--border-subtle) !important;
-    color: var(--ink-primary) !important;
+    background-color: var(--lobey-bg-surface) !important;
+    border: 1px solid var(--lobey-border-subtle) !important;
+    color: var(--lobey-text-primary) !important;
     font-weight: 700 !important;
 }
 
@@ -1593,7 +1593,7 @@
     right: -1px !important;
     width: 10px !important;
     height: 10px !important;
-    border: 2px solid var(--bg-canvas) !important;
+    border: 2px solid var(--lobey-bg-canvas) !important;
     border-radius: 50% !important;
     z-index: 2 !important;
 }
@@ -1626,9 +1626,9 @@
     height: 34px !important;
     padding: 0 0.5rem !important;
     border-radius: 0.45rem !important;
-    border: 1px solid var(--border-subtle) !important;
-    background-color: var(--bg-surface) !important;
-    color: var(--ink-secondary) !important;
+    border: 1px solid var(--lobey-border-subtle) !important;
+    background-color: var(--lobey-bg-surface) !important;
+    color: var(--lobey-text-secondary) !important;
     font-size: 0.8rem !important;
     font-weight: 500 !important;
     text-decoration: none !important;
@@ -1637,16 +1637,16 @@
 
 .page-link:hover,
 .pagination-link:hover {
-    background-color: var(--bg-elevated) !important;
-    border-color: var(--border-strong) !important;
-    color: var(--ink-primary) !important;
+    background-color: var(--lobey-bg-elevated) !important;
+    border-color: var(--lobey-border-strong) !important;
+    color: var(--lobey-text-primary) !important;
 }
 
 .page-item.active .page-link,
 .pagination-item.active .pagination-link {
-    background-color: var(--ink-primary) !important;
-    border-color: var(--ink-primary) !important;
-    color: var(--bg-canvas) !important;
+    background-color: var(--lobey-text-primary) !important;
+    border-color: var(--lobey-text-primary) !important;
+    color: var(--lobey-bg-canvas) !important;
     font-weight: 600 !important;
 }
 
@@ -1751,9 +1751,9 @@
     border-radius: 0.6rem;
     width: 36px;
     height: 36px;
-    background-color: var(--bg-canvas);
-    border: 1px solid var(--border-subtle);
-    color: var(--ink-primary);
+    background-color: var(--lobey-bg-canvas);
+    border: 1px solid var(--lobey-border-subtle);
+    color: var(--lobey-text-primary);
     font-size: 0.9rem;
     flex-shrink: 0;
 }
@@ -1817,7 +1817,7 @@
     background-color: rgba(20, 22, 27, 0.025) !important;
 }
 [data-theme="light"] .co-skeleton {
-    background: linear-gradient(90deg, var(--bg-elevated) 0%, rgba(20, 22, 27, 0.06) 40%, var(--bg-elevated) 80%) 0 0 / 300% 100%;
+    background: linear-gradient(90deg, var(--lobey-bg-elevated) 0%, rgba(20, 22, 27, 0.06) 40%, var(--lobey-bg-elevated) 80%) 0 0 / 300% 100%;
 }
 [data-theme="light"] .modal-content,
 [data-theme="light"] .lobey-modal-surface {

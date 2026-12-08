@@ -12,7 +12,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Central Company Paystack Service.
+ * Lobey OS - Central Company Paystack Service.
  * Manages platform token purchases, SaaS subscription payments, and copilot quota top-ups.
  * Transactions are initialized with the platform company's central Paystack master credentials
  * with 100% platform company settlement (zero tenant subaccount split).

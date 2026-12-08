@@ -4,7 +4,7 @@ import { confirmAction } from './disclosure.js';
 
 /**
  * ============================================================================
- * 1. ToastManager — Non-Blocking Accessible Toast Stack
+ * 1. ToastManager - Non-Blocking Accessible Toast Stack
  * ============================================================================
  * Features:
  * - Variants: success | warning | error | sync | info
@@ -49,11 +49,11 @@ export class ToastManager {
 
     _buildIndicator(variant) {
         return variant === 'sync'
-            ? `<span class="spinner-border spinner-border-sm mt-1 flex-shrink-0 lobey-toast-indicator" style="width:14px;height:14px;border-width:2px;color:var(--status-sync);" aria-hidden="true"></span>`
+            ? `<span class="spinner-border spinner-border-sm mt-1 flex-shrink-0 lobey-toast-indicator" style="width:14px;height:14px;border-width:2px;color:var(--lobey-status-sync);" aria-hidden="true"></span>`
             : `<span class="lobey-toast-dot lobey-toast-indicator" aria-hidden="true"></span>`;
     }
 
-    show({ title, message = '', variant = null, type = null, duration = 4500, dedupeKey = null, record = true, category = null, route = null, actionLabel = null }) {
+    show({ title, message = '', variant = null, type = null, duration = 4500, dedupeKey = null, record = true, category = null, route = null, actionLabel = null } = {}) {
         const resolvedVariant = variant || type || 'info';
         if (record !== false) {
             this._emitShow({ title, message, variant: resolvedVariant, dedupeKey, category, route, actionLabel });
@@ -229,7 +229,7 @@ export class ToastManager {
 
     sync(title, message = '', opts = {}) {
         const norm = this._normalizeShorthand(title, message, opts, { variant: 'sync' });
-        return this.show({ dedupeKey: norm.dedupeKey || 'sync-batch-summary', ...norm });
+        return this.show({ ...norm, dedupeKey: norm.dedupeKey || 'sync-batch-summary' });
     }
 }
 
@@ -255,7 +255,7 @@ function toastFn(titleOrOpts, message = '', opts = {}) {
 
 // Bind all methods of toastManager to toastFn
 for (const key of Object.getOwnPropertyNames(ToastManager.prototype)) {
-    if (key !== 'constructor' && typeof toastManager[key] === 'function') {
+    if (key !== 'constructor' && !key.startsWith('_') && typeof toastManager[key] === 'function') {
         toastFn[key] = toastManager[key].bind(toastManager);
     }
 }
@@ -344,7 +344,7 @@ export function bindActionBanners(root = document) {
 
 /**
  * ============================================================================
- * 3. ConfirmDialog — Promise-based Confirmation Modal for Destructive Actions
+ * 3. ConfirmDialog - Promise-based Confirmation Modal for Destructive Actions
  * Delegates to singleton ModalManager via confirmAction (ui/disclosure.js)
  * ============================================================================
  */
@@ -353,26 +353,26 @@ export function confirmDialog({
     message = 'Are you sure you want to continue?',
     detail = '',
     confirmLabel = null,
-    confirmText = null,
     cancelLabel = null,
-    cancelText = null,
     variant = null, // 'danger' | 'primary'
     danger = null,
     holdToConfirm = null,
     durationMs = 1400,
+    trigger = null,
     onConfirm = null,
     onCancel = null
 } = {}) {
-    const isDestructive = danger !== null ? Boolean(danger) : (variant !== 'primary');
+    const isDestructive = danger !== null ? Boolean(danger) : (variant === 'danger');
     return confirmAction({
         title,
         message,
         detail,
-        confirmLabel: confirmLabel || confirmText || 'Confirm',
-        cancelLabel: cancelLabel || cancelText || 'Cancel',
+        confirmLabel: confirmLabel || 'Confirm',
+        cancelLabel: cancelLabel || 'Cancel',
         destructive: isDestructive,
         holdToConfirm,
-        durationMs
+        durationMs,
+        trigger
     }).then(async (ok) => {
         if (ok && typeof onConfirm === 'function') {
             await onConfirm();

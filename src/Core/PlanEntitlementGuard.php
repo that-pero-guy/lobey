@@ -9,7 +9,7 @@ use PDO;
 use Throwable;
 
 /**
- * Lobey OS — Subscription Plan Entitlement & Automatic App Revocation Guard.
+ * Lobey OS - Subscription Plan Entitlement & Automatic App Revocation Guard.
  *
  * Single source of truth for:
  *  - Detecting expired paid plans / comp trials (tenants.plan_expires_at <= NOW())

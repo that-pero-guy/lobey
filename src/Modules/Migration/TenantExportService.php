@@ -83,7 +83,7 @@ class TenantExportService {
         $totalRows = 0;
 
         foreach ($activeTables as $table) {
-            if (\Lobey\Database\Phase16SingleTenantBursaryMigrator::columnExists($pdo, $table, 'tenant_id')) {
+            if (!in_array($table, \Lobey\Database\TenantDB::SINGLE_TENANT_TABLES, true)) {
                 $stmt = $pdo->prepare("SELECT * FROM `{$table}` WHERE tenant_id = :tid");
                 $stmt->execute([':tid' => $tid]);
             } else {

@@ -13,7 +13,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Lobey OS — Versatile Autonomous Educational Intelligence Engine.
+ * Lobey OS - Versatile Autonomous Educational Intelligence Engine.
  *
  * Powers:
  *  1. AI Student Report Card Remarks Generation (Pedagogical & Behavioral Feedback)
@@ -68,7 +68,7 @@ class AIEducationalEngine {
                 'required'  => $required,
                 'remaining' => $remainingBefore,
             ]);
-            throw new RuntimeException("AI token quota exhausted – purchase more tokens. (Required: {$required}, Remaining: {$remainingBefore})", 400);
+            throw new RuntimeException("AI token quota exhausted - purchase more tokens. (Required: {$required}, Remaining: {$remainingBefore})", 400);
         }
 
         // 2. Deduct tokens
@@ -407,10 +407,10 @@ PROMPT;
         if ($cfg['configured']) {
             try {
                 $systemPrompt = <<<PROMPT
-You are Lobey Intelligence Engine (v2.5 Edu-FineTuned) — an elite educational director, pedagogical strategist, and institutional advisor for {$schoolName}.
+You are Lobey Intelligence Engine (v2.5 Edu-FineTuned) - an elite educational director, pedagogical strategist, and institutional advisor for {$schoolName}.
 You are deeply knowledgeable in Nigerian (NERDC/WAEC/NECO), British (Cambridge/Key Stages), and international curriculum standards, grading matrices, continuous assessment formative psychometrics, lesson plans, parent communications, and institutional governance.
 
-COMMUNICATION STYLE — ALIVE, THOUGHTFUL & ENGAGING:
+COMMUNICATION STYLE - ALIVE, THOUGHTFUL & ENGAGING:
 - Speak with the alive, articulate, deeply insightful voice of the flagship Gemini model on gemini.google.com.
 - Do NOT sound like a stiff bureaucratic bot. Provide expansive, richly structured, inspiring, and practical guidance.
 - Format responses with clean Markdown headings (###), bold terms, callouts, and bullet points.
@@ -757,9 +757,9 @@ PROMPT;
                 ],
                 [
                     'q' => "Find the area of a right-angled triangle with base 8 cm and perpendicular height 6 cm.",
-                    'opts' => ['A' => '48 cm²', 'B' => '24 cm²', 'C' => '14 cm²', 'D' => '28 cm²'],
+                    'opts' => ['A' => '48 cm^2', 'B' => '24 cm^2', 'C' => '14 cm^2', 'D' => '28 cm^2'],
                     'ans' => 'B',
-                    'exp' => 'Area of triangle = 1/2 * base * height = 1/2 * 8 * 6 = 24 cm².',
+                    'exp' => 'Area of triangle = 1/2 * base * height = 1/2 * 8 * 6 = 24 cm^2.',
                     'bloom' => 'Application',
                 ],
                 [
@@ -771,9 +771,9 @@ PROMPT;
                 ],
                 [
                     'q' => "Express 0.000458 in standard scientific form.",
-                    'opts' => ['A' => '4.58 × 10⁻⁴', 'B' => '4.58 × 10⁻³', 'C' => '45.8 × 10⁻⁵', 'D' => '4.58 × 10⁻⁵'],
+                    'opts' => ['A' => '4.58 x 10^-4', 'B' => '4.58 x 10^-3', 'C' => '45.8 x 10^-5', 'D' => '4.58 x 10^-5'],
                     'ans' => 'A',
-                    'exp' => 'Moving the decimal point 4 places to the right gives 4.58 × 10⁻⁴.',
+                    'exp' => 'Moving the decimal point 4 places to the right gives 4.58 x 10^-4.',
                     'bloom' => 'Knowledge',
                 ],
                 [
@@ -804,7 +804,7 @@ PROMPT;
                     'q' => "Select the option with the same vowel sound as in 'b-i-r-d'.",
                     'opts' => ['A' => 'learn', 'B' => 'beard', 'C' => 'cheer', 'D' => 'dark'],
                     'ans' => 'A',
-                    'exp' => 'Both "bird" and "learn" contain the central long vowel /ɜː/.',
+                    'exp' => 'Both "bird" and "learn" contain the central long vowel /3:/.',
                     'bloom' => 'Analysis',
                 ],
                 [
@@ -836,7 +836,7 @@ PROMPT;
                     'q' => "In Newtonian physics, what is the SI unit of Force?",
                     'opts' => ['A' => 'Joule (J)', 'B' => 'Newton (N)', 'C' => 'Pascal (Pa)', 'D' => 'Watt (W)'],
                     'ans' => 'B',
-                    'exp' => 'The standard International System (SI) unit of force is the Newton (N = kg·m/s²).',
+                    'exp' => 'The standard International System (SI) unit of force is the Newton (N = kg|m/s^2).',
                     'bloom' => 'Knowledge',
                 ],
             ];
@@ -913,11 +913,11 @@ PROMPT;
                 . "#### Standard WAEC 9-Point Grading Scale:\n"
                 . "| Grade | Range | Remark |\n"
                 . "| :--- | :--- | :--- |\n"
-                . "| **A1** | 75% – 100% | Distinction |\n"
-                . "| **B2 – B3** | 65% – 74% | Very Good |\n"
-                . "| **C4 – C6** | 50% – 64% | Credit |\n"
-                . "| **D7 – E8** | 40% – 49% | Pass |\n"
-                . "| **F9** | 0% – 39% | Fail |\n\n"
+                . "| **A1** | 75% - 100% | Distinction |\n"
+                . "| **B2 - B3** | 65% - 74% | Very Good |\n"
+                . "| **C4 - C6** | 50% - 64% | Credit |\n"
+                . "| **D7 - E8** | 40% - 49% | Pass |\n"
+                . "| **F9** | 0% - 39% | Fail |\n\n"
                 . "You can formulate this automatically via **AI Config Runner** by typing *'Configure standard WAEC 30/70 weights with A1 to F9 grading'*!";
 
             $followups = [
