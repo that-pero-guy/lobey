@@ -14,6 +14,7 @@ import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { bindFileDropzone } from '../ui/drag-drop.js';
 import { hasCapability } from './staff-rbac.js';
+import { runAutonomousCopilot } from './copilot-client.js';
 import {
     ENTITY_SCHEMAS,
     parseDelimitedText,
@@ -66,6 +67,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
 
     // Multi-format migration state
     let parsedUpload = null;     // { format, filename, size, isLobeyArchive, datasets: [...] }
+    let stagedRawFile = null;
     let activeDatasetIdx = 0;
     let datasetStates = [];      // [{ entity, confidence, mapping, aiNote, included }]
     let duplicatePolicy = 'skip';
@@ -585,6 +587,11 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                                 <i class="fa-solid fa-database me-1" aria-hidden="true"></i> Import ${readyCount} Row(s) Offline
                                             </button>
                                         ` : `
+                                            ${stagedRawFile ? `
+                                                <button type="button" id="dt-copilot-onboard" class="btn btn-outline-primary btn-sm px-3">
+                                                    <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i> Onboard with Autonomous Co-Pilot (150 Prepaid Tokens)
+                                                </button>
+                                            ` : ''}
                                             <button type="button" id="dt-commit-server" class="btn btn-primary-minimal btn-sm px-4" ${totalSelectedDatasets === 0 ? 'disabled' : ''}>
                                                 <i class="fa-solid fa-cloud-arrow-up me-1" aria-hidden="true"></i> Commit Migration (${totalSelectedDatasets} Table${totalSelectedDatasets === 1 ? '' : 's'})
                                             </button>
@@ -724,6 +731,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                             toast.warning('No rows found', 'No tabular records were detected in that file.');
                             return;
                         }
+                        stagedRawFile = file;
                         initParsedDatasets(parsed);
                         const totalRows = parsed.datasets.reduce((sum, d) => sum + d.records.length, 0);
                         toast.success('File analyzed', `Detected ${parsed.datasets.length} table(s) and ${totalRows} row(s) (${parsed.format.toUpperCase()}).`);
@@ -828,6 +836,33 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                     draw();
                 } catch (err) {
                     toast.error('Offline import failed', err.message);
+                    setButtonLoading(btn, false);
+                }
+            });
+
+            body.querySelector('#dt-copilot-onboard')?.addEventListener('click', async (e) => {
+                if (!stagedRawFile) return;
+                const btn = e.currentTarget;
+                setButtonLoading(btn, true, 'Co-Pilot Onboarding...');
+                try {
+                    const activeSession = tenant?.curriculum?.calendar?.current_session || '2026/2027';
+                    const activeTerm = tenant?.curriculum?.calendar?.active_term || 'First Term';
+                    const res = await runAutonomousCopilot({
+                        tenant,
+                        operator,
+                        file: stagedRawFile,
+                        intent: 'onboard_migration',
+                        prompt: `Onboard and migrate ${stagedRawFile.name} into Lobey OS`,
+                        academicYear: activeSession,
+                        termLabel: activeTerm
+                    });
+                    stagedRawFile = null;
+                    parsedUpload = null;
+                    datasetStates = [];
+                    toast.success('Autonomous Co-Pilot Onboarding Complete', res.executive_summary || 'Records mapped, committed, and synced.');
+                    draw();
+                } catch (err) {
+                    toast.error('Co-Pilot Onboarding Failed', err.message);
                     setButtonLoading(btn, false);
                 }
             });

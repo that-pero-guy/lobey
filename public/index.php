@@ -2923,6 +2923,48 @@ if (str_starts_with($uri, '/api/v1/')) {
         exit;
     }
 
+    if ($uri === '/api/v1/report-cards/pdf' && $method === 'GET') {
+        if ($resolved['mode'] !== 'tenant_verified') {
+            lobey_json(['error' => 'Verified tenant context required.'], 403);
+        }
+        $rawPrintMode = (string)($_GET['mode'] ?? 'single');
+        $mode = in_array($rawPrintMode, ['single', 'bulk', 'broadsheet'], true)
+            ? $rawPrintMode
+            : 'single';
+        $classArmId = trim((string)($_GET['class_arm_id'] ?? ''));
+        $academicYear = trim((string)($_GET['academic_year'] ?? '2026/2027'));
+        $termLabel = trim((string)($_GET['term_label'] ?? 'First Term'));
+        $studentId = trim((string)($_GET['student_id'] ?? '')) ?: null;
+
+        if ($classArmId === '') {
+            lobey_json(['error' => 'class_arm_id query parameter is required.'], 422);
+        }
+
+        if (!class_exists(\Dompdf\Dompdf::class)) {
+            lobey_json(['error' => 'Dompdf library is not installed on this server.'], 500);
+        }
+
+        $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
+        $renderer = new ReportCardRenderer($tenantDb, $resolved['tenant']);
+        $html = $renderer->renderHtml($mode, $classArmId, $academicYear, $termLabel, $studentId);
+
+        $options = new \Dompdf\Options();
+        $options->set('isRemoteEnabled', false);
+        $options->set('isHtml5ParserEnabled', true);
+
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', $mode === 'broadsheet' ? 'landscape' : 'portrait');
+        $dompdf->render();
+
+        $filename = sprintf('lobey-report-%s-%s.pdf', $mode, preg_replace('/[^a-zA-Z0-9_-]+/', '-', $studentId ?: $classArmId));
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . $filename . '"');
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        echo $dompdf->output();
+        exit;
+    }
+
     // 15. Student & Parent Self-Service Portal Data (Read-Only Scoped to Logged-In Student/Parent)
     if ($uri === '/api/v1/portal/me' && $method === 'GET') {
         if ($resolved['mode'] !== 'tenant_verified') {
@@ -4285,6 +4327,56 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'settlement'   => 'Lobey OS Central Platform',
             ],
         ]);
+    }
+
+    if ($uri === '/api/v1/tokens/deduct' && $method === 'POST') {
+        if ($resolved['mode'] !== 'tenant_verified') {
+            lobey_json(['error' => 'Verified tenant required.'], 403);
+        }
+        $tid = $resolved['tenant']['id'];
+        $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
+        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
+        if (!$actor) {
+            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
+        }
+
+        $tokens = (int)($body['tokens'] ?? 0);
+        $actionSlug = trim((string)($body['action_slug'] ?? ''));
+        $idempotencyKey = isset($body['idempotency_key']) ? trim((string)$body['idempotency_key']) : null;
+
+        if ($tokens <= 0) {
+            lobey_json(['error' => 'tokens must be a positive integer.'], 422);
+        }
+        if ($actionSlug === '') {
+            lobey_json(['error' => 'action_slug is required.'], 422);
+        }
+
+        Phase12Migrator::ensure($pdo);
+        $tracker = new AIUsageTracker($pdo);
+        try {
+            $result = $tracker->consumePrepaid(
+                $tid,
+                $tokens,
+                $actionSlug,
+                $idempotencyKey,
+                isset($actor['id']) ? (string)$actor['id'] : null
+            );
+            lobey_json([
+                'status'          => 'deducted',
+                'tokens_deducted' => $result['tokens_deducted'],
+                'remaining'       => $result['remaining'],
+            ], 200);
+        } catch (RuntimeException $e) {
+            $code = (int)$e->getCode();
+            if ($code === 402) {
+                lobey_json([
+                    'error'     => $e->getMessage(),
+                    'code'      => 'INSUFFICIENT_AI_TOKENS',
+                    'remaining' => $tracker->getRemaining($tid),
+                ], 402);
+            }
+            lobey_json(['error' => $e->getMessage()], ($code >= 400 && $code < 600) ? $code : 422);
+        }
     }
 
     // 12b. Public Company Paystack Configuration for Token Top-Ups

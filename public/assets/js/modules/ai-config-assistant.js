@@ -4,10 +4,10 @@
  * Features:
  * - Self-contained n8n Autonomous Co-Pilot client (migrations, financial reports,
  *   A4 student report cards, executive audits & AI token balance gating)
+ * - Synchronized with ai-token-manager.js (ensureTokens, loadTokenBalance & Paystack)
  * - Interactive Before -> After split diff cards with granular action selection
  * - 1-Click Rollback snapshot history inspection with cryptographically safe undo
  * - Multi-format spreadsheet & SQL dump staging (CSV, TSV, JSON, SQL, XLSX)
- * - Live token balance integration with Paystack recharge drawer
  * ============================================================================
  */
 
@@ -20,166 +20,15 @@ import { parseUploadedFile, buildFileConfigurationPayload } from './migration-en
 import { getActiveTerminalOperator } from '../terminal-switcher.js';
 import { renderThinkingOrb } from '../ui/thinking-orb.js';
 import { openSlideOver, openMenu } from '../ui/overlays.js';
-import { showPurchaseModal, getTokenBalance } from './ai-token-manager.js';
+import {
+    showPurchaseModal,
+    loadTokenBalance,
+    ensureTokens,
+    updateDomTokenBadges
+} from './ai-token-manager.js';
 import { cleanTooltips } from '../ui/tooltip.js';
+import { runAutonomousCopilot, detectAutonomousIntent } from './copilot-client.js';
 
-export const COPILOT_PROD_URL = 'https://flow.stac.ink/webhook/3907604a-f802-4ae6-bb1d-1bf341b22fef';
-export const COPILOT_TEST_URL = 'https://flow.stac.ink/webhook-test/3907604a-f802-4ae6-bb1d-1bf341b22fef';
-
-export function detectAutonomousIntent(prompt = '', hasFile = false) {
-    const text = String(prompt || '').trim();
-    if (hasFile || /\b(onboard|migrate|migration|bulk\s*import|provision\s*students)\b/i.test(text)) {
-        return 'onboard_migration';
-    }
-    if (/\b(report\s*card|result\s*sheet|student\s*result|transcript|print\s*result)\b/i.test(text)) {
-        return 'student_report_card';
-    }
-    if (/\b(financial\s*report|bursary\s*report|debtors?|arrears|fee\s*collection|revenue\s*report|collection\s*rate)\b/i.test(text)) {
-        return 'financial_report';
-    }
-    if (/\b(executive\s*audit|swot|school\s*health\s*audit|diagnostic\s*audit)\b/i.test(text)) {
-        return 'executive_audit';
-    }
-    return null;
-}
-
-export function extractStudentTarget(prompt = '') {
-    const text = String(prompt || '').trim();
-    const admMatch = text.match(/\b([A-Z]{2,10}[\/\-](?:\d{2,4}[\/\-])?\d{2,6})\b/i);
-    const forMatch = text.match(/\bfor\s+([A-Za-z]+(?:\s+[A-Za-z]+){1,2})\b/i);
-    return {
-        admissionNo: admMatch ? admMatch[1].toUpperCase() : '',
-        studentName: !admMatch && forMatch ? forMatch[1].trim() : ''
-    };
-}
-
-async function resolveCopilotJwt(tenantId) {
-    if (tenantId) {
-        const stored = localStorage.getItem(`lobey_jwt_${tenantId}`);
-        if (stored) return stored;
-    }
-    try {
-        const res = await fetch('/api/v1/auth/session-status', {
-            method: 'GET',
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json' }
-        });
-        if (!res.ok) return '';
-        const data = await res.json();
-        return data?.authenticated && data?.token ? data.token : '';
-    } catch {
-        return '';
-    }
-}
-
-async function pullTenantDeltasFromServer(tenant, token) {
-    if (!tenant?.id || !tenant?.subdomain) return;
-    const cursorKey = `cursor_${tenant.id}`;
-    const lastSyncMs = Number(await getMeta(cursorKey, 0)) || 0;
-
-    const res = await fetch('/api/v1/sync', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-Subdomain': tenant.subdomain,
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ mutations: [], last_sync_ms: lastSyncMs })
-    });
-    if (!res.ok) return;
-
-    const data = await res.json();
-    if (data?.deltas) await applyServerDeltas(data.deltas);
-    if (data?.server_time_ms) await setMeta(cursorKey, Number(data.server_time_ms));
-}
-
-export async function runAutonomousCopilot({
-    tenant,
-    prompt = '',
-    intent = '',
-    file = null,
-    academicYear = '2026/2027',
-    termLabel = 'First Term',
-    duplicatePolicy = 'update',
-    defaultStudentPassword = 'student123',
-    useTestWebhook = false
-} = {}) {
-    const subdomain = (tenant?.subdomain || document.body?.dataset?.subdomain || '').trim().toLowerCase();
-    if (!subdomain) {
-        throw new Error('Active school subdomain could not be resolved.');
-    }
-
-    const token = await resolveCopilotJwt(tenant?.id);
-    if (!token) {
-        throw new Error('Please sign in with an active password session before launching Autonomous Co-Pilot.');
-    }
-
-    const lobeyBaseUrl = (
-        localStorage.getItem('lobey_public_base_url') || window.location.origin
-    ).replace(/\/$/, '');
-
-    const resolvedIntent = intent || detectAutonomousIntent(prompt, file instanceof File) || 'executive_audit';
-    const studentTarget = resolvedIntent === 'student_report_card'
-        ? extractStudentTarget(prompt)
-        : { admissionNo: '', studentName: '' };
-
-    const webhookUrl = useTestWebhook ? COPILOT_TEST_URL : COPILOT_PROD_URL;
-    const headers = {
-        Authorization: `Bearer ${token}`,
-        'X-Tenant-Subdomain': subdomain
-    };
-
-    let fetchOpts;
-    if (file instanceof File) {
-        const form = new FormData();
-        form.append('file', file, file.name);
-        form.append('lobey_base_url', lobeyBaseUrl);
-        form.append('tenant_subdomain', subdomain);
-        form.append('lobey_token', token);
-        form.append('action', resolvedIntent);
-        if (prompt) form.append('prompt', prompt);
-        form.append('academic_year', academicYear);
-        form.append('term_label', termLabel);
-        form.append('duplicate_policy', duplicatePolicy);
-        form.append('default_student_password', defaultStudentPassword);
-        fetchOpts = { method: 'POST', headers, body: form };
-    } else {
-        headers['Content-Type'] = 'application/json';
-        fetchOpts = {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-                lobey_base_url: lobeyBaseUrl,
-                tenant_subdomain: subdomain,
-                lobey_token: token,
-                action: resolvedIntent,
-                prompt,
-                admission_no: studentTarget.admissionNo,
-                student_name: studentTarget.studentName,
-                academic_year: academicYear,
-                term_label: termLabel
-            })
-        };
-    }
-
-    const res = await fetch(webhookUrl, fetchOpts);
-    const result = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-        const err = new Error(result.message || result.error || `Co-Pilot returned HTTP ${res.status}`);
-        err.status = res.status;
-        err.code = result.error_code || 'COPILOT_ERROR';
-        err.details = result;
-        throw err;
-    }
-
-    if (result.intent === 'onboard_migration' && result.status === 'completed') {
-        await pullTenantDeltasFromServer(tenant, token);
-    }
-
-    return result;
-}
 
 const QUICK_PROMPTS = [
     {
@@ -445,8 +294,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     let expandedRunIds = new Set();
 
     const schoolName = tenant?.school_name || 'Your School';
-    const activeSession = tenant?.curriculum?.calendar?.current_session || tenant?.active_session || '2026/2027';
-    const activeTerm = tenant?.curriculum?.calendar?.active_term || tenant?.active_term || 'First Term';
+    const activeSession = tenant?.curriculum?.calendar?.current_session || '2026/2027';
+    const activeTerm = tenant?.curriculum?.calendar?.active_term || 'First Term';
 
     const SESSIONS_STORAGE_KEY = `lobey_ai_chat_sessions_${tenant?.id || 'default'}`;
     let chatSessions = [];
@@ -686,7 +535,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             const [stRes, runsRes, tok] = await Promise.all([
                 fetch('/api/v1/ai/status', { credentials: 'same-origin', headers: headers() }).then((r) => r.ok ? r.json() : null).catch(() => null),
                 fetch('/api/v1/ai/configure/runs', { credentials: 'same-origin', headers: headers() }).then((r) => r.ok ? r.json() : null).catch(() => null),
-                getTokenBalance(tenant.id).catch(() => null)
+                loadTokenBalance(tenant.id).catch(() => null)
             ]);
             if (stRes?.ai) aiStatus = stRes.ai;
             if (Array.isArray(runsRes?.runs)) {
@@ -718,262 +567,30 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             const parsed = await parseUploadedFile(file);
             stagedFilePayload = buildFileConfigurationPayload(parsed);
         } catch {
-            // Retain stagedRawFile so n8n Co-Pilot can parse complex .sql / .xlsx dumps directly
             stagedFilePayload = null;
         }
         toast.info('File Staged', `${file.name} ready for Co-Pilot processing.`);
         draw();
     }
 
-    function openHistorySlideOver() {
-        openSlideOver({
-            title: 'Configuration History & Undo',
-            subtitle: `${schoolName} \u00b7 ${recentRuns.length} logged run(s)`,
-            kicker: 'AI AUDIT TRAIL',
-            icon: 'vault',
-            size: 'md',
-            expandable: true,
-            bodyHtml: `
-                <div class="small text-muted-ink mb-3">
-                    Every AI configuration execution is cryptographically logged with a complete rollback snapshot. You can revert changes cleanly at any time.
-                </div>
-                ${recentRuns.length === 0 ? `
-                    <div class="text-center py-5 text-subtle-ink">
-                        <div class="mb-2"><i class="fa-solid fa-clock-rotate-left fa-2x text-muted-ink"></i></div>
-                        <div class="small">No previous configuration runs logged yet.</div>
-                    </div>
-                ` : `
-                    <div class="d-flex flex-column gap-2" id="ai-history-list">
-                        ${recentRuns.map((run) => {
-                            const isRolledBack = run.status === 'rolled_back' || Boolean(run.rolled_back_at);
-                            const isApplied = run.status === 'applied';
-                            const actions = Array.isArray(run.applied_actions) && run.applied_actions.length > 0
-                                ? run.applied_actions
-                                : (Array.isArray(run.planned_actions) ? run.planned_actions : []);
-                            const promptText = run.prompt_text || run.prompt || 'Configuration execution';
-                            return `
-                                <div class="surface-inset p-3 rounded-3 ${isRolledBack ? 'opacity-60' : ''}" style="border: 1px solid rgba(255, 255, 255, 0.08);">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="small fw-semibold text-white font-mono-subtle">#${escapeHtml(run.id.slice(0, 8))}</span>
-                                        <span class="lobey-pill ${isRolledBack ? 'text-subtle-ink' : (isApplied ? 'text-success' : 'text-warning')}" style="font-size:0.68rem;">
-                                            ${isRolledBack ? 'Rolled Back' : (isApplied ? 'Applied' : escapeHtml(run.status || 'Planned'))}
-                                        </span>
-                                    </div>
-                                    <div class="small text-white mb-2" style="line-height:1.45;">${escapeHtml(promptText)}</div>
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                            ${actions.length} action(s) \u00b7 ${escapeHtml(run.created_at || 'Recently')}
-                                        </span>
-                                        ${(isApplied && !isRolledBack) ? `
-                                            <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--warning ai-rollback-btn" data-run-id="${escapeHtml(run.id)}" data-tooltip="Undo Run #${escapeHtml(run.id.slice(0, 8))}" aria-label="Undo Run #${escapeHtml(run.id.slice(0, 8))}">
-                                                <i class="fa-solid fa-rotate-left"></i>
-                                            </button>
-                                        ` : ''}
-                                    </div>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `}
-            `,
-            footerHtml: `<button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>`,
-            onMount: ({ el, close }) => {
-                el.querySelectorAll('.ai-rollback-btn').forEach((btn) => {
-                    btn.addEventListener('click', async () => {
-                        const runId = btn.dataset.runId;
-                        const cardEl = btn.closest('.surface-inset');
-                        if (cardEl) {
-                            cardEl.classList.add('opacity-60');
-                            const pill = cardEl.querySelector('.lobey-pill');
-                            if (pill) {
-                                pill.className = 'lobey-pill text-subtle-ink';
-                                pill.style.fontSize = '0.68rem';
-                                pill.textContent = 'Rolling back...';
-                            }
-                        }
-                        btn.remove();
-                        close();
-
-                        const run = recentRuns.find((r) => r.id === runId);
-                        const origStatus = run?.status;
-                        const origRolledBackAt = run?.rolled_back_at;
-                        const optimisticId = `msg_opt_hist_undo_${Date.now()}`;
-
-                        if (run) {
-                            run.status = 'rolled_back';
-                            run.rolled_back_at = new Date().toISOString();
-                        }
-                        messages.push({
-                            id: optimisticId,
-                            sender: 'assistant',
-                            time: 'Just now',
-                            text: `Rolling back run **#${runId.slice(0, 8)}**...`,
-                            isOptimistic: true
-                        });
-                        draw();
-
-                        try {
-                            const res = await fetch('/api/v1/ai/configure/rollback', {
-                                method: 'POST',
-                                headers: headers(),
-                                body: JSON.stringify({ run_id: runId })
-                            });
-                            const result = await res.json();
-                            if (!res.ok) throw new Error(result.error || 'Rollback failed');
-                            toast.success('Run Rolled Back', `Reverted ${result.rolled_back_count} change(s).`);
-
-                            const optIdx = messages.findIndex((m) => m.id === optimisticId);
-                            if (optIdx !== -1) {
-                                messages[optIdx] = {
-                                    id: `msg_undo_${Date.now()}`,
-                                    sender: 'assistant',
-                                    time: 'Just now',
-                                    text: `Run **#${runId.slice(0, 8)}** has been successfully rolled back.`
-                                };
-                            }
-                            persistActiveSession();
-                            await refreshWorkspaceAfterChange();
-                            await loadMeta();
-                            draw();
-                        } catch (err) {
-                            toast.error('Rollback Error', err.message);
-
-                            if (run) {
-                                run.status = origStatus;
-                                if (origRolledBackAt === undefined) {
-                                    delete run.rolled_back_at;
-                                } else {
-                                    run.rolled_back_at = origRolledBackAt;
-                                }
-                            }
-                            const optIdx = messages.findIndex((m) => m.id === optimisticId);
-                            if (optIdx !== -1) {
-                                messages[optIdx] = {
-                                    id: `msg_hist_undo_err_${Date.now()}`,
-                                    sender: 'assistant',
-                                    time: 'Just now',
-                                    text: `Rollback failed for run **#${runId.slice(0, 8)}**: **${escapeHtml(err.message)}**`,
-                                    isError: true
-                                };
-                            }
-                            draw();
-                        }
-                    });
-                });
-            }
-        });
-    }
-
-    function openPastChatsSlideOver() {
-        openSlideOver({
-            title: 'Saved Conversations',
-            subtitle: `${schoolName} \u00b7 ${chatSessions.length} conversation(s)`,
-            kicker: 'AI ARCHIVE',
-            icon: 'clock-rotate-left',
-            size: 'md',
-            expandable: true,
-            bodyHtml: `
-                <div class="small text-muted-ink mb-3">
-                    All your AI configuration sessions and discussions are preserved. You can resume any conversation or start a new thread.
-                </div>
-                ${chatSessions.length === 0 ? `
-                    <div class="text-center py-5 text-subtle-ink">
-                        <div class="mb-2"><i class="fa-solid fa-comments fa-2x text-muted-ink"></i></div>
-                        <div class="small">No past conversations saved yet.</div>
-                    </div>
-                ` : `
-                    <div class="d-flex flex-column gap-2" id="ai-slide-sessions-list">
-                        ${chatSessions.map((s) => {
-                            const isActive = s.id === activeSessionId;
-                            const msgCount = (s.messages || []).length;
-                            const dateStr = formatSessionDate(s.updated_at);
-                            const lastMsg = (s.messages || []).slice(-1)[0]?.text || 'Empty conversation';
-                            const snippet = lastMsg.replace(/[#*`_]/g, '').trim().slice(0, 110) + (lastMsg.length > 110 ? '...' : '');
-
-                            return `
-                                <div class="surface-inset p-3 rounded-3" style="border: 1px solid ${isActive ? 'rgba(56, 189, 248, 0.45)' : 'rgba(255, 255, 255, 0.08)'}; background: ${isActive ? 'rgba(14, 28, 44, 0.7)' : 'rgba(18, 20, 24, 0.85)'};">
-                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                                            <span class="small fw-semibold text-white">${escapeHtml(s.title || 'Conversation')}</span>
-                                            ${isActive ? `
-                                                <span class="lobey-pill text-success" style="font-size:0.65rem;">
-                                                    <span class="lobey-ai-pulse-dot"></span> Active Now
-                                                </span>
-                                            ` : ''}
-                                            ${s.runId ? `
-                                                <span class="lobey-pill text-muted-ink font-mono-subtle" style="font-size:0.65rem;">
-                                                    Run #${escapeHtml(s.runId.slice(0, 8))}
-                                                </span>
-                                            ` : ''}
-                                        </div>
-                                        <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                            <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
-                                            <span>\u00b7</span>
-                                            <span>${escapeHtml(dateStr)}</span>
-                                        </div>
-                                    </div>
-                                    <div class="text-subtle-ink small text-truncate mb-3 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
-                                        ${escapeHtml(snippet)}
-                                    </div>
-                                    <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary border-opacity-10">
-                                        <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                            ${isActive ? '<span class="text-success fw-medium"><span class="lobey-ai-pulse-dot me-1"></span>Active Thread</span>' : 'Saved Thread'}
-                                        </span>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-3 ai-drawer-load-session-btn d-inline-flex align-items-center gap-2" data-session-id="${s.id}" style="font-size:0.75rem;">
-                                                <i class="fa-solid ${isActive ? 'fa-comments' : 'fa-arrow-right-to-bracket'}"></i>
-                                                <span>${isActive ? 'Active' : 'Resume'}</span>
-                                            </button>
-                                            <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--danger ai-drawer-delete-session-btn" data-session-id="${s.id}" data-tooltip="Delete conversation" aria-label="Delete conversation">
-                                                <i class="fa-regular fa-trash-can"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `}
-            `,
-            footerHtml: `
-                <div class="d-flex justify-content-between align-items-center w-100">
-                    <button type="button" class="btn btn-primary-minimal btn-sm py-2 px-3 d-inline-flex align-items-center gap-2" id="ai-drawer-new-chat-btn">
-                        <i class="fa-solid fa-plus"></i>
-                        <span>Start New Chat</span>
-                    </button>
-                    <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>
-                </div>
-            `,
-            onMount: ({ el, close }) => {
-                el.querySelectorAll('.ai-drawer-load-session-btn').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        const sessionId = btn.dataset.sessionId;
-                        enterSession(sessionId);
-                        close();
-                    });
-                });
-                el.querySelectorAll('.ai-drawer-delete-session-btn').forEach((btn) => {
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const sessionId = btn.dataset.sessionId;
-                        deleteSession(sessionId);
-                        close();
-                        openPastChatsSlideOver();
-                    });
-                });
-                el.querySelector('#ai-drawer-new-chat-btn')?.addEventListener('click', () => {
-                    const session = createNewSession();
-                    enterSession(session.id);
-                    close();
-                });
-            }
-        });
-    }
-
     async function handleSendPrompt(customPrompt = '') {
         const inputEl = container.querySelector('#ai-chat-input');
         const text = (customPrompt || inputEl?.value || '').trim();
         if (!text && !stagedRawFile && !stagedFilePayload) return;
+
+        const autonomousIntent = detectAutonomousIntent(text, Boolean(stagedRawFile));
+
+        // Pre-flight quota guard via ai-token-manager.js before dispatching costly LLM/migration runs
+        if (autonomousIntent) {
+            const requiredTokens = COPILOT_TOKEN_COSTS[autonomousIntent] ?? 50;
+            if (requiredTokens > 0 && !tokenBalance?.is_unlimited) {
+                try {
+                    await ensureTokens(requiredTokens, tenant, operator);
+                } catch {
+                    return;
+                }
+            }
+        }
 
         if (inputEl) {
             inputEl.value = '';
@@ -1006,18 +623,15 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         }, 1250);
 
         try {
-            const autonomousIntent = detectAutonomousIntent(text, Boolean(stagedRawFile));
-
-            // Route migrations, financial reports, student report cards & audits to n8n Co-Pilot
             if (autonomousIntent) {
                 const copilotRes = await runAutonomousCopilot({
                     tenant,
+                    operator,
                     prompt: text,
                     intent: autonomousIntent,
                     file: stagedRawFile,
                     academicYear: activeSession,
-                    termLabel: activeTerm,
-                    useTestWebhook: localStorage.getItem('lobey_copilot_test_mode') === '1'
+                    termLabel: activeTerm
                 });
 
                 clearInterval(thinkingTimer);
@@ -1040,7 +654,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                               `- **Student Portal Logins Created:** **${s.created_count ?? 0}** (Default Password: \`${s.default_password || 'student123'}\`)${warnList}`
                     });
                     await refreshWorkspaceAfterChange();
-                    await loadMeta();
                 } else if (copilotRes.intent === 'student_report_card') {
                     if (copilotRes.status === 'not_found' || !copilotRes.student) {
                         messages.push({
@@ -1124,7 +737,14 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
             if (!res.ok) {
                 if (data.error && data.error.includes('quota exhausted')) {
-                    showPurchaseModal({ tenant, operator });
+                    showPurchaseModal({
+                        tenant,
+                        operator,
+                        onPurchased: async () => {
+                            await loadMeta();
+                            draw();
+                        }
+                    });
                 }
                 throw new Error(data.error || 'Failed to generate configuration plan');
             }
@@ -1139,16 +759,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             if (remainingTokens !== undefined && remainingTokens !== null) {
                 if (!tokenBalance) tokenBalance = {};
                 tokenBalance.remaining = Number(remainingTokens);
-                window.dispatchEvent(new CustomEvent('lobey:tokens-updated', { detail: { remaining: tokenBalance.remaining } }));
+                updateDomTokenBadges(tokenBalance.remaining);
+                window.dispatchEvent(new CustomEvent('lobey:ai-tokens-updated', { detail: tokenBalance }));
             }
             if (consumedTokens) {
-                try {
-                    if (typeof toast?.info === 'function') {
-                        toast.info('AI Tokens Consumed', `Used ${consumedTokens} token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`, { duration: 3500 });
-                    } else if (typeof toast === 'function') {
-                        toast(`Used ${consumedTokens} AI token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`);
-                    }
-                } catch {}
+                toast.info('AI Tokens Consumed', `Used ${consumedTokens} token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`, { duration: 3500 });
             }
 
             selectedIndices = new Set(
@@ -1179,10 +794,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         } catch (err) {
             clearInterval(thinkingTimer);
             if (err.status === 402 || (err.message && err.message.includes('AI tokens'))) {
+                await loadTokenBalance(tenant?.id || '');
                 showPurchaseModal({
                     tenant,
                     operator,
-                    currentBalance: err.details?.tokens_remaining ?? (tokenBalance?.remaining ?? 0),
                     onPurchased: async () => {
                         await loadMeta();
                         draw();
@@ -1309,6 +924,25 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     };
     container.__aiEscHandler = handleEscKey;
     window.addEventListener('keydown', handleEscKey);
+
+    if (container.__aiTokenSyncHandler) {
+        window.removeEventListener('lobey:ai-tokens-updated', container.__aiTokenSyncHandler);
+    }
+    const handleTokensUpdated = (e) => {
+        if (!container.isConnected) {
+            window.removeEventListener('lobey:ai-tokens-updated', handleTokensUpdated);
+            return;
+        }
+        if (e.detail) {
+            tokenBalance = { ...(tokenBalance || {}), ...e.detail };
+            const pillSpan = container.querySelector('#ai-token-balance-btn span');
+            if (pillSpan && !tokenBalance.is_unlimited) {
+                pillSpan.textContent = `${Number(tokenBalance.remaining ?? 0).toLocaleString()} tokens`;
+            }
+        }
+    };
+    container.__aiTokenSyncHandler = handleTokensUpdated;
+    window.addEventListener('lobey:ai-tokens-updated', handleTokensUpdated);
 
     function draw() {
         const isAiConfigured = Boolean(aiStatus?.configured);
@@ -1802,8 +1436,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         container.querySelectorAll('.ai-load-session-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const sessionId = btn.dataset.sessionId;
-                enterSession(sessionId);
+                enterSession(btn.dataset.sessionId);
             });
         });
 
@@ -1832,7 +1465,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             showPurchaseModal({
                 tenant,
                 operator,
-                currentBalance: remainingTokens,
                 onPurchased: async () => {
                     await loadMeta();
                     draw();
@@ -1851,9 +1483,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             const centerNav = container.querySelector('.lobey-ai-header-center');
             const moreBtn = container.querySelector('#ai-header-more-btn');
 
-            if (cockpit) {
-                cockpit.classList.toggle('is-collapsed', isCollapsed);
-            }
+            if (cockpit) cockpit.classList.toggle('is-collapsed', isCollapsed);
             if (collapseBtn) {
                 collapseBtn.setAttribute('data-tooltip', isCollapsed ? 'Expand Copilot' : 'Collapse Copilot');
                 collapseBtn.setAttribute('aria-label', isCollapsed ? 'Expand Copilot' : 'Collapse Copilot');
@@ -1944,14 +1574,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 const detailsEl = container.querySelector(`#ai-hist-details-${runId}`);
                 const icon = btn.querySelector('i');
                 const willExpand = !expandedRunIds.has(runId);
-                if (willExpand) {
-                    expandedRunIds.add(runId);
-                } else {
-                    expandedRunIds.delete(runId);
-                }
-                if (detailsEl) {
-                    detailsEl.classList.toggle('is-open', willExpand);
-                }
+                if (willExpand) expandedRunIds.add(runId);
+                else expandedRunIds.delete(runId);
+                if (detailsEl) detailsEl.classList.toggle('is-open', willExpand);
                 btn.classList.toggle('is-expanded', willExpand);
                 btn.setAttribute('aria-expanded', String(willExpand));
                 if (icon) {
@@ -2010,11 +1635,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                 if (run) {
                     run.status = origStatus;
-                    if (origRolledBackAt === undefined) {
-                        delete run.rolled_back_at;
-                    } else {
-                        run.rolled_back_at = origRolledBackAt;
-                    }
+                    if (origRolledBackAt === undefined) delete run.rolled_back_at;
+                    else run.rolled_back_at = origRolledBackAt;
                 }
                 const optIdx = messages.findIndex((m) => m.id === optimisticId);
                 if (optIdx !== -1) {
@@ -2104,9 +1726,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         });
 
         const thread = container.querySelector('#ai-chat-thread');
-        if (thread) {
-            thread.scrollTop = thread.scrollHeight;
-        }
+        if (thread) thread.scrollTop = thread.scrollHeight;
 
         const ta = container.querySelector('#ai-chat-input');
         if (ta) {
