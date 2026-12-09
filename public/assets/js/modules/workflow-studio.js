@@ -17,6 +17,7 @@ import { renderIcon } from '../ui/icons.js';
 import { toast, confirmDialog } from '../ui/notifications.js';
 import { openSlideOver, openMenu, closeAllSlideOvers } from '../ui/overlays.js';
 import { renderWorkflowStudioSkeleton } from '../ui/skeletons.js';
+import { getAuthHeaders } from '../api-client.js';
 
 // ============================================================================
 // 0. CANVAS GEOMETRY & LAYOUT CONSTANTS (Even n8n Proportions)
@@ -1153,14 +1154,12 @@ export function renderWorkflowStudio(container, {
             return officeFetch(endpoint, { ...opts, body: serializedBody });
         }
         const tid = tenant?.id || '';
-        const token = localStorage.getItem(`lobey_jwt_${tid}`) || '';
         const res = await fetch(endpoint, {
             method: opts.method || 'GET',
-            headers: {
+            headers: getAuthHeaders(tid, operator, {
                 'Content-Type': 'application/json',
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 ...(opts.headers || {})
-            },
+            }),
             body: serializedBody
         });
         const data = await res.json();

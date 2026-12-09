@@ -3,14 +3,10 @@ import { escapeHtml, setButtonLoading, renderEmptyState } from '../ui/components
 import { toast } from '../ui/notifications.js';
 import { computeGrade } from './report-cards.js';
 import { getAvailableSessions, fetchTermsForSession, wireSessionTermSelects } from './academic-session.js';
+import { getAuthHeaders } from '../api-client.js';
 
 function authHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 /**

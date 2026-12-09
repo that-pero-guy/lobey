@@ -27,6 +27,7 @@ import {
     updateDomTokenBadges
 } from './ai-token-manager.js';
 import { cleanTooltips } from '../ui/tooltip.js';
+import { getAuthHeaders } from '../api-client.js';
 import { runAutonomousCopilot, detectAutonomousIntent } from './copilot-client.js';
 
 
@@ -128,14 +129,7 @@ const REASONING_STEPS = [
 ];
 
 function buildAuthHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    const sid = operator?.session_id || sessionStorage.getItem(`lobey_sid_${tenantId}_${operator?.id || ''}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {}),
-        ...(sid ? { 'X-Lobey-Session': sid } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 /**

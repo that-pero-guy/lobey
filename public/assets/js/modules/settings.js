@@ -1,4 +1,5 @@
 import { cacheTenantBootstrap } from '../db.js';
+import { getActiveCalendar } from './academic-session.js';
 import { escapeHtml, formatCurrency, setButtonLoading, renderOfflineGuardrail, applySchoolFavicon, renderCollapsibleSection, bindCollapsibleSections } from '../ui/components.js';
 import { ModalManager } from '../ui/disclosure.js';
 import { renderSettingsSkeleton } from '../ui/skeletons.js';
@@ -150,7 +151,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
     }
 
     function buildSampleData() {
-        const term = tenant.curriculum?.calendar?.labels?.[0] || 'First Term';
+        const { currentSession, activeTerm: term } = getActiveCalendar(tenant);
         const columns = tenant.curriculum?.assessments?.columns || [
             { key: 'ca1', label: '1st CA', max: 20 },
             { key: 'ca2', label: '2nd CA', max: 20 },
@@ -160,7 +161,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
         const sampleReceiptEntry = {
             id: 'preview-entry',
             receipt_no: 'RCT-2026-0142',
-            academic_year: '2026/2027',
+            academic_year: currentSession,
             term_label: term,
             title: 'Tuition & Development Levy',
             payment_channel: 'bank_transfer',
@@ -227,16 +228,16 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
             average: '86.4%',
             position: '2nd of 28',
             term_label: term,
-            academic_year: '2026/2027',
+            academic_year: currentSession,
             date: today,
             signatory_name: branding.signatory_name || 'Authorized Officer',
             signatory_title: branding.signatory_title || 'Principal / Bursar'
         };
-        return { term, columns, sampleReceiptEntry, sampleReport, mergeVars };
+        return { currentSession, term, columns, sampleReceiptEntry, sampleReport, mergeVars };
     }
 
     function buildLivePreviewHtml() {
-        const { term, columns, sampleReceiptEntry, sampleReport, mergeVars } = buildSampleData();
+        const { currentSession, term, columns, sampleReceiptEntry, sampleReport, mergeVars } = buildSampleData();
 
         if (previewDocType === 'report_card') {
             const css = buildSharedDocumentCss(branding, {
@@ -247,7 +248,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                 tenant,
                 branding,
                 columns,
-                academicYear: '2026/2027',
+                academicYear: currentSession,
                 termLabel: term,
                 report: sampleReport
             });

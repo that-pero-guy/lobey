@@ -12,6 +12,7 @@ import {
     buildFileConfigurationPayload
 } from './migration-engine.js';
 import { runAutonomousCopilot } from './copilot-client.js';
+import { getAuthHeaders } from '../api-client.js';
 
 const SETUP_META_KEY = (tenantId) => `first_run_setup_${tenantId}`;
 const SETUP_WIZARD_DRAFT = (tenantId) => `first_run_setup_draft_${tenantId}`;
@@ -39,9 +40,7 @@ export async function resumeFirstRunSetup(tenantId) {
 /**
  * Determines whether a verified school must complete mandatory Core Module onboarding
  * before entering the main Lobey OS workspace.
- * - Server-persisted `tenant.onboarding_status.completed` is authoritative.
- * - Backward-compatible: pre-existing active schools that already have both class arms
- *   and subjects configured are treated as onboarded automatically.
+ * Server-persisted `tenant.onboarding_status.completed` is authoritative.
  */
 export async function isMandatoryOnboardingRequired(tenant) {
     if (!tenant?.id) return false;
@@ -406,12 +405,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                     </div>
                 `,
                 afterMount: (bodyEl, state, api) => {
-                    const token = localStorage.getItem(`lobey_jwt_${tenant.id}`) || '';
-                    const authHeaders = {
-                        'Content-Type': 'application/json',
-                        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-                    };
+                    const authHeaders = getAuthHeaders(tenant.id, operator, { 'Content-Type': 'application/json' });
 
                     bodyEl.querySelector('#ob-mig-file')?.addEventListener('change', async (e) => {
                         const file = e.target.files?.[0];
@@ -1065,12 +1059,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
 
             // Persist branding, academic calendar, assessment weights, onboarding_status, & starter modules on server
             if (navigator.onLine) {
-                const token = localStorage.getItem(`lobey_jwt_${tenant.id}`) || '';
-                const headers = {
-                    'Content-Type': 'application/json',
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                    ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-                };
+                const headers = getAuthHeaders(tenant.id, operator, { 'Content-Type': 'application/json' });
                 try {
                     await fetch('/api/v1/settings/save', {
                         method: 'POST',

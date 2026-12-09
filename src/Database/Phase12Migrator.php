@@ -18,7 +18,8 @@ class Phase12Migrator {
     private static bool $attempted = false;
 
     public static function ensure(PDO $pdo): bool {
-        if (self::$attempted) {
+        if (self::$attempted || MigrationStampCache::isFresh($pdo, self::class, __FILE__)) {
+            self::$attempted = true;
             return true;
         }
         self::$attempted = true;
@@ -92,6 +93,7 @@ class Phase12Migrator {
                 GROUP BY u.tenant_id
             ");
 
+            MigrationStampCache::markFresh($pdo, self::class, __FILE__);
             return true;
         } catch (Throwable) {
             return false;

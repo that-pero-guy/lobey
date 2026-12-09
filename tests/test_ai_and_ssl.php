@@ -266,8 +266,8 @@ try {
 }
 
 assertTest($quotaBlocked, "AI call rejected when token balance is 0");
-assertTest($errorCode === 400, "Quota rejection throws HTTP 400 error code", "Got code: {$errorCode}");
-assertTest(str_contains($errorMessage, 'quota exhausted'), "Error message explicitly states 'quota exhausted'", "Got: {$errorMessage}");
+assertTest($errorCode === 402, "Quota rejection throws HTTP 402 error code", "Got code: {$errorCode}");
+assertTest(str_contains($errorMessage, 'INSUFFICIENT_AI_TOKENS'), "Error message explicitly states 'INSUFFICIENT_AI_TOKENS'", "Got: {$errorMessage}");
 
 // Verify immutable audit log recorded quota exhaustion event
 $stmt = $pdo->prepare("

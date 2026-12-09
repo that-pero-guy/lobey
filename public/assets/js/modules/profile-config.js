@@ -8,6 +8,7 @@ import {
 } from '../ui/components.js';
 import { bindFileDropzone } from '../ui/drag-drop.js';
 import { renderIcon } from '../ui/icons.js';
+import { getAuthHeaders } from '../api-client.js';
 import { toast } from '../ui/notifications.js';
 import { getDockPreferences, saveDockPreferences, openDockCustomizer } from '../ui/dock-status-tray.js';
 import { buildInstalledAppRoster } from './os-launcher.js';
@@ -34,12 +35,7 @@ const LANDING_OPTIONS = [
 ];
 
 function authHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 function compressSquareAvatar(file) {

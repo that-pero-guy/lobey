@@ -5,7 +5,7 @@ import { toast } from '../ui/notifications.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { computeGrade } from './report-cards.js';
-import { getAvailableSessions, fetchTermsForSession } from './academic-session.js';
+import { getAvailableSessions, fetchTermsForSession, getActiveCalendar } from './academic-session.js';
 
 // ============================================================================
 // LOCAL EXAM PAPER ENCRYPTION (Web Crypto AES-GCM + Local HTTP Dev Fallback)
@@ -752,8 +752,8 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                 title: '',
                 class_arm_id: classArms[0]?.id || '',
                 subject_id: subjects[0]?.id || '',
-                academic_year: '2026/2027',
-                term_label: terms[0] || 'First Term',
+                academic_year: getActiveCalendar(tenant).currentSession,
+                term_label: getActiveCalendar(tenant).activeTerm,
                 assessment_column_key: columns[columns.length - 1]?.key || 'exam',
                 max_gradebook_score: columns[columns.length - 1]?.max || 60,
                 duration_minutes: 30,

@@ -3,6 +3,7 @@ import { escapeHtml, renderEmptyState, setButtonLoading, renderCollapsibleSectio
 import { toast, confirmDialog } from '../ui/notifications.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
+import { getAuthHeaders } from '../api-client.js';
 import { renderPresenceDot, renderPresenceBadge, formatHeartbeatAgo } from '../ui/presence.js';
 import {
     PAGE_GROUPS,
@@ -75,14 +76,11 @@ export function hasCapability(operator, capability) {
 }
 
 function authHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
     const supportToken = sessionStorage.getItem('lobey_support_token') || '';
-    return {
+    return getAuthHeaders(tenantId, operator, {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {}),
         ...(supportToken ? { 'X-Lobey-Support-Token': supportToken } : {})
-    };
+    });
 }
 
 function emptyMatrix() {

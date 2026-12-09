@@ -11,16 +11,13 @@
 import { escapeHtml, setButtonLoading } from '../ui/components.js';
 import { ModalManager } from '../ui/disclosure.js';
 import { toast } from '../ui/notifications.js';
+import { getAuthHeaders } from '../api-client.js';
 
 let cachedTokenData = null;
 let paystackScriptPromise = null;
 
-function buildAuthHeaders(tenantId = '') {
-    const token = tenantId ? (localStorage.getItem(`lobey_jwt_${tenantId}`) || '') : '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-    };
+function buildAuthHeaders(tenantId = '', operator = null) {
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 /**
@@ -673,15 +670,9 @@ export function showPurchaseModal({ tenant = null, operator = null, onPurchased 
                         }
 
                         if (!popupLaunched) {
-                            if (initData.authorization_url && initData.mode !== 'sandbox_simulated') {
+                            if (initData.authorization_url) {
                                 toast.info('Launching Gateway', 'Redirecting to Paystack checkout...');
                                 window.location.href = initData.authorization_url;
-                            } else if (initData.mode === 'sandbox_simulated' || initData.public_key?.includes('demo')) {
-                                // Direct instant simulation fallback if popup failed in sandbox/demo mode
-                                toast.info('Operating in test sandbox mode. Verifying transaction directly...');
-                                setButtonLoading(submitBtn, true);
-                                const verified = await completeTokenVerification(initData.reference, tenant?.id || '');
-                                renderSuccessView(verified, verified.tokens_added || selectedTokens);
                             } else {
                                 throw new Error('Paystack checkout could not be initialized. Please check your network connection.');
                             }

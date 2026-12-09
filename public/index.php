@@ -2903,6 +2903,11 @@ if (str_starts_with($uri, '/api/v1/')) {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
+        $tid = $resolved['tenant']['id'];
+        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $_GET);
+        if (!$actor) {
+            lobey_json(['error' => 'Authenticated session required to view report cards.'], 401);
+        }
         $rawPrintMode = (string)($_GET['mode'] ?? 'single');
         $mode = in_array($rawPrintMode, ['single', 'bulk', 'broadsheet'], true)
             ? $rawPrintMode
@@ -2912,11 +2917,17 @@ if (str_starts_with($uri, '/api/v1/')) {
         $termLabel = trim((string)($_GET['term_label'] ?? 'First Term'));
         $studentId = trim((string)($_GET['student_id'] ?? '')) ?: null;
 
+        if (in_array((string)($actor['role'] ?? ''), ['student', 'parent'], true)) {
+            if ($mode !== 'single' || !$studentId) {
+                lobey_json(['error' => 'Students and parents may only view their own individual report card.'], 403);
+            }
+        }
+
         if ($classArmId === '') {
             lobey_json(['error' => 'class_arm_id query parameter is required.'], 422);
         }
 
-        $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
+        $tenantDb = new TenantDB($pdo, $tid);
         $renderer = new ReportCardRenderer($tenantDb, $resolved['tenant']);
         header('Content-Type: text/html; charset=UTF-8');
         echo $renderer->renderHtml($mode, $classArmId, $academicYear, $termLabel, $studentId);
@@ -2927,6 +2938,11 @@ if (str_starts_with($uri, '/api/v1/')) {
         if ($resolved['mode'] !== 'tenant_verified') {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
+        $tid = $resolved['tenant']['id'];
+        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $_GET);
+        if (!$actor) {
+            lobey_json(['error' => 'Authenticated session required to download report card PDFs.'], 401);
+        }
         $rawPrintMode = (string)($_GET['mode'] ?? 'single');
         $mode = in_array($rawPrintMode, ['single', 'bulk', 'broadsheet'], true)
             ? $rawPrintMode
@@ -2936,6 +2952,12 @@ if (str_starts_with($uri, '/api/v1/')) {
         $termLabel = trim((string)($_GET['term_label'] ?? 'First Term'));
         $studentId = trim((string)($_GET['student_id'] ?? '')) ?: null;
 
+        if (in_array((string)($actor['role'] ?? ''), ['student', 'parent'], true)) {
+            if ($mode !== 'single' || !$studentId) {
+                lobey_json(['error' => 'Students and parents may only download their own individual report card.'], 403);
+            }
+        }
+
         if ($classArmId === '') {
             lobey_json(['error' => 'class_arm_id query parameter is required.'], 422);
         }
@@ -2944,7 +2966,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['error' => 'Dompdf library is not installed on this server.'], 500);
         }
 
-        $tenantDb = new TenantDB($pdo, $resolved['tenant']['id']);
+        $tenantDb = new TenantDB($pdo, $tid);
         $renderer = new ReportCardRenderer($tenantDb, $resolved['tenant']);
         $html = $renderer->renderHtml($mode, $classArmId, $academicYear, $termLabel, $studentId);
 
@@ -4588,6 +4610,8 @@ if ($resolved['mode'] === 'not_found') {
     <title>Workspace Not Found - Lobey OS</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
@@ -4673,6 +4697,8 @@ if ($resolved['mode'] === 'unverified') {
     <title>{$pageTitle}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
@@ -4838,6 +4864,11 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+    <link rel="modulepreload" href="/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>" />
+    <link rel="modulepreload" href="/assets/js/api-client.js" />
+    <link rel="modulepreload" href="/assets/js/utils.js" />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
@@ -4879,7 +4910,7 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <div id="app-root"></div>
     <div id="lobey-toast-root" class="lobey-toast-stack" role="region" aria-label="Notifications" aria-live="polite" aria-atomic="false"></div>
     <div id="theme-fab"></div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module" src="/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>"></script>
 </body>
 </html>

@@ -47,6 +47,24 @@ class SyncProcessor {
         // to prevent partial commits during network/hardware interruptions and minimize disk I/O fsync overhead.
         $pdo->beginTransaction();
         try {
+            // Batch-prefetch already-applied mutation IDs in 1 query (eliminates N+1 idempotency SELECTs)
+            $seenMutationIds = [];
+            $incomingIds = [];
+            foreach ($mutations as $m) {
+                $mid = (string)($m['mutation_id'] ?? '');
+                if ($mid !== '') $incomingIds[$mid] = true;
+            }
+            if (!empty($incomingIds)) {
+                foreach (array_chunk(array_keys($incomingIds), 500) as $idChunk) {
+                    $ph = implode(',', array_fill(0, count($idChunk), '?'));
+                    $batchCheck = $pdo->prepare("SELECT mutation_id FROM sync_mutations_log WHERE mutation_id IN ({$ph})");
+                    $batchCheck->execute($idChunk);
+                    foreach ($batchCheck->fetchAll(PDO::FETCH_COLUMN) as $existingMid) {
+                        $seenMutationIds[(string)$existingMid] = true;
+                    }
+                }
+            }
+
             foreach ($mutations as $mut) {
                 $mutationId = (string)($mut['mutation_id'] ?? '');
                 $entity = (string)($mut['entity_table'] ?? '');
@@ -60,12 +78,12 @@ class SyncProcessor {
                     continue;
                 }
 
-                // Idempotency check: duplicate mutation_id in sync_mutations_log returns ack without reprocessing or double-charging
-                $checkStmt->execute([':mid' => $mutationId]);
-                if ($checkStmt->fetchColumn()) {
+                // Idempotency check (O(1) memory lookup + intra-batch dedupe)
+                if (isset($seenMutationIds[$mutationId])) {
                     $ackIds[] = $mutationId;
                     continue;
                 }
+                $seenMutationIds[$mutationId] = true;
 
                 // Resolve acting user if mutation carries user_id and no session actor was supplied
                 $mutActor = $actor;

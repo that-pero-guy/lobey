@@ -60,20 +60,23 @@ class AIEducationalEngine {
 
         $required = max(1, $tokenUnits);
 
-        // 1. Check balance
-        $remainingBefore = $this->tracker->getRemaining($tid);
-        if ($remainingBefore < $required) {
-            PermissionGuard::logAudit($pdo, $tid, $actorName, 'ai_quota_exhausted', [
-                'feature'   => $feature,
-                'required'  => $required,
-                'remaining' => $remainingBefore,
-            ]);
-            throw new RuntimeException("AI token quota exhausted - purchase more tokens. (Required: {$required}, Remaining: {$remainingBefore})", 400);
+        // 1. Atomically verify and deduct prepaid tokens (row-locked, HTTP 402 on insufficient balance)
+        try {
+            $deducted = $this->tracker->consumePrepaid($tid, $required, $feature, null, $actorName);
+        } catch (RuntimeException $e) {
+            if ((int)$e->getCode() === 402) {
+                $remainingBefore = $this->tracker->getRemaining($tid);
+                PermissionGuard::logAudit($pdo, $tid, $actorName, 'ai_quota_exhausted', [
+                    'feature'   => $feature,
+                    'required'  => $required,
+                    'remaining' => $remainingBefore,
+                ]);
+                throw new RuntimeException("INSUFFICIENT_AI_TOKENS: Purchase more prepaid AI tokens. (Required: {$required}, Remaining: {$remainingBefore})", 402);
+            }
+            throw $e;
         }
 
-        // 2. Deduct tokens
-        $this->tracker->addTokens($tid, $required);
-        $remainingAfter = $this->tracker->getRemaining($tid);
+        $remainingAfter = (int)$deducted['remaining'];
         $usage = $this->tracker->getUsage($tid);
 
         // 3. Log audit event
@@ -277,12 +280,19 @@ PROMPT;
         $pdo = $this->tenantDb->getPdo();
         $tid = $this->tenantDb->getTenantId();
 
-        // Collect facts
-        $tenantInfo = $pdo->query("SELECT school_name, subdomain, plan_slug FROM tenants WHERE id = '{$tid}' LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
+        // Collect facts (strictly parameterized queries)
+        $tStmt = $pdo->prepare("SELECT school_name, subdomain, plan_slug FROM tenants WHERE id = :tid LIMIT 1");
+        $tStmt->execute([':tid' => $tid]);
+        $tenantInfo = $tStmt->fetch(PDO::FETCH_ASSOC) ?: [];
         $schoolName = (string)($tenantInfo['school_name'] ?? 'Lobey School');
 
-        $studentsCount = (int)$pdo->query("SELECT COUNT(*) FROM students WHERE tenant_id = '{$tid}' AND is_deleted = 0")->fetchColumn();
-        $classArmsCount = (int)$pdo->query("SELECT COUNT(*) FROM class_arms WHERE tenant_id = '{$tid}' AND is_deleted = 0")->fetchColumn();
+        $stStmt = $pdo->prepare("SELECT COUNT(*) FROM students WHERE tenant_id = :tid AND is_deleted = 0");
+        $stStmt->execute([':tid' => $tid]);
+        $studentsCount = (int)$stStmt->fetchColumn();
+
+        $armStmt = $pdo->prepare("SELECT COUNT(*) FROM class_arms WHERE tenant_id = :tid AND is_deleted = 0");
+        $armStmt->execute([':tid' => $tid]);
+        $classArmsCount = (int)$armStmt->fetchColumn();
 
         // Bursary audit (single-tenant bursary_ledger_entries)
         \Lobey\Database\Phase16SingleTenantBursaryMigrator::ensure($pdo);
@@ -300,14 +310,16 @@ PROMPT;
         $collectionRate = $invoiced > 0 ? round(($collected / $invoiced) * 100, 1) : 100.0;
 
         // Academic audit
-        $academicStats = $pdo->query("
+        $acStmt = $pdo->prepare("
             SELECT 
                 COUNT(*) AS total_assessments,
                 COALESCE(AVG(total_score), 0) AS overall_avg,
                 COALESCE(SUM(CASE WHEN total_score >= 50 THEN 1 ELSE 0 END), 0) AS pass_count
             FROM assessments 
-            WHERE tenant_id = '{$tid}' AND is_deleted = 0
-        ")->fetch(PDO::FETCH_ASSOC) ?: ['total_assessments' => 0, 'overall_avg' => 0, 'pass_count' => 0];
+            WHERE tenant_id = :tid AND is_deleted = 0
+        ");
+        $acStmt->execute([':tid' => $tid]);
+        $academicStats = $acStmt->fetch(PDO::FETCH_ASSOC) ?: ['total_assessments' => 0, 'overall_avg' => 0, 'pass_count' => 0];
 
         $totalAssess = (int)$academicStats['total_assessments'];
         $overallAvg = round((float)$academicStats['overall_avg'], 1);
@@ -399,7 +411,9 @@ PROMPT;
         $pdo = $this->tenantDb->getPdo();
         $tid = $this->tenantDb->getTenantId();
 
-        $tenantInfo = $pdo->query("SELECT school_name, subdomain, plan_slug FROM tenants WHERE id = '{$tid}' LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
+        $tStmt = $pdo->prepare("SELECT school_name, subdomain, plan_slug FROM tenants WHERE id = :tid LIMIT 1");
+        $tStmt->execute([':tid' => $tid]);
+        $tenantInfo = $tStmt->fetch(PDO::FETCH_ASSOC) ?: [];
         $schoolName = (string)($tenantInfo['school_name'] ?? 'Lobey School');
 
         $cfg = $this->resolveConfig();

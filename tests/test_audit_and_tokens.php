@@ -161,11 +161,11 @@ $exhaustedCaught = false;
 try {
     $tracker->verifyBalance($tokenTid, 1);
 } catch (RuntimeException $e) {
-    if ($e->getCode() === 400 && str_contains($e->getMessage(), 'AI token quota exhausted')) {
+    if ($e->getCode() === 402 && str_contains($e->getMessage(), 'AI token quota exhausted')) {
         $exhaustedCaught = true;
     }
 }
-assertTest($exhaustedCaught, "verifyBalance() throws HTTP 400 when quota is exhausted");
+assertTest($exhaustedCaught, "verifyBalance() throws HTTP 402 when quota is exhausted");
 
 // Credit 500 tokens
 $tracker->addPurchasedTokens($tokenTid, 500);
@@ -220,11 +220,11 @@ try {
         ['table_name' => 'students_export', 'headers' => ['name', 'gender'], 'sample_rows' => []]
     ]);
 } catch (RuntimeException $e) {
-    if ($e->getCode() === 400 && str_contains($e->getMessage(), 'quota exhausted')) {
+    if ($e->getCode() === 402 && str_contains($e->getMessage(), 'quota exhausted')) {
         $advisorQuotaCaught = true;
     }
 }
-assertTest($advisorQuotaCaught, "AiMigrationAdvisor blocks zero-token call with HTTP 400 'quota exhausted'");
+assertTest($advisorQuotaCaught, "AiMigrationAdvisor blocks zero-token call with HTTP 402 'quota exhausted'");
 
 $zAudit = $pdo->prepare("SELECT * FROM audit_log WHERE tenant_id = :tid AND action = 'ai_quota_exhausted' ORDER BY created_at DESC LIMIT 1");
 $zAudit->execute([':tid' => $zeroTokenTid]);

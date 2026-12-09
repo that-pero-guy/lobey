@@ -1,4 +1,6 @@
 import { db, bulkUpsertBursarySnapshot } from '../db.js';
+import { getAuthHeaders } from '../api-client.js';
+import { escapeHtml as esc } from '../utils.js';
 import { enqueueBulkMutations } from '../sync.js';
 import { renderBursarySkeleton } from '../ui/skeletons.js';
 import {
@@ -196,14 +198,6 @@ function interpolateRawTemplate(rawHtml, vars = {}) {
     });
 }
 
-function esc(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
 function fmtMoney(amount, currency = 'NGN') {
     const val = normalizeCurrency(amount);
     return `${currency} ${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -218,12 +212,8 @@ function defaultDueDateStr(daysAhead = 21) {
     return d.toISOString().slice(0, 10);
 }
 
-function resolveBearerHeaders(tenantId) {
-    const token = (tenantId && localStorage.getItem(`lobey_jwt_${tenantId}`)) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    };
+function resolveBearerHeaders(tenantId, operator = null) {
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 function closeContainingDropdown(el) {

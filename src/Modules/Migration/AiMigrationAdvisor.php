@@ -76,7 +76,7 @@ class AiMigrationAdvisor {
             PermissionGuard::logAudit($pdo, $tid, $actorName, 'ai_quota_exhausted', [
                 'feature' => $feature,
             ]);
-            throw new RuntimeException('AI token quota exhausted - purchase more tokens.', 400);
+            throw new RuntimeException('AI token quota exhausted - purchase more tokens.', 402);
         }
     }
 

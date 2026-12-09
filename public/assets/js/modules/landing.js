@@ -3,6 +3,7 @@ import { renderIcon } from '../ui/icons.js';
 import { openMenu, openSlideOver } from '../ui/overlays.js';
 import { observeScrollReveals, animateCounters } from '../ui/interactions.js';
 import { toast } from '../ui/notifications.js';
+import { safeParseJson as parseJsonSafe } from '../utils.js';
 
 const ROLE_SPOTLIGHTS = [
     {
@@ -202,14 +203,6 @@ const MODULE_ICON_BY_SLUG = {
     mono_direct_debit: 'direct-debit',
     custom_smtp_mailer: 'mailer'
 };
-
-function parseJsonSafe(val, fallback) {
-    if (val && typeof val === 'object') return val;
-    if (typeof val === 'string') {
-        try { return JSON.parse(val); } catch { return fallback; }
-    }
-    return fallback;
-}
 
 function evalGradingBand(score, scale) {
     const s = Number(score) || 0;

@@ -14,6 +14,7 @@ import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { bindFileDropzone } from '../ui/drag-drop.js';
 import { hasCapability } from './staff-rbac.js';
+import { getAuthHeaders } from '../api-client.js';
 import { runAutonomousCopilot } from './copilot-client.js';
 import {
     ENTITY_SCHEMAS,
@@ -43,12 +44,7 @@ function triggerDownload(filename, content, mimeType) {
 }
 
 function buildAuthHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 function formatBytes(bytes) {

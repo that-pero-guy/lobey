@@ -9,6 +9,24 @@
 
 import { escapeHtml } from '../ui/components.js';
 
+export const DEFAULT_ACADEMIC_SESSION = '2026/2027';
+export const DEFAULT_TERM_LABELS = ['First Term', 'Second Term', 'Third Term'];
+
+/**
+ * Canonical single source of truth for a tenant's active academic calendar.
+ * @param {object} tenant
+ * @returns {{ currentSession: string, activeTerm: string, labels: string[] }}
+ */
+export function getActiveCalendar(tenant) {
+    const cal = tenant?.curriculum?.calendar || {};
+    const labels = Array.isArray(cal.labels) && cal.labels.length > 0
+        ? cal.labels.map((l) => String(l).trim()).filter(Boolean)
+        : DEFAULT_TERM_LABELS;
+    const currentSession = String(cal.current_session || DEFAULT_ACADEMIC_SESSION).trim();
+    const activeTerm = String(cal.active_term || labels[0] || DEFAULT_TERM_LABELS[0]).trim();
+    return { currentSession, activeTerm, labels };
+}
+
 /**
  * Returns the list of academic sessions configured for this tenant,
  * sorted with the current/active session prioritized.

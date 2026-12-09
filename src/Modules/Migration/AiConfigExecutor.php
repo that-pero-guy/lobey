@@ -471,17 +471,17 @@ class AiConfigExecutor {
 
             $created = is_array($snap['created_entities'] ?? null) ? $snap['created_entities'] : [];
             foreach (['fee_structures', 'subjects', 'class_arms', 'students'] as $table) {
-                $ids = is_array($created[$table] ?? null) ? $created[$table] : [];
+                $ids = array_values(array_unique(array_filter(array_map('strval', is_array($created[$table] ?? null) ? $created[$table] : []))));
                 if (empty($ids)) continue;
-                if (!in_array($table, \Lobey\Database\TenantDB::SINGLE_TENANT_TABLES, true)) {
-                    $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id AND tenant_id = :tid");
-                    foreach ($ids as $id) {
-                        $del->execute([':now' => $nowMs, ':id' => (string)$id, ':tid' => $tid]);
-                    }
-                } else {
-                    $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = :now WHERE id = :id");
-                    foreach ($ids as $id) {
-                        $del->execute([':now' => $nowMs, ':id' => (string)$id]);
+                $isSingleTenant = in_array($table, \Lobey\Database\TenantDB::SINGLE_TENANT_TABLES, true);
+                foreach (array_chunk($ids, 500) as $idChunk) {
+                    $ph = implode(',', array_fill(0, count($idChunk), '?'));
+                    if (!$isSingleTenant) {
+                        $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = ? WHERE tenant_id = ? AND id IN ({$ph})");
+                        $del->execute(array_merge([$nowMs, $tid], $idChunk));
+                    } else {
+                        $del = $pdo->prepare("UPDATE `{$table}` SET is_deleted = 1, updated_at = ? WHERE id IN ({$ph})");
+                        $del->execute(array_merge([$nowMs], $idChunk));
                     }
                 }
                 $restored[] = "{$table} (" . count($ids) . " reverted)";

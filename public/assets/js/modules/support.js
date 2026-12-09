@@ -1,4 +1,5 @@
 import { getMeta, setMeta } from '../db.js';
+import { getAuthHeaders } from '../api-client.js';
 import { getPendingOutboxCount, getSyncErrors } from '../sync.js';
 import {
     escapeHtml,
@@ -53,12 +54,8 @@ function priorityBadgeHtml(priority) {
     return `<span class="lobey-pill ${m.cls}">${escapeHtml(m.label)}</span>`;
 }
 
-function getTenantAuthHeaders(tenantId) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    };
+function getTenantAuthHeaders(tenantId, operator = null) {
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 /**
