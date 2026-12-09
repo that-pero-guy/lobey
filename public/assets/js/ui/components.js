@@ -390,7 +390,7 @@ export function bindPasswordToggles(root = document) {
             if (!target) return;
             const showing = target.type === 'text';
             target.type = showing ? 'password' : 'text';
-            btn.setAttribute('aria-label', showing ? 'Show value' : 'Hide value');
+            btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
             btn.setAttribute('aria-pressed', String(!showing));
             btn.innerHTML = renderIcon(showing ? 'eye' : 'eye-off', { size: 16 });
         });
@@ -621,7 +621,7 @@ export function renderPinKeypad(targetSelector) {
                     return `<button type="button" class="lobey-pin-key lobey-pin-key--util" data-pin-key="clear" aria-label="Clear PIN">Clear</button>`;
                 }
                 if (k === 'back') {
-                    return `<button type="button" class="lobey-pin-key lobey-pin-key--util" data-pin-key="back" aria-label="Delete last digit">${renderIcon('delete-left', { size: 16 })}</button>`;
+                    return `<button type="button" class="lobey-pin-key lobey-pin-key--util" data-pin-key="back" aria-label="Delete last digit">${renderIcon('arrow-left', { size: 16 })}</button>`;
                 }
                 return `<button type="button" class="lobey-pin-key" data-pin-key="${k}">${k}</button>`;
             }).join('')}
