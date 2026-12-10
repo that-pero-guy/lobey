@@ -5,6 +5,17 @@ import { observeScrollReveals, animateCounters } from '../ui/interactions.js';
 import { toast } from '../ui/notifications.js';
 import { safeParseJson as parseJsonSafe } from '../utils.js';
 
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+});
+
+window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+});
+
 const ROLE_SPOTLIGHTS = [
     {
         id: 'owner',
@@ -491,6 +502,18 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                         <span>Verified Schools</span>
                                     </div>
                                 </div>
+
+                                <div class="d-flex flex-wrap gap-2 mt-4 lp-hero-stagger" style="--stagger: 5;" aria-label="Install Lobey">
+                                    <button type="button" class="btn btn-primary-minimal btn-sm px-3 py-2" data-install-platform="desktop">
+                                        Install for desktop
+                                    </button>
+                                    <button type="button" class="btn btn-ghost-minimal btn-sm px-3 py-2" data-install-platform="android">
+                                        Install on Android
+                                    </button>
+                                </div>
+                                <p class="small text-subtle-ink mt-2 mb-0 lp-hero-stagger" style="--stagger: 6;">
+                                    Add Lobey from your browser. No app-store account required.
+                                </p>
                             </div>
 
                             <!-- LIVE INTERACTIVE MINI-OS WORKSPACE SIMULATOR (6 Interactive Tabs + Outage Surge) -->
@@ -778,6 +801,53 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             ${renderSharedFooter(baseDomain)}
         </div>
     `;
+
+    root.querySelectorAll('[data-install-platform]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const platform = button.dataset.installPlatform;
+            const isAndroid = /android/i.test(navigator.userAgent);
+
+            if (platform === 'android' && !isAndroid) {
+                toast.show({
+                    title: 'Install on Android',
+                    message: 'Open this page in Chrome on your Android device, then choose ?Install app? from the browser menu.',
+                    variant: 'info'
+                });
+                return;
+            }
+
+            if (platform === 'desktop' && isAndroid) {
+                toast.show({
+                    title: 'Install on desktop',
+                    message: 'Open this page in Chrome or Edge on your computer, then choose ?Install Lobey? from the browser menu.',
+                    variant: 'info'
+                });
+                return;
+            }
+
+            if (!deferredInstallPrompt) {
+                const message = platform === 'android'
+                    ? 'In Chrome on Android, open the browser menu and choose ?Install app? or ?Add to Home screen?.'
+                    : 'In Chrome or Edge, open the browser menu and choose ?Install Lobey? or ?Install this site as an app?.';
+                toast.show({ title: 'Install Lobey', message, variant: 'info' });
+                return;
+            }
+
+            const installPrompt = deferredInstallPrompt;
+            deferredInstallPrompt = null;
+            try {
+                await installPrompt.prompt();
+                await installPrompt.userChoice;
+            } catch (error) {
+                console.error('[Lobey] Could not open the app install prompt:', error);
+                toast.show({
+                    title: 'Install prompt unavailable',
+                    message: 'Use your browser menu to install Lobey as an app.',
+                    variant: 'warning'
+                });
+            }
+        });
+    });
 
     // ------------------------------------------------------------------------
     // 0. SCROLL PROGRESS BAR, NAV SCROLL-SPY, AMBIENT PARALLAX & SOUND TOGGLE
