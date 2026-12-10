@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: ${{ vars.PROD_APP_URL || 'https://lobey.stac.ink' }}
+      url: https://lobey.stac.ink
 
     steps:
       - name: Validate Manual Dispatch Confirmation
@@ -165,7 +165,7 @@ jobs:
       - name: Post-Deployment Production Smoke Test
         run: |
           set -eu
-          PROD_URL="${{ vars.PROD_APP_URL || 'https://lobey.stac.ink' }}"
+          PROD_URL="https://lobey.stac.ink"
           case "$PROD_URL" in
             https://*) ;;
             *) echo "::error::PROD_APP_URL must use HTTPS."; exit 1 ;;
