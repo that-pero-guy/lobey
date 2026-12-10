@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: ${{ vars.PROD_APP_URL || 'https://lobey.app' }}
+      url: ${{ vars.PROD_APP_URL || 'https://lobey.stac.ink' }}
 
     steps:
       - name: Validate Manual Dispatch Confirmation
@@ -89,8 +89,8 @@ jobs:
           PROD_DEPLOY_PATH: ${{ vars.PROD_DEPLOY_PATH || '/var/www/lobey.app' }}
         run: |
           if [ -z "$PROD_SSH_HOST" ] || [ -z "$PROD_SSH_USER" ] || [ -z "$PROD_SSH_KEY" ]; then
-            echo "PROD_SSH_* secrets not configured; skipping SSH deployment."
-            exit 0
+            echo "::error::PROD_SSH_HOST, PROD_SSH_USER, and PROD_SSH_KEY must be configured for production deployment."
+            exit 1
           fi
           echo "Executing production atomic deployment..."
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -164,10 +164,24 @@ jobs:
 
       - name: Post-Deployment Production Smoke Test
         run: |
-          PROD_URL="${{ vars.PROD_APP_URL || 'https://lobey.app' }}"
+          set -eu
+          PROD_URL="${{ vars.PROD_APP_URL || 'https://lobey.stac.ink' }}"
+          case "$PROD_URL" in
+            https://*) ;;
+            *) echo "::error::PROD_APP_URL must use HTTPS."; exit 1 ;;
+          esac
+
           echo "Verifying production live availability at $PROD_URL..."
-          curl -sI -o /dev/null -w "%{http_code}" "$PROD_URL" || true
-          echo ""
-          LIVE_VER="$(curl -sS "$PROD_URL" | grep -oE '\?v=v[0-9]+' | head -n 1 || true)"
-          echo "Detected live asset version: ${LIVE_VER:-unknown}"
-          echo "Production deployment verification complete."
+          HTTP_STATUS="$(curl --connect-timeout 10 --max-time 30 -sS -o /dev/null -w "%{http_code}" "$PROD_URL")"
+          case "$HTTP_STATUS" in
+            2??) ;;
+            *) echo "::error::Production smoke test returned HTTP $HTTP_STATUS."; exit 1 ;;
+          esac
+
+          LIVE_VER="$(curl --connect-timeout 10 --max-time 30 -fsS "$PROD_URL" | grep -oE '\?v=v[0-9]+' | sed -n '1p' || true)"
+          if [ -z "$LIVE_VER" ]; then
+            echo "::error::Production page did not expose a versioned application asset."
+            exit 1
+          fi
+          echo "Detected live asset version: $LIVE_VER"
+          echo "Production deployment verified."

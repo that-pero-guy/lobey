@@ -44,7 +44,7 @@ assertCondition(strpos($appCss, '--lobey-text-muted: #666B76;') !== false, 'Toke
 assertCondition(strpos($appCss, '--lobey-border-subtle: rgba(255, 255, 255, 0.08);') !== false, 'Token --lobey-border-subtle exists');
 assertCondition(strpos($appCss, '--lobey-border-strong: rgba(255, 255, 255, 0.16);') !== false, 'Token --lobey-border-strong exists');
 assertCondition(strpos($appCss, '--lobey-focus-ring: #F3F2EE;') !== false, 'Token --lobey-focus-ring: #F3F2EE exists');
-assertCondition(strpos($appCss, "'Instrument Serif'") !== false, 'Typography role Instrument Serif exists');
+assertCondition(strpos($appCss, '--lobey-font-display: var(--lobey-font-sans);') !== false, 'Display and interface typography use one sans-serif family');
 assertCondition(strpos($appCss, "'Plus Jakarta Sans'") !== false, 'Typography role Plus Jakarta Sans exists');
 assertCondition(strpos($appCss, "'JetBrains Mono'") !== false, 'Typography role JetBrains Mono exists');
 assertCondition(strpos($appCss, 'tabular-nums') !== false, 'Tabular-nums defined for numeric/score/currency data');
