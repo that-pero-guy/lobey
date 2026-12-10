@@ -55,7 +55,9 @@ export function renderPlatformHomeSkeleton() {
         <div class="d-flex flex-column min-vh-100">
             <nav class="navbar navbar-expand-lg minimal-nav sticky-top py-3">
                 <div class="container">
-                    <a class="navbar-brand fw-bold text-white fs-5" href="/" data-spa-link>Lobey</a>
+                    <a class="navbar-brand d-flex align-items-center" href="/" data-spa-link aria-label="Lobey home">
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="112" height="52" style="width:112px;height:52px;object-fit:contain;" />
+                    </a>
                     <div class="d-none d-lg-flex align-items-center gap-4 mx-auto" aria-hidden="true">
                         ${sk('height:12px;width:72px;')}
                         ${sk('height:12px;width:62px;')}
@@ -63,7 +65,10 @@ export function renderPlatformHomeSkeleton() {
                         ${sk('height:12px;width:54px;')}
                         ${sk('height:12px;width:78px;')}
                     </div>
-                    <div class="d-none d-sm-flex align-items-center gap-2">
+                    <button type="button" class="navbar-toggler border-0 text-white ms-auto d-lg-none" aria-hidden="true" tabindex="-1">
+                        ${sk('height:20px;width:20px;border-radius:0.25rem;')}
+                    </button>
+                    <div class="d-none d-lg-flex align-items-center gap-2">
                         <a href="/login" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 py-2">Sign In</a>
                         <a href="/register" data-spa-link class="btn btn-primary-minimal btn-sm px-3 py-2">Register School</a>
                     </div>
@@ -402,20 +407,25 @@ export function renderOsShellSkeleton(effectivePath = '/', { sidebarCollapsed = 
         <div class="os-shell">
             <header class="os-topbar no-print" aria-hidden="true">
                 <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
-                    ${sk('height:34px;width:34px;border-radius:0.5rem;flex-shrink:0;')}
-                    <div class="d-flex align-items-center gap-2">
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;flex-shrink:0;', 'os-skeleton-mobile-control')}
+                    <a href="/" class="d-flex align-items-center gap-2 text-decoration-none min-w-0" aria-label="Home Dashboard" tabindex="-1">
                         ${sk('height:30px;width:30px;border-radius:0.5rem;flex-shrink:0;')}
-                        ${sk('height:15px;width:136px;', 'd-none d-md-block')}
-                    </div>
-                    ${effectivePath !== '/' ? `${sk('height:13px;width:8px;', 'd-none d-lg-block lobey-skeleton--subtle')}${sk('height:14px;width:124px;', 'd-none d-lg-block')}` : ''}
+                        ${sk('height:15px;width:136px;', 'd-none d-xl-block')}
+                    </a>
+                    ${sk('height:14px;width:96px;max-width:42vw;', 'd-inline d-lg-none lobey-skeleton--subtle')}
+                    ${effectivePath !== '/' ? `${sk('height:13px;width:8px;', 'd-none d-lg-inline-block lobey-skeleton--subtle')}${sk('height:14px;width:124px;', 'd-none d-lg-inline-block')}` : ''}
                 </div>
-                <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                    ${sk('height:34px;width:128px;border-radius:0.5rem;', 'd-none d-md-block')}
-                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'd-none d-sm-block lobey-skeleton--subtle')}
-                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'lobey-skeleton--subtle')}
-                    ${sk('height:32px;width:136px;', 'lobey-skeleton--pill')}
-                    <div class="ps-2 border-start border-secondary border-opacity-25">
-                        ${sk('height:34px;width:104px;border-radius:999px;')}
+                <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'os-skeleton-mobile-search d-none d-sm-block d-md-none lobey-skeleton--subtle')}
+                    ${sk('height:34px;width:128px;border-radius:0.5rem;', 'os-skeleton-mobile-search d-none d-md-block')}
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'os-skeleton-mobile-control lobey-skeleton--subtle')}
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'os-skeleton-mobile-control d-inline-flex d-lg-none lobey-skeleton--subtle')}
+                    <div class="ps-1 ps-sm-2 border-start border-secondary border-opacity-25">
+                        <div class="os-account-pill os-menubar-btn">
+                            ${sk('height:26px;width:26px;border-radius:50%;flex-shrink:0;')}
+                            ${sk('height:12px;width:42px;', 'd-none d-md-block')}
+                            ${sk('height:7px;width:7px;border-radius:2px;', 'lobey-skeleton--subtle')}
+                        </div>
                     </div>
                 </div>
             </header>
@@ -459,10 +469,10 @@ export function renderOsShellSkeleton(effectivePath = '/', { sidebarCollapsed = 
             </nav>
 
             <nav class="os-mobile-tabbar no-print" aria-hidden="true">
-                ${Array.from({ length: 5 }).map(() => `
+                ${[30, 36, 34, 28, 26].map((labelWidth) => `
                     <div class="os-mobile-tab">
                         ${sk('width:20px;height:20px;border-radius:6px;')}
-                        ${sk('width:36px;height:9px;', 'mt-1 lobey-skeleton--subtle')}
+                        ${sk(`width:${labelWidth}px;height:9px;`, 'mt-1 lobey-skeleton--subtle')}
                     </div>
                 `).join('')}
             </nav>

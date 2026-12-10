@@ -121,7 +121,9 @@ const SUBDOMAIN = document.body.dataset.subdomain || '';
 let activeSyncBar = null;
 let activeSysNav = null;
 let cachedTenant = null;
+let refreshTenantBootstrapAfterShell = false;
 let mountedShellKey = null;
+let currentRouteRenderId = 0;
 let operatorListenerBound = false;
 let tenantSessionProbed = false;
 let loginHeartbeatTicker = null;
@@ -317,7 +319,7 @@ function renderSharedFooter(baseDomain) {
             <div class="container pt-2">
                 <div class="row g-4 pb-5">
                     <div class="col-lg-4 pe-lg-5">
-                        <div class="fw-bold text-white fs-5 mb-2">Lobey</div>
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="104" height="60" style="width:104px;height:60px;object-fit:contain;" class="mb-2" />
                         <p class="text-muted-ink small mb-3" style="line-height: 1.65;">
                             A calm, offline-capable school operating system built for administrators, teachers, bursars, and families.
                         </p>
@@ -605,7 +607,9 @@ function renderPlatformFrame({ baseDomain, rightActionHtml, bodyHtml }) {
         <div class="d-flex flex-column min-vh-100">
             <nav class="navbar minimal-nav sticky-top py-3">
                 <div class="container">
-                    <a class="navbar-brand fw-bold text-white fs-5" href="/" data-spa-link>Lobey</a>
+                    <a class="navbar-brand d-flex align-items-center" href="/" data-spa-link aria-label="Lobey home">
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="112" height="52" style="width:112px;height:52px;object-fit:contain;" />
+                    </a>
                     <div class="d-flex align-items-center gap-3">
                         <div id="platform-sync-slot" class="d-none d-sm-block"></div>
                         ${rightActionHtml}
@@ -757,20 +761,30 @@ async function loadTenantContext() {
     if (cachedTenant) return cachedTenant;
 
     let tenant = null;
-    if (navigator.onLine) {
-        try {
-            const res = await fetch('/api/v1/bootstrap');
-            if (res.ok) {
-                const payload = await res.json();
-                tenant = payload.tenant;
-                await cacheTenantBootstrap(tenant, payload.server_time_ms);
-            }
-        } catch {
-            console.warn('Network bootstrap failed, falling back to local cache.');
-        }
+    try {
+        tenant = await getCachedTenantBySubdomain(SUBDOMAIN);
+    } catch (err) {
+        console.warn('Local tenant cache unavailable; trying network bootstrap:', err);
     }
 
-    if (!tenant) {
+    if (tenant) {
+        cachedTenant = tenant;
+        refreshTenantBootstrapAfterShell = navigator.onLine;
+        return tenant;
+    }
+
+    if (!navigator.onLine) return null;
+
+    try {
+        const res = await fetch('/api/v1/bootstrap');
+        if (!res.ok) throw new Error(`Tenant bootstrap failed (${res.status})`);
+        const payload = await res.json();
+        if (!payload.tenant?.id) throw new Error('Tenant bootstrap response is missing tenant data');
+
+        tenant = payload.tenant;
+        await cacheTenantBootstrap(tenant, payload.server_time_ms);
+    } catch (err) {
+        console.warn('Network bootstrap failed, falling back to local cache:', err);
         tenant = await getCachedTenantBySubdomain(SUBDOMAIN);
     }
 
@@ -778,7 +792,23 @@ async function loadTenantContext() {
     return tenant;
 }
 
-async function initTenantWorkspace() {
+async function refreshTenantBootstrap(tenant) {
+    try {
+        const res = await fetch('/api/v1/bootstrap');
+        if (!res.ok) throw new Error(`Tenant bootstrap refresh failed (${res.status})`);
+        const payload = await res.json();
+        if (payload.tenant?.id !== tenant.id) {
+            throw new Error('Tenant bootstrap refresh returned mismatched tenant data');
+        }
+
+        await cacheTenantBootstrap(payload.tenant, payload.server_time_ms);
+        Object.assign(tenant, payload.tenant);
+    } catch (err) {
+        console.warn('Background tenant bootstrap refresh failed; using cached workspace:', err);
+    }
+}
+
+async function initTenantWorkspace(renderId = currentRouteRenderId) {
     const root = document.getElementById('app-root');
     if (!cachedTenant) {
         const path = window.location.pathname;
@@ -793,6 +823,7 @@ async function initTenantWorkspace() {
     }
 
     const tenant = await loadTenantContext();
+    if (renderId !== currentRouteRenderId) return;
 
     if (!tenant) {
         root.innerHTML = `
@@ -847,10 +878,15 @@ async function initTenantWorkspace() {
         });
     }
 
-    await renderTenantShell(tenant);
+    const shouldRefreshBootstrap = refreshTenantBootstrapAfterShell;
+    refreshTenantBootstrapAfterShell = false;
+    await renderTenantShell(tenant, renderId);
+    if (shouldRefreshBootstrap) void refreshTenantBootstrap(tenant);
 }
 
-async function renderTenantShell(tenant) {
+async function renderTenantShell(tenant, renderId = currentRouteRenderId) {
+    const isCurrentRoute = () => renderId === currentRouteRenderId;
+    if (!isCurrentRoute()) return;
     applySchoolFavicon(tenant);
     const urlParams = new URLSearchParams(window.location.search);
 
@@ -864,9 +900,11 @@ async function renderTenantShell(tenant) {
                 body: JSON.stringify({ token: rawSupportToken })
             });
             const supData = await supRes.json();
+            if (!isCurrentRoute()) return;
             if (supRes.ok && supData.token) {
                 localStorage.setItem(`lobey_jwt_${tenant.id}`, supData.token);
                 await db.meta.put({ key: `active_operator_${tenant.id}`, value: supData.operator });
+                if (!isCurrentRoute()) return;
                 toast.warning('Support Audit Mode Active', `You are viewing ${tenant.school_name}. Changes are strictly disabled.`);
             } else {
                 toast.error('Support login failed', supData.error || 'Token expired or invalid.');
@@ -881,11 +919,14 @@ async function renderTenantShell(tenant) {
     if (supportTokenParam) {
         try {
             const supRes = await fetch(`/api/v1/support/verify-session?support_token=${encodeURIComponent(supportTokenParam)}`);
+            if (!isCurrentRoute()) return;
             if (supRes.ok) {
                 const supData = await supRes.json();
+                if (!isCurrentRoute()) return;
                 sessionStorage.setItem('lobey_support_token', supportTokenParam);
                 sessionStorage.setItem('lobey_support_control_mode', supData.support_session?.control_mode || (supData.support_session?.read_only ? 'read_only' : 'full_control'));
                 await db.meta.put({ key: `active_operator_${tenant.id}`, value: supData.operator });
+                if (!isCurrentRoute()) return;
                 if (supData.operator?.is_support_override) {
                     toast.success('Superadmin Override Active', 'Operating with full administrative control & bypassed permissions.');
                 } else {
@@ -922,11 +963,14 @@ async function renderTenantShell(tenant) {
     let sessionProbe = null;
     if (!tenantSessionProbed || path === '/login') {
         sessionProbe = await probeTenantSession(tenant);
+        if (!isCurrentRoute()) return;
         tenantSessionProbed = true;
     }
 
     const operator = sessionProbe ? sessionProbe.operator : await getActiveTerminalOperator(tenant.id);
+    if (!isCurrentRoute()) return;
     const staffList = await getTerminalStaffList(tenant.id);
+    if (!isCurrentRoute()) return;
 
     const startTenantPresence = (op) => {
         if (!op || String(op.id || '').startsWith('support_')) {
@@ -1473,7 +1517,9 @@ async function renderTenantShell(tenant) {
     }
 
     // Mandatory Verified School Onboarding Gate - Forces Core Module setup as soon as verified
-    if (await isMandatoryOnboardingRequired(tenant)) {
+    const mandatoryOnboardingRequired = await isMandatoryOnboardingRequired(tenant);
+    if (!isCurrentRoute()) return;
+    if (mandatoryOnboardingRequired) {
         mountedShellKey = null;
         document.body.classList.remove('os-authenticated-shell');
         if (path !== '/onboarding') {
@@ -1556,18 +1602,8 @@ async function renderTenantShell(tenant) {
     const dockSchoolApps = schoolApps.filter((a) => a.dock);
     const dockSystemApps = systemApps.filter((a) => a.dock);
 
-    // Build 5 balanced mobile bottom tabs tailored to the operator's installed apps
-    const hasBursary = schoolApps.some((a) => a.id === 'bursary');
+    // Keep the mobile navigation predictable across workspaces.
     const hasAcademics = schoolApps.some((a) => a.id === 'academics');
-    const hasAppStore = systemApps.some((a) => a.id === 'appstore');
-    const mobileTab3 = hasBursary
-        ? { href: '/bursary', label: 'Fees', icon: 'bursary' }
-        : { href: '/directory', label: 'Students', icon: 'directory' };
-    const mobileTab4 = hasAppStore
-        ? { href: '/marketplace', label: 'Store', icon: 'appstore' }
-        : (hasAcademics
-            ? { href: '/report-cards', label: 'Reports', icon: 'report-cards' }
-            : { href: '/checkout', label: 'Pay', icon: 'checkout' });
 
     const handleLockOperator = async () => {
         sessionStorage.removeItem('lobey_support_token');
@@ -1667,22 +1703,6 @@ async function renderTenantShell(tenant) {
                             </div>
                             <span class="fw-semibold text-white text-truncate d-none d-xl-inline" style="font-size:0.9rem; max-width: 170px;">${escapeHtml(tenant.school_name)}</span>
                         </a>
-
-                        <!-- Top OS Menu Bar: Apps, Navigate, Workspace (Desktop \u2265 992px) -->
-                        <nav class="os-menubar d-none d-lg-flex align-items-center" role="menubar" aria-label="Lobey OS Top Menu Bar">
-                            <button type="button" id="os-menu-apps-btn" class="os-menubar-btn" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-tooltip="Installed apps &amp; direct sub-views" data-tooltip-pos="bottom">
-                                <span class="os-menubar-label">Apps</span>
-                                <span class="os-menubar-caret"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span>
-                            </button>
-                            <button type="button" id="os-menu-nav-btn" class="os-menubar-btn" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-tooltip="Direct views &amp; breadcrumbs" data-tooltip-pos="bottom">
-                                <span class="os-menubar-label">Navigate</span>
-                                <span class="os-menubar-caret"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span>
-                            </button>
-                            <button type="button" id="os-menu-workspace-btn" class="os-menubar-btn" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-tooltip="Operational tools &amp; exports" data-tooltip-pos="bottom">
-                                <span class="os-menubar-label">Workspace</span>
-                                <span class="os-menubar-caret"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span>
-                            </button>
-                        </nav>
 
                         <span id="os-topbar-mobile-title" class="small fw-semibold text-white text-truncate d-inline d-lg-none" style="max-width: 42vw;">${escapeHtml(isHomeLauncher ? 'Home' : activeAppTitle)}</span>
                         <span id="os-topbar-sep" class="text-subtle-ink small d-none ${isHomeLauncher ? '' : 'd-lg-inline'}">/</span>
@@ -1811,20 +1831,20 @@ async function renderTenantShell(tenant) {
                         <span>Home</span>
                     </a>
                     <a href="${hasAcademics ? '/academics' : '/overview'}" data-spa-link data-nav-route="${hasAcademics ? '/academics' : '/overview'}" class="os-mobile-tab ${effectivePath === (hasAcademics ? '/academics' : '/overview') ? 'active' : ''}">
-                        ${renderIcon(hasAcademics ? 'academics' : 'analytics', { size: 19 })}
-                        <span>${hasAcademics ? 'Grades' : 'Overview'}</span>
+                        ${renderIcon('academics', { size: 19 })}
+                        <span>Grades</span>
                     </a>
-                    <a href="${mobileTab3.href}" data-spa-link data-nav-route="${mobileTab3.href}" class="os-mobile-tab ${effectivePath === mobileTab3.href ? 'active' : ''}">
-                        ${renderIcon(mobileTab3.icon, { size: 19 })}
-                        <span>${mobileTab3.label}</span>
-                    </a>
-                    <a href="${mobileTab4.href}" data-spa-link data-nav-route="${mobileTab4.href}" class="os-mobile-tab ${effectivePath === mobileTab4.href ? 'active' : ''}">
-                        ${renderIcon(mobileTab4.icon, { size: 19 })}
-                        <span>${mobileTab4.label}</span>
-                    </a>
-                    <button type="button" id="os-mobile-nav-btn" class="os-mobile-tab">
+                    <button type="button" id="os-mobile-search-btn" class="os-mobile-tab">
                         ${renderIcon('search', { size: 19 })}
                         <span>Search</span>
+                    </button>
+                    <a href="/marketplace" data-spa-link data-nav-route="/marketplace" class="os-mobile-tab ${effectivePath === '/marketplace' ? 'active' : ''}">
+                        ${renderIcon('appstore', { size: 19 })}
+                        <span>Store</span>
+                    </a>
+                    <button type="button" id="os-mobile-more-btn" class="os-mobile-tab" aria-controls="os-sidebar" aria-expanded="false">
+                        ${renderIcon('more-horizontal', { size: 19 })}
+                        <span>More</span>
                     </button>
                 </nav>
             </div>
@@ -1838,15 +1858,18 @@ async function renderTenantShell(tenant) {
         // Collapsible Sidebar behavior (desktop rail toggle + mobile drawer)
         const osSidebar = document.getElementById('os-sidebar');
         const osBackdrop = document.getElementById('os-sidebar-backdrop');
+        const mobileMoreButton = document.getElementById('os-mobile-more-btn');
         const closeMobileSidebar = () => {
             osSidebar?.classList.remove('mobile-open');
             osBackdrop?.classList.remove('open');
+            mobileMoreButton?.setAttribute('aria-expanded', 'false');
         };
         const toggleSidebar = () => {
             if (window.innerWidth < 992) {
                 const open = !osSidebar?.classList.contains('mobile-open');
                 osSidebar?.classList.toggle('mobile-open', open);
                 osBackdrop?.classList.toggle('open', open);
+                mobileMoreButton?.setAttribute('aria-expanded', String(open));
             } else {
                 const collapsed = !osSidebar?.classList.contains('collapsed');
                 osSidebar?.classList.toggle('collapsed', collapsed);
@@ -1858,6 +1881,7 @@ async function renderTenantShell(tenant) {
             }
         };
         document.getElementById('os-sidebar-toggle')?.addEventListener('click', toggleSidebar);
+        mobileMoreButton?.addEventListener('click', toggleSidebar);
         document.getElementById('os-sidebar-close-btn')?.addEventListener('click', closeMobileSidebar);
         document.getElementById('os-sidebar-collapse-btn')?.addEventListener('click', toggleSidebar);
         osBackdrop?.addEventListener('click', closeMobileSidebar);
@@ -1929,165 +1953,8 @@ async function renderTenantShell(tenant) {
         window.addEventListener('lobey:dock-prefs-changed', window.__lobeyDockPrefListener);
 
         document.getElementById('os-sysnav-trigger')?.addEventListener('click', () => activeSysNav?.open());
-        document.getElementById('os-mobile-nav-btn')?.addEventListener('click', () => activeSysNav?.open());
+        document.getElementById('os-mobile-search-btn')?.addEventListener('click', () => activeSysNav?.open());
         renderLiveDock();
-
-        // -- Top OS Menu Bar ----------------------------------------------------------------
-        // Apps Menu: grouped by Academics & Records, Bursary & Payments, Configuration & Store
-        document.getElementById('os-menu-apps-btn')?.addEventListener('click', (e) => {
-            const curPath = liveEffectivePath;
-            const curRoster = buildInstalledAppRoster(tenant, operator);
-            openMenu({
-                trigger: e.currentTarget,
-                align: 'left',
-                width: 288,
-                items: [
-                    { type: 'label', label: 'Academics & Records' },
-                    ...(hasAcademics ? [{
-                        label: 'Academics',
-                        subtitle: 'Scores, attendance & report cards',
-                        icon: 'academics',
-                        submenu: [
-                            { type: 'label', label: 'Academic Views' },
-                            { label: 'Student Directory', icon: 'students', active: curPath === '/directory', onSelect: () => navigateTo('/directory') },
-                            { label: 'Assessment Score Grid', icon: 'table', active: curPath === '/academics' && window.location.search.includes('tab=assessments'), onSelect: () => navigateTo('/academics?tab=assessments') },
-                            { label: 'Attendance Roll-Call', icon: 'clipboard-check', active: curPath === '/academics' && window.location.search.includes('tab=attendance'), onSelect: () => navigateTo('/academics?tab=attendance') },
-                            { label: 'Report Cards', icon: 'report-cards', active: curPath === '/report-cards', onSelect: () => navigateTo('/report-cards') },
-                            { type: 'divider' },
-                            { label: 'Class Arms & Subjects', icon: 'layers', onSelect: () => navigateTo('/academics?tab=classes') },
-                            { label: 'Class Sections', icon: 'sections', onSelect: () => navigateTo('/sections') },
-                        ]
-                    }] : [
-                        { label: 'Student Directory', icon: 'students', active: curPath === '/directory', onSelect: () => navigateTo('/directory') }
-                    ]),
-                    ...(hasBursary ? [{
-                        label: 'Bursary & Finance',
-                        subtitle: 'Fee ledgers, receipts & invoices',
-                        icon: 'bursary',
-                        submenu: [
-                            { type: 'label', label: 'Bursary Views' },
-                            { label: 'Financial Overview', icon: 'analytics', active: curPath === '/bursary' && !window.location.search.includes('tab='), onSelect: () => navigateTo('/bursary') },
-                            { label: 'Fee Ledger & Invoices', icon: 'file-invoice', active: curPath === '/bursary' && window.location.search.includes('tab=ledger'), onSelect: () => navigateTo('/bursary?tab=ledger') },
-                            { label: 'Fee Structures', icon: 'settings', active: curPath === '/bursary' && window.location.search.includes('tab=structures'), onSelect: () => navigateTo('/bursary?tab=structures') },
-                            { label: 'Balance Sheet', icon: 'layers', onSelect: () => navigateTo('/bursary?tab=statements') },
-                            { type: 'divider' },
-                            { label: 'Paystack Online Checkout', icon: 'checkout', active: curPath === '/checkout', onSelect: () => navigateTo('/checkout') },
-                        ]
-                    }] : []),
-                    { type: 'divider' },
-                    { type: 'label', label: 'Configuration & Store' },
-                    ...(isAdminRole ? [
-                        {
-                            label: 'Settings',
-                            subtitle: 'Controls, grading, branding & vault',
-                            icon: 'settings',
-                            active: curPath === '/settings',
-                            submenu: [
-                                { type: 'label', label: 'Settings Areas' },
-                                { label: 'General Controls', icon: 'settings', onSelect: () => navigateTo('/settings?tab=controls') },
-                                { label: 'Grading Rubrics', icon: 'academics', onSelect: () => navigateTo('/settings?tab=academics') },
-                                { label: 'School Branding', icon: 'report-cards', onSelect: () => navigateTo('/settings?tab=branding') },
-                                { label: 'Staff & Roles', icon: 'staff-rbac', onSelect: () => navigateTo('/staff') },
-                                { label: 'Data & Backups', icon: 'download', onSelect: () => navigateTo('/data-tools') },
-                            ]
-                        },
-                        { label: 'App Store & Marketplace', subtitle: 'Install workspace modules', icon: 'appstore', active: curPath === '/marketplace', onSelect: () => navigateTo('/marketplace') },
-                    ] : []),
-                    ...(curRoster.schoolApps.filter((a) => !['academics', 'bursary'].includes(a.id)).map((app) => ({
-                        label: app.name,
-                        icon: app.icon,
-                        active: curPath === (app.href || '').split('?')[0],
-                        onSelect: () => navigateTo(app.href)
-                    }))),
-                ]
-            });
-        });
-
-        // Navigate Menu: breadcrumb jump to current app views
-        document.getElementById('os-menu-nav-btn')?.addEventListener('click', (e) => {
-            const curPath = liveEffectivePath;
-            const curRoster = buildInstalledAppRoster(tenant, operator);
-            openMenu({
-                trigger: e.currentTarget,
-                align: 'left',
-                width: 260,
-                items: [
-                    { type: 'label', label: 'Jump To' },
-                    { label: 'Home Dashboard', icon: 'home', active: curPath === '/', onSelect: () => navigateTo('/') },
-                    ...curRoster.schoolApps.map((app) => ({
-                        label: app.name,
-                        icon: app.icon,
-                        active: curPath === (app.href || '').split('?')[0],
-                        onSelect: () => navigateTo(app.href)
-                    })),
-                    { type: 'divider' },
-                    { label: 'Student Directory', icon: 'students', active: curPath === '/directory', onSelect: () => navigateTo('/directory') },
-                    ...(isAdminRole ? [
-                        { label: 'Class Sections', icon: 'sections', onSelect: () => navigateTo('/sections') },
-                        { label: 'Staff Profiles', icon: 'staff-rbac', onSelect: () => navigateTo('/staff') },
-                        { label: 'Workspace Settings', icon: 'settings', onSelect: () => navigateTo('/settings?tab=controls') },
-                    ] : []),
-                    { type: 'divider' },
-                    { label: 'System Navigator', subtitle: 'Ctrl+K command palette', icon: 'search', kbd: 'Ctrl K', onSelect: () => activeSysNav?.open() },
-                ]
-            });
-        });
-
-        // Workspace Menu: sync, export/print, view controls, tools & help
-        document.getElementById('os-menu-workspace-btn')?.addEventListener('click', (e) => {
-            openMenu({
-                trigger: e.currentTarget,
-                align: 'left',
-                width: 272,
-                items: [
-                    { type: 'label', label: 'Sync & Outbox' },
-                    {
-                        label: 'Force Cloud Sync',
-                        subtitle: 'Flush pending local mutations',
-                        icon: 'refresh',
-                        onSelect: () => {
-                            window.dispatchEvent(new CustomEvent('lobey:trigger-sync'));
-                            toast.info('Sync Triggered', 'Initiating cloud synchronization...');
-                        }
-                    },
-                    {
-                        label: 'Export Offline Database Backup',
-                        subtitle: 'Download encrypted local snapshot',
-                        icon: 'download',
-                        onSelect: () => navigateTo('/settings?tab=general')
-                    },
-                    { type: 'divider' },
-                    { type: 'label', label: 'Export & Print' },
-                    {
-                        label: 'Export CSV / Broadsheet',
-                        subtitle: 'Download data sheets',
-                        icon: 'download',
-                        submenu: [
-                            { type: 'label', label: 'Available Exports' },
-                            { label: 'Student Directory CSV', icon: 'download', onSelect: () => navigateTo('/data-tools?tab=export') },
-                            { label: 'Academic Broadsheet CSV', icon: 'download', onSelect: () => navigateTo('/data-tools?tab=export') },
-                            { label: 'Financial Audit Trail CSV', icon: 'download', onSelect: () => navigateTo('/data-tools?tab=export') },
-                        ]
-                    },
-                    { label: 'Print Current View', subtitle: 'Send this screen to printer', icon: 'printer', onSelect: () => window.print() },
-                    { type: 'divider' },
-                    { type: 'label', label: 'View & Layout' },
-                    { label: 'All Apps Launcher', subtitle: 'Full workspace app roster', icon: 'app-launcher', onSelect: triggerAppsOverlay },
-                    {
-                        label: document.fullscreenElement ? 'Exit Fullscreen' : 'Enter Fullscreen',
-                        subtitle: document.fullscreenElement ? 'Return to windowed mode' : 'Distraction-free immersive view',
-                        icon: document.fullscreenElement ? 'minimize' : 'expand',
-                        onSelect: () => toggleFullscreen()
-                    },
-                    { label: 'Customize Dock & Layout', subtitle: 'Pin apps, size, auto-hide & tray', icon: 'dock', onSelect: openDockSettings },
-                    { label: 'Keyboard Shortcuts (?)', icon: 'compass', onSelect: toggleShortcutsHelpModal },
-                    { type: 'divider' },
-                    { label: 'Current Page Guide', subtitle: 'Explain icons & controls on screen', icon: 'help-circle', onSelect: () => liveLaunchPageTour?.() },
-                    { label: 'Interactive App Tour', subtitle: 'Full walkthrough of all Lobey OS', icon: 'compass', onSelect: launchTour },
-                    { label: 'Contact Lobey Operations', subtitle: 'Open a support relay ticket', icon: 'help-circle', onSelect: () => navigateTo('/support') },
-                ]
-            });
-        });
 
         // Mobile Tools Button (<992px): compact app switcher + workspace tools
         document.getElementById('os-mobile-tools-btn')?.addEventListener('click', (e) => {
@@ -2302,14 +2169,6 @@ async function renderTenantShell(tenant) {
             el.classList.toggle('active', match);
         });
 
-        // Sync OS menubar button active indicators (highlight the relevant top-bar menu)
-        const appsRoutes = ['/academics', '/bursary', '/report-cards', '/directory', '/sections', '/checkout', '/staff', '/settings', '/marketplace', '/workflows', '/data-tools'];
-        const isInAppsGroup = appsRoutes.some((r) => effectivePath.startsWith(r));
-        document.getElementById('os-menu-apps-btn')?.classList.toggle('is-active', isInAppsGroup);
-        // Navigate button lights up when any routable app view is active (always a jump tool)
-        document.getElementById('os-menu-nav-btn')?.classList.toggle('is-active', !isHomeLauncher);
-        // Workspace menu has no "active" route - stays neutral
-        document.getElementById('os-menu-workspace-btn')?.classList.remove('is-active');
     }
 
     // Mount persistent Support / Superadmin Override Banner if active
@@ -2493,44 +2352,7 @@ async function renderTenantShell(tenant) {
         bindGlobalLinksAndLegals();
     };
 
-    // Workflow-integration bridge: when Superadmin set a module to `workflow_integration`,
-    // school admins land on its n8n canvas. Standalone native renderers below are fully retained
-    // and reachable with ?native=1 (or by reverting the module to `standalone`).
-    const resolveModuleIntegrationForRoute = () => {
-        const map = tenant?.module_integrations;
-        if (!map || !map.by_route) return null;
-        let entry = map.by_route[effectivePath] || null;
-        if (effectivePath === '/settings') {
-            const tabSlug = { website: 'website_builder', branding: 'branding_studio', credentials: 'custom_smtp_mailer' }[urlParams.get('tab') || ''];
-            entry = tabSlug ? (map.by_slug?.[tabSlug] || null) : null;
-        }
-        if (!entry || entry.runtime_mode !== 'workflow_integration') return null;
-        const coreSlugs = ['core_directory', 'core_academics', 'overview_analytics'];
-        if (!coreSlugs.includes(entry.module_slug) && installedModuleSlugs.size && !installedModuleSlugs.has(entry.module_slug)) return null;
-        return entry;
-    };
-    const buildRouteWithNativeFlag = () => {
-        const p = new URLSearchParams(urlParams.toString());
-        p.set('native', '1');
-        return `${effectivePath}?${p.toString()}`;
-    };
-    const opRoleForBridge = String(operator?.role_slug || operator?.role || '');
-    const bridgeEligible = ['school_owner', 'principal'].includes(opRoleForBridge) || ['school_owner', 'principal'].includes(String(operator?.role || ''));
-    const bridgeEntry = (bridgeEligible && urlParams.get('native') !== '1' && !['/', '/workflows', '/support', '/marketplace'].includes(effectivePath))
-        ? resolveModuleIntegrationForRoute()
-        : null;
-
-    if (bridgeEntry) {
-        renderWorkflowStudio(workspaceMain, {
-            tenant,
-            operator,
-            navigateTo,
-            initialModuleSlug: bridgeEntry.module_slug,
-            onOpenStandaloneApp: bridgeEntry.allow_native_fallback !== false ? () => navigateTo(buildRouteWithNativeFlag()) : null
-        });
-        return;
-    }
-
+    // School routes always use their native renderers; Workflow Studio has its own /workflows route.
     if (effectivePath === '/') {
         await renderOsHomeLauncher({
             mountEl: workspaceMain,
@@ -2781,6 +2603,7 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 
 async function routeCurrentView() {
+    const renderId = ++currentRouteRenderId;
     try {
         cleanTooltips();
         const path = window.location.pathname;
@@ -2803,8 +2626,20 @@ async function routeCurrentView() {
             return;
         }
 
-        await initTenantWorkspace();
+        const urlParams = new URLSearchParams(window.location.search);
+        const effectivePath = (path === '/' && urlParams.get('tab') === 'bursary') ? '/bursary' : path;
+        if (path !== '/login' && path !== '/onboarding') {
+            const currentMain = document.getElementById('workspace-main');
+            if (currentMain) {
+                const nextMain = currentMain.cloneNode(false);
+                nextMain.innerHTML = renderRouteSkeleton(effectivePath, urlParams);
+                currentMain.replaceWith(nextMain);
+            }
+        }
+
+        await initTenantWorkspace(renderId);
     } catch (err) {
+        if (renderId !== currentRouteRenderId) return;
         console.error('[Lobey OS] Critical router exception:', err);
         renderFatalStartupError(err);
     }

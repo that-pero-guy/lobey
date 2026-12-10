@@ -213,7 +213,6 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Unified Accounts, Family Portals &amp; Access Governance</p>
                     <h1 class="font-editorial display-6 text-white mb-0">User Configuration Suite</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">

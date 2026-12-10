@@ -28,7 +28,8 @@ import {
 } from './ai-token-manager.js';
 import { cleanTooltips } from '../ui/tooltip.js';
 import { getAuthHeaders } from '../api-client.js';
-import { runAutonomousCopilot, detectAutonomousIntent } from './copilot-client.js';
+import { runAutonomousCopilot, detectAutonomousIntent, COPILOT_TOKEN_COSTS } from './copilot-client.js';
+import { renderAiCockpitSkeleton } from '../ui/skeletons.js';
 
 
 const QUICK_PROMPTS = [
@@ -127,6 +128,25 @@ const REASONING_STEPS = [
     { text: 'Analyzing curriculum policy, grading scale & relational records...', state: 'solving' },
     { text: 'Synthesizing verified execution & audit output...', state: 'connecting' }
 ];
+
+const GOOGLE_SYMBOL_NAMES = {
+    school: 'school',
+    'chart-pie': 'pie_chart',
+    coins: 'account_balance_wallet',
+    'file-lines': 'description',
+    award: 'workspace_premium',
+    'check-double': 'fact_check',
+    users: 'group',
+    sliders: 'tune',
+    'graduation-cap': 'school',
+    'shield-check': 'verified_user',
+    'credit-card': 'credit_card'
+};
+
+function googleSymbol(name, className = '') {
+    const symbol = GOOGLE_SYMBOL_NAMES[name] || 'auto_awesome';
+    return `<span class="google-symbol ${className}" aria-hidden="true">${symbol}</span>`;
+}
 
 function buildAuthHeaders(tenantId, operator) {
     return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
@@ -259,6 +279,7 @@ function formatMarkdown(text) {
  */
 export async function renderAiConfigAssistant(container, { tenant, operator, onConfigured = null } = {}) {
     if (!container) return;
+    container.innerHTML = renderAiCockpitSkeleton();
 
     if (operator && typeof operator.then === 'function') {
         operator = await operator;
@@ -740,7 +761,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                         }
                     });
                 }
-                throw new Error(data.error || 'Failed to generate configuration plan');
+                const planErr = new Error(data.error || 'Failed to generate configuration plan');
+                planErr.status = res.status;
+                throw planErr;
             }
 
             activePlan = data.plan || data;
@@ -975,43 +998,31 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-header lobey-ai-header">
                     <div class="gemini-header-left lobey-ai-header-left">
                         <div class="gemini-brand lobey-ai-brand cursor-pointer ai-header-brand-click" ${isCollapsed ? 'data-tooltip="Click to expand" aria-label="Click to expand"' : ''}>
-                            <div class="lobey-ai-brand-badge gemini-sparkle-badge">
-                                ${renderIcon('sparkles', { size: 14 })}
-                            </div>
+                            ${googleSymbol('sparkles', 'lobey-ai-header-symbol')}
                             <div class="gemini-title-wrap">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="gemini-brand-name">Lobey AI Copilot</span>
-                                    <span class="gemini-model-pill lobey-ai-status-pill is-active font-mono-subtle" data-tooltip="${escapeHtml(providerTooltip)}" data-tooltip-pos="bottom">
-                                        <span class="lobey-ai-pulse-dot me-1" style="width:5px; height:5px; background:#10B981; border-radius:50%; display:inline-block;"></span>
-                                        <span>${escapeHtml(providerShortTitle)}</span>
-                                    </span>
+                                    <span class="gemini-brand-name">Lobey Copilot</span>
                                 </div>
                                 <div class="gemini-subtitle lobey-ai-subtitle" data-tooltip="${escapeHtml(schoolName)} \u00b7 ${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})" data-tooltip-pos="bottom">
                                     <span class="lobey-ai-subtitle-school">${escapeHtml(schoolName)}</span>
-                                    <span class="opacity-40">\u00b7</span>
-                                    <span class="lobey-ai-subtitle-term">${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="text-subtle-ink font-mono-subtle small cursor-pointer ai-header-brand-click ai-header-brand-click-hint ${isCollapsed ? 'd-inline' : 'd-none'}">
-                        <i class="fa-solid fa-circle-info me-1 text-info opacity-75"></i>Copilot docked \u00b7 Click to expand
-                    </div>
-
                     <div class="gemini-header-center lobey-ai-header-center ${isCollapsed ? 'd-none' : ''}">
                         <nav class="gemini-views-pill lobey-ai-tabs-nav" role="tablist" aria-label="Gemini views">
                             <button type="button" class="gemini-view-tab lobey-ai-tab-btn ${activeView === 'chat' ? 'is-active' : ''}" data-view="chat" role="tab" aria-selected="${activeView === 'chat'}" data-tooltip="Interactive Chat&#10;Natural language chat and configurations" data-tooltip-pos="bottom" aria-label="Current Chat Conversation">
-                                <i class="fa-regular fa-message"></i>
+                                <span class="google-symbol" aria-hidden="true">chat_bubble</span>
                                 <span>Chat</span>
                             </button>
                             <button type="button" class="gemini-view-tab lobey-ai-tab-btn ${activeView === 'chats' ? 'is-active' : ''}" data-view="chats" role="tab" aria-selected="${activeView === 'chats'}" data-tooltip="Saved Chat Threads&#10;${chatSessions.length} available conversations" data-tooltip-pos="bottom" aria-label="View and Enter Past Chats">
-                                <i class="fa-solid fa-clock-rotate-left"></i>
+                                <span class="google-symbol" aria-hidden="true">history</span>
                                 <span>Past Chats</span>
                                 <span class="gemini-view-count lobey-ai-tab-badge">${chatSessions.length}</span>
                             </button>
                             <button type="button" class="gemini-view-tab lobey-ai-tab-btn ${activeView === 'history' ? 'is-active' : ''}" data-view="history" role="tab" aria-selected="${activeView === 'history'}" data-tooltip="Audit Log &amp; History&#10;${recentRuns.length} cryptographic records" data-tooltip-pos="bottom" aria-label="Audit Log of Configuration Runs">
-                                <i class="fa-solid fa-shield-halved"></i>
+                                <span class="google-symbol" aria-hidden="true">shield</span>
                                 <span>Audit Log</span>
                                 <span class="gemini-view-count lobey-ai-tab-badge">${recentRuns.length}</span>
                             </button>
@@ -1020,11 +1031,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                     <div class="gemini-header-right lobey-ai-header-right">
                         <button type="button" id="ai-new-chat-btn" class="gemini-icon-btn lobey-ai-btn-icon ${isCollapsed ? 'd-none' : ''}" data-tooltip="Start New Chat" data-tooltip-pos="bottom" aria-label="Start New Chat">
-                            <i class="fa-solid fa-plus"></i>
+                            <span class="google-symbol" aria-hidden="true">add</span>
                         </button>
 
                         <button type="button" id="ai-token-balance-btn" class="gemini-token-chip lobey-ai-token-chip ${isCollapsed ? 'd-none' : ''}" data-tooltip="AI Tokens Balance \u2014 Click to recharge" data-tooltip-pos="bottom" aria-label="AI Tokens Balance \u2014 Click to recharge">
-                            <i class="fa-solid fa-bolt-lightning text-warning"></i>
+                            <span class="google-symbol" aria-hidden="true">bolt</span>
                             <span>${isUnlimited ? 'Unlimited' : `${remainingTokens.toLocaleString()} tokens`}</span>
                         </button>
 
@@ -1041,16 +1052,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 ${activeView === 'chat' ? `
                 <div class="gemini-chat-thread lobey-ai-chat-thread" id="ai-chat-thread">
                     ${messages.length <= 1 ? `
-                        <div class="gemini-hero-box lobey-ai-hero-box p-3 mb-2 bg-surface-2 rounded-3 border border-secondary border-opacity-25">
-                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="text-white fw-semibold small">What would you like to configure today?</span>
-                                    <span class="badge bg-secondary bg-opacity-25 text-muted font-mono-subtle" style="font-size:0.65rem;">Copilot Ready</span>
-                                </div>
-                                <span class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">NERDC / WAEC Compliant</span>
-                            </div>
-                            <p class="text-subtle-ink small mb-0" style="font-size:0.78rem; line-height:1.5;">
-                                Attach a <strong>.sql</strong>, <strong>.xlsx</strong>, <strong>.csv</strong>, or <strong>.json</strong> file for autonomous school onboarding, request bursary &amp; student report cards, or describe workspace configuration adjustments in plain English.
+                        <div class="gemini-hero-box lobey-ai-hero-box">
+                            <p class="lobey-ai-hero-kicker">Workspace assistant</p>
+                            <h2 class="lobey-ai-hero-title">What should we configure?</h2>
+                            <p class="lobey-ai-hero-subtitle">
+                                Attach a file, ask for a report, or describe a workspace change.
                             </p>
                         </div>
                     ` : ''}
@@ -1068,7 +1074,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                     </div>
                                 ` : `
                                     <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
-                                        <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
+                                        <i class="fa-solid fa-wand-sparkles text-info" style="font-size:0.65rem;"></i>
                                         <span class="text-white fw-medium">Lobey Copilot</span>
                                         <span>\u00b7</span>
                                         <span>${escapeHtml(msg.time || 'Just now')}</span>
@@ -1109,7 +1115,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                 ${QUICK_PROMPTS.slice(0, 4).map((qp) => `
                                                     <button type="button" class="gemini-card lobey-ai-prompt-card ai-quick-card" data-prompt-id="${qp.id}" data-tooltip="${escapeHtml(qp.prompt)}" data-tooltip-pos="top" aria-label="${escapeHtml(qp.label)}">
                                                         <div class="gemini-card-header lobey-ai-prompt-card-header">
-                                                            <div class="gemini-card-icon">${renderIcon(qp.icon, { size: 16 })}</div>
+                                                            <div class="gemini-card-icon">${googleSymbol(qp.icon)}</div>
                                                             <span class="gemini-card-title">${escapeHtml(qp.label)}</span>
                                                         </div>
                                                         <div class="gemini-card-desc lobey-ai-prompt-card-desc">${escapeHtml(qp.prompt)}</div>
@@ -1152,10 +1158,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                             </div>
                                                             <div class="lobey-ai-split-diff">
                                                                 <div class="lobey-ai-diff-col lobey-ai-diff-col--before">
-                                                                    <span class="opacity-75">BEFORE:</span> ${escapeHtml(act.before || 'None (Initial Setup)')}
+                                                                    <span class="lobey-ai-diff-label">Before</span> ${escapeHtml(act.before || 'None (Initial Setup)')}
                                                                 </div>
                                                                 <div class="lobey-ai-diff-col lobey-ai-diff-col--after">
-                                                                    <span class="opacity-75">AFTER:</span> ${escapeHtml(act.after || 'None')}
+                                                                    <span class="lobey-ai-diff-label">After</span> ${escapeHtml(act.after || 'None')}
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -1191,7 +1197,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     ${isThinking ? `
                         <div class="gemini-msg gemini-msg--assistant lobey-ai-msg lobey-ai-msg--assistant">
                             <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
-                                <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
+                                <i class="fa-solid fa-wand-sparkles text-info" style="font-size:0.65rem;"></i>
                                 <span class="text-white fw-medium">Lobey Copilot</span>
                                 <span>\u00b7</span>
                                 <span>Analyzing</span>
@@ -1227,14 +1233,14 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-composer-wrap lobey-ai-composer">
                     <form id="ai-composer-form" class="gemini-capsule lobey-ai-input-wrap">
                         <label for="ai-file-upload-input" class="gemini-capsule-btn lobey-ai-btn-icon" data-tooltip="Attach file (CSV, JSON, SQL, Excel)" aria-label="Attach file" style="cursor:pointer; margin:0;">
-                            <i class="fa-solid fa-plus"></i>
+                            <span class="google-symbol" aria-hidden="true">add</span>
                             <input type="file" id="ai-file-upload-input" accept=".csv,.tsv,.txt,.json,.ndjson,.sql,.xlsx,.xls" class="d-none" />
                         </label>
 
                         <textarea id="ai-chat-input" rows="1" class="gemini-textarea lobey-ai-textarea" placeholder="Ask Lobey AI Copilot to onboard files, generate reports, or configure settings..."></textarea>
 
                         <button type="submit" id="ai-chat-submit" class="gemini-send-btn lobey-ai-send-btn" data-tooltip="Send message" data-tooltip-pos="left" aria-label="Send message">
-                            <i class="fa-solid fa-arrow-up" style="font-size: 0.85rem;"></i>
+                            <span class="google-symbol" aria-hidden="true">arrow_upward</span>
                         </button>
                     </form>
                     <div class="gemini-footer-disclaimer">
@@ -1244,10 +1250,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 ` : activeView === 'chats' ? `
                 <div class="lobey-ai-history-panel" id="ai-past-chats-panel">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 border-bottom border-secondary border-opacity-10">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-semibold text-white small"><i class="fa-solid fa-clock-rotate-left text-info me-2"></i>Saved Chat Threads</span>
-                            <span class="lobey-pill text-info font-mono-subtle" style="font-size:0.68rem;">${chatSessions.length} Available</span>
-                        </div>
                         <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--primary ai-new-chat-inline-btn" data-tooltip="Start New Chat" aria-label="Start New Chat">
                             <i class="fa-solid fa-plus"></i>
                         </button>
@@ -1278,14 +1280,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                         <span class="lobey-ai-pulse-dot"></span> Active Now
                                                     </span>
                                                 ` : ''}
-                                                ${s.runId ? `
-                                                    <span class="lobey-pill text-muted-ink font-mono-subtle" style="font-size:0.65rem;">
-                                                        Run #${escapeHtml(s.runId.slice(0, 8))}
-                                                    </span>
-                                                ` : ''}
                                             </div>
                                             <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                                <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
                                                 <span>\u00b7</span>
                                                 <span>${escapeHtml(dateStr)}</span>
                                             </div>

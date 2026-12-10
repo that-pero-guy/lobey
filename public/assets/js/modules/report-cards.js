@@ -462,7 +462,6 @@ export async function renderReportCardsApp(container, { tenant, operator = null,
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">${escapeHtml(curr.name || 'Academic Records')} \u00b7 Offline-Ready</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Report Cards &amp; Broadsheets</h1>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">

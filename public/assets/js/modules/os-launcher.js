@@ -324,24 +324,6 @@ export function buildInstalledAppRoster(tenant, operator, metrics = {}) {
         badgeVariant: metrics.supportUnread > 0 ? 'is-warning' : ''
     });
 
-    const integrationMap = tenant.module_integrations?.by_slug || {};
-    const APP_TO_MODULE = {
-        overview: 'overview_analytics', directory: 'core_directory', academics: 'core_academics',
-        report_cards: 'report_cards', sections: 'sections', cbt: 'cbt_exams', teacher_portal: 'teacher_portal',
-        portal: 'student_portal', result_checker: 'result_pin_checker', bursary: 'bursary_ledger',
-        checkout: 'paystack_gateway', mono: 'mono_direct_debit', smtp: 'custom_smtp_mailer',
-        staff: 'staff_rbac', datatools: 'data_sync_tools', branding: 'branding_studio',
-        website: 'website_builder', terminals: 'shared_terminals'
-    };
-    [...schoolApps, ...systemApps].forEach((app) => {
-        const modSlug = APP_TO_MODULE[app.id];
-        if (!modSlug) return;
-        const entry = integrationMap[modSlug];
-        const mode = entry ? (typeof entry === 'string' ? entry : entry.runtime_mode) : null;
-        app.runtimeMode = mode || 'standalone';
-        if (app.runtimeMode === 'workflow_integration' && !app.badge) app.badge = 'n8n';
-    });
-
     return { schoolApps, systemApps, allApps: [...schoolApps, ...systemApps] };
 }
 
@@ -508,11 +490,6 @@ export async function renderOsHomeLauncher({ mountEl, tenant, operator, navigate
                 <!-- Quiet OS Greeting Header -->
                 <header class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                     <div>
-                        <p class="text-subtle-ink small mb-1 d-flex align-items-center gap-2">
-                            <span>${escapeHtml(tenant.school_name)}</span>
-                            <span>\u00b7</span>
-                            <span>${escapeHtml(curr.calendar?.labels?.[0] || 'Active Term')}</span>
-                        </p>
                         <h1 class="font-editorial display-5 text-white mb-0">
                             ${escapeHtml(getTimeGreeting())}, ${escapeHtml(operator.full_name.split(' ')[0])}
                         </h1>

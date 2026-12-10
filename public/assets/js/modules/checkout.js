@@ -109,7 +109,6 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
         <div class="lobey-wizard-container">
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4 no-print">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Bursary & Collections</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Fee Checkout & Receipting</h1>
                 </div>
                 <a href="/" data-spa-link class="btn btn-ghost-minimal btn-sm px-3">

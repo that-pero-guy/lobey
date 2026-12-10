@@ -267,7 +267,6 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                 ${embedded ? `
                     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                         <div>
-                            <p class="text-subtle-ink small mb-1">Student &amp; Parent Portal Workspace</p>
                             <h1 class="font-editorial display-6 text-white mb-0">Student &amp; Parent Portal</h1>
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-2">

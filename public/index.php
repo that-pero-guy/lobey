@@ -57,7 +57,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v120';
+const LOBEY_OS_KERNEL_VERSION = 'v130';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -4608,6 +4608,7 @@ if ($resolved['mode'] === 'not_found') {
     <meta name="theme-color" content="#0B0C0E" />
     <meta name="color-scheme" content="dark light" />
     <title>Workspace Not Found - Lobey OS</title>
+    <link rel="icon" href="/assets/images/lobey-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -4695,6 +4696,7 @@ if ($resolved['mode'] === 'unverified') {
     <meta name="theme-color" content="#0B0C0E" />
     <meta name="color-scheme" content="dark light" />
     <title>{$pageTitle}</title>
+    <link rel="icon" href="/assets/images/lobey-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -4817,11 +4819,12 @@ $pageTitle = $resolved['mode'] === 'tenant_verified'
     ? htmlspecialchars($resolved['tenant']['school_name']) . ' - Lobey'
     : 'Lobey - School Operating System';
 
-// Resolve school crest favicon from document_branding_json (fallback to crisp school monogram SVG)
-$faviconHref = '';
+// Prefer the school's crest when available; the platform uses Lobey's app icon.
+$faviconHref = '/assets/images/lobey-icon.png';
 $faviconInitial = 'L';
 $faviconAccent = '#14171D';
 if (!empty($resolved['tenant'])) {
+    $faviconHref = '';
     $tName = trim((string)($resolved['tenant']['school_name'] ?? 'L'));
     if ($tName !== '') {
         $ch = strtoupper(substr($tName, 0, 1));
@@ -4841,7 +4844,7 @@ if (!empty($resolved['tenant'])) {
         }
     }
 }
-if ($faviconHref === '') {
+if ($faviconHref === '' && !empty($resolved['tenant'])) {
     $svgFavicon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="' . $faviconAccent . '"/><rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/><text x="32" y="42" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="700" fill="#F3F2EE">' . $faviconInitial . '</text></svg>';
     $faviconHref = 'data:image/svg+xml,' . rawurlencode($svgFavicon);
 }

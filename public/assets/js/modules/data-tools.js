@@ -367,7 +367,6 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Hybrid AI &amp; Offline Migration, Full Data Portability &amp; Diagnostics</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Data Tools, AI Migration &amp; Exports</h1>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">

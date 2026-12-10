@@ -246,6 +246,7 @@ function buildPlanDonutSvg(planMetrics, totalSchools) {
 }
 
 let activeOfficeKeyHandler = null;
+let activeOfficeTablesObserver = null;
 
 /**
  * Lobey OS - Office Superadmin Command Center (/admin)
@@ -344,12 +345,14 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         presenceTracker.stop({ silent: true });
         document.body.classList.remove('os-authenticated-shell');
         shellMounted = false;
+        activeOfficeTablesObserver?.disconnect();
+        activeOfficeTablesObserver = null;
         closeAllSlideOvers();
         root.innerHTML = `
             <div class="min-vh-100 d-flex flex-column justify-content-between p-4" style="background: var(--lobey-bg-canvas);">
                 <header class="container d-flex justify-content-between align-items-center gap-2">
                     <a href="/" data-spa-link class="d-flex align-items-center gap-2 text-white fw-semibold text-decoration-none text-nowrap">
-                        <div class="lobey-brand-monogram flex-shrink-0" style="width:30px;height:30px;font-size:0.95rem;">L</div>
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="48" height="30" style="width:48px;height:30px;object-fit:contain;" />
                         <span>Lobey <span class="text-subtle-ink fw-normal small ms-1 d-none d-sm-inline">Office Operations</span></span>
                     </a>
                     <a href="/" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 text-nowrap">Back to Platform</a>
@@ -1047,16 +1050,16 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
         root.innerHTML = `
             <a href="#office-tab-body" class="skip-link">Skip to content</a>
-            <div class="os-shell">
+            <div class="os-shell office-shell">
                 <!-- Persistent Top OS Bar -->
-                <header class="os-topbar no-print">
+                <header class="os-topbar office-topbar no-print">
                     <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
-                        <button type="button" id="office-sidebar-toggle" class="lobey-icon-btn" data-tooltip="Toggle Sidebar" data-tooltip-pos="bottom" aria-label="Toggle sidebar navigation">
+                        <button type="button" id="office-sidebar-toggle" class="lobey-icon-btn" data-tooltip="Toggle Sidebar" data-tooltip-pos="bottom" aria-label="Toggle sidebar navigation" aria-expanded="false" aria-controls="office-sidebar">
                             ${renderIcon('menu', { size: 18 })}
                         </button>
 
                         <button type="button" id="office-brand-home" class="btn btn-link p-0 d-flex align-items-center gap-2 text-decoration-none min-w-0 border-0">
-                            <div class="lobey-brand-monogram" style="width:30px;height:30px;font-size:1rem;">L</div>
+                            <img src="/assets/images/lobey-logo.png" alt="Lobey" width="48" height="30" style="width:48px;height:30px;object-fit:contain;" />
                             <span class="fw-semibold text-white text-truncate d-none d-md-inline" style="font-size:0.9rem;">Lobey Office</span>
                         </button>
 
@@ -1180,7 +1183,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 </nav>
 
                 <!-- Mobile Bottom Navigation Bar (< 768px) -->
-                <nav class="os-mobile-tabbar no-print" aria-label="Mobile office navigation">
+                <nav class="os-mobile-tabbar office-mobile-tabbar no-print" aria-label="Mobile office navigation">
                     <button type="button" class="os-mobile-tab" data-office-nav="overview">
                         ${renderIcon('analytics', { size: 19 })}
                         <span>Overview</span>
@@ -1193,39 +1196,63 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         ${renderIcon('sparkles', { size: 19 })}
                         <span>Plans</span>
                     </button>
-                    <button type="button" class="os-mobile-tab" data-office-nav="workflows">
-                        ${renderIcon('workflow', { size: 19 })}
-                        <span>Workflows</span>
-                    </button>
-                    <button type="button" class="os-mobile-tab" data-office-nav="support">
-                        ${renderIcon('help-circle', { size: 19 })}
-                        <span>Support</span>
-                    </button>
-                    <button type="button" id="office-mobile-nav-btn" class="os-mobile-tab">
-                        ${renderIcon('compass', { size: 19 })}
-                        <span>Search</span>
+                    <button type="button" id="office-mobile-menu-btn" class="os-mobile-tab" aria-expanded="false" aria-controls="office-sidebar" aria-label="Open all office sections">
+                        ${renderIcon('menu', { size: 19 })}
+                        <span>More</span>
                     </button>
                 </nav>
             </div>
         `;
+
+        const labelOfficeTables = (container) => {
+            const tables = [];
+            if (container.matches?.('table')) tables.push(container);
+            tables.push(...container.querySelectorAll('table'));
+            tables.forEach((table) => {
+                const headers = [...table.querySelectorAll('thead tr:last-child th')]
+                    .map((header) => header.textContent.replace(/\s+/g, ' ').trim());
+                if (!headers.length) return;
+                table.classList.add('office-mobile-card-table');
+                table.querySelectorAll('tbody tr').forEach((row) => {
+                    const cells = [...row.children].filter((cell) => cell.matches('td'));
+                    if (cells.length !== headers.length) return;
+                    cells.forEach((cell, index) => cell.setAttribute('data-label', headers[index]));
+                });
+            });
+        };
+        labelOfficeTables(root);
+        activeOfficeTablesObserver?.disconnect();
+        activeOfficeTablesObserver = new MutationObserver((records) => {
+            records.forEach((record) => record.addedNodes.forEach((node) => {
+                if (node instanceof Element) labelOfficeTables(node);
+            }));
+        });
+        activeOfficeTablesObserver.observe(root, { childList: true, subtree: true });
 
         bindGlobalLinksAndLegals?.();
         applyOfficePreferences();
 
         const sidebarEl = root.querySelector('#office-sidebar');
         const backdropEl = root.querySelector('#office-sidebar-backdrop');
+        const mobileMenuBtn = root.querySelector('#office-mobile-menu-btn');
+        const sidebarToggleBtn = root.querySelector('#office-sidebar-toggle');
+        sidebarToggleBtn?.setAttribute('aria-expanded', String(window.innerWidth >= 992 && !sidebarEl?.classList.contains('collapsed')));
+        const setMobileNavigationOpen = (open) => {
+            sidebarEl?.classList.toggle('mobile-open', open);
+            backdropEl?.classList.toggle('open', open);
+            mobileMenuBtn?.setAttribute('aria-expanded', String(open));
+            sidebarToggleBtn?.setAttribute('aria-expanded', String(open));
+        };
         const closeMobileSidebar = () => {
-            sidebarEl?.classList.remove('mobile-open');
-            backdropEl?.classList.remove('open');
+            setMobileNavigationOpen(false);
         };
         const toggleSidebar = () => {
             if (window.innerWidth < 992) {
-                const open = !sidebarEl?.classList.contains('mobile-open');
-                sidebarEl?.classList.toggle('mobile-open', open);
-                backdropEl?.classList.toggle('open', open);
+                setMobileNavigationOpen(!sidebarEl?.classList.contains('mobile-open'));
             } else {
                 const collapsed = !sidebarEl?.classList.contains('collapsed');
                 sidebarEl?.classList.toggle('collapsed', collapsed);
+                sidebarToggleBtn?.setAttribute('aria-expanded', String(!collapsed));
                 localStorage.setItem('lobey-office-sidebar-collapsed', collapsed ? '1' : '0');
                 const cBtn = root.querySelector('#office-sidebar-collapse-btn');
                 const iconSlot = root.querySelector('#office-sb-collapse-icon');
@@ -1241,7 +1268,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         root.querySelector('#office-nav-trigger')?.addEventListener('click', openOfficeNavigator);
         root.querySelector('#office-customize-btn')?.addEventListener('click', openOfficeCustomizer);
         root.querySelector('#office-dock-nav-btn')?.addEventListener('click', openOfficeNavigator);
-        root.querySelector('#office-mobile-nav-btn')?.addEventListener('click', openOfficeNavigator);
+        mobileMenuBtn?.addEventListener('click', toggleSidebar);
 
         root.querySelector('#office-sync-pill')?.addEventListener('click', async () => {
             await loadAllAndDraw({ showTabSkeleton: false });
@@ -1731,7 +1758,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             <!-- Header matching School Admin Executive Analytics -->
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Global Platform Telemetry \u00b7 ${Number(k.total_schools || 0)} institutional workspace${Number(k.total_schools) === 1 ? '' : 's'}</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Executive Analytics</h1>
                 </div>
 
@@ -1764,7 +1790,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             </div>
 
             <!-- TOP ROW: 4 Calm Executive KPI Cards (Horizontally scrollable on mobile, identical to School Admin) -->
-            <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact">
+            <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact lobey-dashboard-grid">
                 <div class="col-sm-6 col-xl-3">
                     <div class="lobey-kpi-card" id="kpi-schools-card" style="cursor:pointer;" data-tooltip="Open Schools Directory">
                         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -1987,7 +2013,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Tenant Lifecycle &amp; Verification Queue</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Schools Directory</h1>
                 </div>
             </div>
@@ -2487,9 +2512,11 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 </div>
             `,
             onClose: () => {
+                document.getElementById('lobey-singleton-drawer')?.classList.remove('office-tenant-detail-sheet');
                 selectedTenantId = null;
             },
-            onMount: ({ bodyEl, close }) => {
+            onMount: ({ el: drawerEl, bodyEl, close }) => {
+                drawerEl?.classList.add('office-tenant-detail-sheet');
                 bindCollapsibleSections(bodyEl);
                 bodyEl.querySelector('#drawer-copy-url-btn')?.addEventListener('click', async () => {
                     try {
@@ -2724,7 +2751,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Global Platform Registries</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Curricula, App Store &amp; Plans</h1>
                 </div>
                 <div class="lobey-subtabs" role="tablist" aria-label="Global registry managers">
@@ -3260,7 +3286,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Platform Communications</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Broadcast Banners</h1>
                 </div>
                 <span class="lobey-pill text-white">${banners.filter((b) => b.is_active).length} active \u00b7 ${banners.length} total</span>
@@ -3482,7 +3507,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Compliance &amp; Traceability</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Immutable Office Audit Log</h1>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -3884,7 +3908,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Office Operations \u00b7 Bi-Directional School Relay</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Support Relay Desk</h1>
                 </div>
                 <button type="button" id="sa-sup-refresh-btn" class="btn btn-ghost-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2">
@@ -3892,7 +3915,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 </button>
             </div>
 
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4 lobey-dashboard-grid">
                 <div class="col-6 col-lg-3">
                     <div class="lobey-kpi-card">
                         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -4072,7 +4095,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Global Platform Content</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Legals &amp; FAQs CMS</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -4366,7 +4388,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Platform Releases</p>
                     <h1 class="font-editorial display-6 text-white mb-0">What's New Manager</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2">

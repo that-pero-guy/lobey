@@ -511,11 +511,6 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 pb-3 mb-4" style="border-bottom: 1px solid var(--lobey-border-subtle);">
                 <div>
-                    <p class="text-subtle-ink small mb-1">
-                        System Config &amp; Billing \u00b7
-                        <span class="text-uppercase font-mono-subtle">${escapeHtml(currentPlanSlug)}</span>
-                        <span class="text-subtle-ink">\u00b7 ${escapeHtml(activeBillingCycle === 'annual' ? 'Annual' : 'Termly')}</span>
-                    </p>
                     <h1 class="font-editorial display-6 text-white mb-0">${escapeHtml(curTabMeta.label)}</h1>
                 </div>
 

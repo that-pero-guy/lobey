@@ -110,7 +110,6 @@ export async function renderResultCheckerApp(container, { tenant, operator }) {
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Scratch-Card Termly Verification</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Result PIN Checker</h1>
                 </div>
                 <div class="lobey-subtabs">

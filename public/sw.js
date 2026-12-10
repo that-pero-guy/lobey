@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lobey-os-shell-v120';
-const API_CACHE_NAME = 'lobey-os-api-v120';
+const CACHE_NAME = 'lobey-os-shell-v130';
+const API_CACHE_NAME = 'lobey-os-api-v130';
 const APP_SHELL_ASSETS = [
     '/',
     '/login',
@@ -7,6 +7,8 @@ const APP_SHELL_ASSETS = [
     '/verify',
     '/admin',
     '/manifest.json',
+    '/assets/images/lobey-logo.png',
+    '/assets/images/lobey-icon.png',
     '/assets/css/app.css',
     '/assets/css/coconut-ui.css',
     '/assets/css/workflow-studio.css',

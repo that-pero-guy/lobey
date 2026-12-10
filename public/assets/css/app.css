@@ -2247,6 +2247,27 @@ section[id] {
     background-color: var(--lobey-bg-surface);
 }
 
+@media (max-width: 575.98px) {
+    .lobey-banner {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .lobey-banner > .d-flex:first-child {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .lobey-banner > .d-flex:first-child > :nth-child(2) {
+        min-width: 0;
+    }
+
+    .lobey-banner > .d-flex:last-child {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
 /* ============================================================================
    OFFICIAL RECEIPT CARD & PRINT STYLESHEET
    ============================================================================ */
@@ -2665,7 +2686,7 @@ body.os-authenticated-shell #theme-fab {
     background-color: var(--lobey-bg-surface);
     border: 1px solid var(--lobey-border-subtle);
     border-radius: 0.75rem;
-    padding: 1.25rem 1.35rem;
+    padding: 1.25rem 1.5rem;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -2836,6 +2857,42 @@ body.os-authenticated-shell #theme-fab {
     font-family: var(--lobey-font-mono);
     font-size: 0.72rem;
     color: var(--lobey-text-primary);
+}
+
+@media (max-width: 767.98px) {
+    #workspace-main .d-flex:has(> .sp-promotion-tabs) {
+        flex-wrap: nowrap !important;
+        justify-content: flex-start !important;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #workspace-main .d-flex:has(> .sp-promotion-tabs)::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sp-promotion-tabs {
+        flex: 0 0 auto;
+        max-width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .sp-promotion-tabs .sp-tab-btn {
+        flex: 0 0 auto;
+        justify-content: center;
+        white-space: nowrap;
+    }
+
+    #sp-dryrun-btn {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
 }
 
 /* ============================================================================
@@ -3207,8 +3264,8 @@ body.os-authenticated-shell #theme-fab {
     gap: 0.5rem;
     padding: 0.38rem 0.75rem;
     border-radius: 0.5rem;
-    background-color: var(--lobey-bg-surface);
-    border: 1px solid var(--lobey-border-subtle);
+    background-color: transparent;
+    border: 1px solid transparent;
     color: var(--lobey-text-secondary);
     font-size: 0.8rem;
     font-weight: 500;
@@ -3218,7 +3275,7 @@ body.os-authenticated-shell #theme-fab {
 
 .os-nav-trigger:hover {
     background-color: var(--lobey-bg-elevated);
-    border-color: var(--lobey-border-strong);
+    border-color: transparent;
     color: var(--lobey-text-primary);
 }
 
@@ -7862,8 +7919,8 @@ body.school-public-site #theme-fab {
     gap: 0.5rem;
     padding: 0.24rem 0.6rem 0.24rem 0.28rem;
     border-radius: 999px;
-    border: 1px solid var(--lobey-border-subtle);
-    background-color: var(--lobey-bg-surface);
+    border: 1px solid transparent;
+    background-color: transparent;
     color: var(--lobey-text-primary);
     cursor: pointer;
     transition: background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
@@ -8151,13 +8208,7 @@ body.os-dock-hidden .os-viewport {
     height: 15px;
 }
 
-/* Top OS Menu Bar & Menu Items */
-.os-menubar {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    margin-left: 0.5rem;
-}
+/* Top OS Buttons & Account Menu */
 .os-menubar-btn {
     display: inline-flex;
     align-items: center;
@@ -8195,10 +8246,6 @@ body.os-dock-hidden .os-viewport {
     transform: rotate(180deg);
     color: var(--lobey-text-primary);
 }
-.os-menubar-label {
-    letter-spacing: -0.01em;
-}
-
 /* Slide-Over Drawer Overlays */
 body.lobey-overlay-lock {
     overflow: hidden;
@@ -9246,6 +9293,18 @@ body.lobey-overlay-lock {
     letter-spacing: 0.02em;
 }
 
+.lobey-dashboard-grid {
+    --bs-gutter-x: 1.25rem;
+    --bs-gutter-y: 1.25rem;
+}
+
+@media (max-width: 767.98px) {
+    .lobey-dashboard-grid {
+        --bs-gutter-x: 1rem;
+        --bs-gutter-y: 1rem;
+    }
+}
+
 /* Horizontally Scrollable Snap Cards on Mobile (< 768px) */
 @media (max-width: 767.98px) {
     .lp-hscroll-row {
@@ -9788,6 +9847,25 @@ body {
 
 /* Narrow Mobile Phones (< 576px, e.g., iPhone SE 375px / 360px Android) */
 @media (max-width: 575.98px) {
+    .os-topbar #os-sysnav-trigger {
+        display: none !important;
+    }
+
+    .os-topbar > .d-flex:first-child {
+        gap: 0.35rem !important;
+    }
+
+    .os-topbar > .d-flex:first-child > a[aria-label="Home Dashboard"] {
+        flex: 0 0 30px;
+        width: 30px;
+    }
+
+    #os-topbar-mobile-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: none !important;
+    }
+
     /* Landing Hero Typography & Subdomain Claim Form */
     .hero-title {
         font-size: clamp(1.85rem, 7.5vw, 2.35rem) !important;
@@ -11751,6 +11829,15 @@ button.pv-badge {
 
 /* 10. Mobile & Tablet Adaptive Shell & Touch Ergonomics (< 992px) */
 @media (max-width: 991.98px) {
+    .os-shell .os-topbar .os-skeleton-mobile-control {
+        width: 44px !important;
+        height: 44px !important;
+    }
+
+    .os-shell .os-topbar .os-skeleton-mobile-search {
+        height: 44px !important;
+    }
+
     /* Move primary workspace nav to fixed bottom dock on BOTH mobile & tablet (< 992px) */
     .os-dock-wrap,
     body.os-authenticated-shell #theme-fab {
@@ -11794,6 +11881,7 @@ button.pv-badge {
     }
 
     .os-mobile-tab.active,
+    .os-mobile-tab[aria-expanded="true"],
     .os-mobile-tab:hover {
         color: var(--lobey-text-primary);
         background-color: rgba(255, 255, 255, 0.05);
@@ -12599,20 +12687,77 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
         overflow-wrap: break-word !important;
     }
 
-    /* Page top header & action clusters stack cleanly */
-    #workspace-main > .d-flex.justify-content-between.align-items-end,
-    #workspace-main > .d-flex.justify-content-between {
+    /* Keep page heading controls in one swipeable row on narrow screens. */
+    #workspace-main .d-flex.justify-content-between.align-items-end:has(> div > h1) {
         flex-direction: column !important;
         align-items: stretch !important;
-        gap: 0.85rem !important;
+        gap: 0.75rem !important;
         margin-bottom: 1.25rem !important;
     }
 
-    #workspace-main > .d-flex.justify-content-between > div:last-child {
+    #workspace-main .d-flex.justify-content-between.align-items-end:has(> div > h1) > :last-child {
         display: flex !important;
-        flex-wrap: wrap !important;
+        flex-wrap: nowrap !important;
         width: 100% !important;
+        justify-content: flex-start;
         gap: 0.5rem !important;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.15rem;
+    }
+
+    #workspace-main .d-flex.justify-content-between.align-items-end:has(> div > h1) > :last-child::-webkit-scrollbar {
+        display: none;
+    }
+
+    #workspace-main .d-flex.justify-content-between.align-items-end:has(> div > h1) > :last-child > * {
+        flex: 0 0 auto;
+    }
+
+    #workspace-main .d-flex.justify-content-between.align-items-end:has(> div > h1) > :last-child > .d-flex {
+        flex-wrap: nowrap !important;
+        width: max-content;
+        max-width: 100%;
+        align-items: center;
+        flex: 0 0 auto;
+    }
+
+    #workspace-main .d-flex.justify-content-between.align-items-end:has(> div > h1) > :last-child > .lobey-subtabs {
+        width: max-content !important;
+        max-width: min(100%, 30rem) !important;
+        min-width: max-content;
+        flex: 0 0 auto;
+        flex-wrap: nowrap !important;
+    }
+
+    #workspace-main .d-flex.justify-content-between.align-items-end:has(> div > h1) > .lobey-subtabs {
+        flex-wrap: nowrap !important;
+    }
+
+    #workspace-main .d-flex:has(> .lobey-menu-trigger) {
+        flex-wrap: nowrap !important;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #workspace-main .d-flex:has(> .lobey-menu-trigger)::-webkit-scrollbar {
+        display: none;
+    }
+
+    #workspace-main .d-flex:has(> .lobey-menu-trigger) > * {
+        flex: 0 0 auto;
+    }
+
+    .lobey-subtabs.d-none {
+        display: none !important;
     }
 
     /* Subtabs span full width and scroll smoothly on mobile */
@@ -12631,6 +12776,13 @@ body.lobey-support-audit-mode textarea:not([data-readonly-bypass]) {
         justify-content: center !important;
         text-align: center !important;
         padding: 0.5rem 0.75rem !important;
+    }
+
+    .lobey-menu-trigger,
+    #workspace-main .d-flex:has(> .lobey-menu-trigger) > .btn,
+    #workspace-main .d-flex:has(> .lobey-menu-trigger) > button {
+        flex: 0 0 auto;
+        white-space: nowrap;
     }
 
     /* Search pills and filters take full container width on mobile */
@@ -18447,9 +18599,9 @@ progress.lobey-progress--warning::-moz-progress-bar {
 
 /* 17.1 Translucent Vibrancy Chrome (macOS / iPadOS Materials & Specular Hairlines) */
 .os-topbar {
-    background-color: color-mix(in srgb, var(--bg-chrome, var(--lobey-bg-surface)) 82%, transparent);
-    backdrop-filter: blur(22px) saturate(180%);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    background-color: color-mix(in srgb, var(--bg-chrome, var(--lobey-bg-surface)) 94%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     box-shadow: inset 0 -1px 0 var(--lobey-border-subtle);
 }
 
@@ -18589,7 +18741,7 @@ h2, .h2, h3, .h3 {
 }
 
 [data-theme="light"] .os-topbar {
-    background-color: rgba(255, 255, 255, 0.84);
+    background-color: rgba(255, 255, 255, 0.94);
     box-shadow: inset 0 -1px 0 rgba(20, 22, 27, 0.08);
 }
 
@@ -19136,6 +19288,292 @@ p {
     .btn-ghost-minimal {
         transition: none !important;
         transform: none !important;
+    }
+}
+
+/* Compact super-admin chrome without changing the shared workspace shell. */
+@media (max-width: 767.98px) {
+    .office-topbar #office-sidebar-toggle,
+    .office-topbar #office-quick-actions-btn,
+    .office-topbar #office-customize-btn,
+    .office-topbar #office-sync-pill {
+        display: none !important;
+    }
+
+    .office-topbar #office-brand-home img {
+        width: 40px !important;
+        height: 25px !important;
+    }
+
+    .office-topbar > .d-flex:first-child {
+        gap: 0.4rem !important;
+    }
+
+    .office-topbar > .d-flex:last-child {
+        gap: 0.3rem !important;
+    }
+
+    .office-topbar .ps-2 {
+        padding-left: 0.4rem !important;
+    }
+
+    .office-mobile-tabbar {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        min-height: calc(56px + env(safe-area-inset-bottom, 0px));
+        padding: 0.2rem 0.5rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .office-mobile-tabbar .os-mobile-tab {
+        min-height: 44px;
+        gap: 0.12rem;
+        font-size: 0.64rem;
+    }
+
+    .office-shell .table-responsive:has(> table.office-mobile-card-table) {
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .office-shell table.office-mobile-card-table,
+    .office-shell table.office-mobile-card-table tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .office-shell table.office-mobile-card-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .office-shell table.office-mobile-card-table tbody {
+        display: grid;
+        gap: 0.65rem;
+    }
+
+    .office-shell table.office-mobile-card-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem 0.85rem;
+        padding: 0.75rem 0.85rem;
+        border: 1px solid var(--lobey-border-subtle);
+        border-radius: 12px;
+        background: var(--lobey-bg-surface);
+    }
+
+    .office-shell table.office-mobile-card-table tbody td {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.18rem;
+        min-width: 0;
+        padding: 0.15rem 0 !important;
+        border: 0 !important;
+        text-align: left !important;
+        overflow-wrap: anywhere;
+    }
+
+    .office-shell table.office-mobile-card-table tbody td::before {
+        content: attr(data-label);
+        color: var(--lobey-text-muted);
+        font-size: 0.63rem;
+        font-weight: 600;
+        line-height: 1.2;
+    }
+
+    .office-shell table.office-mobile-card-table tbody td:first-child {
+        grid-column: 1 / -1;
+        padding-bottom: 0.55rem !important;
+        border-bottom: 1px solid var(--lobey-border-subtle) !important;
+    }
+
+    .office-shell table.office-mobile-card-table tbody td:first-child::before,
+    .office-shell table.office-mobile-card-table tbody td[colspan]::before {
+        content: none;
+    }
+
+    .office-shell table.office-mobile-card-table tbody td[colspan] {
+        grid-column: 1 / -1;
+        text-align: center !important;
+    }
+
+    .office-shell table.office-mobile-card-table tbody td:last-child:has(.lobey-icon-btn, .manage-tenant-btn) {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        padding-top: 0.35rem !important;
+        border-top: 1px solid var(--lobey-border-subtle) !important;
+    }
+
+    .office-shell table.office-mobile-card-table tbody td:last-child:has(.lobey-icon-btn, .manage-tenant-btn)::before {
+        margin-right: auto;
+    }
+
+    #lobey-singleton-drawer.office-tenant-detail-sheet {
+        top: auto !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: 75dvh !important;
+        max-height: 85dvh !important;
+        border: 1px solid var(--lobey-border-strong) !important;
+        border-bottom: 0 !important;
+        border-radius: 18px 18px 0 0 !important;
+        transform: translateY(100%) !important;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    #lobey-singleton-drawer.office-tenant-detail-sheet.show {
+        transform: translateY(0) !important;
+    }
+
+    #lobey-singleton-drawer.office-tenant-detail-sheet .lobey-offcanvas-header {
+        padding-top: 1.35rem;
+    }
+
+    #lobey-singleton-drawer.office-tenant-detail-sheet .lobey-offcanvas-header::before {
+        content: "";
+        position: absolute;
+        top: 0.45rem;
+        left: calc(50% - 18px);
+        width: 36px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--lobey-border-strong);
+    }
+
+    #lobey-singleton-drawer.office-tenant-detail-sheet .lobey-offcanvas-body {
+        padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* Mobile dialogs open as roomy bottom sheets; long content scrolls inside. */
+@media (max-width: 767.98px) {
+    .modal.lobey-bs-modal.show {
+        display: flex !important;
+        align-items: flex-end;
+        padding: 0 !important;
+    }
+
+    .modal.lobey-bs-modal.show .modal-dialog:not(.modal-fullscreen) {
+        display: flex;
+        align-items: stretch;
+        justify-content: flex-end;
+        width: 100%;
+        max-width: none !important;
+        min-height: 0 !important;
+        max-height: 92dvh;
+        margin: 0 !important;
+        align-self: flex-end;
+    }
+
+    .modal.lobey-bs-modal.show .modal-dialog.lobey-modal-dialog--md,
+    .modal.lobey-bs-modal.show .modal-dialog.lobey-modal-dialog--lg,
+    .modal.lobey-bs-modal.show .modal-dialog.lobey-modal-dialog--xl {
+        height: 70dvh;
+        min-height: 70dvh !important;
+    }
+
+    .modal.lobey-bs-modal.show .lobey-modal-surface {
+        width: 100%;
+        height: 100%;
+        min-height: 100%;
+        max-height: 100%;
+        margin: 0;
+        border-radius: 1rem 1rem 0 0 !important;
+        border-bottom: 0 !important;
+    }
+
+    .modal.lobey-bs-modal .lobey-modal-body {
+        min-height: 0;
+        overscroll-behavior-y: contain;
+    }
+
+    .modal.lobey-bs-modal .lobey-modal-header {
+        align-items: flex-start;
+        padding-top: 1.35rem;
+    }
+
+    #lobey-singleton-modal-title,
+    #lobey-singleton-modal-subtitle,
+    #lobey-singleton-drawer-title,
+    #lobey-singleton-drawer-subtitle,
+    .modal.lobey-bs-modal .modal-body .text-truncate {
+        min-width: 0;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        overflow-wrap: anywhere;
+    }
+
+    .modal.lobey-bs-modal .lobey-modal-footer,
+    .modal.lobey-bs-modal .modal-footer {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        padding-bottom: max(0.95rem, env(safe-area-inset-bottom, 0px));
+    }
+
+    .modal.lobey-bs-modal .lobey-modal-footer::-webkit-scrollbar,
+    .modal.lobey-bs-modal .modal-footer::-webkit-scrollbar {
+        display: none;
+    }
+
+    .modal.lobey-bs-modal .lobey-modal-footer > *,
+    .modal.lobey-bs-modal .modal-footer > * {
+        width: auto;
+        flex: 0 0 auto;
+        margin: 0 !important;
+        white-space: nowrap;
+    }
+
+    .offcanvas.lobey-bs-offcanvas {
+        inset: auto 0 0 !important;
+        width: 100% !important;
+        height: 70dvh !important;
+        max-height: 92dvh !important;
+        border: 0 !important;
+        border-top: 1px solid var(--lobey-border-strong) !important;
+        border-radius: 1rem 1rem 0 0;
+        box-shadow: 0 -18px 54px rgba(0, 0, 0, 0.48);
+        transform: translateY(100%) !important;
+    }
+
+    .offcanvas.lobey-bs-offcanvas.show:not(.hiding) {
+        transform: translateY(0) !important;
+    }
+
+    .offcanvas.lobey-bs-offcanvas.lobey-offcanvas--expanded {
+        height: 92dvh !important;
+    }
+
+    .offcanvas.lobey-bs-offcanvas .offcanvas-body {
+        min-height: 0;
+        overscroll-behavior-y: contain;
+    }
+
+    .offcanvas.lobey-bs-offcanvas .offcanvas-title,
+    .offcanvas.lobey-bs-offcanvas #lobey-singleton-drawer-subtitle,
+    .offcanvas.lobey-bs-offcanvas .offcanvas-body .text-truncate {
+        min-width: 0;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        overflow-wrap: anywhere;
     }
 }
 

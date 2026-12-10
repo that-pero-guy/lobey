@@ -409,9 +409,8 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             <!-- Top Navigation -->
             <nav class="navbar navbar-expand-lg minimal-nav sticky-top py-3 lp-nav">
                 <div class="container">
-                    <a class="navbar-brand fw-bold text-white fs-5 d-flex align-items-center gap-2" href="/" data-spa-link>
-                        <span class="lobey-brand-monogram lp-brand-mark" style="width:28px;height:28px;font-size:0.9rem;">L</span>
-                        <span>Lobey</span>
+                    <a class="navbar-brand d-flex align-items-center" href="/" data-spa-link aria-label="Lobey home">
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="112" height="52" style="width:112px;height:52px;object-fit:contain;" />
                     </a>
 
                     <button class="navbar-toggler border-0 text-white ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#lobeyNav" aria-label="Toggle navigation">
@@ -810,7 +809,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             if (platform === 'android' && !isAndroid) {
                 toast.show({
                     title: 'Install on Android',
-                    message: 'Open this page in Chrome on your Android device, then choose ?Install app? from the browser menu.',
+                    message: 'Open this page in Chrome on your Android device, then choose “Install app” from the browser menu.',
                     variant: 'info'
                 });
                 return;
@@ -819,7 +818,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             if (platform === 'desktop' && isAndroid) {
                 toast.show({
                     title: 'Install on desktop',
-                    message: 'Open this page in Chrome or Edge on your computer, then choose ?Install Lobey? from the browser menu.',
+                    message: 'Open this page in Chrome or Edge on your computer, then choose “Install Lobey” from the browser menu.',
                     variant: 'info'
                 });
                 return;
@@ -827,8 +826,8 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
 
             if (!deferredInstallPrompt) {
                 const message = platform === 'android'
-                    ? 'In Chrome on Android, open the browser menu and choose ?Install app? or ?Add to Home screen?.'
-                    : 'In Chrome or Edge, open the browser menu and choose ?Install Lobey? or ?Install this site as an app?.';
+                    ? 'In Chrome on Android, open the browser menu and choose “Install app” or “Add to Home screen”.'
+                    : 'In Chrome or Edge, open the browser menu and choose “Install Lobey” or “Install this site as an app”.';
                 toast.show({ title: 'Install Lobey', message, variant: 'info' });
                 return;
             }
