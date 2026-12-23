@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lobey-os-shell-v130';
-const API_CACHE_NAME = 'lobey-os-api-v130';
+const CACHE_NAME = 'lobey-os-shell-v131';
+const API_CACHE_NAME = 'lobey-os-api-v131';
 const APP_SHELL_ASSETS = [
     '/',
     '/login',
@@ -146,8 +146,23 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 3. Network-First for same-origin /assets/ (so deploys take effect immediately online, with offline Cache fallback)
+    // 3. Cache-First for versioned same-origin assets; network fallback covers first loads.
     if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
+        if (url.searchParams.has('v')) {
+            event.respondWith(
+                caches.match(event.request).then((cached) => {
+                    if (cached) return cached;
+                    return fetch(event.request).then((res) => {
+                        if (res && res.status === 200) {
+                            const copy = res.clone();
+                            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                        }
+                        return res;
+                    });
+                })
+            );
+            return;
+        }
         event.respondWith(
             fetch(event.request)
                 .then((res) => {

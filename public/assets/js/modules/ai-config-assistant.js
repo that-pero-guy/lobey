@@ -1053,7 +1053,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-chat-thread lobey-ai-chat-thread" id="ai-chat-thread">
                     ${messages.length <= 1 ? `
                         <div class="gemini-hero-box lobey-ai-hero-box">
-                            <p class="lobey-ai-hero-kicker">Workspace assistant</p>
                             <h2 class="lobey-ai-hero-title">What should we configure?</h2>
                             <p class="lobey-ai-hero-subtitle">
                                 Attach a file, ask for a report, or describe a workspace change.
@@ -1110,7 +1109,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                                     ${msg.showQuickGrid ? `
                                         <div class="gemini-cards-section mt-4">
-                                            <div class="gemini-cards-title">Suggested Prompts</div>
+                                            <div class="gemini-cards-title">Start with a task</div>
                                             <div class="gemini-cards-grid lobey-ai-prompt-grid">
                                                 ${QUICK_PROMPTS.slice(0, 4).map((qp) => `
                                                     <button type="button" class="gemini-card lobey-ai-prompt-card ai-quick-card" data-prompt-id="${qp.id}" data-tooltip="${escapeHtml(qp.prompt)}" data-tooltip-pos="top" aria-label="${escapeHtml(qp.label)}">
@@ -1118,7 +1117,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                             <div class="gemini-card-icon">${googleSymbol(qp.icon)}</div>
                                                             <span class="gemini-card-title">${escapeHtml(qp.label)}</span>
                                                         </div>
-                                                        <div class="gemini-card-desc lobey-ai-prompt-card-desc">${escapeHtml(qp.prompt)}</div>
                                                     </button>
                                                 `).join('')}
                                             </div>
@@ -1233,18 +1231,18 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-composer-wrap lobey-ai-composer">
                     <form id="ai-composer-form" class="gemini-capsule lobey-ai-input-wrap">
                         <label for="ai-file-upload-input" class="gemini-capsule-btn lobey-ai-btn-icon" data-tooltip="Attach file (CSV, JSON, SQL, Excel)" aria-label="Attach file" style="cursor:pointer; margin:0;">
-                            <span class="google-symbol" aria-hidden="true">add</span>
+                            <span class="google-symbol" aria-hidden="true">attach_file</span>
                             <input type="file" id="ai-file-upload-input" accept=".csv,.tsv,.txt,.json,.ndjson,.sql,.xlsx,.xls" class="d-none" />
                         </label>
 
-                        <textarea id="ai-chat-input" rows="1" class="gemini-textarea lobey-ai-textarea" placeholder="Ask Lobey AI Copilot to onboard files, generate reports, or configure settings..."></textarea>
+                        <textarea id="ai-chat-input" rows="1" class="gemini-textarea lobey-ai-textarea" placeholder="Ask about a report, migration, or workspace change..."></textarea>
 
                         <button type="submit" id="ai-chat-submit" class="gemini-send-btn lobey-ai-send-btn" data-tooltip="Send message" data-tooltip-pos="left" aria-label="Send message">
                             <span class="google-symbol" aria-hidden="true">arrow_upward</span>
                         </button>
                     </form>
                     <div class="gemini-footer-disclaimer">
-                        Lobey AI verifies dry-run diffs before applying changes. Institutional audit logs are cryptographically sealed.
+                        Changes are previewed before you approve them.
                     </div>
                 </div>
                 ` : activeView === 'chats' ? `

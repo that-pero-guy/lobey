@@ -24,9 +24,15 @@ AddDefaultCharset UTF-8
 </IfModule>
 
 <IfModule mod_headers.c>
-    # Disable stale caching for SPA scripts, styles, and manifests during active updates
-    <FilesMatch "\.(js|css|json)$">
-        Header set Cache-Control "no-cache, must-revalidate"
+    # Versioned SPA assets are immutable; HTML and the manifest remain revalidated.
+    <FilesMatch "\.(js|css)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "\.(png|jpg|jpeg|gif|webp|svg|ico|woff|woff2)$">
+        Header set Cache-Control "public, max-age=2592000, immutable"
+    </FilesMatch>
+    <FilesMatch "\.(json|webmanifest)$">
+        Header set Cache-Control "public, max-age=3600, must-revalidate"
     </FilesMatch>
 
     # Clickjacking, MIME sniffing, referrer & browser feature hardening

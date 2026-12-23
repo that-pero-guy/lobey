@@ -622,6 +622,12 @@ class PermissionGuard {
         if (!$claims || empty($claims['is_impersonating'])) {
             return;
         }
+        $controlMode = (string)($claims['control_mode'] ?? '');
+        $isFullControl = $controlMode === 'full_control' || (!empty($claims['is_support_override']));
+        $isReadOnly = !empty($claims['is_support_read_only']) || (!$isFullControl && ($controlMode === 'read_only' || $controlMode === ''));
+        if (!$isReadOnly) {
+            return;
+        }
 
         $upperMethod = strtoupper($method);
         $isSync = str_starts_with($uri, '/api/v1/sync');
@@ -655,6 +661,11 @@ class PermissionGuard {
      */
     public static function denyIfSupportReadOnly(PDO $pdo, string $tenantId, ?array $claims = null): void {
         if ($claims && !empty($claims['is_impersonating'])) {
+            $controlMode = (string)($claims['control_mode'] ?? '');
+            $isFullControl = $controlMode === 'full_control' || !empty($claims['is_support_override']);
+            if ($isFullControl) {
+                return;
+            }
             self::assertNotImpersonatingWrite($claims, $_SERVER['REQUEST_METHOD'] ?? 'GET', $_SERVER['REQUEST_URI'] ?? '');
         }
 
@@ -679,6 +690,10 @@ class PermissionGuard {
      */
     public static function validateSyncMutation(PDO $pdo, string $tenantId, ?array $actor, string $entity, array $payload, string $mutationId): array {
         if ($actor && !empty($actor['is_impersonating'])) {
+            $controlMode = (string)($actor['control_mode'] ?? '');
+            if ($controlMode === 'full_control' || !empty($actor['is_support_override'])) {
+                return ['allowed' => true];
+            }
             self::logSyncRejection($pdo, $tenantId, $actor['id'] ?? null, $mutationId, $entity, (string)($payload['id'] ?? ''), 'Support accounts have read-only access');
             self::logAudit($pdo, $tenantId, (string)($actor['email'] ?? $actor['id'] ?? 'support'), 'rbac_denied', [
                 'reason'      => 'Support accounts have read-only access',

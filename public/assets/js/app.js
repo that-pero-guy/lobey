@@ -905,7 +905,13 @@ async function renderTenantShell(tenant, renderId = currentRouteRenderId) {
                 localStorage.setItem(`lobey_jwt_${tenant.id}`, supData.token);
                 await db.meta.put({ key: `active_operator_${tenant.id}`, value: supData.operator });
                 if (!isCurrentRoute()) return;
-                toast.warning('Support Audit Mode Active', `You are viewing ${tenant.school_name}. Changes are strictly disabled.`);
+                sessionStorage.setItem('lobey_is_impersonating', 'true');
+                sessionStorage.setItem('lobey_support_control_mode', supData.operator?.control_mode || (supData.operator?.is_support_read_only ? 'read_only' : 'full_control'));
+                if (supData.operator?.is_support_read_only) {
+                    toast.warning('Support Audit Mode Active', `You are viewing ${tenant.school_name}. Changes are disabled.`);
+                } else {
+                    toast.success('Superadmin Full Control Active', `You are configured to manage ${tenant.school_name}.`);
+                }
             } else {
                 toast.error('Support login failed', supData.error || 'Token expired or invalid.');
             }

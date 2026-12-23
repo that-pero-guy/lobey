@@ -2148,18 +2148,148 @@ export function renderWorkflowStudio(container, {
         bindCatalogGridEvents();
     }
 
+    function slugifyWorkflowName(value) {
+        return String(value || 'workflow')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 80) || 'workflow';
+    }
+
+    function mapN8nNodeType(n8nType, parameters = {}) {
+        const type = String(n8nType || '').toLowerCase();
+        if (type.includes('webhook')) return 'webhook_trigger';
+        if (type.includes('schedule') || type.includes('cron')) return 'scheduled_cron';
+        if (type.includes('manualtrigger') || type.includes('manual')) return 'manual_trigger';
+        if (type.includes('httprequest') || type.includes('http')) return 'call_external_webhook';
+        if (type.includes('if')) return 'if_else_condition';
+        if (type.includes('set')) return 'set_values';
+        if (type.includes('code') || type.includes('function')) return 'code';
+        if (type.includes('email') || type.includes('send')) return 'send_email';
+        if (type.includes('form')) return 'form_trigger';
+        return 'custom_action';
+    }
+
+    function importWorkflowJson(parsed, filename = 'workflow.json') {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('The selected JSON file must contain a workflow object.');
+        }
+
+        const isN8nExport = Array.isArray(parsed.nodes) && parsed.nodes.every((node) =>
+            node && typeof node === 'object' && typeof node.name === 'string'
+        );
+
+        if (!isN8nExport) {
+            return hydrateAppRecord({
+                ...parsed,
+                id: '',
+                name: parsed.name ? `${parsed.name} (Imported)` : 'Imported Workflow',
+                status: 'draft'
+            });
+        }
+
+        const n8nNodes = parsed.nodes || [];
+        const nameToId = new Map();
+        const nodes = n8nNodes.map((node, index) => {
+            const id = crypto.randomUUID();
+            nameToId.set(String(node.name || `Node ${index + 1}`), id);
+            const position = Array.isArray(node.position) ? node.position : [index * 260, 240];
+            const parameters = node.parameters && typeof node.parameters === 'object' ? node.parameters : {};
+            const lobeyType = mapN8nNodeType(node.type, parameters);
+            let config = { ...parameters, n8n_type: node.type || lobeyType };
+
+            if (lobeyType === 'webhook_trigger') {
+                config = {
+                    method: String(parameters.httpMethod || parameters.method || 'POST').toUpperCase(),
+                    path: slugifyWorkflowName(parameters.path || parsed.name || filename),
+                    auth_required: false,
+                    n8n_type: node.type
+                };
+            } else if (lobeyType === 'call_external_webhook') {
+                config = {
+                    url: parameters.url || '',
+                    method: String(parameters.method || 'POST').toUpperCase(),
+                    headers: parameters.headers || {},
+                    body: parameters.body || null,
+                    n8n_type: node.type
+                };
+            } else if (lobeyType === 'scheduled_cron') {
+                config = {
+                    cron_expression: parameters.rule?.interval?.[0]?.field && parameters.rule?.interval?.[0]?.expression
+                        ? parameters.rule.interval[0].expression
+                        : '0 8 * * 1-5',
+                    n8n_type: node.type
+                };
+            }
+
+            return {
+                id,
+                type: lobeyType,
+                label: node.name || 'n8n Node',
+                category: lobeyType.includes('trigger') ? 'trigger' : 'action',
+                icon: lobeyType === 'webhook_trigger' ? 'zap' : (lobeyType === 'call_external_webhook' ? 'globe' : 'workflow'),
+                color: lobeyType === 'webhook_trigger' ? '#10b981' : '#6366f1',
+                x: snapToGrid(Number(position[0]) || index * 260),
+                y: snapToGrid(Number(position[1]) || 240),
+                disabled: Boolean(node.disabled),
+                notes: 'Imported from n8n JSON',
+                config
+            };
+        });
+
+        const edges = [];
+        const connections = parsed.connections && typeof parsed.connections === 'object' ? parsed.connections : {};
+        Object.entries(connections).forEach(([sourceName, sourceOutputs]) => {
+            const source = nameToId.get(sourceName);
+            if (!source) return;
+            const main = sourceOutputs?.main || [];
+            main.forEach((branch, branchIndex) => {
+                (Array.isArray(branch) ? branch : []).forEach((connection) => {
+                    const target = nameToId.get(String(connection?.node || ''));
+                    if (!target) return;
+                    edges.push({
+                        id: crypto.randomUUID(),
+                        from_node: source,
+                        to_node: target,
+                        from_port: branchIndex === 0 ? 'out' : `branch_${branchIndex}`,
+                        to_port: 'in'
+                    });
+                });
+            });
+        });
+
+        const productionWebhook = parsed.settings?.lobeyProductionWebhook
+            || parsed.settings?.productionWebhook
+            || parsed.webhookUrl
+            || '';
+        const baseName = parsed.name || filename.replace(/\.n8n\.json$/i, '').replace(/\.json$/i, '') || 'Imported n8n Workflow';
+        return hydrateAppRecord({
+            id: '',
+            name: `${baseName} (Imported)`,
+            slug: slugifyWorkflowName(parsed.name || baseName),
+            description: parsed.description || 'Imported from n8n workflow JSON',
+            category: 'automation',
+            icon: 'workflow',
+            color: '#ff6d5a',
+            status: 'draft',
+            nodes,
+            edges,
+            settings: {
+                ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
+                n8n_import: true,
+                lobeyProductionWebhook: productionWebhook
+            }
+        });
+    }
+
     async function handleImportWorkflowJson(e) {
         const file = e.target.files?.[0];
         if (!file) return;
         try {
             const text = await file.text();
             const parsed = JSON.parse(text);
-            const imported = hydrateAppRecord({
-                ...parsed,
-                id: '',
-                name: parsed.name ? `${parsed.name} (Imported)` : 'Imported Workflow',
-                status: 'draft'
-            });
+            const imported = importWorkflowJson(parsed, file.name);
             if (hasCrampedOrOverlappingNodes(imported.nodes)) {
                 computeTidyLayout(imported.nodes, imported.edges);
             }
@@ -5606,6 +5736,11 @@ export function renderWorkflowStudio(container, {
                     <input type="text" id="wf-set-slug" class="wf-input wf-mono" value="${escapeHtml(currentApp.slug || '')}" />
                 </div>
                 <div class="wf-field-group">
+                    <label class="wf-field-label">N8N Production Webhook URL</label>
+                    <input type="url" id="wf-set-production-webhook" class="wf-input wf-mono" value="${escapeHtml(currentApp.settings?.lobeyProductionWebhook || '')}" placeholder="https://n8n.example.com/webhook/..." autocomplete="url" />
+                    <div class="wf-field-help">Paste the production webhook for this imported or exported workflow.</div>
+                </div>
+                <div class="wf-field-group">
                     <label class="wf-field-label">Category</label>
                     <select id="wf-set-cat" class="wf-select">
                         <option value="automation" ${currentApp.category === 'automation' ? 'selected' : ''}>Automation</option>
@@ -5625,10 +5760,20 @@ export function renderWorkflowStudio(container, {
             `,
             onMount: ({ bodyEl, footerEl }) => {
                 footerEl.querySelector('#wf-save-settings-btn')?.addEventListener('click', async () => {
+                    const productionWebhook = bodyEl.querySelector('#wf-set-production-webhook')?.value.trim() || '';
+                    if (productionWebhook && !/^https?:\/\/[^\s]+$/i.test(productionWebhook)) {
+                        toast.error('Invalid webhook', 'Enter a complete HTTP or HTTPS production webhook URL.');
+                        bodyEl.querySelector('#wf-set-production-webhook')?.focus();
+                        return;
+                    }
                     currentApp.name = bodyEl.querySelector('#wf-set-name')?.value.trim() || currentApp.name;
                     currentApp.slug = bodyEl.querySelector('#wf-set-slug')?.value.trim() || currentApp.slug;
                     currentApp.category = bodyEl.querySelector('#wf-set-cat')?.value || currentApp.category;
                     currentApp.description = bodyEl.querySelector('#wf-set-desc')?.value.trim() || '';
+                    currentApp.settings = {
+                        ...(currentApp.settings && typeof currentApp.settings === 'object' ? currentApp.settings : {}),
+                        lobeyProductionWebhook: productionWebhook
+                    };
                     closeAllSlideOvers();
                     await saveCurrentApp();
                     renderCanvasView();

@@ -71,6 +71,14 @@ class Phase13Migrator {
                     INDEX idx_sil_hash (token_hash)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
+            try {
+                $pdo->exec("ALTER TABLE support_impersonation_logs ADD COLUMN IF NOT EXISTS control_mode VARCHAR(24) NOT NULL DEFAULT 'read_only'");
+            } catch (Throwable) {
+                $col = $pdo->query("SHOW COLUMNS FROM support_impersonation_logs LIKE 'control_mode'");
+                if (!$col || !$col->fetch()) {
+                    $pdo->exec("ALTER TABLE support_impersonation_logs ADD COLUMN control_mode VARCHAR(24) NOT NULL DEFAULT 'read_only'");
+                }
+            }
 
             // Seed default platform content if empty
             self::seedDefaultContent($pdo);

@@ -624,6 +624,18 @@ class WorkflowExecutionEngine {
     private function evaluateHttpRequest(array $config, array $input, array $context): array {
         $rawUrl = (string)($config['url'] ?? '');
         $url = $this->interpolateString($rawUrl, $input, $context);
+        $parsedUrl = parse_url($url);
+        $scheme = strtolower((string)($parsedUrl['scheme'] ?? ''));
+        $host = strtolower((string)($parsedUrl['host'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '' || in_array($host, ['localhost', '127.0.0.1', '::1', '0.0.0.0', '169.254.169.254'], true)) {
+            throw new \RuntimeException('HTTP Request blocked by SSRF guard: disallowed URL scheme or host.', 400);
+        }
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
+        foreach ($ips as $resolvedIp) {
+            if (!filter_var($resolvedIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                throw new \RuntimeException('HTTP Request blocked by SSRF guard: private or reserved network target.', 400);
+            }
+        }
         $method = strtoupper((string)($config['method'] ?? 'GET'));
         $headers = $config['headers'] ?? [];
         $body = $config['body'] ?? null;
@@ -744,7 +756,7 @@ class WorkflowExecutionEngine {
 
         // Default query: tenants
         $stmt = $this->pdo->query("
-            SELECT id, name, slug, domain, plan_slug, verification_status, created_at
+            SELECT id, school_name, subdomain, school_name AS name, subdomain AS slug, plan_slug, verification_status, created_at
             FROM tenants
             ORDER BY created_at DESC
             LIMIT 25
@@ -769,14 +781,23 @@ class WorkflowExecutionEngine {
             $notes = $this->interpolateString((string)($config['notes'] ?? 'Action performed by N8N Studio'), $input, $context);
 
             try {
+                $auditId = \Lobey\Modules\Workflows\WorkflowEngine::uuidv4();
+                $adminId = !empty($context['admin']['id']) ? (string)$context['admin']['id'] : null;
+                $adminEmail = !empty($context['admin']['email']) ? (string)$context['admin']['email'] : 'workflow_engine@lobey.local';
+                $targetId = !empty($context['app_id']) ? (string)$context['app_id'] : null;
+                $summary = $notes !== '' ? substr($notes, 0, 255) : ('Workflow audit: ' . $event);
                 $stmt = $this->pdo->prepare("
-                    INSERT INTO platform_audit_logs (user_id, action, details, ip_address, created_at)
-                    VALUES ('workflow_engine', :action, :details, '127.0.0.1', :ts)
+                    INSERT INTO platform_audit_logs (id, admin_id, admin_email, action, target_type, target_id, summary, details_json, ip_address)
+                    VALUES (:id, :admin_id, :admin_email, :action, 'workflow', :target_id, :summary, :details_json, '127.0.0.1')
                 ");
                 $stmt->execute([
-                    ':action' => $event,
-                    ':details' => json_encode(['notes' => $notes, 'payload' => $input], JSON_UNESCAPED_SLASHES),
-                    ':ts' => time()
+                    ':id'           => $auditId,
+                    ':admin_id'     => $adminId,
+                    ':admin_email'  => $adminEmail,
+                    ':action'       => substr($event, 0, 80),
+                    ':target_id'    => $targetId,
+                    ':summary'      => $summary,
+                    ':details_json' => json_encode(['notes' => $notes, 'payload' => $input], JSON_UNESCAPED_SLASHES),
                 ]);
             } catch (Throwable) {
                 // Ignore audit log failure

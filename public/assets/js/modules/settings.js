@@ -502,46 +502,34 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
             { id: 'academics',   group: 'System Config', label: 'Academic & Grading Matrix',   subtitle: 'CA/Exam weights, scale & term calendar', icon: 'sliders' },
             { id: 'credentials', group: 'System Config', label: 'Credentials & AES-256 Vault', subtitle: 'Paystack, Mono & SMTP secret vault',    icon: 'vault' },
             { id: 'general',     group: 'System Config', label: 'General System Config',       subtitle: 'Identity, timezone, sync & snapshot',   icon: 'settings' },
-            { id: 'plan',        group: 'Subscription & Studio', label: 'Subscription & Plan',         subtitle: 'Quotas, billing cycle & upgrades',      icon: 'sparkles' },
+            { id: 'plan',        group: 'Subscription & Studio', label: 'Subscription & Plan',         subtitle: 'Quotas, billing cycle & upgrades',      icon: 'checkout' },
             { id: 'branding',    group: 'Subscription & Studio', label: 'Document Branding & Templates', subtitle: 'Crest, receipts, report cards & letters', icon: 'branding' },
             { id: 'website',     group: 'Subscription & Studio', label: 'Public Website Setup',        subtitle: 'Presets, content & live subdomain site', icon: 'website' }
         ];
         const curTabMeta = settingsTabs.find((t) => t.id === activeTab) || settingsTabs[0];
 
         container.innerHTML = `
-            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 pb-3 mb-4" style="border-bottom: 1px solid var(--lobey-border-subtle);">
-                <div>
-                    <h1 class="font-editorial display-6 text-white mb-0">${escapeHtml(curTabMeta.label)}</h1>
+            <header class="settings-page-toolbar">
+                <div class="settings-page-heading">
+                    <h1 class="settings-page-title">${escapeHtml(curTabMeta.label)}</h1>
+                    <p class="settings-page-description">${escapeHtml(curTabMeta.subtitle)}</p>
                 </div>
 
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <button type="button" id="settings-export-workspace-btn" class="btn btn-ghost-minimal btn-sm d-inline-flex align-items-center gap-1" data-tooltip="Self-service institutional data export&#10;NDPA 2023 \u00a738 &amp; GDPR Art 20 Data Portability" data-tooltip-pos="bottom">
-                        ${renderIcon('download', { size: 13 })}
-                        <span>Export Workspace Data</span>
-                    </button>
-
-                    <div class="lobey-subtabs d-none d-md-inline-flex" role="tablist" aria-label="Settings sections">
-                        ${settingsTabs.map((t) => `
-                            <button type="button" class="lobey-subtab is-icon-only ${activeTab === t.id ? 'active' : ''}" data-quick-tab="${t.id}" role="tab" aria-selected="${activeTab === t.id}" data-tooltip="${escapeHtml(t.label)}&#10;${escapeHtml(t.subtitle)}" data-tooltip-pos="bottom" aria-label="${escapeHtml(t.label)}">
-                                ${renderIcon(t.icon, { size: 15 })}
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <button type="button" id="settings-section-menu-btn" class="lobey-menu-trigger d-md-none" aria-haspopup="menu" aria-expanded="false">
-                        ${renderIcon(curTabMeta.icon, { size: 15 })}
-                        <span>${escapeHtml(curTabMeta.label)}</span>
+                <div class="settings-page-actions">
+                    <button type="button" id="settings-section-menu-btn" class="lobey-menu-trigger settings-section-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Browse settings sections">
+                        ${renderIcon('settings', { size: 15 })}
+                        <span>Sections</span>
                         <span class="lobey-menu-caret">${renderIcon('chevron-down', { size: 13 })}</span>
                     </button>
+                    <button type="button" id="settings-export-workspace-btn" class="btn btn-ghost-minimal btn-sm settings-export-btn" data-tooltip="Self-service institutional data export&#10;NDPA 2023 \u00a738 &amp; GDPR Art 20 Data Portability" data-tooltip-pos="bottom">
+                        ${renderIcon('download', { size: 13 })}
+                        <span>Export data</span>
+                    </button>
                 </div>
-            </div>
+            </header>
 
             <div id="settings-tab-body"></div>
         `;
-
-        container.querySelectorAll('[data-quick-tab]').forEach((btn) => {
-            btn.addEventListener('click', () => switchTab(btn.dataset.quickTab));
-        });
 
         container.querySelector('#settings-export-workspace-btn')?.addEventListener('click', () => {
             openDataPortabilitySlideOver(tenant);
@@ -552,15 +540,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                 trigger: e.currentTarget,
                 width: 286,
                 items: [
-                    { type: 'label', label: 'Data Portability (NDPA / GDPR)' },
-                    {
-                        label: 'Export Workspace Data',
-                        subtitle: 'Stream CSVs or download full backup archive',
-                        icon: 'download',
-                        onSelect: () => openDataPortabilitySlideOver(tenant)
-                    },
-                    { type: 'separator' },
-                    { type: 'label', label: 'System Configuration' },
+                    { type: 'label', label: 'System settings' },
                     ...settingsTabs.filter((t) => t.group === 'System Config').map((t) => ({
                         label: t.label,
                         subtitle: t.subtitle,
@@ -569,7 +549,7 @@ export async function renderSettingsWorkspace(container, tenant, { initialTab = 
                         onSelect: () => switchTab(t.id)
                     })),
                     { type: 'divider' },
-                    { type: 'label', label: 'Subscription & Studio' },
+                    { type: 'label', label: 'Subscription & studio' },
                     ...settingsTabs.filter((t) => t.group === 'Subscription & Studio').map((t) => ({
                         label: t.label,
                         subtitle: t.subtitle,

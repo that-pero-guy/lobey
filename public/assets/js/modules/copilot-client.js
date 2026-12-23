@@ -3,6 +3,29 @@ import { getActiveTerminalOperator } from '../terminal-switcher.js';
 import { ensureTokens, loadTokenBalance } from './ai-token-manager.js';
 
 export const COPILOT_PROD_URL = 'https://flow.stac.ink/webhook/3907604a-f802-4ae6-bb1d-1bf341b22fef';
+export const COPILOT_WEBHOOK_STORAGE_KEY = 'lobey_n8n_copilot_webhook';
+
+export function getCopilotWebhookUrl(tenantId = '') {
+    const tenantKey = tenantId ? `lobey_n8n_copilot_webhook_${tenantId}` : '';
+    const saved = (tenantKey && localStorage.getItem(tenantKey))
+        || localStorage.getItem(COPILOT_WEBHOOK_STORAGE_KEY)
+        || COPILOT_PROD_URL;
+    return String(saved || '').trim();
+}
+
+export function setCopilotWebhookUrl(webhookUrl, tenantId = '') {
+    const value = String(webhookUrl || '').trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(value)) {
+        throw new Error('Enter a complete HTTP or HTTPS production webhook URL.');
+    }
+    if (tenantId) {
+        localStorage.setItem(`lobey_n8n_copilot_webhook_${tenantId}`, value);
+    } else {
+        localStorage.setItem(COPILOT_WEBHOOK_STORAGE_KEY, value);
+    }
+    return value;
+}
+
 export const COPILOT_TOKEN_COSTS = {
     onboard_migration: 150,
     financial_report: 75,
@@ -154,7 +177,10 @@ export async function runAutonomousCopilot({
         ? extractStudentTarget(prompt)
         : { admissionNo: '', studentName: '' };
 
-    const webhookUrl = COPILOT_PROD_URL;
+    const webhookUrl = getCopilotWebhookUrl(tenant?.id);
+    if (!/^https?:\/\/[^\s]+$/i.test(webhookUrl)) {
+        throw new Error('A valid N8N production webhook URL is required. Configure it in Data Tools or AI Copilot.');
+    }
     const headers = {
         'X-Tenant-Subdomain': subdomain,
         ...(auth.token ? { Authorization: `Bearer ${auth.token}` } : {}),

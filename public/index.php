@@ -15,6 +15,7 @@ use Lobey\Core\RateLimiter;
 use Lobey\Core\RbacGuard;
 use Lobey\Core\TenantContext;
 use Lobey\Core\AIUsageTracker;
+use Lobey\Core\ResponseCache;
 use Lobey\Database\Phase7Migrator;
 use Lobey\Database\Phase8Migrator;
 use Lobey\Database\Phase9Migrator;
@@ -57,7 +58,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v130';
+const LOBEY_OS_KERNEL_VERSION = 'v131';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -97,6 +98,107 @@ function lobey_json(array $payload, int $status = 200, array $preserveKeys = [])
     exit;
 }
 
+/**
+ * Require an authenticated non-student, non-parent staff operator for tenant endpoints.
+ */
+function lobey_require_staff_actor(
+    PDO $pdo,
+    string $tid,
+    string $masterKey,
+    array $body = [],
+    string $unauthMsg = 'Authenticated staff operator required.',
+    bool $forbidSupportReadOnly = false
+): array {
+    $actor = \Lobey\Core\RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
+    if (!$actor) {
+        lobey_json(['error' => $unauthMsg], 401);
+    }
+    if (in_array(strtolower((string)($actor['role'] ?? '')), ['student', 'parent'], true)) {
+        lobey_json(['error' => 'This action is restricted to authorized school staff.'], 403);
+    }
+    if ($forbidSupportReadOnly && !empty($actor['is_support_read_only'])) {
+        lobey_json(['error' => 'Support read-only audit sessions cannot perform mutations.'], 403);
+    }
+    return $actor;
+}
+
+/**
+ * Authorize report card viewing/downloading for students, parents, and scoped staff.
+ *
+ * @return array{0: array, 1: string, 2: string, 3: string, 4: string, 5: ?string}
+ */
+function lobey_authorize_report_card(
+    PDO $pdo,
+    string $tid,
+    string $masterKey,
+    array $query,
+    string $unauthMsg
+): array {
+    $actor = \Lobey\Core\RbacGuard::resolveActor($pdo, $tid, $masterKey, $query);
+    if (!$actor) {
+        lobey_json(['error' => $unauthMsg], 401);
+    }
+    $rawPrintMode = (string)($query['mode'] ?? 'single');
+    $mode = in_array($rawPrintMode, ['single', 'bulk', 'broadsheet'], true) ? $rawPrintMode : 'single';
+    $classArmId = trim((string)($query['class_arm_id'] ?? ''));
+    $academicYear = trim((string)($query['academic_year'] ?? '2026/2027'));
+    $termLabel = trim((string)($query['term_label'] ?? 'First Term'));
+    $studentId = trim((string)($query['student_id'] ?? '')) ?: null;
+
+    $role = strtolower((string)($actor['role'] ?? ''));
+    if (in_array($role, ['student', 'parent'], true)) {
+        if ($mode !== 'single' || $studentId === null) {
+            lobey_json(['error' => 'Students and parents may only view their own individual report card.'], 403);
+        }
+        $linkedIds = array_values(array_filter(array_map('strval', (array)($actor['linked_student_ids'] ?? []))));
+        $ownsStudent = in_array($studentId, $linkedIds, true);
+        if (!$ownsStudent) {
+            $code = trim((string)($actor['staff_or_student_code'] ?? ''));
+            $gname = trim((string)($actor['full_name'] ?? ''));
+            $orConds = [];
+            $params = [':tid' => $tid, ':sid' => $studentId];
+            if ($code !== '') {
+                $orConds[] = 'admission_no = :code';
+                $params[':code'] = $code;
+            }
+            if ($gname !== '') {
+                $orConds[] = 'LOWER(guardian_name) = LOWER(:gname)';
+                $params[':gname'] = $gname;
+            }
+            if (!empty($orConds)) {
+                $ownStmt = $pdo->prepare(
+                    "SELECT id FROM students WHERE tenant_id = :tid AND is_deleted = 0 AND id = :sid AND (" . implode(' OR ', $orConds) . ") LIMIT 1"
+                );
+                $ownStmt->execute($params);
+                $ownsStudent = (bool)$ownStmt->fetchColumn();
+            }
+        }
+        if (!$ownsStudent) {
+            lobey_json(['error' => 'Access denied: you may only view report cards for your linked student profile.'], 403);
+        }
+    } elseif (!in_array($role, ['school_owner', 'platform_superadmin'], true)) {
+        $eff = \Lobey\Core\PermissionGuard::resolveEffectivePermissions($pdo, $tid, $actor);
+        $matrix = $eff['permissions_matrix'] ?? [];
+        $pages = is_array($matrix['pages'] ?? null) ? $matrix['pages'] : [];
+        if (empty($pages['academics.report_cards']) && empty($pages['academics.gradebook'])) {
+            lobey_json(['error' => 'Your role does not have permission to view report cards.'], 403);
+        }
+        $scope = (string)($matrix['scope'] ?? 'all');
+        if ($classArmId !== '' && $scope !== 'all') {
+            $assignedArms = array_map('strval', (array)($eff['assigned_class_arms'] ?? []));
+            if (!in_array($classArmId, $assignedArms, true)) {
+                lobey_json(['error' => 'Access denied: class arm is outside your assigned academic scope.'], 403);
+            }
+        }
+    }
+
+    if ($classArmId === '') {
+        lobey_json(['error' => 'class_arm_id query parameter is required.'], 422);
+    }
+
+    return [$actor, $mode, $classArmId, $academicYear, $termLabel, $studentId];
+}
+
 try {
     $dsn = sprintf(
         'mysql:host=%s;dbname=%s;charset=utf8mb4',
@@ -107,6 +209,7 @@ try {
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES   => false,
+        PDO::ATTR_PERSISTENT         => strtolower((string)Env::get('DB_PERSISTENT', 'false')) === 'true',
     ]);
 } catch (Throwable $e) {
     if (str_starts_with($uri, '/api/v1/')) {
@@ -426,6 +529,12 @@ if (str_starts_with($uri, '/api/v1/')) {
 
     // 2. Superadmin & Landing Page Overview
     if ($uri === '/api/v1/superadmin/overview' && $method === 'GET') {
+        header('Cache-Control: public, max-age=30, stale-while-revalidate=300');
+        $cacheKey = 'platform-overview:v131:' . hash('sha256', $baseDomain);
+        $cachedOverview = ResponseCache::get($cacheKey);
+        if (is_array($cachedOverview)) {
+            lobey_json($cachedOverview);
+        }
         Phase8Migrator::ensure($pdo);
         $curricula = $pdo->query("SELECT id, code, name, region, calendar_structure, level_hierarchy, assessment_schema, grading_scale FROM curriculum_presets ORDER BY name ASC")->fetchAll();
         $hierarchy = PlanEntitlementGuard::getPlanHierarchy($pdo);
@@ -459,21 +568,27 @@ if (str_starts_with($uri, '/api/v1/')) {
                 'badge_label'            => $p['badge_label'] ?? null,
             ];
         }, $rawPlans);
-        $tenants = $pdo->query("
+        $tenantStmt = $pdo->prepare("
             SELECT t.id, t.subdomain, t.school_name, t.verification_status, t.created_at, c.code AS curriculum_code, c.name AS curriculum_name
             FROM tenants t
             JOIN curriculum_presets c ON t.curriculum_preset_id = c.id
+            WHERE t.verification_status = 'verified'
             ORDER BY t.created_at DESC
-        ")->fetchAll();
+            LIMIT 100
+        ");
+        $tenantStmt->execute();
+        $tenants = $tenantStmt->fetchAll();
 
-        lobey_json([
+        $overview = [
             'base_domain' => $baseDomain,
             'scheme'      => $scheme,
             'curricula'   => $curricula,
             'modules'     => $modules,
             'plans'       => $plans,
             'tenants'     => $tenants,
-        ]);
+        ];
+        ResponseCache::set($cacheKey, $overview, 60);
+        lobey_json($overview);
     }
 
     // 2b. Real-Time Subdomain Availability & Format Check (For /register Step 1)
@@ -799,8 +914,10 @@ if (str_starts_with($uri, '/api/v1/')) {
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input'), true) ?? [];
 
-        $token = PresenceService::extractToken(PresenceService::TENANT_COOKIE_NAME)
-            ?? trim(str_replace('Bearer ', '', (string)($_SERVER['HTTP_AUTHORIZATION'] ?? '')));
+        $token = PresenceService::extractToken(PresenceService::TENANT_COOKIE_NAME);
+        if (!$token && !empty($_SERVER['HTTP_AUTHORIZATION'])) {
+            $token = trim((string)preg_replace('/^Bearer\s+/i', '', (string)$_SERVER['HTTP_AUTHORIZATION']));
+        }
         if (!$token && !empty($body['token'])) {
             $token = trim((string)$body['token']);
         }
@@ -1063,6 +1180,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             header('Retry-After: ' . $limitState['retry_after_sec']);
             lobey_json(['error' => 'Too many workspace registration attempts from your IP. Please try again later.'], 429);
         }
+        $limiter->hit('provision_workspace', $ip, 15, 3600, 3600);
 
         $body = json_decode(file_get_contents('php://input'), true) ?? [];
         $subdomain = preg_replace('/[^a-z0-9-]/', '', strtolower(trim((string)($body['subdomain'] ?? ''))));
@@ -1286,7 +1404,8 @@ if (str_starts_with($uri, '/api/v1/')) {
                     $scheme,
                     $baseDomain,
                     $ip,
-                    $ua
+                    $ua,
+                    (string)($body['control_mode'] ?? 'read_only')
                 );
                 lobey_json($res);
             }
@@ -1507,6 +1626,12 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['error' => 'Verified school workspace required.'], 403);
         }
         $tid = (string)$resolved['tenant']['id'];
+        $wfBody = $method === 'POST' ? (json_decode(file_get_contents('php://input'), true) ?? []) : $_GET;
+        if ($method === 'POST') {
+            RbacGuard::requirePermission($pdo, $tid, $masterKey, $wfBody, 'can_configure_marketplace');
+        } else {
+            lobey_require_staff_actor($pdo, $tid, $masterKey, $wfBody, 'Authenticated staff operator required for Workflow Studio.');
+        }
         $engine = new WorkflowEngine($pdo, $masterKey);
 
         try {
@@ -1885,21 +2010,42 @@ if (str_starts_with($uri, '/api/v1/')) {
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input'), true) ?? [];
         $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        $actorRole = strtolower((string)($actor['role'] ?? ($body['actor_role'] ?? '')));
-
-        $isAdminActor = in_array($actorRole, ['school_owner', 'principal', 'teacher', 'bursar'], true);
-        if (!$isAdminActor && $actorRole !== 'student') {
+        if (!$actor) {
             lobey_json(['error' => 'Please sign in as a student or authorized administrator to configure subjects.'], 401);
+        }
+        if (!empty($actor['is_support_read_only'])) {
+            lobey_json(['error' => 'Support read-only audit sessions cannot perform mutations.'], 403);
+        }
+        $actorRole = strtolower((string)($actor['role'] ?? ''));
+
+        $isAdminActor = in_array($actorRole, ['school_owner', 'principal', 'teacher', 'bursar', 'platform_superadmin'], true);
+        if (!$isAdminActor && $actorRole !== 'student') {
+            lobey_json(['error' => 'Please sign in as a student or authorized administrator to configure subjects.'], 403);
         }
 
         $studentId = trim((string)($body['student_id'] ?? ''));
         if ($actorRole === 'student') {
             // Ensure student can ONLY configure their own linked student record
-            $linkedIds = is_array($actor['linked_student_ids'] ?? null) ? $actor['linked_student_ids'] : [];
-            $ownCheck = $pdo->prepare("SELECT id FROM students WHERE tenant_id = :tid AND is_deleted = 0 AND (id = :sid OR admission_no = :code) LIMIT 1");
-            $ownCheck->execute([':tid' => $tid, ':sid' => $studentId, ':code' => (string)($actor['staff_or_student_code'] ?? '')]);
-            $matchedStudentId = (string)($ownCheck->fetchColumn() ?: '');
-            if ($matchedStudentId === '' || (!empty($linkedIds) && !in_array($matchedStudentId, $linkedIds, true) && $studentId !== $matchedStudentId)) {
+            $linkedIds = array_values(array_filter(array_map('strval', (array)($actor['linked_student_ids'] ?? []))));
+            $matchedStudentId = '';
+            if (!empty($linkedIds)) {
+                if ($studentId !== '' && in_array($studentId, $linkedIds, true)) {
+                    $ownCheck = $pdo->prepare("SELECT id FROM students WHERE tenant_id = :tid AND is_deleted = 0 AND id = :sid LIMIT 1");
+                    $ownCheck->execute([':tid' => $tid, ':sid' => $studentId]);
+                    $matchedStudentId = (string)($ownCheck->fetchColumn() ?: '');
+                }
+            } else {
+                $code = (string)($actor['staff_or_student_code'] ?? '');
+                if ($code !== '') {
+                    $ownCheck = $pdo->prepare("SELECT id FROM students WHERE tenant_id = :tid AND is_deleted = 0 AND admission_no = :code LIMIT 1");
+                    $ownCheck->execute([':tid' => $tid, ':code' => $code]);
+                    $foundId = (string)($ownCheck->fetchColumn() ?: '');
+                    if ($foundId !== '' && ($studentId === '' || $studentId === $foundId)) {
+                        $matchedStudentId = $foundId;
+                    }
+                }
+            }
+            if ($matchedStudentId === '') {
                 lobey_json(['error' => 'You can only configure subjects for your own student profile.'], 403);
             }
             $studentId = $matchedStudentId;
@@ -2009,6 +2155,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
         $body = json_decode(file_get_contents('php://input'), true) ?? [];
+        RbacGuard::requirePermission($pdo, $resolved['tenant']['id'], $masterKey, $body, 'can_edit_locked_grades');
         $columns = $body['columns'] ?? [];
         if (!is_array($columns) || empty($columns)) {
             lobey_json(['error' => 'At least one assessment column is required.'], 422);
@@ -2746,6 +2893,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
         $body = json_decode(file_get_contents('php://input'), true) ?? [];
+        RbacGuard::requirePermission($pdo, $resolved['tenant']['id'], $masterKey, $body, 'can_manage_staff');
         $terminalId = trim((string)($body['terminal_id'] ?? ''));
         if ($terminalId === '') {
             lobey_json(['error' => 'terminal_id is required.'], 422);
@@ -2904,28 +3052,13 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
         $tid = $resolved['tenant']['id'];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $_GET);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated session required to view report cards.'], 401);
-        }
-        $rawPrintMode = (string)($_GET['mode'] ?? 'single');
-        $mode = in_array($rawPrintMode, ['single', 'bulk', 'broadsheet'], true)
-            ? $rawPrintMode
-            : 'single';
-        $classArmId = trim((string)($_GET['class_arm_id'] ?? ''));
-        $academicYear = trim((string)($_GET['academic_year'] ?? '2026/2027'));
-        $termLabel = trim((string)($_GET['term_label'] ?? 'First Term'));
-        $studentId = trim((string)($_GET['student_id'] ?? '')) ?: null;
-
-        if (in_array((string)($actor['role'] ?? ''), ['student', 'parent'], true)) {
-            if ($mode !== 'single' || !$studentId) {
-                lobey_json(['error' => 'Students and parents may only view their own individual report card.'], 403);
-            }
-        }
-
-        if ($classArmId === '') {
-            lobey_json(['error' => 'class_arm_id query parameter is required.'], 422);
-        }
+        [$actor, $mode, $classArmId, $academicYear, $termLabel, $studentId] = lobey_authorize_report_card(
+            $pdo,
+            $tid,
+            $masterKey,
+            $_GET,
+            'Authenticated session required to view report cards.'
+        );
 
         $tenantDb = new TenantDB($pdo, $tid);
         $renderer = new ReportCardRenderer($tenantDb, $resolved['tenant']);
@@ -2939,28 +3072,13 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['error' => 'Verified tenant context required.'], 403);
         }
         $tid = $resolved['tenant']['id'];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $_GET);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated session required to download report card PDFs.'], 401);
-        }
-        $rawPrintMode = (string)($_GET['mode'] ?? 'single');
-        $mode = in_array($rawPrintMode, ['single', 'bulk', 'broadsheet'], true)
-            ? $rawPrintMode
-            : 'single';
-        $classArmId = trim((string)($_GET['class_arm_id'] ?? ''));
-        $academicYear = trim((string)($_GET['academic_year'] ?? '2026/2027'));
-        $termLabel = trim((string)($_GET['term_label'] ?? 'First Term'));
-        $studentId = trim((string)($_GET['student_id'] ?? '')) ?: null;
-
-        if (in_array((string)($actor['role'] ?? ''), ['student', 'parent'], true)) {
-            if ($mode !== 'single' || !$studentId) {
-                lobey_json(['error' => 'Students and parents may only download their own individual report card.'], 403);
-            }
-        }
-
-        if ($classArmId === '') {
-            lobey_json(['error' => 'class_arm_id query parameter is required.'], 422);
-        }
+        [$actor, $mode, $classArmId, $academicYear, $termLabel, $studentId] = lobey_authorize_report_card(
+            $pdo,
+            $tid,
+            $masterKey,
+            $_GET,
+            'Authenticated session required to download report card PDFs.'
+        );
 
         if (!class_exists(\Dompdf\Dompdf::class)) {
             lobey_json(['error' => 'Dompdf library is not installed on this server.'], 500);
@@ -3768,6 +3886,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         Phase11Migrator::ensure($pdo);
         Phase12Migrator::ensure($pdo);
         $tid = $resolved['tenant']['id'];
+        lobey_require_staff_actor($pdo, $tid, $masterKey, $_GET);
         $tenantDb = new TenantDB($pdo, $tid);
         $advisor = new AiMigrationAdvisor($tenantDb, $masterKey);
         $tracker = new AIUsageTracker($pdo);
@@ -3783,10 +3902,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Authenticated staff operator required.', true);
 
         $limiter = new RateLimiter($pdo);
         $rl = $limiter->check('ai_generate_remarks', $tid, 60, 3600);
@@ -3814,10 +3930,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Authenticated staff operator required.', true);
 
         $limiter = new RateLimiter($pdo);
         $rl = $limiter->check('ai_generate_cbt', $tid, 60, 3600);
@@ -3845,10 +3958,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: '{}', true) ?: []) : $_GET;
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Authenticated staff operator required.', $method === 'POST');
 
         $limiter = new RateLimiter($pdo);
         $rl = $limiter->check('ai_exec_insights', $tid, 30, 3600);
@@ -3876,10 +3986,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Authenticated staff operator required.', true);
 
         $limiter = new RateLimiter($pdo);
         $rl = $limiter->check('ai_chat', $tid, 100, 3600);
@@ -4106,10 +4213,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Authenticated staff operator required.', true);
 
         $limiter = new RateLimiter($pdo);
         $rl = $limiter->check('ai_config_plan', $tid, 40, 3600);
@@ -4142,10 +4246,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Authenticated staff operator required.', true);
         $runId = trim((string)($body['run_id'] ?? $body['plan_id'] ?? ''));
         $selected = (isset($body['selected_indices']) && is_array($body['selected_indices']))
             ? $body['selected_indices']
@@ -4172,8 +4273,8 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor || !in_array((string)($actor['role'] ?? ''), ['school_owner', 'principal', 'platform_superadmin'], true)) {
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Only School Owner or Principal can roll back AI configuration runs.', true);
+        if (!in_array((string)($actor['role'] ?? ''), ['school_owner', 'principal', 'platform_superadmin'], true)) {
             lobey_json(['error' => 'Only School Owner or Principal can roll back AI configuration runs.'], 403);
         }
         $runId = trim((string)($body['run_id'] ?? ''));
@@ -4198,10 +4299,7 @@ if (str_starts_with($uri, '/api/v1/')) {
             lobey_json(['error' => 'Verified tenant required.'], 403);
         }
         $tid = $resolved['tenant']['id'];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, []);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $_GET);
         $tenantDb = new TenantDB($pdo, $tid);
         $executor = new AiConfigExecutor($tenantDb, $masterKey);
         lobey_json(['status' => 'ok', 'runs' => $executor->listRuns(20)]);
@@ -4357,10 +4455,7 @@ if (str_starts_with($uri, '/api/v1/')) {
         }
         $tid = $resolved['tenant']['id'];
         $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-        $actor = RbacGuard::resolveActor($pdo, $tid, $masterKey, $body);
-        if (!$actor) {
-            lobey_json(['error' => 'Authenticated staff operator required.'], 401);
-        }
+        $actor = lobey_require_staff_actor($pdo, $tid, $masterKey, $body, 'Authenticated staff operator required.', true);
 
         $tokens = (int)($body['tokens'] ?? 0);
         $actionSlug = trim((string)($body['action_slug'] ?? ''));

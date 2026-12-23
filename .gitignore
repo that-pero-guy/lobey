@@ -16,6 +16,8 @@ backups/*
 # Storage & Temporary Files
 /storage/temp/*
 !/storage/temp/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
 /storage/test_temp_*
 /storage/logs/*
 !/storage/logs/.gitkeep

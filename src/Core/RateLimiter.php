@@ -96,6 +96,8 @@ class RateLimiter {
                 Phase12Migrator::ensure($this->pdo);
                 $ins = $this->pdo->prepare("INSERT INTO rate_limits (`key`, ts) VALUES (:k, :t)");
                 $ins->execute([':k' => $key, ':t' => $now]);
+            } else {
+                throw $e;
             }
         }
 
@@ -104,6 +106,9 @@ class RateLimiter {
         $recheck = $this->pdo->prepare("SELECT COUNT(*) FROM rate_limits WHERE `key` = :k AND ts >= :ws");
         $recheck->execute([':k' => $key, ':ws' => $windowStart]);
         if ((int)$recheck->fetchColumn() > $max) {
+            // Roll back the single rejected attempt so 429 retries do not extend lockout or bloat the table.
+            $del = $this->pdo->prepare("DELETE FROM rate_limits WHERE `key` = :k AND ts = :t LIMIT 1");
+            $del->execute([':k' => $key, ':t' => $now]);
             throw new RuntimeException('Rate limit exceeded', 429);
         }
 

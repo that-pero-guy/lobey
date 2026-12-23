@@ -977,7 +977,7 @@ class AiConfigExecutor {
         $pdo = $this->tenantDb->getPdo();
         $tid = $this->tenantDb->getTenantId();
         $eff = PermissionGuard::resolveEffectivePermissions($pdo, $tid, $actor);
-        $pages = $eff['matrix']['pages'] ?? [];
+        $pages = $eff['permissions_matrix']['pages'] ?? [];
         $rbac = RbacGuard::resolveUserPermissions($actor);
         $flags = $rbac['flags'] ?? [];
 

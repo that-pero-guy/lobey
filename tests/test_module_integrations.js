@@ -39,6 +39,33 @@ const pageHeaderSources = [
 let pass = 0, fail = 0;
 const t = (name, ok) => { ok ? pass++ : fail++; console.log(` [${ok ? 'PASS' : 'FAIL'}] ${name}`); };
 
+const skeletonRenderers = await import('../public/assets/js/ui/skeletons.js');
+const tenantSkeletonRoutes = [
+    '/', '/workflows', '/overview', '/directory', '/academics', '/report-cards',
+    '/sections', '/bursary', '/checkout', '/marketplace', '/terminals', '/support',
+    '/cbt', '/teacher-portal', '/result-checker', '/users', '/staff', '/profile',
+    '/data-tools', '/portal', '/onboarding', '/settings', '/not-found'
+];
+let routeSkeletonsRendered = false;
+try {
+    routeSkeletonsRendered = tenantSkeletonRoutes.every((path) =>
+        skeletonRenderers.renderRouteSkeleton(path, new URLSearchParams()).includes('lobey-skeleton-stage')
+    );
+    routeSkeletonsRendered = routeSkeletonsRendered &&
+        skeletonRenderers.renderPlatformHomeSkeleton().includes('<section id="roi"') &&
+        skeletonRenderers.renderRegisterWizardSkeleton().includes('lobey-plan-choice-card') &&
+        skeletonRenderers.renderPlatformLoginSkeleton().includes('input-group') &&
+        skeletonRenderers.renderVerifyPageSkeleton().includes('input-group') &&
+        skeletonRenderers.renderTenantLoginSkeleton().includes('lobey-pin-keypad') &&
+        skeletonRenderers.renderMandatoryOnboardingSkeleton().includes('border-primary border-opacity-25') &&
+        ['overview', 'support', 'workflows'].every((tab) =>
+            skeletonRenderers.renderSuperadminShellSkeleton(tab).includes('lobey-skeleton-stage')
+        );
+} catch (error) {
+    console.error('Skeleton renderer failed:', error);
+}
+t('Landing, auth/setup, all tenant routes, and Superadmin skeletons render without runtime errors', routeSkeletonsRendered);
+
 const block = ws.slice(ws.indexOf('export const SCHOOL_MODULE_INTEGRATIONS'), ws.indexOf('];', ws.indexOf('export const SCHOOL_MODULE_INTEGRATIONS')));
 const slugs = [...block.matchAll(/module_slug:\s*'([a-z_]+)'/g)].map((m) => m[1]);
 t('20 school modules registered as integrations', slugs.length === 20);
@@ -69,6 +96,25 @@ t('Mobile Search opens System Navigator and More toggles the sidebar', app.inclu
 t('Mobile header reserves its brand mark and lets the page title shrink cleanly', /\.os-topbar > \.d-flex:first-child > a\[aria-label="Home Dashboard"\]\s*\{[^}]*flex:\s*0 0 30px/.test(appCss) && /#os-topbar-mobile-title\s*\{[^}]*min-width:\s*0/.test(appCss));
 t('Workspace skeleton mirrors the mobile header title, notifications and account controls', /os-skeleton-mobile-control lobey-skeleton--subtle/.test(osShellSkeleton) && /os-skeleton-mobile-control d-inline-flex d-lg-none/.test(osShellSkeleton) && /d-inline d-lg-none lobey-skeleton--subtle/.test(osShellSkeleton) && /os-account-pill os-menubar-btn/.test(osShellSkeleton) && /d-none d-xl-block/.test(osShellSkeleton));
 t('Mobile landing skeleton shows the menu toggle and hides desktop actions', /navbar-toggler[^`]*d-lg-none/.test(skeletons) && /d-none d-lg-flex align-items-center gap-2/.test(skeletons));
+const landingSkeletonStart = skeletons.indexOf('export function renderPlatformHomeSkeleton');
+const landingSkeletonEnd = skeletons.indexOf('\nexport function ', landingSkeletonStart + 1);
+const landingSkeleton = skeletons.slice(landingSkeletonStart, landingSkeletonEnd);
+t('Landing skeleton includes each real landing section and shared footer', ['roi', 'showdown', 'roles', 'curricula', 'pricing', 'modules', 'schools'].every((id) => landingSkeleton.includes(`<section id="${id}"`)) && landingSkeleton.includes('<footer class="lobey-footer'));
+t('Landing footer skeleton includes three link columns and its legal row', /Array\.from\(\{ length: 3 \}\)/.test(landingSkeleton) && landingSkeleton.includes('col-6 col-md-4 col-lg-2') && landingSkeleton.includes('section-divider pt-4 d-flex flex-column flex-sm-row'));
+const registerSkeletonStart = skeletons.indexOf('export function renderRegisterWizardSkeleton');
+const registerSkeleton = skeletons.slice(registerSkeletonStart, skeletons.indexOf('\n/**', registerSkeletonStart));
+t('Registration skeleton includes the first-step plan selector and all three tier cards', registerSkeleton.includes('max-width:600px') && /Array\.from\(\{ length: 3 \}\)/.test(registerSkeleton) && registerSkeleton.includes('lobey-plan-choice-card'));
+const platformLoginSkeletonStart = skeletons.indexOf('export function renderPlatformLoginSkeleton');
+const platformLoginSkeleton = skeletons.slice(platformLoginSkeletonStart, skeletons.indexOf('\n/**', platformLoginSkeletonStart));
+const verifySkeletonStart = skeletons.indexOf('export function renderVerifyPageSkeleton');
+const verifySkeleton = skeletons.slice(verifySkeletonStart, skeletons.indexOf('\n/**', verifySkeletonStart));
+t('Platform sign-in and verification skeletons show workspace domain addons', platformLoginSkeleton.includes('input-group') && verifySkeleton.includes('input-group') && (platformLoginSkeleton.match(/lobey-skeleton--input lobey-skeleton--subtle/g) || []).length === 1 && (verifySkeleton.match(/lobey-skeleton--input lobey-skeleton--subtle/g) || []).length === 1);
+const onboardingSkeletonStart = skeletons.indexOf('export function renderMandatoryOnboardingSkeleton');
+const onboardingSkeleton = skeletons.slice(onboardingSkeletonStart, skeletons.indexOf('\n/**', onboardingSkeletonStart));
+t('Mandatory onboarding skeleton includes quick-start, setup details, eight fields and confirmation', onboardingSkeleton.includes('border-primary border-opacity-25') && onboardingSkeleton.includes('surface-inset p-3 mb-4') && /Array\.from\(\{ length: 8 \}\)/.test(onboardingSkeleton) && onboardingSkeleton.includes('surface-inset p-3 mt-3 mb-4'));
+const officeShellSkeletonStart = skeletons.indexOf('export function renderSuperadminShellSkeleton');
+const officeShellSkeleton = skeletons.slice(officeShellSkeletonStart);
+t('Superadmin skeleton mobile navigation has four destinations', /os-mobile-tabbar no-print" aria-hidden="true">\s*\$\{Array\.from\(\{ length: 4 \}\)/.test(officeShellSkeleton));
 t('Mobile header keeps Search in the dock instead of duplicating it in the top bar', /\.os-topbar #os-sysnav-trigger\s*\{\s*display:\s*none !important/.test(appCss) && mobileNav.includes('<span>Search</span>'));
 const tenantContextLoader = app.slice(app.indexOf('async function loadTenantContext()'), app.indexOf('async function refreshTenantBootstrap()'));
 t('Cached tenant is used before network bootstrap', tenantContextLoader.indexOf('getCachedTenantBySubdomain') < tenantContextLoader.indexOf("fetch('/api/v1/bootstrap')"));
@@ -109,6 +155,23 @@ t('Superadmin More opens and closes the mobile sidebar accessibly', sa.includes(
 t('Superadmin compact header and four-column navigation are phone-scoped', /@media \(max-width: 767\.98px\) \{[\s\S]*?\.office-topbar #office-sidebar-toggle,[\s\S]*?\.office-mobile-tabbar \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/.test(appCss));
 t('Superadmin tables receive responsive profile-card labels', sa.includes('labelOfficeTables(root)') && sa.includes("cell.setAttribute('data-label', headers[index])") && /office-mobile-card-table tbody tr\s*\{[^}]*display:\s*grid/.test(appCss));
 t('Superadmin tenant detail drawer rises as a 75vh mobile bottom sheet', sa.includes("drawerEl?.classList.add('office-tenant-detail-sheet')") && sa.includes("classList.remove('office-tenant-detail-sheet')") && /#lobey-singleton-drawer\.office-tenant-detail-sheet\s*\{[^}]*height:\s*75dvh[^}]*transform:\s*translateY\(100%\)/.test(appCss) && /#lobey-singleton-drawer\.office-tenant-detail-sheet\.show\s*\{\s*transform:\s*translateY\(0\)/.test(appCss));
+
+const serverIndex = read('public/index.php');
+const htaccess = read('public/.htaccess');
+const serviceWorker = read('public/sw.js');
+const responseCache = read('src/Core/ResponseCache.php');
+const landing = read('public/assets/js/modules/landing.js');
+t('Landing copy removes redundant explanatory labels', !landing.includes('Offline-First School Operating System') && !landing.includes('School Economics &amp; Time Savings') && !landing.includes('Architectural Showdown') && !landing.includes('Custom Roles &amp; Data Scoping') && !landing.includes('Interactive Academic Engine') && !landing.includes('Modular App Ecosystem') && !landing.includes('Isolated Workspaces'));
+t('Superadmin header keeps only the page title and contextual controls', sa.includes('office-topbar-mobile-title') && !/<span class="fw-semibold text-white text-truncate d-none d-md-inline"[^>]*>Lobey Office</.test(sa));
+t('Platform overview response is cached and public tenants are bounded', serverIndex.includes("header('Cache-Control: public, max-age=30, stale-while-revalidate=300')") && serverIndex.includes('ResponseCache::get') && serverIndex.includes('LIMIT 100'));
+t('Static assets use immutable versioned caching and PWA cache-first handling', htaccess.includes('max-age=31536000, immutable') && serviceWorker.includes("const CACHE_NAME = 'lobey-os-shell-v131'") && serviceWorker.includes('if (url.searchParams.has(\'v\'))'));
+t('Shared response cache supports Redis and local fallback', responseCache.includes('class ResponseCache') && responseCache.includes('class_exists(\'Redis\')') && responseCache.includes('/storage/cache/'));
+t('Production PDO configuration supports persistent connections', /PDO::ATTR_PERSISTENT\s*=>/.test(serverIndex) && read('.env.production.example').includes('DB_PERSISTENT=true'));
+
+t('Superadmin impersonation supports audit and full-control modes', sa.includes('id="drawer-impersonate-readonly-btn"') && sa.includes('id="drawer-impersonate-full-btn"') && sa.includes("control_mode: controlMode") && sa.includes("control_mode === 'full_control'"));
+t('Superadmin full-control sessions reach the backend with an explicit control mode', serverIndex.includes("(string)($body['control_mode'] ?? 'read_only')") && saService.includes("'control_mode'") && saExec !== '');
+t('Impersonated JWT resolves as a tenant actor for configuration permissions', read('src/Core/RbacGuard.php').includes("($claims['role'] ?? '') === 'support_auditor'") && read('src/Core/PermissionGuard.php').includes("$controlMode === 'full_control'"));
+t('Office navigation uses short morph transitions with reduced-motion fallback', sa.includes('document.startViewTransition(update)') && appCss.includes('@keyframes lobey-view-morph-out') && appCss.includes('prefers-reduced-motion'));
 
 console.log(`\nResults: ${pass}/${pass + fail} passed.`);
 process.exit(fail ? 1 : 0);

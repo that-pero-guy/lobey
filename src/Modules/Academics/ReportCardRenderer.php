@@ -210,7 +210,7 @@ class ReportCardRenderer {
             $branding['phone'] ?? '',
             $branding['email'] ?? '',
         ]);
-        $contactLine = htmlspecialchars(implode(' | ', $contactParts) ?: ($this->tenant['subdomain'] . '.lobey.app'), ENT_QUOTES, 'UTF-8');
+        $contactLine = htmlspecialchars(implode(' | ', $contactParts) ?: ((string)($this->tenant['subdomain'] ?? 'school') . '.lobey.app'), ENT_QUOTES, 'UTF-8');
         $logoUrl = (string)($branding['logo_data_url'] ?? '');
         $signatoryName = htmlspecialchars((string)($branding['signatory_name'] ?? 'Authorized Officer'), ENT_QUOTES, 'UTF-8');
         $signatoryTitle = htmlspecialchars((string)($branding['signatory_title'] ?? 'Principal / Head of School'), ENT_QUOTES, 'UTF-8');
@@ -273,6 +273,9 @@ class ReportCardRenderer {
             $logoTag = $logoUrl !== '' ? '<img src="' . htmlspecialchars($logoUrl, ENT_QUOTES, 'UTF-8') . '" alt="Crest" class="crest" />' : '';
             $mottoTag = $motto !== '' ? '<div class="motto">"' . $motto . '"</div>' : '';
 
+            $safeYear = htmlspecialchars($academicYear, ENT_QUOTES, 'UTF-8');
+            $safeTerm = htmlspecialchars($termLabel, ENT_QUOTES, 'UTF-8');
+            $safeClass = htmlspecialchars($classLabel, ENT_QUOTES, 'UTF-8');
             $sheetsHtml .= <<<HTML
 <div class="sheet">
     <div class="hdr">
@@ -284,13 +287,13 @@ class ReportCardRenderer {
                 <div class="meta">{$contactLine}</div>
             </div>
         </div>
-        <div class="badge">{$academicYear} &middot; {$termLabel}</div>
+        <div class="badge">{$safeYear} &middot; {$safeTerm}</div>
     </div>
 
     <div class="grid">
         <div><div class="k">Student Name</div><div class="v">{$stuName}</div></div>
         <div><div class="k">Admission No.</div><div class="v mono">{$admNo}</div></div>
-        <div><div class="k">Class Arm</div><div class="v">{$classLabel}</div></div>
+        <div><div class="k">Class Arm</div><div class="v">{$safeClass}</div></div>
         <div><div class="k">Class Position</div><div class="v">{$this->ordinal((int)$d['rank'])} of {$classSize}</div></div>
         <div><div class="k">Term Average</div><div class="v">{$this->fmt($d['average'])}% ({$d['overall_grade']['grade']})</div></div>
         <div><div class="k">Subjects Graded</div><div class="v">{$this->countOf($d['rows'])}</div></div>
@@ -330,12 +333,15 @@ class ReportCardRenderer {
 HTML;
         }
 
+        $safeYear = htmlspecialchars($academicYear, ENT_QUOTES, 'UTF-8');
+        $safeTerm = htmlspecialchars($termLabel, ENT_QUOTES, 'UTF-8');
+        $safeClass = htmlspecialchars($classLabel, ENT_QUOTES, 'UTF-8');
         return <<<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Report Cards &mdash; {$schoolName} ({$classLabel})</title>
+<title>Report Cards &mdash; {$schoolName} ({$safeClass})</title>
 <style>
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; margin: 0; padding: 20px; background: #f4f4f5; }
@@ -366,7 +372,7 @@ HTML;
 </head>
 <body>
     <div class="toolbar">
-        <strong>{$schoolName} &mdash; {$classLabel} ({$academicYear} &middot; {$termLabel})</strong>
+        <strong>{$schoolName} &mdash; {$safeClass} ({$safeYear} &middot; {$safeTerm})</strong>
         <button onclick="window.print()">Print / Save PDF</button>
     </div>
     {$sheetsHtml}
@@ -407,12 +413,15 @@ HTML;
         }
 
         $logoTag = $logoUrl !== '' ? '<img src="' . htmlspecialchars($logoUrl, ENT_QUOTES, 'UTF-8') . '" alt="Crest" style="width:44px;height:44px;object-fit:contain;" />' : '';
+        $safeClass = htmlspecialchars($classLabel, ENT_QUOTES, 'UTF-8');
+        $safeYear = htmlspecialchars($academicYear, ENT_QUOTES, 'UTF-8');
+        $safeTerm = htmlspecialchars($termLabel, ENT_QUOTES, 'UTF-8');
         return <<<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Class Broadsheet - {$classLabel} ({$academicYear})</title>
+<title>Class Broadsheet - {$safeClass} ({$safeYear})</title>
 <style>
     @page { size: A4 landscape; margin: 10mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111; margin: 0; padding: 18px; background: #fff; }
@@ -438,7 +447,7 @@ HTML;
                 <div style="font-size:11px;color:#52525b;">{$contactLine}</div>
             </div>
         </div>
-        <div style="font-family:monospace;font-size:12px;">{$classLabel} | {$academicYear} | {$termLabel}</div>
+        <div style="font-family:monospace;font-size:12px;">{$safeClass} | {$safeYear} | {$safeTerm}</div>
     </div>
     <table>
         <thead>

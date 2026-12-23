@@ -517,10 +517,17 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         if (subtab) registrySubtab = subtab;
         selectedTenantId = null;
         closeAllSlideOvers();
-        if (tabChanged || showSkeleton) {
-            await loadAllAndDraw({ showTabSkeleton: showSkeleton });
+        const update = async () => {
+            if (tabChanged || showSkeleton) {
+                await loadAllAndDraw({ showTabSkeleton: showSkeleton });
+            } else {
+                drawActiveViewport();
+            }
+        };
+        if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            await document.startViewTransition(update).finished;
         } else {
-            drawActiveViewport();
+            await update();
         }
     }
 
@@ -648,6 +655,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
         const titleEl = root.querySelector('#office-topbar-title');
         if (titleEl) titleEl.textContent = title;
+        const mobileTitleEl = root.querySelector('#office-topbar-mobile-title');
+        if (mobileTitleEl) mobileTitleEl.textContent = title;
 
         const syncLbl = root.querySelector('#office-sync-label');
         if (syncLbl) {
@@ -1060,10 +1069,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
                         <button type="button" id="office-brand-home" class="btn btn-link p-0 d-flex align-items-center gap-2 text-decoration-none min-w-0 border-0">
                             <img src="/assets/images/lobey-logo.png" alt="Lobey" width="48" height="30" style="width:48px;height:30px;object-fit:contain;" />
-                            <span class="fw-semibold text-white text-truncate d-none d-md-inline" style="font-size:0.9rem;">Lobey Office</span>
+                            <span id="office-topbar-mobile-title" class="small fw-semibold text-white text-truncate d-md-none">Executive Analytics</span>
                         </button>
-
-                        <span class="text-subtle-ink small d-none d-lg-inline">/</span>
                         <span id="office-topbar-title" class="small fw-semibold text-white text-truncate d-none d-lg-inline">Executive Analytics</span>
                     </div>
 
@@ -2425,18 +2432,23 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
                     ${renderCollapsibleSection({
                         id: 'sa-sec-impersonation',
-                        title: 'Support Impersonation (Read-Only Audit Mode)',
-                        subtitle: 'Stateless 5-min handoff; financial & academic writes blocked',
+                        title: 'School Impersonation',
+                        subtitle: 'Open this school for audit or full configuration',
                         icon: 'fa-solid fa-eye',
                         open: false,
                         badgeHtml: '<span class="lobey-pill text-warning">5 min single-use \u00b7 Logged</span>',
                         bodyHtml: `
                             <p class="text-muted-ink mb-3" style="font-size:0.76rem;">
-                                Inspect this school's live workspace to diagnose issues without passwords or offline PINs. An immutable audit record is stored immediately.
+                                Open the workspace without a school password or PIN. Every session is recorded.
                             </p>
-                            <button type="button" id="drawer-impersonate-btn" class="btn btn-ghost-minimal btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-2 mb-3" ${t.verification_status !== 'verified' ? 'disabled' : ''}>
-                                ${renderIcon('eye', { size: 14 })}<span>Impersonate &amp; Support (Audit Mode)</span>
-                            </button>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <button type="button" id="drawer-impersonate-readonly-btn" class="btn btn-ghost-minimal btn-sm flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2" ${t.verification_status !== 'verified' ? 'disabled' : ''}>
+                                    ${renderIcon('eye', { size: 14 })}<span>Audit</span>
+                                </button>
+                                <button type="button" id="drawer-impersonate-full-btn" class="btn btn-primary-minimal btn-sm flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2" ${t.verification_status !== 'verified' ? 'disabled' : ''}>
+                                    ${renderIcon('sliders', { size: 14 })}<span>Configure</span>
+                                </button>
+                            </div>
                             <div>
                                 <div class="d-flex align-items-center justify-content-between mb-1">
                                     <span class="text-subtle-ink fw-semibold" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em;">Impersonation Audit Trail</span>
@@ -2608,11 +2620,12 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                             const stBadge = isConsumed
                                 ? '<span class="badge bg-success bg-opacity-25 text-success" style="font-size:0.6rem;">Consumed</span>'
                                 : (isExpired ? '<span class="badge bg-secondary bg-opacity-25 text-subtle-ink" style="font-size:0.6rem;">Expired</span>' : '<span class="badge bg-warning bg-opacity-25 text-warning" style="font-size:0.6rem;">Active</span>');
+                            const controlLabel = l.control_mode === 'full_control' ? 'Configure' : 'Audit';
                             return `
                                 <div class="d-flex justify-content-between align-items-center py-1 border-bottom border-secondary border-opacity-10">
                                     <div class="text-truncate me-2" style="max-width: 65%;">
                                         <div class="text-white fw-medium text-truncate">${escapeHtml(l.admin_email || 'Superadmin')}</div>
-                                        <div class="text-subtle-ink" style="font-size:0.65rem;">IP: ${escapeHtml(l.ip_address || '\u2014')} \u00b7 ${formatRelativeTime(l.issued_at_ms)}</div>
+                                        <div class="text-subtle-ink" style="font-size:0.65rem;">${controlLabel} \u00b7 IP: ${escapeHtml(l.ip_address || '\u2014')} \u00b7 ${formatRelativeTime(l.issued_at_ms)}</div>
                                     </div>
                                     <div>${stBadge}</div>
                                 </div>
@@ -2626,26 +2639,39 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 loadImpersonationLogs();
                 bodyEl.querySelector('#drawer-refresh-imp-logs-btn')?.addEventListener('click', loadImpersonationLogs);
 
-                bodyEl.querySelector('#drawer-impersonate-btn')?.addEventListener('click', async (e) => {
+                const startImpersonation = async (e, controlMode) => {
                     const btn = e.currentTarget;
-                    setButtonLoading(btn, true, 'Issuing token...');
+                    if (controlMode === 'full_control') {
+                        const confirmed = await confirmDialog({
+                            title: `Configure ${t.school_name}?`,
+                            message: 'Open this school with Superadmin full-control access. Changes are allowed and will be recorded in the audit trail.',
+                            detail: `${t.subdomain}.${baseDomain}`,
+                            confirmLabel: 'Open Full Control',
+                            variant: 'danger'
+                        });
+                        if (!confirmed) return;
+                    }
+                    setButtonLoading(btn, true, 'Opening...');
                     try {
                         const res = await officeFetch('/api/v1/superadmin/impersonate/init', {
                             method: 'POST',
-                            body: JSON.stringify({ tenant_id: t.id })
+                            body: JSON.stringify({ tenant_id: t.id, control_mode: controlMode })
                         });
-                        toast.warning('Support session issued', 'Token expires in 5 minutes. Opening workspace in Read-Only Audit Mode.');
+                        toast.warning(
+                            controlMode === 'full_control' ? 'Full-control session issued' : 'Audit session issued',
+                            'The 5-minute school access token is ready.'
+                        );
                         const launchUrl = res.launch_url || res.redirect_url;
-                        if (launchUrl) {
-                            window.open(launchUrl, '_blank', 'noopener');
-                        }
+                        if (launchUrl) window.open(launchUrl, '_blank', 'noopener');
                         loadImpersonationLogs();
                     } catch (err) {
                         toast.error('Impersonation failed', err.message);
                     } finally {
                         setButtonLoading(btn, false);
                     }
-                });
+                };
+                bodyEl.querySelector('#drawer-impersonate-readonly-btn')?.addEventListener('click', (e) => startImpersonation(e, 'read_only'));
+                bodyEl.querySelector('#drawer-impersonate-full-btn')?.addEventListener('click', (e) => startImpersonation(e, 'full_control'));
 
                 bodyEl.querySelector('#drawer-plan-form')?.addEventListener('submit', async (e) => {
                     e.preventDefault();
@@ -3690,9 +3716,14 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                         ${tk.created_by_email ? `\u00b7 ${escapeHtml(tk.created_by_email)}` : ''}
                                     </div>
                                 </div>
-                                <button type="button" id="sa-sup-impersonate-btn" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1 flex-shrink-0">
-                                    ${renderIcon('eye', { size: 13 })}<span>Read-Only Audit</span>
-                                </button>
+                                <div class="d-flex gap-2 flex-shrink-0">
+                                    <button type="button" id="sa-sup-impersonate-readonly-btn" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1">
+                                        ${renderIcon('eye', { size: 13 })}<span>Audit</span>
+                                    </button>
+                                    <button type="button" id="sa-sup-impersonate-full-btn" class="btn btn-primary-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1">
+                                        ${renderIcon('sliders', { size: 13 })}<span>Configure</span>
+                                    </button>
+                                </div>
                             </div>
                             <div class="row g-2 align-items-center pt-2 border-top border-secondary border-opacity-10">
                                 <div class="col-sm-4">
@@ -3870,25 +3901,40 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     api.bodyEl.querySelector('#sa-sup-assign-btn')?.addEventListener('click', () => {
                         applyTicketUpdate({ assign_to_me: true }, `Assigned ${tk.ticket_no} to ${admin?.full_name || 'you'}.`);
                     });
-                    api.bodyEl.querySelector('#sa-sup-impersonate-btn')?.addEventListener('click', async (ev) => {
+                    const startSupportImpersonation = async (ev, controlMode) => {
                         const btn = ev.currentTarget;
+                        if (controlMode === 'full_control') {
+                            const confirmed = await confirmDialog({
+                                title: `Configure ${tk.school_name}?`,
+                                message: 'Open full-control workspace access. Allowed changes are recorded in the immutable audit trail.',
+                                detail: tk.tenant_subdomain ? `${tk.tenant_subdomain}.${baseDomain}` : tk.school_name,
+                                confirmLabel: 'Open Full Control',
+                                variant: 'danger'
+                            });
+                            if (!confirmed) return;
+                        }
                         setButtonLoading(btn, true, 'Opening...');
                         try {
                             const imp = await officeFetch('/api/v1/superadmin/impersonate/init', {
                                 method: 'POST',
-                                body: JSON.stringify({ tenant_id: tk.tenant_id })
+                                body: JSON.stringify({ tenant_id: tk.tenant_id, control_mode: controlMode })
                             });
                             const launchUrl = imp.launch_url || imp.redirect_url || imp.impersonate_url;
                             if (launchUrl) {
                                 window.open(launchUrl, '_blank', 'noopener');
-                                toast.warning('Support session issued', `Opened ${tk.school_name} in Read-Only Audit Mode (5 min token).`);
+                                toast.warning(
+                                    controlMode === 'full_control' ? 'Full-control session issued' : 'Audit session issued',
+                                    `Opened ${tk.school_name} (5 min token).`
+                                );
                             }
                         } catch (err) {
-                            toast.error('Audit launch failed', err.message);
+                            toast.error('Impersonation failed', err.message);
                         } finally {
                             setButtonLoading(btn, false);
                         }
-                    });
+                    };
+                    api.bodyEl.querySelector('#sa-sup-impersonate-readonly-btn')?.addEventListener('click', (ev) => startSupportImpersonation(ev, 'read_only'));
+                    api.bodyEl.querySelector('#sa-sup-impersonate-full-btn')?.addEventListener('click', (ev) => startSupportImpersonation(ev, 'full_control'));
 
                     // Sync unread badge in background now that thread is read
                     officeFetch('/api/v1/superadmin/support/tickets').then((r) => {

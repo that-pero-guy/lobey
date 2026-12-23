@@ -46,10 +46,18 @@ class WebhookHandler {
             || ($meta['type'] ?? '') === 'token_purchase'
             || str_starts_with($reference, 'LBY-TOK-');
 
-        if ($isCompanySig || ($isTokenPurchase && CompanyPaystackService::isTestMode())) {
+        if ($isCompanySig) {
             $this->auditEvent('company_paystack', $event, $reference, true, $rawBody, $resolvedContextId);
             $companyPaystack = new CompanyPaystackService($this->pdo);
             return $companyPaystack->fulfillWebhook($payload);
+        }
+
+        if ($isTokenPurchase) {
+            $this->auditEvent('company_paystack', $event, $reference, false, $rawBody, $resolvedContextId);
+            if ($companySecret === '') {
+                throw new RuntimeException('Company Paystack secret key is not configured.', 400);
+            }
+            throw new RuntimeException('Invalid X-Paystack-Signature.', 401);
         }
 
         $vaultContextId = $this->resolveSchoolVaultContextId($resolvedContextId);
