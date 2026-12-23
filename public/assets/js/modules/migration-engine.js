@@ -67,6 +67,7 @@ export const ENTITY_SCHEMAS = {
         icon: 'fa-solid fa-chart-simple',
         fields: [
             { key: 'admission_no', label: 'Admission No. *', aliases: ['admission_no', 'adm_no', 'student_id', 'reg_no'] },
+            { key: 'full_name', label: 'Student Name (Fallback)', aliases: ['full_name', 'student_name', 'name', 'pupil_name'] },
             { key: 'subject_code', label: 'Subject Code / Name *', aliases: ['subject_code', 'subject', 'subject_name', 'course'] },
             { key: 'academic_year', label: 'Academic Session', aliases: ['academic_year', 'session', 'year'] },
             { key: 'term_label', label: 'Term / Semester', aliases: ['term_label', 'term', 'semester'] },
@@ -411,6 +412,8 @@ function stripSqlComments(sql) {
             out += ch;
             if (ch === '\\' && i + 1 < n) {
                 out += sql[++i];
+            } else if (ch === '"' && next === '"') {
+                out += sql[++i];
             } else if (ch === '"') {
                 inDouble = false;
             }
@@ -443,16 +446,21 @@ function splitTopLevelComma(str) {
     const parts = [];
     let buf = '';
     let depth = 0;
-    let inSingle = false;
+    let quoteChar = '';
     for (let i = 0; i < str.length; i++) {
         const ch = str[i];
-        if (inSingle) {
+        if (quoteChar) {
             buf += ch;
-            if (ch === '\\') { buf += str[++i] || ''; }
-            else if (ch === '\'') inSingle = false;
+            if (ch === '\\' && i + 1 < str.length) {
+                buf += str[++i];
+            } else if (ch === quoteChar && str[i + 1] === quoteChar) {
+                buf += str[++i];
+            } else if (ch === quoteChar) {
+                quoteChar = '';
+            }
             continue;
         }
-        if (ch === '\'') { inSingle = true; buf += ch; continue; }
+        if (ch === '\'' || ch === '"') { quoteChar = ch; buf += ch; continue; }
         if (ch === '(') depth++;
         else if (ch === ')') depth = Math.max(0, depth - 1);
         else if (ch === ',' && depth === 0) {
@@ -484,24 +492,24 @@ function readSqlValueTuples(sql, startIdx) {
             break;
         }
 
-        // Parse one tuple (...)
+        // Parse one tuple (...) supporting both 'single' and "double" quoted literals
         i++; // skip '('
         const values = [];
         let token = '';
-        let inSingle = false;
+        let quoteChar = '';
         let isString = false;
 
         while (i < n) {
             const ch = sql[i];
-            if (inSingle) {
+            if (quoteChar) {
                 if (ch === '\\' && i + 1 < n) {
                     const esc = sql[++i];
                     token += esc === 'n' ? '\n' : esc === 'r' ? '\r' : esc === 't' ? '\t' : esc;
-                } else if (ch === '\'' && sql[i + 1] === '\'') {
-                    token += '\'';
+                } else if (ch === quoteChar && sql[i + 1] === quoteChar) {
+                    token += quoteChar;
                     i++;
-                } else if (ch === '\'') {
-                    inSingle = false;
+                } else if (ch === quoteChar) {
+                    quoteChar = '';
                 } else {
                     token += ch;
                 }
@@ -509,8 +517,8 @@ function readSqlValueTuples(sql, startIdx) {
                 continue;
             }
 
-            if (ch === '\'') {
-                inSingle = true;
+            if (ch === '\'' || ch === '"') {
+                quoteChar = ch;
                 isString = true;
                 token = '';
                 i++;
@@ -892,6 +900,7 @@ export function transformRecord(rec, mapping, entity) {
     if (entity === 'assessments') {
         return {
             admission_no: val('admission_no').toUpperCase(),
+            full_name: val('full_name'),
             subject_code: val('subject_code'),
             academic_year: val('academic_year') || '2026/2027',
             term_label: val('term_label') || 'First Term',
@@ -1016,7 +1025,7 @@ export function generateClientSqlDump(archive) {
  * Transforms any parsed multi-format upload (CSV, JSON, SQL, XLSX) into a structured
  * institutional configuration payload suitable for AiConfigExecutor and 1-click onboarding.
  */
-export function buildFileConfigurationPayload(parsedUpload) {
+export function buildFileConfigurationPayload(parsedUpload, { academicYear = '2026/2027', termLabel = 'First Term' } = {}) {
     if (!parsedUpload || !Array.isArray(parsedUpload.datasets)) {
         return {};
     }
@@ -1028,8 +1037,11 @@ export function buildFileConfigurationPayload(parsedUpload) {
         grading_scale: null,
         class_arms: [],
         subjects: [],
+        staff: [],
         fee_structures: [],
         students: [],
+        assessments: [],
+        bursary_ledger_entries: [],
         modules: [
             { slug: 'cbt_exams', is_enabled: true },
             { slug: 'bursary_ledger', is_enabled: true },
@@ -1058,8 +1070,11 @@ export function buildFileConfigurationPayload(parsedUpload) {
 
     const discoveredArms = new Map();
     const discoveredSubjects = new Map();
+    const discoveredStaff = new Map();
     const discoveredFees = new Map();
     const discoveredStudents = [];
+    const discoveredAssessments = [];
+    const discoveredLedgerEntries = [];
 
     for (const ds of parsedUpload.datasets) {
         const dsName = String(ds?.name || '').toLowerCase();
@@ -1089,6 +1104,7 @@ export function buildFileConfigurationPayload(parsedUpload) {
                     } catch {}
                 }
             }
+            continue;
         }
 
         const map = autoMapColumns(ds.headers, ds.records, cls.entity);
@@ -1121,19 +1137,33 @@ export function buildFileConfigurationPayload(parsedUpload) {
                     });
                 }
             });
+        } else if (cls.entity === 'staff') {
+            normRows.forEach((stf) => {
+                if (!stf.full_name || !stf.email) return;
+                const emailKey = stf.email.toLowerCase();
+                if (!discoveredStaff.has(emailKey)) {
+                    discoveredStaff.set(emailKey, stf);
+                }
+            });
         } else if (cls.entity === 'fee_structures') {
             normRows.forEach((f) => {
                 const title = String(f.title || '').trim();
                 const amt = Number(f.amount || 0);
                 if (title && amt > 0) {
-                    discoveredFees.set(title.toLowerCase(), { title, amount: amt });
+                    discoveredFees.set(title.toLowerCase(), {
+                        title,
+                        amount: amt,
+                        academic_year: f.academic_year || academicYear,
+                        term_label: f.term_label || termLabel,
+                        class_level: f.class_level || '',
+                        arm: f.arm || ''
+                    });
                 }
             });
         } else if (cls.entity === 'students') {
             normRows.forEach((st) => {
                 if (!st.first_name || !st.last_name) return;
                 discoveredStudents.push(st);
-                // Discover arms from student class_level & arm
                 if (st.class_level) {
                     const k = `${st.class_level}|${st.arm || 'A'}`.toLowerCase();
                     if (!discoveredArms.has(k)) {
@@ -1146,6 +1176,24 @@ export function buildFileConfigurationPayload(parsedUpload) {
                     }
                 }
             });
+        } else if (cls.entity === 'assessments') {
+            normRows.forEach((ass) => {
+                if ((!ass.admission_no && !ass.full_name) || !ass.subject_code) return;
+                discoveredAssessments.push({
+                    ...ass,
+                    academic_year: ass.academic_year || academicYear,
+                    term_label: ass.term_label || termLabel
+                });
+            });
+        } else if (cls.entity === 'bursary_ledger_entries') {
+            normRows.forEach((led) => {
+                if (!led.admission_no || !(led.amount > 0)) return;
+                discoveredLedgerEntries.push({
+                    ...led,
+                    academic_year: led.academic_year || academicYear,
+                    term_label: led.term_label || termLabel
+                });
+            });
         }
     }
 
@@ -1155,18 +1203,26 @@ export function buildFileConfigurationPayload(parsedUpload) {
     if (discoveredSubjects.size > 0) {
         payload.subjects = Array.from(discoveredSubjects.values());
     }
+    if (discoveredStaff.size > 0) {
+        payload.staff = Array.from(discoveredStaff.values());
+    }
     if (discoveredFees.size > 0) {
         payload.fee_structures = Array.from(discoveredFees.values());
     }
     if (discoveredStudents.length > 0) {
         payload.students = discoveredStudents.slice(0, 1500);
     }
+    if (discoveredAssessments.length > 0) {
+        payload.assessments = discoveredAssessments.slice(0, 5000);
+    }
+    if (discoveredLedgerEntries.length > 0) {
+        payload.bursary_ledger_entries = discoveredLedgerEntries.slice(0, 5000);
+    }
 
-    // Default calendar if not extracted
     if (!payload.academic_calendar) {
         payload.academic_calendar = {
-            current_session: '2026/2027',
-            active_term: 'First Term'
+            current_session: academicYear,
+            active_term: termLabel
         };
     }
 

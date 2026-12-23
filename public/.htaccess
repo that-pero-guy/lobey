@@ -19,10 +19,20 @@ AddDefaultCharset UTF-8
     </IfModule>
 </FilesMatch>
 
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
 <IfModule mod_headers.c>
-    # Disable stale caching for SPA scripts, styles, and manifests during active updates
-    <FilesMatch "\.(js|css|json)$">
-        Header set Cache-Control "no-cache, must-revalidate"
+    # Versioned SPA assets are immutable; HTML and the manifest remain revalidated.
+    <FilesMatch "\.(js|css)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "\.(png|jpg|jpeg|gif|webp|svg|ico|woff|woff2)$">
+        Header set Cache-Control "public, max-age=2592000, immutable"
+    </FilesMatch>
+    <FilesMatch "\.(json|webmanifest)$">
+        Header set Cache-Control "public, max-age=3600, must-revalidate"
     </FilesMatch>
 
     # Clickjacking, MIME sniffing, referrer & browser feature hardening
@@ -30,7 +40,7 @@ AddDefaultCharset UTF-8
     Header always set X-Content-Type-Options "nosniff"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(self)"
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://js.paystack.co https://connect.withmono.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.paystack.co https://api.withmono.com https://cdn.jsdelivr.net; frame-src 'self' https://checkout.paystack.com https://connect.withmono.com; base-uri 'self'; frame-ancestors 'none';"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://js.paystack.co https://connect.withmono.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://flow.stac.ink https://api.paystack.co https://api.withmono.com https://cdn.jsdelivr.net; frame-src 'self' https://checkout.paystack.com https://connect.withmono.com; base-uri 'self'; frame-ancestors 'none';"
 
     # HSTS automatically enforced over HTTPS (1 year + includeSubDomains)
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" env=HTTPS

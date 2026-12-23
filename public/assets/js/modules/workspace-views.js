@@ -592,10 +592,9 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
             <!-- Greeting, Lens Switcher & Contextual Menus Header -->
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">${escapeHtml(curr.name || 'Executive Workspace')} \u00b7 ${escapeHtml(curr.calendar?.labels?.[0] || 'Active Term')}</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Executive Analytics</h1>
                 </div>
-                <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
                     <div class="lobey-subtabs" role="tablist" aria-label="Analytics focus">
                         <button type="button" class="lobey-subtab ${activeLens === 'overview' ? 'active' : ''} d-inline-flex align-items-center gap-2" data-dash-lens="overview">
                             ${renderIcon('analytics', { size: 14 })}
@@ -627,12 +626,12 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
             </div>
 
             <!-- TOP ROW: 4 Calm Executive KPI Metric Cards (Horizontally scrollable on mobile) -->
-            <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact">
+            <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact lobey-dashboard-grid">
                 <div class="col-sm-6 col-xl-3">
                     <div class="lobey-kpi-card">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="small text-muted-ink fw-medium">Active Students</span>
-                            <span class="lobey-kpi-icon">${renderIcon('students', { size: 17 })}</span>
+                            <span class="lobey-kpi-icon">${renderIcon('directory', { size: 17 })}</span>
                         </div>
                         <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
                             <div class="lobey-kpi-value">${students.length}</div>
@@ -695,7 +694,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
                     <div class="lobey-kpi-card">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="small text-muted-ink fw-medium">Mean Assessment Score</span>
-                            <span class="lobey-kpi-icon">${renderIcon('analytics', { size: 17 })}</span>
+                            <span class="lobey-kpi-icon">${renderIcon('academics', { size: 17 })}</span>
                         </div>
                         <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
                             <div class="lobey-kpi-value">${assessments.length > 0 ? `${avgScore.toFixed(1)}%` : '\u2014'}</div>
@@ -711,7 +710,7 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
 
             <!-- FOCUSED ANALYTICS CANVAS (Unclustered by Lens) -->
             ${activeLens === 'overview' ? `
-                <div class="row g-3 mb-4">
+                <div class="row g-3 mb-4 lobey-dashboard-grid">
                     <div class="col-xl-7">${renderRevenueCard()}</div>
                     <div class="col-xl-5">${renderEnrollmentCard()}</div>
                 </div>
@@ -734,14 +733,14 @@ export async function mountWorkspaceDashboard({ mountEl, tenant, operator, navig
             ` : ''}
 
             ${activeLens === 'financials' ? `
-                <div class="row g-3">
+                <div class="row g-3 lobey-dashboard-grid">
                     <div class="col-xl-5">${renderRevenueCard()}</div>
                     <div class="col-xl-7">${renderReceiptsCard()}</div>
                 </div>
             ` : ''}
 
             ${activeLens === 'academics' ? `
-                <div class="row g-3">
+                <div class="row g-3 lobey-dashboard-grid">
                     <div class="col-xl-6">${renderGradeBandsCard()}</div>
                     <div class="col-xl-6">${renderEnrollmentCard()}</div>
                 </div>
@@ -1251,7 +1250,6 @@ export async function mountDirectoryView({ mountEl, tenant, operator, navigateTo
         mountEl.innerHTML = `
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Academic Directory</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Students &amp; Class Arms</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -1603,7 +1601,6 @@ export async function mountMarketplaceView({ mountEl, tenant, navigateTo }) {
     mountEl.innerHTML = `
         <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
             <div>
-                <p class="text-subtle-ink small mb-1">Encrypted Module Vault</p>
                 <h1 class="font-editorial display-6 text-white mb-0">Marketplace &amp; Integrations</h1>
             </div>
             <a href="/" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 d-inline-flex align-items-center gap-1">
@@ -1804,7 +1801,6 @@ export async function mountTerminalsView({ mountEl, tenant, operator, navigateTo
         <div class="lobey-wizard-container">
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Offline PIN Security</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Authorized Shared Terminals</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2">

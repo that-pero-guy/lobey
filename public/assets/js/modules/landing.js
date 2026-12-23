@@ -3,6 +3,18 @@ import { renderIcon } from '../ui/icons.js';
 import { openMenu, openSlideOver } from '../ui/overlays.js';
 import { observeScrollReveals, animateCounters } from '../ui/interactions.js';
 import { toast } from '../ui/notifications.js';
+import { safeParseJson as parseJsonSafe } from '../utils.js';
+
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+});
+
+window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+});
 
 let deferredInstallPrompt = null;
 
@@ -214,14 +226,6 @@ const MODULE_ICON_BY_SLUG = {
     custom_smtp_mailer: 'mailer'
 };
 
-function parseJsonSafe(val, fallback) {
-    if (val && typeof val === 'object') return val;
-    if (typeof val === 'string') {
-        try { return JSON.parse(val); } catch { return fallback; }
-    }
-    return fallback;
-}
-
 function evalGradingBand(score, scale) {
     const s = Number(score) || 0;
     for (const band of (scale || [])) {
@@ -416,9 +420,8 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             <!-- Top Navigation -->
             <nav class="navbar navbar-expand-lg minimal-nav sticky-top py-3 lp-nav">
                 <div class="container">
-                    <a class="navbar-brand fw-bold text-white fs-5 d-flex align-items-center gap-2" href="/" data-spa-link>
-                        <span class="lobey-brand-monogram lp-brand-mark" style="width:28px;height:28px;font-size:0.9rem;">L</span>
-                        <span>Lobey</span>
+                    <a class="navbar-brand d-flex align-items-center" href="/" data-spa-link aria-label="Lobey home">
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="112" height="52" style="width:112px;height:52px;object-fit:contain;" />
                     </a>
 
                     <button class="navbar-toggler border-0 text-white ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#lobeyNav" aria-label="Toggle navigation">
@@ -461,16 +464,9 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-lg-4 position-relative" style="z-index: 2;">
                         <div class="row align-items-center g-5">
                             <div class="col-lg-6">
-                                <div class="lobey-eyebrow-pill lp-hero-stagger mb-4" style="--stagger: 0;">
-                                    <span class="lp-pulse-dot" aria-hidden="true"></span>
-                                    <span>Offline-First School Operating System</span>
-                                </div>
                                 <h1 class="font-editorial hero-title lp-hero-stagger mb-3" style="--stagger: 1;">
                                     Run your entire school from one calm, reliable system\u2014online or offline.
                                 </h1>
-                                <p class="lead text-muted-ink lp-hero-stagger mb-4" style="--stagger: 2; max-width: 540px; font-weight: 400; font-size: 1.04rem; line-height: 1.65;">
-                                    Grades, attendance, immutable fee ledgers, report cards, custom staff roles, and your school website\u2014running at 0ms locally with automatic background cloud sync.
-                                </p>
 
                                 <!-- Interactive Subdomain Quick-Claim Bar + Live Availability -->
                                 <div class="lp-hero-stagger mb-4" style="--stagger: 3;">
@@ -485,12 +481,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                         </button>
                                     </form>
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-1" style="min-height: 24px;">
-                                        <div id="hero-sub-feedback" class="d-flex flex-wrap align-items-center gap-1 small text-subtle-ink">
-                                            <span>Try:</span>
-                                            ${['greenfield', 'st-claire', 'oakridge'].map((eg) => `
-                                                <button type="button" class="lp-chip-btn font-mono-subtle" data-suggest-sub="${eg}">${eg}</button>
-                                            `).join('')}
-                                        </div>
                                         <a href="/login" data-spa-link class="small text-muted-ink text-decoration-underline lp-soft-link">Already registered? Sign in</a>
                                     </div>
                                 </div>
@@ -504,10 +494,15 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                                         <strong class="text-white font-mono-subtle fs-6 tabular-nums" data-count-to="${(data.modules || []).length || 7}">${(data.modules || []).length || 7}</strong>
                                         <span>Modular Apps</span>
                                     </div>
-                                    <div class="lp-stat-pill">
-                                        <strong class="text-white font-mono-subtle fs-6 tabular-nums" data-count-to="${verifiedCount}">${verifiedCount}</strong>
-                                        <span>Verified Schools</span>
-                                    </div>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2 mt-4 lp-hero-stagger" style="--stagger: 5;" aria-label="Install Lobey">
+                                    <button type="button" class="btn btn-primary-minimal btn-sm px-3 py-2" data-install-platform="desktop">
+                                        Install for desktop
+                                    </button>
+                                    <button type="button" class="btn btn-ghost-minimal btn-sm px-3 py-2" data-install-platform="android">
+                                        Install on Android
+                                    </button>
                                 </div>
 
                                 <div class="d-flex flex-wrap gap-2 mt-4 lp-hero-stagger" style="--stagger: 5;" aria-label="Install Lobey">
@@ -554,17 +549,15 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-4 position-relative" style="z-index: 2;">
                         <div class="row align-items-end mb-4 g-3" data-reveal>
                             <div class="col-lg-7">
-                                <p class="text-subtle-ink small mb-2">School Economics &amp; Time Savings</p>
-                                <h2 class="font-editorial display-6 text-white mb-0">Interactive Tuition &amp; Staff ROI Calculator</h2>
+                                <h2 class="font-editorial display-6 text-white mb-0">ROI Calculator</h2>
                             </div>
                             <div class="col-lg-5 text-lg-end">
-                                <span class="small text-muted-ink">Adjust sliders or choose a campus profile to see live projected savings.</span>
+                                <span class="small text-muted-ink">Projected savings</span>
                             </div>
                         </div>
 
                         <!-- Preset Quick Switcher -->
                         <div class="d-flex flex-wrap gap-2 mb-4" id="roi-preset-wrap" data-reveal>
-                            <span class="small text-subtle-ink d-flex align-items-center me-1">Campus Profile:</span>
                             <button type="button" class="lp-roi-preset-btn" data-preset="nursery">Primary &amp; Nursery (180 pupils \u00b7 \u20a645k)</button>
                             <button type="button" class="lp-roi-preset-btn is-active" data-preset="college">Secondary College (450 students \u00b7 \u20a685k)</button>
                             <button type="button" class="lp-roi-preset-btn" data-preset="academy">Group of Schools (1,200 students \u00b7 \u20a6160k)</button>
@@ -645,11 +638,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-4 position-relative" style="z-index: 2;">
                         <div class="row align-items-end mb-4 g-3" data-reveal>
                             <div class="col-lg-7">
-                                <p class="text-subtle-ink small mb-2">Architectural Showdown</p>
-                                <h2 class="font-editorial display-6 text-white mb-0">Lobey OS vs. Traditional Cloud Portals</h2>
-                            </div>
-                            <div class="col-lg-5 text-lg-end">
-                                <span class="small text-muted-ink">Click any common operational failure to compare responses.</span>
+                                <h2 class="font-editorial display-6 text-white mb-0">Lobey OS vs Others</h2>
                             </div>
                         </div>
 
@@ -674,11 +663,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-4 position-relative" style="z-index: 2;">
                         <div class="row align-items-end mb-4 g-3" data-reveal>
                             <div class="col-lg-7">
-                                <p class="text-subtle-ink small mb-2">Custom Roles &amp; Data Scoping</p>
                                 <h2 class="font-editorial display-6 text-white mb-0">One operating system. Tailored to every staff role.</h2>
-                            </div>
-                            <div class="col-lg-5 text-lg-end">
-                                <span class="small text-muted-ink">Switch roles or tap any unlocked module chip to inspect permissions.</span>
                             </div>
                         </div>
 
@@ -702,11 +687,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-4 position-relative" style="z-index: 2;">
                         <div class="row g-5 align-items-start">
                             <div class="col-lg-5" data-reveal>
-                                <p class="text-subtle-ink small mb-2">Interactive Academic Engine</p>
                                 <h2 class="font-editorial display-6 text-white mb-3">Test any curriculum &amp; grading matrix live.</h2>
-                                <p class="text-muted-ink small mb-4" style="line-height: 1.65;">
-                                    Select a national or international curriculum preset to inspect its term calendar, assessment split, and drag the score slider\u2014or tap any grade band pill\u2014to compute grades in real time.
-                                </p>
                                 <div class="d-flex flex-column gap-2" id="curr-selector-list">
                                     ${parsedCurricula.map((c) => `
                                         <button type="button" class="lobey-option-card lp-soft-option py-3 px-3 text-start curr-pick-btn ${c.code === selectedCurrCode ? 'selected' : ''}" data-code="${escapeHtml(c.code)}">
@@ -734,9 +715,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-4 position-relative" style="z-index: 2;">
                         <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4" data-reveal>
                             <div>
-                                <p class="text-subtle-ink small mb-2">Transparent Institutional Plans</p>
                                 <h2 class="font-editorial display-6 text-white mb-1">Plans &amp; tiers built for every campus size.</h2>
-                                <p class="text-muted-ink small mb-0">Configured centrally by platform admins\u2014switch tiers anytime without losing offline records.</p>
                             </div>
                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <div class="lobey-subtabs lp-liquid-glass" role="tablist" aria-label="Billing cadence" id="lp-billing-toggle">
@@ -762,9 +741,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-4 position-relative" style="z-index: 2;">
                         <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4" data-reveal>
                             <div>
-                                <p class="text-subtle-ink small mb-2">Modular App Ecosystem</p>
                                 <h2 class="font-editorial display-6 text-white mb-1">Start lean. Install apps as your school grows.</h2>
-                                <p class="text-muted-ink small mb-0">Filter by category or click any module card to preview its capabilities in a slide-over.</p>
                             </div>
                             <div class="d-flex flex-wrap gap-2" id="mod-filter-pills"></div>
                         </div>
@@ -782,7 +759,6 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                     <div class="container py-4 position-relative" style="z-index: 2;">
                         <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3" data-reveal>
                             <div>
-                                <p class="text-subtle-ink small mb-2">Isolated Workspaces</p>
                                 <h2 class="font-editorial display-6 text-white mb-0">Registered Schools</h2>
                             </div>
                             <div class="d-flex flex-wrap align-items-center gap-2">
@@ -817,7 +793,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             if (platform === 'android' && !isAndroid) {
                 toast.show({
                     title: 'Install on Android',
-                    message: 'Open this page in Chrome on your Android device, then choose ?Install app? from the browser menu.',
+                    message: 'Open this page in Chrome on your Android device, then choose “Install app” from the browser menu.',
                     variant: 'info'
                 });
                 return;
@@ -826,7 +802,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
             if (platform === 'desktop' && isAndroid) {
                 toast.show({
                     title: 'Install on desktop',
-                    message: 'Open this page in Chrome or Edge on your computer, then choose ?Install Lobey? from the browser menu.',
+                    message: 'Open this page in Chrome or Edge on your computer, then choose “Install Lobey” from the browser menu.',
                     variant: 'info'
                 });
                 return;
@@ -834,8 +810,8 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
 
             if (!deferredInstallPrompt) {
                 const message = platform === 'android'
-                    ? 'In Chrome on Android, open the browser menu and choose ?Install app? or ?Add to Home screen?.'
-                    : 'In Chrome or Edge, open the browser menu and choose ?Install Lobey? or ?Install this site as an app?.';
+                    ? 'In Chrome on Android, open the browser menu and choose “Install app” or “Add to Home screen”.'
+                    : 'In Chrome or Edge, open the browser menu and choose “Install Lobey” or “Install this site as an app”.';
                 toast.show({ title: 'Install Lobey', message, variant: 'info' });
                 return;
             }
@@ -881,7 +857,7 @@ export function renderInteractiveLandingPage(root, { data, navigateTo, renderSha
                 { type: 'label', label: 'Explore Lobey OS' },
                 { label: 'Interactive Sandbox', subtitle: 'Try the offline workspace live', icon: 'app-launcher', onSelect: () => scrollToSection('sandbox') },
                 { label: 'Tuition & ROI Calculator', subtitle: 'Project revenue & time savings', icon: 'calculator', onSelect: () => scrollToSection('roi') },
-                { label: 'Architectural Showdown', subtitle: 'Lobey OS vs Legacy portals', icon: 'zap', onSelect: () => scrollToSection('showdown') },
+                { label: 'Compare Workflows', subtitle: 'Lobey OS vs Legacy portals', icon: 'zap', onSelect: () => scrollToSection('showdown') },
                 { label: 'Built By Role', subtitle: 'Owner, Principal, Teacher & Bursar', icon: 'staff-rbac', onSelect: () => scrollToSection('roles') },
                 { label: 'Global Curricula', subtitle: 'NERDC, IGCSE, US K-12 & IB', icon: 'academics', onSelect: () => scrollToSection('curricula') },
                 { label: 'App Store Ecosystem', subtitle: 'Bursary, CBT, Paystack & Mailer', icon: 'appstore', onSelect: () => scrollToSection('modules') }

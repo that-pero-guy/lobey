@@ -98,6 +98,34 @@ class RbacGuard {
             ];
         }
 
+        $token = JwtStateless::extractBearerToken();
+        if ($token) {
+            try {
+                $claims = JwtStateless::verify($token, $masterKey);
+                if (
+                    !empty($claims['is_impersonating']) &&
+                    ($claims['tenant_id'] ?? '') === $tenantId &&
+                    ($claims['role'] ?? '') === 'support_auditor'
+                ) {
+                    $isReadOnly = !empty($claims['is_support_read_only']) || ($claims['control_mode'] ?? 'read_only') === 'read_only';
+                    return [
+                        'id'                   => 'support_' . ($claims['sub'] ?? 'superadmin'),
+                        'tenant_id'            => $tenantId,
+                        'email'                => (string)($claims['email'] ?? 'superadmin@lobey.app'),
+                        'full_name'            => (string)($claims['full_name'] ?? 'Superadmin'),
+                        'role'                 => 'school_owner',
+                        'role_name'            => $isReadOnly ? 'Support Audit (Read-Only)' : 'Superadmin (Full Control)',
+                        'is_support_read_only' => $isReadOnly,
+                        'is_support_override'  => !$isReadOnly,
+                        'is_impersonating'     => true,
+                        'control_mode'         => $isReadOnly ? 'read_only' : 'full_control',
+                        'is_active'            => 1,
+                        'is_deleted'           => 0,
+                    ];
+                }
+            } catch (Throwable) {}
+        }
+
         $userId = null;
         $token = JwtStateless::extractBearerToken();
         if ($token) {

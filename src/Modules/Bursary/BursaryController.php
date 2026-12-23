@@ -201,12 +201,14 @@ class BursaryController {
             throw new RuntimeException('Authentication required: valid HMAC-SHA256 JWT missing.', 401);
         }
 
-        if ($requiredAction !== null && !empty($claims['is_impersonating'])) {
+        $controlMode = (string)($claims['control_mode'] ?? '');
+        $isFullControl = $controlMode === 'full_control' || !empty($claims['is_support_override']);
+        if ($requiredAction !== null && !empty($claims['is_impersonating']) && !$isFullControl) {
             throw new RuntimeException('Support accounts have read-only access.', 403);
         }
 
         $role = strtolower((string)($claims['role_slug'] ?? $claims['role'] ?? ''));
-        if (($role === 'school_owner' || $role === 'platform_superadmin') && empty($claims['is_impersonating'])) {
+        if (($role === 'school_owner' || $role === 'platform_superadmin') && (empty($claims['is_impersonating']) || $isFullControl)) {
             return;
         }
 
@@ -843,7 +845,9 @@ class BursaryController {
      */
     public function verifyPaystack(array $body, ?array $claims, PluginVaultService $vault): array {
         if ($claims !== null && !empty($claims['is_impersonating'])) {
-            throw new RuntimeException('Support accounts have read-only access.', 403);
+            $controlMode = (string)($claims['control_mode'] ?? '');
+            $isFullControl = $controlMode === 'full_control' || !empty($claims['is_support_override']);
+            if (!$isFullControl) throw new RuntimeException('Support accounts have read-only access.', 403);
         }
 
         $reference = trim((string)($body['reference'] ?? ''));

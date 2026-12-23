@@ -1,4 +1,5 @@
 import { getMeta, setMeta } from '../db.js';
+import { getAuthHeaders } from '../api-client.js';
 import { getPendingOutboxCount, getSyncErrors } from '../sync.js';
 import {
     escapeHtml,
@@ -53,12 +54,8 @@ function priorityBadgeHtml(priority) {
     return `<span class="lobey-pill ${m.cls}">${escapeHtml(m.label)}</span>`;
 }
 
-function getTenantAuthHeaders(tenantId) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    };
+function getTenantAuthHeaders(tenantId, operator = null) {
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 /**
@@ -519,7 +516,6 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
         container.innerHTML = `<div id="support-workspace-root">
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">${escapeHtml(tenant.school_name)} \u00b7 Direct Superadmin Relay</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Support Workspace</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -543,28 +539,40 @@ export async function renderSupportWorkspace(container, { tenant, operator }) {
             ` : ''}
 
             <!-- Support Relay KPI Strip -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4 lobey-dashboard-grid">
                 <div class="col-6 col-md-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">Active Relay</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">Active Relay</span>
+                            <span class="lobey-kpi-icon">${renderIcon('sync', { size: 17 })}</span>
+                        </div>
                         <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0">${summary.active_count + summary.awaiting_school}</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">Superadmin Replies</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">Superadmin Replies</span>
+                            <span class="lobey-kpi-icon">${renderIcon('message', { size: 17 })}</span>
+                        </div>
                         <div class="h4 fw-semibold ${summary.unread_count > 0 ? 'text-warning' : 'text-white'} font-mono-subtle tabular-nums mb-0">${summary.unread_count} unread</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">Awaiting School</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">Awaiting School</span>
+                            <span class="lobey-kpi-icon">${renderIcon('clock', { size: 17 })}</span>
+                        </div>
                         <div class="h4 fw-semibold text-white font-mono-subtle tabular-nums mb-0">${summary.awaiting_school}</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">Resolved</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">Resolved</span>
+                            <span class="lobey-kpi-icon">${renderIcon('check-circle', { size: 17 })}</span>
+                        </div>
                         <div class="h4 fw-semibold text-success font-mono-subtle tabular-nums mb-0">${summary.resolved_count}</div>
                     </div>
                 </div>

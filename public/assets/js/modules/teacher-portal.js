@@ -1,5 +1,6 @@
 import { db } from '../db.js';
 import { escapeHtml, renderEmptyState } from '../ui/components.js';
+import { renderIcon } from '../ui/icons.js';
 import {
     filterScopedClassArms,
     filterScopedSubjects,
@@ -53,7 +54,6 @@ export async function renderTeacherPortalApp(container, { tenant, operator, navi
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Teacher Portal &amp; Dashboard \u00b7 ${escapeHtml(currentYear)} (${escapeHtml(currentTerm)})</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Welcome, ${escapeHtml(operator.full_name || 'Teacher')}</h1>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
@@ -71,31 +71,43 @@ export async function renderTeacherPortalApp(container, { tenant, operator, navi
             ` : ''}
 
             <!-- Quick KPIs -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4 lobey-dashboard-grid">
                 <div class="col-6 col-lg-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">Assigned Class Arms</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">Assigned Class Arms</span>
+                            <span class="lobey-kpi-icon">${renderIcon('sections', { size: 17 })}</span>
+                        </div>
                         <div class="h3 fw-bold text-white font-mono-subtle mb-0">${classArms.length}</div>
                         <div class="text-muted-ink" style="font-size:0.74rem;">Active teaching roster</div>
                     </div>
                 </div>
                 <div class="col-6 col-lg-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">My Students</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">My Students</span>
+                            <span class="lobey-kpi-icon">${renderIcon('directory', { size: 17 })}</span>
+                        </div>
                         <div class="h3 fw-bold text-white font-mono-subtle mb-0">${students.length}</div>
                         <div class="text-muted-ink" style="font-size:0.74rem;">Enrolled across classes</div>
                     </div>
                 </div>
                 <div class="col-6 col-lg-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">Scores Recorded</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">Scores Recorded</span>
+                            <span class="lobey-kpi-icon">${renderIcon('academics', { size: 17 })}</span>
+                        </div>
                         <div class="h3 fw-bold text-white font-mono-subtle mb-0">${termScores.length}</div>
                         <div class="text-muted-ink" style="font-size:0.74rem;">${escapeHtml(currentTerm)} entries</div>
                     </div>
                 </div>
                 <div class="col-6 col-lg-3">
                     <div class="lobey-kpi-card">
-                        <div class="text-subtle-ink small mb-1">Today's Roll-Call</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="text-subtle-ink small">Today's Roll-Call</span>
+                            <span class="lobey-kpi-icon">${renderIcon('clipboard-check', { size: 17 })}</span>
+                        </div>
                         <div class="h3 fw-bold text-white font-mono-subtle mb-0">${attRate !== null ? `${attRate}%` : 'Pending'}</div>
                         <div class="text-muted-ink" style="font-size:0.74rem;">${todayAtt.length} marked today</div>
                     </div>

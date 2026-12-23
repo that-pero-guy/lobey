@@ -1,4 +1,6 @@
 import { db, bulkUpsertBursarySnapshot } from '../db.js';
+import { getAuthHeaders } from '../api-client.js';
+import { escapeHtml as esc } from '../utils.js';
 import { enqueueBulkMutations } from '../sync.js';
 import { renderBursarySkeleton } from '../ui/skeletons.js';
 import {
@@ -196,14 +198,6 @@ function interpolateRawTemplate(rawHtml, vars = {}) {
     });
 }
 
-function esc(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
 function fmtMoney(amount, currency = 'NGN') {
     const val = normalizeCurrency(amount);
     return `${currency} ${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -218,12 +212,8 @@ function defaultDueDateStr(daysAhead = 21) {
     return d.toISOString().slice(0, 10);
 }
 
-function resolveBearerHeaders(tenantId) {
-    const token = (tenantId && localStorage.getItem(`lobey_jwt_${tenantId}`)) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-    };
+function resolveBearerHeaders(tenantId, operator = null) {
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 function closeContainingDropdown(el) {
@@ -869,7 +859,6 @@ export async function renderBursaryModule(container, { tenant, operator, initial
             <div class="lobey-bursary-shell">
                 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4 lobey-minw-children">
                     <div>
-                        <p class="text-subtle-ink small mb-1">${esc(state.academicYear)} &middot; ${esc(state.termLabel)} &middot; Single-Tenant Accrual (${esc(currency)})</p>
                         <h1 class="font-editorial display-6 text-white mb-0">Bursary &amp; Fee Ledger</h1>
                     </div>
                     <div class="lobey-subtabs" role="tablist" aria-label="Bursary modules">
@@ -898,7 +887,7 @@ export async function renderBursaryModule(container, { tenant, operator, initial
                     </div>
                 ` : ''}
 
-                <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact lobey-minw-children">
+                <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact lobey-minw-children lobey-dashboard-grid">
                     <div class="col-sm-6 col-xl-3">
                         <div class="lobey-kpi-card">
                             <div class="d-flex justify-content-between align-items-center mb-2 lobey-minw-children">

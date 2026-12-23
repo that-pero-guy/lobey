@@ -17,16 +17,7 @@ import {
     renderPresenceBadge,
     formatHeartbeatAgo
 } from '../ui/presence.js';
-
-function safeParseJson(value, fallback) {
-    if (value && typeof value === 'object') return value;
-    if (typeof value !== 'string') return fallback;
-    try {
-        return JSON.parse(value);
-    } catch {
-        return fallback;
-    }
-}
+import { safeParseJson } from '../utils.js';
 
 /**
  * Assesses password complexity and returns score 0-4 + UX labels

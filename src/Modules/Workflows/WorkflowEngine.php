@@ -880,8 +880,30 @@ class WorkflowEngine {
 
             case 'call_external_webhook':
             case 'http_request':
-                $url = $resolvedConfig['url'] ?? 'https://httpbin.org/post';
+                $url = trim((string)($resolvedConfig['url'] ?? ''));
                 $method = strtoupper((string)($resolvedConfig['method'] ?? 'POST'));
+                if (!in_array($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+                    throw new \RuntimeException('Unsupported HTTP method for outbound webhook.', 422);
+                }
+                // Strict SSRF protection: allow only public HTTP(S) destinations, block loopback/RFC1918/metadata IPs
+                $parts = parse_url($url);
+                $scheme = strtolower((string)($parts['scheme'] ?? ''));
+                $host = strtolower((string)($parts['host'] ?? ''));
+                if (!in_array($scheme, ['https', 'http'], true) || $host === '') {
+                    throw new \RuntimeException('Invalid outbound webhook URL.', 422);
+                }
+                if (in_array($host, ['localhost', '127.0.0.1', '::1', '0.0.0.0'], true) || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+                    throw new \RuntimeException('Blocked SSRF target: loopback or internal hostname not allowed.', 403);
+                }
+                $resolvedIps = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
+                if (empty($resolvedIps)) {
+                    throw new \RuntimeException('Outbound webhook hostname could not be resolved.', 422);
+                }
+                foreach ($resolvedIps as $ip) {
+                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                        throw new \RuntimeException('Blocked SSRF target: private or reserved IP range.', 403);
+                    }
+                }
                 if ($isDryRun) {
                     return [
                         'output'      => array_merge($inputData, ['_webhook_call' => ['url' => $url, 'method' => $method, 'status' => 200, 'mock' => true]]),
@@ -889,12 +911,19 @@ class WorkflowEngine {
                         'notes'       => "Mocked HTTP {$method} to {$url}",
                     ];
                 }
-                // Safe outbound HTTP dispatch
+                // Hardened outbound HTTP dispatch (no redirects, strict TLS, HTTP(S) only)
                 $ch = curl_init($url);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+                curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+                if (defined('CURLPROTO_HTTPS') && defined('CURLPROTO_HTTP')) {
+                    curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS | CURLPROTO_HTTP);
+                }
                 curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
-                if ($method === 'POST' || $method === 'PUT') {
+                if ($method === 'POST' || $method === 'PUT' || $method === 'PATCH') {
                     $postBody = json_encode($inputData);
                     curl_setopt($ch, CURLOPT_POSTFIELDS, $postBody);
                     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);

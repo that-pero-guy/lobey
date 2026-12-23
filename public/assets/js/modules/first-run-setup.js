@@ -11,6 +11,8 @@ import {
     transformRecord,
     buildFileConfigurationPayload
 } from './migration-engine.js';
+import { runAutonomousCopilot } from './copilot-client.js';
+import { getAuthHeaders } from '../api-client.js';
 
 const SETUP_META_KEY = (tenantId) => `first_run_setup_${tenantId}`;
 const SETUP_WIZARD_DRAFT = (tenantId) => `first_run_setup_draft_${tenantId}`;
@@ -38,9 +40,7 @@ export async function resumeFirstRunSetup(tenantId) {
 /**
  * Determines whether a verified school must complete mandatory Core Module onboarding
  * before entering the main Lobey OS workspace.
- * - Server-persisted `tenant.onboarding_status.completed` is authoritative.
- * - Backward-compatible: pre-existing active schools that already have both class arms
- *   and subjects configured are treated as onboarded automatically.
+ * Server-persisted `tenant.onboarding_status.completed` is authoritative.
  */
 export async function isMandatoryOnboardingRequired(tenant) {
     if (!tenant?.id) return false;
@@ -196,6 +196,25 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                 ` : ''}
             </div>
         ` : ''}
+        <div class="card border-primary border-opacity-25 bg-primary bg-opacity-10 mb-4 p-3 rounded-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div>
+                    <div class="fw-semibold text-primary">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>
+                        Migrate Existing School Records with AI Co-Pilot
+                    </div>
+                    <div class="small text-muted">
+                        Upload your <code>.sql</code>, <code>.xlsx</code>, <code>.csv</code>, or <code>.json</code> records to onboard students, classes, and scores in 1 click (150 Prepaid Tokens).
+                    </div>
+                </div>
+                <div>
+                    <label class="btn btn-primary btn-sm mb-0" for="frs-copilot-file">
+                        <i class="fa-solid fa-upload me-1" aria-hidden="true"></i> Upload &amp; Migrate
+                    </label>
+                    <input type="file" id="frs-copilot-file" class="d-none" accept=".sql,.xlsx,.csv,.json" />
+                </div>
+            </div>
+        </div>
         <div id="first-run-wizard-slot"></div>
     `;
 
@@ -206,6 +225,30 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
             onDismiss?.();
         });
     }
+
+    mountEl.querySelector('#frs-copilot-file')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            toast.show({ title: 'AI Co-Pilot Onboarding', message: `Uploading ${file.name} to Autonomous Co-Pilot...`, variant: 'info' });
+            const activeSession = tenant?.curriculum?.calendar?.current_session || '2026/2027';
+            const activeTerm = tenant?.curriculum?.calendar?.active_term || 'First Term';
+            const res = await runAutonomousCopilot({
+                tenant,
+                operator,
+                file,
+                intent: 'onboard_migration',
+                prompt: `Onboard and migrate ${file.name} during first-run setup`,
+                academicYear: activeSession,
+                termLabel: activeTerm
+            });
+            toast.show({ title: 'Migration Complete', message: res.executive_summary || 'School records onboarded and synced.', variant: 'success' });
+        } catch (err) {
+            toast.show({ title: 'Co-Pilot Migration Failed', message: err.message, variant: 'danger' });
+        } finally {
+            e.target.value = '';
+        }
+    });
 
     const wizardSlot = mountEl.querySelector('#first-run-wizard-slot');
 
@@ -362,12 +405,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
                     </div>
                 `,
                 afterMount: (bodyEl, state, api) => {
-                    const token = localStorage.getItem(`lobey_jwt_${tenant.id}`) || '';
-                    const authHeaders = {
-                        'Content-Type': 'application/json',
-                        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-                    };
+                    const authHeaders = getAuthHeaders(tenant.id, operator, { 'Content-Type': 'application/json' });
 
                     bodyEl.querySelector('#ob-mig-file')?.addEventListener('change', async (e) => {
                         const file = e.target.files?.[0];
@@ -1021,12 +1059,7 @@ export async function mountFirstRunSetupWizard({ mountEl, tenant, operator, mand
 
             // Persist branding, academic calendar, assessment weights, onboarding_status, & starter modules on server
             if (navigator.onLine) {
-                const token = localStorage.getItem(`lobey_jwt_${tenant.id}`) || '';
-                const headers = {
-                    'Content-Type': 'application/json',
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                    ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-                };
+                const headers = getAuthHeaders(tenant.id, operator, { 'Content-Type': 'application/json' });
                 try {
                     await fetch('/api/v1/settings/save', {
                         method: 'POST',

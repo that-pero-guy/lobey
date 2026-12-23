@@ -10,9 +10,9 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230B0C0E'/%3E%3Cpath d='M160 128h64v192h128v64H160z' fill='%23F3F2EE'/%3E%3C/svg%3E",
+      "src": "/assets/images/lobey-icon.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

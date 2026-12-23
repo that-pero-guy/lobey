@@ -1,4 +1,6 @@
 import { db, getMeta } from '../db.js';
+import { getAuthHeaders } from '../api-client.js';
+import { getActiveCalendar } from './academic-session.js';
 import { enqueueMutation } from '../sync.js';
 import { WizardEngine } from '../ui/wizard-engine.js';
 import {
@@ -107,7 +109,6 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
         <div class="lobey-wizard-container">
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4 no-print">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Bursary & Collections</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Fee Checkout & Receipting</h1>
                 </div>
                 <a href="/" data-spa-link class="btn btn-ghost-minimal btn-sm px-3">
@@ -318,8 +319,8 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
             student_id: defaultStudentId,
             payer_name: students[0] ? `${students[0].first_name} ${students[0].last_name}` : '',
             payer_email: operator.email || '',
-            academic_year: '2026/2027',
-            term_label: terms[0] || 'First Term',
+            academic_year: getActiveCalendar(tenant).currentSession,
+            term_label: getActiveCalendar(tenant).activeTerm,
             currency: savedCurrency,
             partial_enabled: false,
             custom_amount: defaultBill.netDue || 50000,
@@ -766,14 +767,11 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
                 <div>
                     <div class="fw-semibold text-white mb-1">Online payment could not be completed</div>
                     <div class="small text-muted-ink">${escapeHtml(message)}</div>
-                    <div class="small text-subtle-ink mt-1">All student and amount details are preserved. Retry online or switch immediately to the offline bursary ledger.</div>
+                    <div class="small text-subtle-ink mt-1">All student and amount details are preserved. Please retry online checkout once connectivity is restored.</div>
                 </div>
                 <div class="d-flex flex-wrap gap-2 mt-2">
                     <button type="button" id="chk-retry-online-btn" class="btn btn-primary-minimal btn-sm px-3">
                         <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Retry Online Checkout
-                    </button>
-                    <button type="button" id="chk-fallback-offline-btn" class="btn btn-ghost-minimal btn-sm px-3">
-                        Record via Offline Bursary Fallback
                     </button>
                 </div>
             </div>
@@ -783,10 +781,6 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
             setButtonLoading(e.currentTarget, true, 'Retrying...');
             await executeCheckoutCommit(state, api);
             setButtonLoading(e.currentTarget, false);
-        });
-
-        slot.querySelector('#chk-fallback-offline-btn')?.addEventListener('click', async () => {
-            await mintOfflineReceiptAndRender(state, api, 'bank_transfer');
         });
     }
 
@@ -807,7 +801,7 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
             if (state.payment_method === 'paystack') {
                 const res = await fetch('/api/v1/bursary/paystack/initialize', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: getAuthHeaders(tenant.id, operator, { 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         email: state.payer_email,
                         amount: Number(state.custom_amount),
@@ -879,13 +873,9 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
         wizard.renderCustomView(renderPaymentVerificationSkeleton(reference));
 
         try {
-            const token = localStorage.getItem(`lobey_jwt_${tenant.id}`) || '';
             const res = await fetch('/api/v1/bursary/paystack/verify', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                headers: getAuthHeaders(tenant.id, operator, { 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ reference, recorded_by: operator.id })
             });
             const data = await res.json();
@@ -911,8 +901,8 @@ export async function mountCheckoutView({ mountEl, tenant, operator, navigateTo 
                     receipt_no: data.receipt_no,
                     amount: data.amount,
                     title: 'Online Fee Payment',
-                    academic_year: '2026/2027',
-                    term_label: terms[0],
+                    academic_year: getActiveCalendar(tenant).currentSession,
+                    term_label: getActiveCalendar(tenant).activeTerm,
                     payment_channel: 'paystack',
                     external_reference: reference,
                     created_at_ms: Date.now()

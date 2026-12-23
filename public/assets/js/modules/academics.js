@@ -15,14 +15,7 @@ import { cleanTooltips } from '../ui/tooltip.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { getAvailableSessions, fetchTermsForSession } from './academic-session.js';
-
-function esc(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
+import { escapeHtml as esc } from '../utils.js';
 
 function computeGrade(total, gradingScale) {
     const score = Number(total) || 0;

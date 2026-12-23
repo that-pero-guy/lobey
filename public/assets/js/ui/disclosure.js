@@ -78,10 +78,10 @@ class ModalManagerClass {
                                 <div class="min-w-0 flex-grow-1">
                                     <div class="lobey-modal-kicker d-none" id="${MODAL_ID}-kicker"></div>
                                     <div class="d-flex align-items-center gap-2">
-                                        <h2 class="modal-title h6 fw-semibold text-white mb-0 text-truncate" id="${MODAL_ID}-title"></h2>
+                                        <h2 class="modal-title h6 fw-semibold text-white mb-0" id="${MODAL_ID}-title"></h2>
                                         <span class="lobey-pill d-none" id="${MODAL_ID}-badge"></span>
                                     </div>
-                                    <div class="text-subtle-ink small text-truncate" id="${MODAL_ID}-subtitle"></div>
+                                    <div class="text-subtle-ink small" id="${MODAL_ID}-subtitle"></div>
                                 </div>
                             </div>
                             <button type="button" class="lobey-icon-btn lobey-modal-close-btn flex-shrink-0" data-bs-dismiss="modal" aria-label="Close dialog" title="Close dialog (Esc)">
@@ -386,10 +386,10 @@ class DrawerManagerClass {
                         <div class="min-w-0 flex-grow-1">
                             <div class="lobey-drawer-kicker d-none" id="${DRAWER_ID}-kicker"></div>
                             <div class="d-flex align-items-center gap-2">
-                                <h2 class="offcanvas-title h6 fw-semibold text-white mb-0 text-truncate" id="${DRAWER_ID}-title"></h2>
+                                <h2 class="offcanvas-title h6 fw-semibold text-white mb-0" id="${DRAWER_ID}-title"></h2>
                                 <span class="lobey-pill d-none" id="${DRAWER_ID}-badge"></span>
                             </div>
-                            <div class="text-subtle-ink small text-truncate" id="${DRAWER_ID}-subtitle"></div>
+                            <div class="text-subtle-ink small" id="${DRAWER_ID}-subtitle"></div>
                         </div>
                     </div>
                     <div class="lobey-drawer-actions d-flex align-items-center gap-1 flex-shrink-0">

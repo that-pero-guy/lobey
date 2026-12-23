@@ -46,10 +46,18 @@ class WebhookHandler {
             || ($meta['type'] ?? '') === 'token_purchase'
             || str_starts_with($reference, 'LBY-TOK-');
 
-        if ($isCompanySig || ($isTokenPurchase && CompanyPaystackService::isTestMode())) {
+        if ($isCompanySig) {
             $this->auditEvent('company_paystack', $event, $reference, true, $rawBody, $resolvedContextId);
             $companyPaystack = new CompanyPaystackService($this->pdo);
             return $companyPaystack->fulfillWebhook($payload);
+        }
+
+        if ($isTokenPurchase) {
+            $this->auditEvent('company_paystack', $event, $reference, false, $rawBody, $resolvedContextId);
+            if ($companySecret === '') {
+                throw new RuntimeException('Company Paystack secret key is not configured.', 400);
+            }
+            throw new RuntimeException('Invalid X-Paystack-Signature.', 401);
         }
 
         $vaultContextId = $this->resolveSchoolVaultContextId($resolvedContextId);
@@ -208,41 +216,60 @@ class WebhookHandler {
         string $externalRef,
         int $nowMs
     ): void {
-        $exists = $this->pdo->prepare("
-            SELECT 1 FROM bursary_ledger_entries
-            WHERE external_reference = :ref
-            LIMIT 1
-        ");
-        $exists->execute([':ref' => $externalRef]);
-        if ($exists->fetchColumn()) {
-            return;
+        $startedTx = !$this->pdo->inTransaction();
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
         }
+        try {
+            $exists = $this->pdo->prepare("
+                SELECT 1 FROM bursary_ledger_entries
+                WHERE external_reference = :ref
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $exists->execute([':ref' => $externalRef]);
+            if ($exists->fetchColumn()) {
+                if ($startedTx) {
+                    $this->pdo->commit();
+                }
+                return;
+            }
 
-        $entryId = BursaryController::uuidV4();
-        $normalizedAmount = BursaryController::normalizeCurrency($amount);
+            $entryId = BursaryController::uuidV4();
+            $normalizedAmount = BursaryController::normalizeCurrency($amount);
 
-        $ins = $this->pdo->prepare("
-            INSERT IGNORE INTO bursary_ledger_entries
-                (id, student_id, entry_type, amount, academic_year, term_label, title,
-                 receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
-            VALUES
-                (:id, :sid, 'credit', :amt, :yr, :term, :title,
-                 :rct, :chan, :ref, :rec, :now1, :now2)
-        ");
-        $ins->execute([
-            ':id'    => $entryId,
-            ':sid'   => $studentId,
-            ':amt'   => $normalizedAmount,
-            ':yr'    => $academicYear,
-            ':term'  => $termLabel,
-            ':title' => $title,
-            ':rct'   => $receiptNo,
-            ':chan'  => $channel,
-            ':ref'   => $externalRef,
-            ':rec'   => $channel . '_webhook',
-            ':now1'  => $nowMs,
-            ':now2'  => $nowMs,
-        ]);
+            $ins = $this->pdo->prepare("
+                INSERT IGNORE INTO bursary_ledger_entries
+                    (id, student_id, entry_type, amount, academic_year, term_label, title,
+                     receipt_no, payment_channel, external_reference, recorded_by, created_at_ms, updated_at)
+                VALUES
+                    (:id, :sid, 'credit', :amt, :yr, :term, :title,
+                     :rct, :chan, :ref, :rec, :now1, :now2)
+            ");
+            $ins->execute([
+                ':id'    => $entryId,
+                ':sid'   => $studentId,
+                ':amt'   => $normalizedAmount,
+                ':yr'    => $academicYear,
+                ':term'  => $termLabel,
+                ':title' => $title,
+                ':rct'   => $receiptNo,
+                ':chan'  => $channel,
+                ':ref'   => $externalRef,
+                ':rec'   => $channel . '_webhook',
+                ':now1'  => $nowMs,
+                ':now2'  => $nowMs,
+            ]);
+
+            if ($startedTx) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
 
         // INSERT IGNORE + UNIQUE(receipt_no) makes concurrent duplicate deliveries safe. If nothing was
         // inserted but no entry carries this external reference, the 8-char receipt suffix collided with a

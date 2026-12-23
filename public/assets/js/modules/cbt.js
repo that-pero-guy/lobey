@@ -5,7 +5,7 @@ import { toast } from '../ui/notifications.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { computeGrade } from './report-cards.js';
-import { getAvailableSessions, fetchTermsForSession } from './academic-session.js';
+import { getAvailableSessions, fetchTermsForSession, getActiveCalendar } from './academic-session.js';
 
 // ============================================================================
 // LOCAL EXAM PAPER ENCRYPTION (Web Crypto AES-GCM + Local HTTP Dev Fallback)
@@ -368,7 +368,6 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Offline Computer Lab Engine \u00b7 Encrypted Local Papers</p>
                     <h1 class="font-editorial display-6 text-white mb-0">CBT &amp; Offline Exams</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -752,8 +751,8 @@ export async function renderCbtApp(container, { tenant, operator, lockedStudent 
                 title: '',
                 class_arm_id: classArms[0]?.id || '',
                 subject_id: subjects[0]?.id || '',
-                academic_year: '2026/2027',
-                term_label: terms[0] || 'First Term',
+                academic_year: getActiveCalendar(tenant).currentSession,
+                term_label: getActiveCalendar(tenant).activeTerm,
                 assessment_column_key: columns[columns.length - 1]?.key || 'exam',
                 max_gradebook_score: columns[columns.length - 1]?.max || 60,
                 duration_minutes: 30,

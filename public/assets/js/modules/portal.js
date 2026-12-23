@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { escapeHtml, formatCurrency, renderEmptyState, setButtonLoading, bindFullscreenButton, applySchoolFavicon, renderCollapsibleSection, bindCollapsibleSections } from '../ui/components.js';
 import { toast } from '../ui/notifications.js';
 import { notificationService } from '../ui/notification-service.js';
+import { getAuthHeaders } from '../api-client.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { renderStudentPortalSkeleton } from '../ui/skeletons.js';
@@ -70,10 +71,7 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
     if (navigator.onLine) {
         try {
             const res = await fetch('/api/v1/portal/me', {
-                headers: {
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                    'X-Lobey-Operator': operator.id
-                }
+                headers: getAuthHeaders(tenant.id, operator)
             });
             if (res.ok) {
                 portalData = await res.json();
@@ -269,7 +267,6 @@ export async function renderStudentParentPortal(root, { tenant, operator, onSign
                 ${embedded ? `
                     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                         <div>
-                            <p class="text-subtle-ink small mb-1">Student &amp; Parent Portal Workspace</p>
                             <h1 class="font-editorial display-6 text-white mb-0">Student &amp; Parent Portal</h1>
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-2">

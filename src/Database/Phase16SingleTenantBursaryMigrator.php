@@ -124,7 +124,8 @@ HTML;
 HTML;
 
     public static function ensure(PDO $pdo, bool $force = false): bool {
-        if (self::$attempted && !$force) {
+        if (!$force && (self::$attempted || MigrationStampCache::isFresh($pdo, self::class, __FILE__))) {
+            self::$attempted = true;
             return true;
         }
         self::$attempted = true;
@@ -275,6 +276,7 @@ HTML;
                 }
             }
 
+            MigrationStampCache::markFresh($pdo, self::class, __FILE__);
             return true;
         } catch (Throwable $e) {
             error_log('Phase16SingleTenantBursaryMigrator failed: ' . $e->getMessage());

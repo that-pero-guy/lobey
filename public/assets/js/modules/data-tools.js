@@ -14,6 +14,8 @@ import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
 import { bindFileDropzone } from '../ui/drag-drop.js';
 import { hasCapability } from './staff-rbac.js';
+import { getAuthHeaders } from '../api-client.js';
+import { runAutonomousCopilot, getCopilotWebhookUrl, setCopilotWebhookUrl } from './copilot-client.js';
 import {
     ENTITY_SCHEMAS,
     parseDelimitedText,
@@ -42,12 +44,7 @@ function triggerDownload(filename, content, mimeType) {
 }
 
 function buildAuthHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 function formatBytes(bytes) {
@@ -66,12 +63,14 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
 
     // Multi-format migration state
     let parsedUpload = null;     // { format, filename, size, isLobeyArchive, datasets: [...] }
+    let stagedRawFile = null;
     let activeDatasetIdx = 0;
     let datasetStates = [];      // [{ entity, confidence, mapping, aiNote, included }]
     let duplicatePolicy = 'skip';
     let usedAiMapping = false;
     let migrationBatches = [];
     let exportHistory = [];
+    let copilotWebhookUrl = getCopilotWebhookUrl(tenant?.id);
 
     const currency = tenant.plan?.currency || 'NGN';
     const canImportExport = hasCapability(operator, 'can_import_export_data');
@@ -369,7 +368,6 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Hybrid AI &amp; Offline Migration, Full Data Portability &amp; Diagnostics</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Data Tools, AI Migration &amp; Exports</h1>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -469,7 +467,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
 
                     <div class="row g-3 align-items-end">
                         <div class="col-md-8">
-                            <label class="lobey-label">Upload Source File (.csv, .tsv, .json, .sql, .xlsx)</label>
+                            <label class="lobey-label">Upload Migration JSON or Source File (.csv, .tsv, .json, .sql, .xlsx)</label>
                             <div class="lobey-dropzone" id="dt-file-dropzone" tabindex="0" role="button" aria-label="Drag and drop or click to upload data file">
                                 <input type="file" id="dt-mig-file" accept=".csv,.tsv,.txt,.json,.ndjson,.sql,.xlsx" class="d-none" />
                                 <div class="lobey-dropzone-thumb ${parsedUpload ? 'is-success' : ''}">
@@ -484,7 +482,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                     <div class="text-subtle-ink" style="font-size:0.72rem;">
                                         ${parsedUpload
                                             ? `${parsedUpload.datasets.length} table(s)/sheet(s) detected \u00b7 ${formatBytes(parsedUpload.size)}${parsedUpload.isLobeyArchive ? ' \u00b7 Lobey Native Archive' : ''} \u00b7 Drop another to replace`
-                                            : 'Click to browse or drop up to 15 MB \u00b7 Works offline for CSV, TSV, JSON & SQL'}
+                                            : 'Choose a school migration JSON or spreadsheet \u00b7 Up to 15 MB \u00b7 CSV, TSV, JSON, SQL & Excel'}
                                     </div>
                                 </div>
                                 ${parsedUpload ? `
@@ -500,6 +498,17 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                 <option value="skip" ${duplicatePolicy === 'skip' ? 'selected' : ''}>Skip existing matching records</option>
                                 <option value="update" ${duplicatePolicy === 'update' ? 'selected' : ''}>Update existing matching records</option>
                             </select>
+                        </div>
+                    </div>
+                    <div class="row g-3 align-items-end mt-1">
+                        <div class="col-md-9">
+                            <label class="lobey-label" for="dt-n8n-webhook">N8N Production Webhook URL</label>
+                            <input type="url" id="dt-n8n-webhook" class="form-control lobey-input" value="${escapeHtml(copilotWebhookUrl)}" placeholder="https://n8n.example.com/webhook/..." autocomplete="url" />
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" id="dt-save-n8n-webhook" class="btn btn-ghost-minimal btn-sm w-100">
+                                <i class="fa-solid fa-link me-1" aria-hidden="true"></i>Save Production Webhook
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -585,6 +594,11 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                                                 <i class="fa-solid fa-database me-1" aria-hidden="true"></i> Import ${readyCount} Row(s) Offline
                                             </button>
                                         ` : `
+                                            ${stagedRawFile ? `
+                                                <button type="button" id="dt-copilot-onboard" class="btn btn-outline-primary btn-sm px-3">
+                                                    <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i> Onboard with Autonomous Co-Pilot (150 Prepaid Tokens)
+                                                </button>
+                                            ` : ''}
                                             <button type="button" id="dt-commit-server" class="btn btn-primary-minimal btn-sm px-4" ${totalSelectedDatasets === 0 ? 'disabled' : ''}>
                                                 <i class="fa-solid fa-cloud-arrow-up me-1" aria-hidden="true"></i> Commit Migration (${totalSelectedDatasets} Table${totalSelectedDatasets === 1 ? '' : 's'})
                                             </button>
@@ -724,6 +738,7 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                             toast.warning('No rows found', 'No tabular records were detected in that file.');
                             return;
                         }
+                        stagedRawFile = file;
                         initParsedDatasets(parsed);
                         const totalRows = parsed.datasets.reduce((sum, d) => sum + d.records.length, 0);
                         toast.success('File analyzed', `Detected ${parsed.datasets.length} table(s) and ${totalRows} row(s) (${parsed.format.toUpperCase()}).`);
@@ -745,6 +760,18 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
             body.querySelector('#dt-dup-policy')?.addEventListener('change', (e) => {
                 duplicatePolicy = e.target.value;
                 draw();
+            });
+
+            body.querySelector('#dt-save-n8n-webhook')?.addEventListener('click', () => {
+                const input = body.querySelector('#dt-n8n-webhook');
+                try {
+                    copilotWebhookUrl = setCopilotWebhookUrl(input?.value || '', tenant?.id);
+                    toast.success('N8N webhook saved', 'Autonomous Co-Pilot will use this production endpoint.');
+                    draw();
+                } catch (err) {
+                    toast.error('Invalid webhook', err.message);
+                    input?.focus();
+                }
             });
 
             body.querySelectorAll('.dt-ds-select').forEach((btn) => {
@@ -828,6 +855,33 @@ export async function renderDataToolsModule(container, { tenant, operator, initi
                     draw();
                 } catch (err) {
                     toast.error('Offline import failed', err.message);
+                    setButtonLoading(btn, false);
+                }
+            });
+
+            body.querySelector('#dt-copilot-onboard')?.addEventListener('click', async (e) => {
+                if (!stagedRawFile) return;
+                const btn = e.currentTarget;
+                setButtonLoading(btn, true, 'Co-Pilot Onboarding...');
+                try {
+                    const activeSession = tenant?.curriculum?.calendar?.current_session || '2026/2027';
+                    const activeTerm = tenant?.curriculum?.calendar?.active_term || 'First Term';
+                    const res = await runAutonomousCopilot({
+                        tenant,
+                        operator,
+                        file: stagedRawFile,
+                        intent: 'onboard_migration',
+                        prompt: `Onboard and migrate ${stagedRawFile.name} into Lobey OS`,
+                        academicYear: activeSession,
+                        termLabel: activeTerm
+                    });
+                    stagedRawFile = null;
+                    parsedUpload = null;
+                    datasetStates = [];
+                    toast.success('Autonomous Co-Pilot Onboarding Complete', res.executive_summary || 'Records mapped, committed, and synced.');
+                    draw();
+                } catch (err) {
+                    toast.error('Co-Pilot Onboarding Failed', err.message);
                     setButtonLoading(btn, false);
                 }
             });

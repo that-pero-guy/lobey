@@ -4,10 +4,10 @@
  * Features:
  * - Self-contained n8n Autonomous Co-Pilot client (migrations, financial reports,
  *   A4 student report cards, executive audits & AI token balance gating)
+ * - Synchronized with ai-token-manager.js (ensureTokens, loadTokenBalance & Paystack)
  * - Interactive Before -> After split diff cards with granular action selection
  * - 1-Click Rollback snapshot history inspection with cryptographically safe undo
  * - Multi-format spreadsheet & SQL dump staging (CSV, TSV, JSON, SQL, XLSX)
- * - Live token balance integration with Paystack recharge drawer
  * ============================================================================
  */
 
@@ -20,166 +20,17 @@ import { parseUploadedFile, buildFileConfigurationPayload } from './migration-en
 import { getActiveTerminalOperator } from '../terminal-switcher.js';
 import { renderThinkingOrb } from '../ui/thinking-orb.js';
 import { openSlideOver, openMenu } from '../ui/overlays.js';
-import { showPurchaseModal, getTokenBalance } from './ai-token-manager.js';
+import {
+    showPurchaseModal,
+    loadTokenBalance,
+    ensureTokens,
+    updateDomTokenBadges
+} from './ai-token-manager.js';
 import { cleanTooltips } from '../ui/tooltip.js';
+import { getAuthHeaders } from '../api-client.js';
+import { runAutonomousCopilot, detectAutonomousIntent, COPILOT_TOKEN_COSTS } from './copilot-client.js';
+import { renderAiCockpitSkeleton } from '../ui/skeletons.js';
 
-export const COPILOT_PROD_URL = 'https://flow.stac.ink/webhook/3907604a-f802-4ae6-bb1d-1bf341b22fef';
-export const COPILOT_TEST_URL = 'https://flow.stac.ink/webhook-test/3907604a-f802-4ae6-bb1d-1bf341b22fef';
-
-export function detectAutonomousIntent(prompt = '', hasFile = false) {
-    const text = String(prompt || '').trim();
-    if (hasFile || /\b(onboard|migrate|migration|bulk\s*import|provision\s*students)\b/i.test(text)) {
-        return 'onboard_migration';
-    }
-    if (/\b(report\s*card|result\s*sheet|student\s*result|transcript|print\s*result)\b/i.test(text)) {
-        return 'student_report_card';
-    }
-    if (/\b(financial\s*report|bursary\s*report|debtors?|arrears|fee\s*collection|revenue\s*report|collection\s*rate)\b/i.test(text)) {
-        return 'financial_report';
-    }
-    if (/\b(executive\s*audit|swot|school\s*health\s*audit|diagnostic\s*audit)\b/i.test(text)) {
-        return 'executive_audit';
-    }
-    return null;
-}
-
-export function extractStudentTarget(prompt = '') {
-    const text = String(prompt || '').trim();
-    const admMatch = text.match(/\b([A-Z]{2,10}[\/\-](?:\d{2,4}[\/\-])?\d{2,6})\b/i);
-    const forMatch = text.match(/\bfor\s+([A-Za-z]+(?:\s+[A-Za-z]+){1,2})\b/i);
-    return {
-        admissionNo: admMatch ? admMatch[1].toUpperCase() : '',
-        studentName: !admMatch && forMatch ? forMatch[1].trim() : ''
-    };
-}
-
-async function resolveCopilotJwt(tenantId) {
-    if (tenantId) {
-        const stored = localStorage.getItem(`lobey_jwt_${tenantId}`);
-        if (stored) return stored;
-    }
-    try {
-        const res = await fetch('/api/v1/auth/session-status', {
-            method: 'GET',
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json' }
-        });
-        if (!res.ok) return '';
-        const data = await res.json();
-        return data?.authenticated && data?.token ? data.token : '';
-    } catch {
-        return '';
-    }
-}
-
-async function pullTenantDeltasFromServer(tenant, token) {
-    if (!tenant?.id || !tenant?.subdomain) return;
-    const cursorKey = `cursor_${tenant.id}`;
-    const lastSyncMs = Number(await getMeta(cursorKey, 0)) || 0;
-
-    const res = await fetch('/api/v1/sync', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-Subdomain': tenant.subdomain,
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ mutations: [], last_sync_ms: lastSyncMs })
-    });
-    if (!res.ok) return;
-
-    const data = await res.json();
-    if (data?.deltas) await applyServerDeltas(data.deltas);
-    if (data?.server_time_ms) await setMeta(cursorKey, Number(data.server_time_ms));
-}
-
-export async function runAutonomousCopilot({
-    tenant,
-    prompt = '',
-    intent = '',
-    file = null,
-    academicYear = '2026/2027',
-    termLabel = 'First Term',
-    duplicatePolicy = 'update',
-    defaultStudentPassword = 'student123',
-    useTestWebhook = false
-} = {}) {
-    const subdomain = (tenant?.subdomain || document.body?.dataset?.subdomain || '').trim().toLowerCase();
-    if (!subdomain) {
-        throw new Error('Active school subdomain could not be resolved.');
-    }
-
-    const token = await resolveCopilotJwt(tenant?.id);
-    if (!token) {
-        throw new Error('Please sign in with an active password session before launching Autonomous Co-Pilot.');
-    }
-
-    const lobeyBaseUrl = (
-        localStorage.getItem('lobey_public_base_url') || window.location.origin
-    ).replace(/\/$/, '');
-
-    const resolvedIntent = intent || detectAutonomousIntent(prompt, file instanceof File) || 'executive_audit';
-    const studentTarget = resolvedIntent === 'student_report_card'
-        ? extractStudentTarget(prompt)
-        : { admissionNo: '', studentName: '' };
-
-    const webhookUrl = useTestWebhook ? COPILOT_TEST_URL : COPILOT_PROD_URL;
-    const headers = {
-        Authorization: `Bearer ${token}`,
-        'X-Tenant-Subdomain': subdomain
-    };
-
-    let fetchOpts;
-    if (file instanceof File) {
-        const form = new FormData();
-        form.append('file', file, file.name);
-        form.append('lobey_base_url', lobeyBaseUrl);
-        form.append('tenant_subdomain', subdomain);
-        form.append('lobey_token', token);
-        form.append('action', resolvedIntent);
-        if (prompt) form.append('prompt', prompt);
-        form.append('academic_year', academicYear);
-        form.append('term_label', termLabel);
-        form.append('duplicate_policy', duplicatePolicy);
-        form.append('default_student_password', defaultStudentPassword);
-        fetchOpts = { method: 'POST', headers, body: form };
-    } else {
-        headers['Content-Type'] = 'application/json';
-        fetchOpts = {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-                lobey_base_url: lobeyBaseUrl,
-                tenant_subdomain: subdomain,
-                lobey_token: token,
-                action: resolvedIntent,
-                prompt,
-                admission_no: studentTarget.admissionNo,
-                student_name: studentTarget.studentName,
-                academic_year: academicYear,
-                term_label: termLabel
-            })
-        };
-    }
-
-    const res = await fetch(webhookUrl, fetchOpts);
-    const result = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-        const err = new Error(result.message || result.error || `Co-Pilot returned HTTP ${res.status}`);
-        err.status = res.status;
-        err.code = result.error_code || 'COPILOT_ERROR';
-        err.details = result;
-        throw err;
-    }
-
-    if (result.intent === 'onboard_migration' && result.status === 'completed') {
-        await pullTenantDeltasFromServer(tenant, token);
-    }
-
-    return result;
-}
 
 const QUICK_PROMPTS = [
     {
@@ -278,15 +129,27 @@ const REASONING_STEPS = [
     { text: 'Synthesizing verified execution & audit output...', state: 'connecting' }
 ];
 
+const GOOGLE_SYMBOL_NAMES = {
+    school: 'school',
+    'chart-pie': 'pie_chart',
+    coins: 'account_balance_wallet',
+    'file-lines': 'description',
+    award: 'workspace_premium',
+    'check-double': 'fact_check',
+    users: 'group',
+    sliders: 'tune',
+    'graduation-cap': 'school',
+    'shield-check': 'verified_user',
+    'credit-card': 'credit_card'
+};
+
+function googleSymbol(name, className = '') {
+    const symbol = GOOGLE_SYMBOL_NAMES[name] || 'auto_awesome';
+    return `<span class="google-symbol ${className}" aria-hidden="true">${symbol}</span>`;
+}
+
 function buildAuthHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    const sid = operator?.session_id || sessionStorage.getItem(`lobey_sid_${tenantId}_${operator?.id || ''}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {}),
-        ...(sid ? { 'X-Lobey-Session': sid } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 /**
@@ -416,6 +279,7 @@ function formatMarkdown(text) {
  */
 export async function renderAiConfigAssistant(container, { tenant, operator, onConfigured = null } = {}) {
     if (!container) return;
+    container.innerHTML = renderAiCockpitSkeleton();
 
     if (operator && typeof operator.then === 'function') {
         operator = await operator;
@@ -445,8 +309,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     let expandedRunIds = new Set();
 
     const schoolName = tenant?.school_name || 'Your School';
-    const activeSession = tenant?.curriculum?.calendar?.current_session || tenant?.active_session || '2026/2027';
-    const activeTerm = tenant?.curriculum?.calendar?.active_term || tenant?.active_term || 'First Term';
+    const activeSession = tenant?.curriculum?.calendar?.current_session || '2026/2027';
+    const activeTerm = tenant?.curriculum?.calendar?.active_term || 'First Term';
 
     const SESSIONS_STORAGE_KEY = `lobey_ai_chat_sessions_${tenant?.id || 'default'}`;
     let chatSessions = [];
@@ -686,7 +550,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             const [stRes, runsRes, tok] = await Promise.all([
                 fetch('/api/v1/ai/status', { credentials: 'same-origin', headers: headers() }).then((r) => r.ok ? r.json() : null).catch(() => null),
                 fetch('/api/v1/ai/configure/runs', { credentials: 'same-origin', headers: headers() }).then((r) => r.ok ? r.json() : null).catch(() => null),
-                getTokenBalance(tenant.id).catch(() => null)
+                loadTokenBalance(tenant.id).catch(() => null)
             ]);
             if (stRes?.ai) aiStatus = stRes.ai;
             if (Array.isArray(runsRes?.runs)) {
@@ -718,262 +582,30 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             const parsed = await parseUploadedFile(file);
             stagedFilePayload = buildFileConfigurationPayload(parsed);
         } catch {
-            // Retain stagedRawFile so n8n Co-Pilot can parse complex .sql / .xlsx dumps directly
             stagedFilePayload = null;
         }
         toast.info('File Staged', `${file.name} ready for Co-Pilot processing.`);
         draw();
     }
 
-    function openHistorySlideOver() {
-        openSlideOver({
-            title: 'Configuration History & Undo',
-            subtitle: `${schoolName} \u00b7 ${recentRuns.length} logged run(s)`,
-            kicker: 'AI AUDIT TRAIL',
-            icon: 'vault',
-            size: 'md',
-            expandable: true,
-            bodyHtml: `
-                <div class="small text-muted-ink mb-3">
-                    Every AI configuration execution is cryptographically logged with a complete rollback snapshot. You can revert changes cleanly at any time.
-                </div>
-                ${recentRuns.length === 0 ? `
-                    <div class="text-center py-5 text-subtle-ink">
-                        <div class="mb-2"><i class="fa-solid fa-clock-rotate-left fa-2x text-muted-ink"></i></div>
-                        <div class="small">No previous configuration runs logged yet.</div>
-                    </div>
-                ` : `
-                    <div class="d-flex flex-column gap-2" id="ai-history-list">
-                        ${recentRuns.map((run) => {
-                            const isRolledBack = run.status === 'rolled_back' || Boolean(run.rolled_back_at);
-                            const isApplied = run.status === 'applied';
-                            const actions = Array.isArray(run.applied_actions) && run.applied_actions.length > 0
-                                ? run.applied_actions
-                                : (Array.isArray(run.planned_actions) ? run.planned_actions : []);
-                            const promptText = run.prompt_text || run.prompt || 'Configuration execution';
-                            return `
-                                <div class="surface-inset p-3 rounded-3 ${isRolledBack ? 'opacity-60' : ''}" style="border: 1px solid rgba(255, 255, 255, 0.08);">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="small fw-semibold text-white font-mono-subtle">#${escapeHtml(run.id.slice(0, 8))}</span>
-                                        <span class="lobey-pill ${isRolledBack ? 'text-subtle-ink' : (isApplied ? 'text-success' : 'text-warning')}" style="font-size:0.68rem;">
-                                            ${isRolledBack ? 'Rolled Back' : (isApplied ? 'Applied' : escapeHtml(run.status || 'Planned'))}
-                                        </span>
-                                    </div>
-                                    <div class="small text-white mb-2" style="line-height:1.45;">${escapeHtml(promptText)}</div>
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                            ${actions.length} action(s) \u00b7 ${escapeHtml(run.created_at || 'Recently')}
-                                        </span>
-                                        ${(isApplied && !isRolledBack) ? `
-                                            <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--warning ai-rollback-btn" data-run-id="${escapeHtml(run.id)}" data-tooltip="Undo Run #${escapeHtml(run.id.slice(0, 8))}" aria-label="Undo Run #${escapeHtml(run.id.slice(0, 8))}">
-                                                <i class="fa-solid fa-rotate-left"></i>
-                                            </button>
-                                        ` : ''}
-                                    </div>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `}
-            `,
-            footerHtml: `<button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>`,
-            onMount: ({ el, close }) => {
-                el.querySelectorAll('.ai-rollback-btn').forEach((btn) => {
-                    btn.addEventListener('click', async () => {
-                        const runId = btn.dataset.runId;
-                        const cardEl = btn.closest('.surface-inset');
-                        if (cardEl) {
-                            cardEl.classList.add('opacity-60');
-                            const pill = cardEl.querySelector('.lobey-pill');
-                            if (pill) {
-                                pill.className = 'lobey-pill text-subtle-ink';
-                                pill.style.fontSize = '0.68rem';
-                                pill.textContent = 'Rolling back...';
-                            }
-                        }
-                        btn.remove();
-                        close();
-
-                        const run = recentRuns.find((r) => r.id === runId);
-                        const origStatus = run?.status;
-                        const origRolledBackAt = run?.rolled_back_at;
-                        const optimisticId = `msg_opt_hist_undo_${Date.now()}`;
-
-                        if (run) {
-                            run.status = 'rolled_back';
-                            run.rolled_back_at = new Date().toISOString();
-                        }
-                        messages.push({
-                            id: optimisticId,
-                            sender: 'assistant',
-                            time: 'Just now',
-                            text: `Rolling back run **#${runId.slice(0, 8)}**...`,
-                            isOptimistic: true
-                        });
-                        draw();
-
-                        try {
-                            const res = await fetch('/api/v1/ai/configure/rollback', {
-                                method: 'POST',
-                                headers: headers(),
-                                body: JSON.stringify({ run_id: runId })
-                            });
-                            const result = await res.json();
-                            if (!res.ok) throw new Error(result.error || 'Rollback failed');
-                            toast.success('Run Rolled Back', `Reverted ${result.rolled_back_count} change(s).`);
-
-                            const optIdx = messages.findIndex((m) => m.id === optimisticId);
-                            if (optIdx !== -1) {
-                                messages[optIdx] = {
-                                    id: `msg_undo_${Date.now()}`,
-                                    sender: 'assistant',
-                                    time: 'Just now',
-                                    text: `Run **#${runId.slice(0, 8)}** has been successfully rolled back.`
-                                };
-                            }
-                            persistActiveSession();
-                            await refreshWorkspaceAfterChange();
-                            await loadMeta();
-                            draw();
-                        } catch (err) {
-                            toast.error('Rollback Error', err.message);
-
-                            if (run) {
-                                run.status = origStatus;
-                                if (origRolledBackAt === undefined) {
-                                    delete run.rolled_back_at;
-                                } else {
-                                    run.rolled_back_at = origRolledBackAt;
-                                }
-                            }
-                            const optIdx = messages.findIndex((m) => m.id === optimisticId);
-                            if (optIdx !== -1) {
-                                messages[optIdx] = {
-                                    id: `msg_hist_undo_err_${Date.now()}`,
-                                    sender: 'assistant',
-                                    time: 'Just now',
-                                    text: `Rollback failed for run **#${runId.slice(0, 8)}**: **${escapeHtml(err.message)}**`,
-                                    isError: true
-                                };
-                            }
-                            draw();
-                        }
-                    });
-                });
-            }
-        });
-    }
-
-    function openPastChatsSlideOver() {
-        openSlideOver({
-            title: 'Saved Conversations',
-            subtitle: `${schoolName} \u00b7 ${chatSessions.length} conversation(s)`,
-            kicker: 'AI ARCHIVE',
-            icon: 'clock-rotate-left',
-            size: 'md',
-            expandable: true,
-            bodyHtml: `
-                <div class="small text-muted-ink mb-3">
-                    All your AI configuration sessions and discussions are preserved. You can resume any conversation or start a new thread.
-                </div>
-                ${chatSessions.length === 0 ? `
-                    <div class="text-center py-5 text-subtle-ink">
-                        <div class="mb-2"><i class="fa-solid fa-comments fa-2x text-muted-ink"></i></div>
-                        <div class="small">No past conversations saved yet.</div>
-                    </div>
-                ` : `
-                    <div class="d-flex flex-column gap-2" id="ai-slide-sessions-list">
-                        ${chatSessions.map((s) => {
-                            const isActive = s.id === activeSessionId;
-                            const msgCount = (s.messages || []).length;
-                            const dateStr = formatSessionDate(s.updated_at);
-                            const lastMsg = (s.messages || []).slice(-1)[0]?.text || 'Empty conversation';
-                            const snippet = lastMsg.replace(/[#*`_]/g, '').trim().slice(0, 110) + (lastMsg.length > 110 ? '...' : '');
-
-                            return `
-                                <div class="surface-inset p-3 rounded-3" style="border: 1px solid ${isActive ? 'rgba(56, 189, 248, 0.45)' : 'rgba(255, 255, 255, 0.08)'}; background: ${isActive ? 'rgba(14, 28, 44, 0.7)' : 'rgba(18, 20, 24, 0.85)'};">
-                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                                            <span class="small fw-semibold text-white">${escapeHtml(s.title || 'Conversation')}</span>
-                                            ${isActive ? `
-                                                <span class="lobey-pill text-success" style="font-size:0.65rem;">
-                                                    <span class="lobey-ai-pulse-dot"></span> Active Now
-                                                </span>
-                                            ` : ''}
-                                            ${s.runId ? `
-                                                <span class="lobey-pill text-muted-ink font-mono-subtle" style="font-size:0.65rem;">
-                                                    Run #${escapeHtml(s.runId.slice(0, 8))}
-                                                </span>
-                                            ` : ''}
-                                        </div>
-                                        <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                            <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
-                                            <span>\u00b7</span>
-                                            <span>${escapeHtml(dateStr)}</span>
-                                        </div>
-                                    </div>
-                                    <div class="text-subtle-ink small text-truncate mb-3 font-mono-subtle" style="font-size:0.72rem; line-height: 1.4;">
-                                        ${escapeHtml(snippet)}
-                                    </div>
-                                    <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary border-opacity-10">
-                                        <span class="text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                            ${isActive ? '<span class="text-success fw-medium"><span class="lobey-ai-pulse-dot me-1"></span>Active Thread</span>' : 'Saved Thread'}
-                                        </span>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <button type="button" class="btn btn-primary-minimal btn-sm py-1 px-3 ai-drawer-load-session-btn d-inline-flex align-items-center gap-2" data-session-id="${s.id}" style="font-size:0.75rem;">
-                                                <i class="fa-solid ${isActive ? 'fa-comments' : 'fa-arrow-right-to-bracket'}"></i>
-                                                <span>${isActive ? 'Active' : 'Resume'}</span>
-                                            </button>
-                                            <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--danger ai-drawer-delete-session-btn" data-session-id="${s.id}" data-tooltip="Delete conversation" aria-label="Delete conversation">
-                                                <i class="fa-regular fa-trash-can"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `}
-            `,
-            footerHtml: `
-                <div class="d-flex justify-content-between align-items-center w-100">
-                    <button type="button" class="btn btn-primary-minimal btn-sm py-2 px-3 d-inline-flex align-items-center gap-2" id="ai-drawer-new-chat-btn">
-                        <i class="fa-solid fa-plus"></i>
-                        <span>Start New Chat</span>
-                    </button>
-                    <button type="button" class="btn btn-ghost-minimal btn-sm px-3" data-drawer-close>Close</button>
-                </div>
-            `,
-            onMount: ({ el, close }) => {
-                el.querySelectorAll('.ai-drawer-load-session-btn').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        const sessionId = btn.dataset.sessionId;
-                        enterSession(sessionId);
-                        close();
-                    });
-                });
-                el.querySelectorAll('.ai-drawer-delete-session-btn').forEach((btn) => {
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const sessionId = btn.dataset.sessionId;
-                        deleteSession(sessionId);
-                        close();
-                        openPastChatsSlideOver();
-                    });
-                });
-                el.querySelector('#ai-drawer-new-chat-btn')?.addEventListener('click', () => {
-                    const session = createNewSession();
-                    enterSession(session.id);
-                    close();
-                });
-            }
-        });
-    }
-
     async function handleSendPrompt(customPrompt = '') {
         const inputEl = container.querySelector('#ai-chat-input');
         const text = (customPrompt || inputEl?.value || '').trim();
         if (!text && !stagedRawFile && !stagedFilePayload) return;
+
+        const autonomousIntent = detectAutonomousIntent(text, Boolean(stagedRawFile));
+
+        // Pre-flight quota guard via ai-token-manager.js before dispatching costly LLM/migration runs
+        if (autonomousIntent) {
+            const requiredTokens = COPILOT_TOKEN_COSTS[autonomousIntent] ?? 50;
+            if (requiredTokens > 0 && !tokenBalance?.is_unlimited) {
+                try {
+                    await ensureTokens(requiredTokens, tenant, operator);
+                } catch {
+                    return;
+                }
+            }
+        }
 
         if (inputEl) {
             inputEl.value = '';
@@ -1006,18 +638,15 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         }, 1250);
 
         try {
-            const autonomousIntent = detectAutonomousIntent(text, Boolean(stagedRawFile));
-
-            // Route migrations, financial reports, student report cards & audits to n8n Co-Pilot
             if (autonomousIntent) {
                 const copilotRes = await runAutonomousCopilot({
                     tenant,
+                    operator,
                     prompt: text,
                     intent: autonomousIntent,
                     file: stagedRawFile,
                     academicYear: activeSession,
-                    termLabel: activeTerm,
-                    useTestWebhook: localStorage.getItem('lobey_copilot_test_mode') === '1'
+                    termLabel: activeTerm
                 });
 
                 clearInterval(thinkingTimer);
@@ -1040,7 +669,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                               `- **Student Portal Logins Created:** **${s.created_count ?? 0}** (Default Password: \`${s.default_password || 'student123'}\`)${warnList}`
                     });
                     await refreshWorkspaceAfterChange();
-                    await loadMeta();
                 } else if (copilotRes.intent === 'student_report_card') {
                     if (copilotRes.status === 'not_found' || !copilotRes.student) {
                         messages.push({
@@ -1124,9 +752,18 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
             if (!res.ok) {
                 if (data.error && data.error.includes('quota exhausted')) {
-                    showPurchaseModal({ tenant, operator });
+                    showPurchaseModal({
+                        tenant,
+                        operator,
+                        onPurchased: async () => {
+                            await loadMeta();
+                            draw();
+                        }
+                    });
                 }
-                throw new Error(data.error || 'Failed to generate configuration plan');
+                const planErr = new Error(data.error || 'Failed to generate configuration plan');
+                planErr.status = res.status;
+                throw planErr;
             }
 
             activePlan = data.plan || data;
@@ -1139,16 +776,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             if (remainingTokens !== undefined && remainingTokens !== null) {
                 if (!tokenBalance) tokenBalance = {};
                 tokenBalance.remaining = Number(remainingTokens);
-                window.dispatchEvent(new CustomEvent('lobey:tokens-updated', { detail: { remaining: tokenBalance.remaining } }));
+                updateDomTokenBadges(tokenBalance.remaining);
+                window.dispatchEvent(new CustomEvent('lobey:ai-tokens-updated', { detail: tokenBalance }));
             }
             if (consumedTokens) {
-                try {
-                    if (typeof toast?.info === 'function') {
-                        toast.info('AI Tokens Consumed', `Used ${consumedTokens} token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`, { duration: 3500 });
-                    } else if (typeof toast === 'function') {
-                        toast(`Used ${consumedTokens} AI token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`);
-                    }
-                } catch {}
+                toast.info('AI Tokens Consumed', `Used ${consumedTokens} token(s) \u00b7 ${tokenBalance?.remaining?.toLocaleString() ?? 0} remaining`, { duration: 3500 });
             }
 
             selectedIndices = new Set(
@@ -1179,10 +811,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         } catch (err) {
             clearInterval(thinkingTimer);
             if (err.status === 402 || (err.message && err.message.includes('AI tokens'))) {
+                await loadTokenBalance(tenant?.id || '');
                 showPurchaseModal({
                     tenant,
                     operator,
-                    currentBalance: err.details?.tokens_remaining ?? (tokenBalance?.remaining ?? 0),
                     onPurchased: async () => {
                         await loadMeta();
                         draw();
@@ -1310,6 +942,25 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
     container.__aiEscHandler = handleEscKey;
     window.addEventListener('keydown', handleEscKey);
 
+    if (container.__aiTokenSyncHandler) {
+        window.removeEventListener('lobey:ai-tokens-updated', container.__aiTokenSyncHandler);
+    }
+    const handleTokensUpdated = (e) => {
+        if (!container.isConnected) {
+            window.removeEventListener('lobey:ai-tokens-updated', handleTokensUpdated);
+            return;
+        }
+        if (e.detail) {
+            tokenBalance = { ...(tokenBalance || {}), ...e.detail };
+            const pillSpan = container.querySelector('#ai-token-balance-btn span');
+            if (pillSpan && !tokenBalance.is_unlimited) {
+                pillSpan.textContent = `${Number(tokenBalance.remaining ?? 0).toLocaleString()} tokens`;
+            }
+        }
+    };
+    container.__aiTokenSyncHandler = handleTokensUpdated;
+    window.addEventListener('lobey:ai-tokens-updated', handleTokensUpdated);
+
     function draw() {
         const isAiConfigured = Boolean(aiStatus?.configured);
         let providerShortTitle = 'Local Rules';
@@ -1347,43 +998,31 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-header lobey-ai-header">
                     <div class="gemini-header-left lobey-ai-header-left">
                         <div class="gemini-brand lobey-ai-brand cursor-pointer ai-header-brand-click" ${isCollapsed ? 'data-tooltip="Click to expand" aria-label="Click to expand"' : ''}>
-                            <div class="lobey-ai-brand-badge gemini-sparkle-badge">
-                                ${renderIcon('sparkles', { size: 14 })}
-                            </div>
+                            ${googleSymbol('sparkles', 'lobey-ai-header-symbol')}
                             <div class="gemini-title-wrap">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="gemini-brand-name">Lobey AI Copilot</span>
-                                    <span class="gemini-model-pill lobey-ai-status-pill is-active font-mono-subtle" data-tooltip="${escapeHtml(providerTooltip)}" data-tooltip-pos="bottom">
-                                        <span class="lobey-ai-pulse-dot me-1" style="width:5px; height:5px; background:#10B981; border-radius:50%; display:inline-block;"></span>
-                                        <span>${escapeHtml(providerShortTitle)}</span>
-                                    </span>
+                                    <span class="gemini-brand-name">Lobey Copilot</span>
                                 </div>
                                 <div class="gemini-subtitle lobey-ai-subtitle" data-tooltip="${escapeHtml(schoolName)} \u00b7 ${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})" data-tooltip-pos="bottom">
                                     <span class="lobey-ai-subtitle-school">${escapeHtml(schoolName)}</span>
-                                    <span class="opacity-40">\u00b7</span>
-                                    <span class="lobey-ai-subtitle-term">${escapeHtml(activeSession)} (${escapeHtml(activeTerm)})</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="text-subtle-ink font-mono-subtle small cursor-pointer ai-header-brand-click ai-header-brand-click-hint ${isCollapsed ? 'd-inline' : 'd-none'}">
-                        <i class="fa-solid fa-circle-info me-1 text-info opacity-75"></i>Copilot docked \u00b7 Click to expand
-                    </div>
-
                     <div class="gemini-header-center lobey-ai-header-center ${isCollapsed ? 'd-none' : ''}">
                         <nav class="gemini-views-pill lobey-ai-tabs-nav" role="tablist" aria-label="Gemini views">
                             <button type="button" class="gemini-view-tab lobey-ai-tab-btn ${activeView === 'chat' ? 'is-active' : ''}" data-view="chat" role="tab" aria-selected="${activeView === 'chat'}" data-tooltip="Interactive Chat&#10;Natural language chat and configurations" data-tooltip-pos="bottom" aria-label="Current Chat Conversation">
-                                <i class="fa-regular fa-message"></i>
+                                <span class="google-symbol" aria-hidden="true">chat_bubble</span>
                                 <span>Chat</span>
                             </button>
                             <button type="button" class="gemini-view-tab lobey-ai-tab-btn ${activeView === 'chats' ? 'is-active' : ''}" data-view="chats" role="tab" aria-selected="${activeView === 'chats'}" data-tooltip="Saved Chat Threads&#10;${chatSessions.length} available conversations" data-tooltip-pos="bottom" aria-label="View and Enter Past Chats">
-                                <i class="fa-solid fa-clock-rotate-left"></i>
+                                <span class="google-symbol" aria-hidden="true">history</span>
                                 <span>Past Chats</span>
                                 <span class="gemini-view-count lobey-ai-tab-badge">${chatSessions.length}</span>
                             </button>
                             <button type="button" class="gemini-view-tab lobey-ai-tab-btn ${activeView === 'history' ? 'is-active' : ''}" data-view="history" role="tab" aria-selected="${activeView === 'history'}" data-tooltip="Audit Log &amp; History&#10;${recentRuns.length} cryptographic records" data-tooltip-pos="bottom" aria-label="Audit Log of Configuration Runs">
-                                <i class="fa-solid fa-shield-halved"></i>
+                                <span class="google-symbol" aria-hidden="true">shield</span>
                                 <span>Audit Log</span>
                                 <span class="gemini-view-count lobey-ai-tab-badge">${recentRuns.length}</span>
                             </button>
@@ -1392,11 +1031,11 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                     <div class="gemini-header-right lobey-ai-header-right">
                         <button type="button" id="ai-new-chat-btn" class="gemini-icon-btn lobey-ai-btn-icon ${isCollapsed ? 'd-none' : ''}" data-tooltip="Start New Chat" data-tooltip-pos="bottom" aria-label="Start New Chat">
-                            <i class="fa-solid fa-plus"></i>
+                            <span class="google-symbol" aria-hidden="true">add</span>
                         </button>
 
                         <button type="button" id="ai-token-balance-btn" class="gemini-token-chip lobey-ai-token-chip ${isCollapsed ? 'd-none' : ''}" data-tooltip="AI Tokens Balance \u2014 Click to recharge" data-tooltip-pos="bottom" aria-label="AI Tokens Balance \u2014 Click to recharge">
-                            <i class="fa-solid fa-bolt-lightning text-warning"></i>
+                            <span class="google-symbol" aria-hidden="true">bolt</span>
                             <span>${isUnlimited ? 'Unlimited' : `${remainingTokens.toLocaleString()} tokens`}</span>
                         </button>
 
@@ -1413,16 +1052,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 ${activeView === 'chat' ? `
                 <div class="gemini-chat-thread lobey-ai-chat-thread" id="ai-chat-thread">
                     ${messages.length <= 1 ? `
-                        <div class="gemini-hero-box lobey-ai-hero-box p-3 mb-2 bg-surface-2 rounded-3 border border-secondary border-opacity-25">
-                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="text-white fw-semibold small">What would you like to configure today?</span>
-                                    <span class="badge bg-secondary bg-opacity-25 text-muted font-mono-subtle" style="font-size:0.65rem;">Copilot Ready</span>
-                                </div>
-                                <span class="text-subtle-ink font-mono-subtle" style="font-size:0.68rem;">NERDC / WAEC Compliant</span>
-                            </div>
-                            <p class="text-subtle-ink small mb-0" style="font-size:0.78rem; line-height:1.5;">
-                                Attach a <strong>.sql</strong>, <strong>.xlsx</strong>, <strong>.csv</strong>, or <strong>.json</strong> file for autonomous school onboarding, request bursary &amp; student report cards, or describe workspace configuration adjustments in plain English.
+                        <div class="gemini-hero-box lobey-ai-hero-box">
+                            <h2 class="lobey-ai-hero-title">What should we configure?</h2>
+                            <p class="lobey-ai-hero-subtitle">
+                                Attach a file, ask for a report, or describe a workspace change.
                             </p>
                         </div>
                     ` : ''}
@@ -1440,7 +1073,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                     </div>
                                 ` : `
                                     <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
-                                        <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
+                                        <i class="fa-solid fa-wand-sparkles text-info" style="font-size:0.65rem;"></i>
                                         <span class="text-white fw-medium">Lobey Copilot</span>
                                         <span>\u00b7</span>
                                         <span>${escapeHtml(msg.time || 'Just now')}</span>
@@ -1476,15 +1109,14 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                                     ${msg.showQuickGrid ? `
                                         <div class="gemini-cards-section mt-4">
-                                            <div class="gemini-cards-title">Suggested Prompts</div>
+                                            <div class="gemini-cards-title">Start with a task</div>
                                             <div class="gemini-cards-grid lobey-ai-prompt-grid">
                                                 ${QUICK_PROMPTS.slice(0, 4).map((qp) => `
                                                     <button type="button" class="gemini-card lobey-ai-prompt-card ai-quick-card" data-prompt-id="${qp.id}" data-tooltip="${escapeHtml(qp.prompt)}" data-tooltip-pos="top" aria-label="${escapeHtml(qp.label)}">
                                                         <div class="gemini-card-header lobey-ai-prompt-card-header">
-                                                            <div class="gemini-card-icon">${renderIcon(qp.icon, { size: 16 })}</div>
+                                                            <div class="gemini-card-icon">${googleSymbol(qp.icon)}</div>
                                                             <span class="gemini-card-title">${escapeHtml(qp.label)}</span>
                                                         </div>
-                                                        <div class="gemini-card-desc lobey-ai-prompt-card-desc">${escapeHtml(qp.prompt)}</div>
                                                     </button>
                                                 `).join('')}
                                             </div>
@@ -1524,10 +1156,10 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                             </div>
                                                             <div class="lobey-ai-split-diff">
                                                                 <div class="lobey-ai-diff-col lobey-ai-diff-col--before">
-                                                                    <span class="opacity-75">BEFORE:</span> ${escapeHtml(act.before || 'None (Initial Setup)')}
+                                                                    <span class="lobey-ai-diff-label">Before</span> ${escapeHtml(act.before || 'None (Initial Setup)')}
                                                                 </div>
                                                                 <div class="lobey-ai-diff-col lobey-ai-diff-col--after">
-                                                                    <span class="opacity-75">AFTER:</span> ${escapeHtml(act.after || 'None')}
+                                                                    <span class="lobey-ai-diff-label">After</span> ${escapeHtml(act.after || 'None')}
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -1563,7 +1195,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                     ${isThinking ? `
                         <div class="gemini-msg gemini-msg--assistant lobey-ai-msg lobey-ai-msg--assistant">
                             <div class="d-flex align-items-center justify-content-start gap-2 mb-1 font-mono-subtle text-subtle-ink" style="font-size:0.7rem;">
-                                <i class="fa-solid fa-sparkles text-info" style="font-size:0.65rem;"></i>
+                                <i class="fa-solid fa-wand-sparkles text-info" style="font-size:0.65rem;"></i>
                                 <span class="text-white fw-medium">Lobey Copilot</span>
                                 <span>\u00b7</span>
                                 <span>Analyzing</span>
@@ -1599,27 +1231,23 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 <div class="gemini-composer-wrap lobey-ai-composer">
                     <form id="ai-composer-form" class="gemini-capsule lobey-ai-input-wrap">
                         <label for="ai-file-upload-input" class="gemini-capsule-btn lobey-ai-btn-icon" data-tooltip="Attach file (CSV, JSON, SQL, Excel)" aria-label="Attach file" style="cursor:pointer; margin:0;">
-                            <i class="fa-solid fa-plus"></i>
+                            <span class="google-symbol" aria-hidden="true">attach_file</span>
                             <input type="file" id="ai-file-upload-input" accept=".csv,.tsv,.txt,.json,.ndjson,.sql,.xlsx,.xls" class="d-none" />
                         </label>
 
-                        <textarea id="ai-chat-input" rows="1" class="gemini-textarea lobey-ai-textarea" placeholder="Ask Lobey AI Copilot to onboard files, generate reports, or configure settings..."></textarea>
+                        <textarea id="ai-chat-input" rows="1" class="gemini-textarea lobey-ai-textarea" placeholder="Ask about a report, migration, or workspace change..."></textarea>
 
                         <button type="submit" id="ai-chat-submit" class="gemini-send-btn lobey-ai-send-btn" data-tooltip="Send message" data-tooltip-pos="left" aria-label="Send message">
-                            <i class="fa-solid fa-arrow-up" style="font-size: 0.85rem;"></i>
+                            <span class="google-symbol" aria-hidden="true">arrow_upward</span>
                         </button>
                     </form>
                     <div class="gemini-footer-disclaimer">
-                        Lobey AI verifies dry-run diffs before applying changes. Institutional audit logs are cryptographically sealed.
+                        Changes are previewed before you approve them.
                     </div>
                 </div>
                 ` : activeView === 'chats' ? `
                 <div class="lobey-ai-history-panel" id="ai-past-chats-panel">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 border-bottom border-secondary border-opacity-10">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-semibold text-white small"><i class="fa-solid fa-clock-rotate-left text-info me-2"></i>Saved Chat Threads</span>
-                            <span class="lobey-pill text-info font-mono-subtle" style="font-size:0.68rem;">${chatSessions.length} Available</span>
-                        </div>
                         <button type="button" class="lobey-ai-btn-icon lobey-ai-btn-icon--primary ai-new-chat-inline-btn" data-tooltip="Start New Chat" aria-label="Start New Chat">
                             <i class="fa-solid fa-plus"></i>
                         </button>
@@ -1650,14 +1278,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                                                         <span class="lobey-ai-pulse-dot"></span> Active Now
                                                     </span>
                                                 ` : ''}
-                                                ${s.runId ? `
-                                                    <span class="lobey-pill text-muted-ink font-mono-subtle" style="font-size:0.65rem;">
-                                                        Run #${escapeHtml(s.runId.slice(0, 8))}
-                                                    </span>
-                                                ` : ''}
                                             </div>
                                             <div class="d-flex align-items-center gap-2 text-subtle-ink font-mono-subtle" style="font-size:0.7rem;">
-                                                <span>${msgCount} msg${msgCount === 1 ? '' : 's'}</span>
                                                 <span>\u00b7</span>
                                                 <span>${escapeHtml(dateStr)}</span>
                                             </div>
@@ -1802,8 +1424,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
         container.querySelectorAll('.ai-load-session-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const sessionId = btn.dataset.sessionId;
-                enterSession(sessionId);
+                enterSession(btn.dataset.sessionId);
             });
         });
 
@@ -1832,7 +1453,6 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             showPurchaseModal({
                 tenant,
                 operator,
-                currentBalance: remainingTokens,
                 onPurchased: async () => {
                     await loadMeta();
                     draw();
@@ -1851,9 +1471,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
             const centerNav = container.querySelector('.lobey-ai-header-center');
             const moreBtn = container.querySelector('#ai-header-more-btn');
 
-            if (cockpit) {
-                cockpit.classList.toggle('is-collapsed', isCollapsed);
-            }
+            if (cockpit) cockpit.classList.toggle('is-collapsed', isCollapsed);
             if (collapseBtn) {
                 collapseBtn.setAttribute('data-tooltip', isCollapsed ? 'Expand Copilot' : 'Collapse Copilot');
                 collapseBtn.setAttribute('aria-label', isCollapsed ? 'Expand Copilot' : 'Collapse Copilot');
@@ -1944,14 +1562,9 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
                 const detailsEl = container.querySelector(`#ai-hist-details-${runId}`);
                 const icon = btn.querySelector('i');
                 const willExpand = !expandedRunIds.has(runId);
-                if (willExpand) {
-                    expandedRunIds.add(runId);
-                } else {
-                    expandedRunIds.delete(runId);
-                }
-                if (detailsEl) {
-                    detailsEl.classList.toggle('is-open', willExpand);
-                }
+                if (willExpand) expandedRunIds.add(runId);
+                else expandedRunIds.delete(runId);
+                if (detailsEl) detailsEl.classList.toggle('is-open', willExpand);
                 btn.classList.toggle('is-expanded', willExpand);
                 btn.setAttribute('aria-expanded', String(willExpand));
                 if (icon) {
@@ -2010,11 +1623,8 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
 
                 if (run) {
                     run.status = origStatus;
-                    if (origRolledBackAt === undefined) {
-                        delete run.rolled_back_at;
-                    } else {
-                        run.rolled_back_at = origRolledBackAt;
-                    }
+                    if (origRolledBackAt === undefined) delete run.rolled_back_at;
+                    else run.rolled_back_at = origRolledBackAt;
                 }
                 const optIdx = messages.findIndex((m) => m.id === optimisticId);
                 if (optIdx !== -1) {
@@ -2104,9 +1714,7 @@ export async function renderAiConfigAssistant(container, { tenant, operator, onC
         });
 
         const thread = container.querySelector('#ai-chat-thread');
-        if (thread) {
-            thread.scrollTop = thread.scrollHeight;
-        }
+        if (thread) thread.scrollTop = thread.scrollHeight;
 
         const ta = container.querySelector('#ai-chat-input');
         if (ta) {

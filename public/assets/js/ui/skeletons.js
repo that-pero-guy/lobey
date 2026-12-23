@@ -52,117 +52,186 @@ function skeletonTableRows(cols, rowCount = 5) {
  */
 export function renderPlatformHomeSkeleton() {
     return wrapStatus('Loading Lobey platform overview...', `
-        <div class="d-flex flex-column min-vh-100">
-            <nav class="navbar navbar-expand-lg minimal-nav sticky-top py-3">
+        <div class="d-flex flex-column min-vh-100 lp-page">
+            <div class="lp-scroll-progress" aria-hidden="true"></div>
+            <nav class="navbar navbar-expand-lg minimal-nav sticky-top py-3 lp-nav">
                 <div class="container">
-                    <a class="navbar-brand fw-bold text-white fs-5" href="/" data-spa-link>Lobey</a>
-                    <div class="d-none d-lg-flex align-items-center gap-4 mx-auto" aria-hidden="true">
-                        ${sk('height:12px;width:72px;')}
-                        ${sk('height:12px;width:62px;')}
-                        ${sk('height:12px;width:58px;')}
-                        ${sk('height:12px;width:54px;')}
-                        ${sk('height:12px;width:78px;')}
+                    <a class="navbar-brand d-flex align-items-center" href="/" data-spa-link aria-label="Lobey home">
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="112" height="52" style="width:112px;height:52px;object-fit:contain;" />
+                    </a>
+                    <div class="collapse navbar-collapse" aria-hidden="true">
+                        <div class="navbar-nav mx-auto align-items-lg-center gap-lg-2 small my-3 my-lg-0 d-none d-lg-flex">
+                            ${[72, 62, 80, 68, 58, 46, 64].map((w) => sk(`height:12px;width:${w}px;`, 'lobey-skeleton--subtle')).join('')}
+                        </div>
+                        <div class="d-none d-lg-flex align-items-center gap-2">
+                            ${sk('height:34px;width:68px;', 'lobey-skeleton--btn lobey-skeleton--subtle')}
+                            ${sk('height:34px;width:128px;', 'lobey-skeleton--btn')}
+                        </div>
                     </div>
-                    <div class="d-none d-sm-flex align-items-center gap-2">
-                        <a href="/login" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 py-2">Sign In</a>
-                        <a href="/register" data-spa-link class="btn btn-primary-minimal btn-sm px-3 py-2">Register School</a>
-                    </div>
+                    <button type="button" class="navbar-toggler border-0 text-white ms-auto d-lg-none" aria-hidden="true" tabindex="-1">
+                        ${sk('height:20px;width:20px;border-radius:0.25rem;')}
+                    </button>
                 </div>
             </nav>
 
             <main id="main-content">
-                <!-- Editorial Hero -->
-                <header class="py-5 my-lg-4">
-                    <div class="container py-lg-5">
-                        <div class="row">
-                            <div class="col-lg-8">
-                                ${sk('height:14px;width:168px;', 'mb-3')}
-                                ${sk('height:46px;width:92%;', 'mb-2')}
-                                ${sk('height:46px;width:74%;', 'mb-4')}
-                                ${sk('height:18px;width:85%;max-width:580px;', 'mb-2')}
-                                ${sk('height:18px;width:68%;max-width:460px;', 'mb-5')}
-                                <div class="d-flex flex-wrap align-items-center gap-3">
-                                    ${sk('width:210px;', 'lobey-skeleton--btn-lg')}
-                                    ${sk('width:186px;', 'lobey-skeleton--btn-lg lobey-skeleton--subtle')}
+                <header id="sandbox" class="platform-hero-section lp-hero py-5">
+                    <div class="container py-lg-4 position-relative">
+                        <div class="row align-items-center g-5">
+                            <div class="col-lg-6">
+                                ${sk('height:28px;width:240px;', 'lobey-skeleton--pill mb-4')}
+                                ${sk('height:48px;width:96%;', 'mb-2')}
+                                ${sk('height:48px;width:88%;', 'mb-2')}
+                                ${sk('height:48px;width:74%;', 'mb-3')}
+                                ${sk('height:17px;width:96%;max-width:540px;', 'mb-2')}
+                                ${sk('height:17px;width:89%;max-width:520px;', 'mb-2')}
+                                ${sk('height:17px;width:70%;max-width:420px;', 'mb-4')}
+                                <div class="hero-claim-bar lp-liquid-glass mb-2">
+                                    <div class="hero-claim-input-wrap">
+                                        ${sk('height:14px;width:80%;')}
+                                    </div>
+                                    ${sk('height:42px;width:168px;', 'lobey-skeleton--btn')}
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                                    ${sk('height:22px;width:34px;', 'lobey-skeleton--subtle')}
+                                    ${[92, 82, 88].map((w) => sk(`height:22px;width:${w}px;`, 'lobey-skeleton--pill lobey-skeleton--subtle')).join('')}
+                                    ${sk('height:13px;width:142px;', 'lobey-skeleton--subtle')}
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 mb-3">
+                                    ${[142, 144, 136].map((w) => `
+                                        <div class="lp-stat-pill">
+                                            ${sk('height:18px;width:32px;', 'mb-1')}
+                                            ${sk(`height:10px;width:${w}px;`, 'lobey-skeleton--subtle')}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 mt-4">
+                                    ${sk('height:34px;width:142px;', 'lobey-skeleton--btn')}
+                                    ${sk('height:34px;width:146px;', 'lobey-skeleton--btn lobey-skeleton--subtle')}
+                                </div>
+                                ${sk('height:11px;width:260px;', 'mt-2 lobey-skeleton--subtle')}
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="lp-sandbox-stage">
+                                    <div class="lobey-hero-preview lp-sandbox-frame lp-liquid-glass">
+                                        <div class="d-flex justify-content-between align-items-center p-3 border-bottom border-secondary border-opacity-10">
+                                            <div class="d-flex align-items-center gap-2">
+                                                ${sk('height:8px;width:8px;', 'lobey-skeleton--circle')}
+                                                ${sk('height:8px;width:8px;', 'lobey-skeleton--circle')}
+                                                ${sk('height:8px;width:8px;', 'lobey-skeleton--circle')}
+                                                ${sk('height:12px;width:130px;', 'ms-2')}
+                                            </div>
+                                            ${sk('height:22px;width:92px;', 'lobey-skeleton--pill')}
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2 p-3 border-bottom border-secondary border-opacity-10">
+                                            ${[76, 80, 84, 82, 70, 76].map((w, i) => sk(`height:28px;width:${w}px;`, `lobey-skeleton--pill ${i ? 'lobey-skeleton--subtle' : ''}`)).join('')}
+                                        </div>
+                                        <div class="p-3">
+                                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                                ${sk('height:16px;width:190px;')}
+                                                ${sk('height:12px;width:82px;', 'lobey-skeleton--subtle')}
+                                            </div>
+                                            <div class="table-responsive">
+                                                <table class="lobey-table">
+                                                    <thead><tr><th>Student</th><th>CA 1</th><th>CA 2</th><th>Exam</th></tr></thead>
+                                                    <tbody>
+                                                        ${skeletonTableRows([
+                                                            { type: 'stack', widths: ['96px', '110px', '92px'], subWidth: '48%' },
+                                                            { widths: ['36px'] },
+                                                            { widths: ['36px'] },
+                                                            { widths: ['36px'] }
+                                                        ], 3)}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                                ${sk('height:12px;width:108px;', 'lobey-skeleton--subtle')}
+                                                ${sk('height:24px;width:76px;', 'lobey-skeleton--pill')}
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </header>
 
-                <!-- Capabilities 3-Col Grid -->
-                <section class="py-5 section-divider">
-                    <div class="container py-4">
-                        <div class="row mb-5">
-                            <div class="col-lg-6">
-                                ${sk('height:13px;width:140px;', 'mb-2')}
-                                ${sk('height:34px;width:82%;')}
-                            </div>
-                        </div>
-                        <div class="row g-4">
-                            ${Array.from({ length: 3 }).map(() => `
-                                <div class="col-md-4">
-                                    <div class="surface-card p-4 h-100">
-                                        ${sk('height:20px;width:68%;', 'mb-3')}
-                                        ${sk('height:13px;width:100%;', 'mb-2')}
-                                        ${sk('height:13px;width:92%;', 'mb-2')}
-                                        ${sk('height:13px;width:74%;')}
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
+                <div class="lp-marquee-section section-divider" aria-hidden="true">
+                    <div class="lp-marquee-track">
+                        ${Array.from({ length: 8 }).map((_, i) => `
+                            <span class="lp-marquee-item">
+                                ${sk('height:15px;width:15px;', 'lobey-skeleton--circle')}
+                                ${sk(`height:12px;width:${126 + (i % 3) * 18}px;`, 'lobey-skeleton--subtle')}
+                            </span>
+                        `).join('')}
                     </div>
-                </section>
+                </div>
 
-                <!-- Curricula Split Section -->
-                <section class="py-5 section-divider">
+                <section id="roi" class="py-5 section-divider lp-section lp-roi-section">
                     <div class="container py-4">
-                        <div class="row g-5">
-                            <div class="col-lg-4">
-                                ${sk('height:13px;width:128px;', 'mb-2')}
-                                ${sk('height:32px;width:88%;', 'mb-3')}
-                                ${sk('height:13px;width:100%;', 'mb-2')}
-                                ${sk('height:13px;width:86%;', 'mb-2')}
-                                ${sk('height:13px;width:64%;')}
+                        <div class="row align-items-end mb-4 g-3">
+                            <div class="col-lg-7">
+                                ${sk('height:13px;width:190px;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:34px;width:94%;')}
                             </div>
-                            <div class="col-lg-8">
-                                <div class="surface-card px-4 py-2">
-                                    ${Array.from({ length: 4 }).map((_, i) => `
-                                        <div class="list-row-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                                            <div class="flex-grow-1">
-                                                ${sk(`height:16px;width:${52 + (i % 3) * 10}%;`, 'mb-2')}
-                                                ${sk('height:12px;width:30%;', 'lobey-skeleton--subtle')}
+                            <div class="col-lg-5">${sk('height:13px;width:92%;', 'lobey-skeleton--subtle')}</div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            ${sk('height:13px;width:110px;', 'my-auto lobey-skeleton--subtle')}
+                            ${[190, 218, 210].map((w) => sk(`height:34px;width:${w}px;`, 'lobey-skeleton--pill lobey-skeleton--subtle')).join('')}
+                        </div>
+                        <div class="surface-card lp-roi-card p-4 p-md-5">
+                            <div class="row g-5 align-items-center">
+                                <div class="col-lg-6">
+                                    ${Array.from({ length: 3 }).map((_, i) => `
+                                        <div class="lp-roi-slider-wrap ${i === 2 ? 'mb-0' : ''}">
+                                            <div class="d-flex justify-content-between gap-2 mb-2">
+                                                ${sk('height:13px;width:54%;')}
+                                                ${sk('height:13px;width:32%;', 'lobey-skeleton--subtle')}
                                             </div>
-                                            ${sk('height:14px;width:92px;')}
+                                            ${sk('height:8px;width:100%;', 'lobey-skeleton--pill')}
                                         </div>
                                     `).join('')}
                                 </div>
+                                <div class="col-lg-6">
+                                    <div class="row g-3">
+                                        ${Array.from({ length: 4 }).map(() => `
+                                            <div class="col-sm-6">
+                                                <div class="lp-roi-stat-box">
+                                                    ${sk('height:11px;width:66%;', 'mb-2 lobey-skeleton--subtle')}
+                                                    ${sk('height:23px;width:78%;', 'mb-2')}
+                                                    ${sk('height:11px;width:92%;', 'lobey-skeleton--subtle')}
+                                                </div>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                <!-- Modules 6-Card Grid -->
-                <section class="py-5 section-divider">
+                <section id="showdown" class="py-5 section-divider lp-section lp-showdown-section lp-pattern-dots">
                     <div class="container py-4">
-                        <div class="row mb-5">
-                            <div class="col-lg-6">
-                                ${sk('height:13px;width:120px;', 'mb-2')}
-                                ${sk('height:34px;width:85%;', 'mb-2')}
-                                ${sk('height:14px;width:72%;')}
+                        <div class="row align-items-end mb-4 g-3">
+                            <div class="col-lg-7">
+                                ${sk('height:13px;width:150px;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:34px;width:92%;')}
                             </div>
+                            <div class="col-lg-5">${sk('height:13px;width:90%;', 'lobey-skeleton--subtle')}</div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            ${[146, 132, 168, 144].map((w, i) => sk(`height:34px;width:${w}px;`, `lobey-skeleton--pill ${i ? 'lobey-skeleton--subtle' : ''}`)).join('')}
                         </div>
                         <div class="row g-3">
-                            ${Array.from({ length: 6 }).map(() => `
-                                <div class="col-md-6 col-lg-4">
+                            ${[0, 1].map(() => `
+                                <div class="col-lg-6">
                                     <div class="surface-card p-4 h-100">
-                                        <div class="d-flex justify-content-between align-items-center mb-3">
-                                            ${sk('height:12px;width:76px;')}
-                                            ${sk('height:12px;width:58px;', 'lobey-skeleton--subtle')}
-                                        </div>
-                                        ${sk('height:18px;width:66%;', 'mb-2')}
-                                        ${sk('height:13px;width:96%;', 'mb-2')}
-                                        ${sk('height:13px;width:78%;')}
+                                        ${sk('height:16px;width:142px;', 'mb-3')}
+                                        ${sk('height:14px;width:92%;', 'mb-2')}
+                                        ${sk('height:14px;width:78%;', 'mb-4 lobey-skeleton--subtle')}
+                                        ${sk('height:12px;width:110px;', 'lobey-skeleton--pill')}
                                     </div>
                                 </div>
                             `).join('')}
@@ -170,29 +239,153 @@ export function renderPlatformHomeSkeleton() {
                     </div>
                 </section>
 
-                <!-- Registered Schools Directory -->
-                <section class="py-5 section-divider">
+                <section id="roles" class="py-5 section-divider lp-section lp-pattern-dots">
+                    <div class="container py-4">
+                        <div class="row align-items-end mb-4 g-3">
+                            <div class="col-lg-7">
+                                ${sk('height:13px;width:180px;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:34px;width:96%;')}
+                            </div>
+                            <div class="col-lg-5">${sk('height:13px;width:86%;', 'lobey-skeleton--subtle')}</div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            ${[118, 124, 112, 116, 128].map((w, i) => sk(`height:34px;width:${w}px;`, `lobey-skeleton--pill ${i ? 'lobey-skeleton--subtle' : ''}`)).join('')}
+                        </div>
+                        <div class="surface-card lp-elevated-panel p-4 p-md-5">
+                            <div class="row g-4 align-items-start">
+                                <div class="col-lg-7">
+                                    ${sk('height:20px;width:74%;', 'mb-3')}
+                                    ${sk('height:13px;width:96%;', 'mb-2')}
+                                    ${sk('height:13px;width:82%;', 'mb-4 lobey-skeleton--subtle')}
+                                    <div class="row g-2">
+                                        ${Array.from({ length: 4 }).map(() => `<div class="col-sm-6"><div class="surface-inset p-3">${sk('height:13px;width:72%;', 'mb-2')}${sk('height:11px;width:94%;', 'lobey-skeleton--subtle')}</div></div>`).join('')}
+                                    </div>
+                                </div>
+                                <div class="col-lg-5">
+                                    <div class="surface-inset p-3">
+                                        ${sk('height:14px;width:66%;', 'mb-3')}
+                                        ${Array.from({ length: 4 }).map(() => sk('height:12px;width:100%;', 'mb-2 lobey-skeleton--subtle')).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="curricula" class="py-5 section-divider lp-section lp-pattern-hatch">
+                    <div class="container py-4">
+                        <div class="row g-5 align-items-start">
+                            <div class="col-lg-5">
+                                ${sk('height:13px;width:180px;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:34px;width:96%;', 'mb-3')}
+                                ${sk('height:13px;width:98%;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:13px;width:80%;', 'mb-4 lobey-skeleton--subtle')}
+                                <div class="d-flex flex-column gap-2">
+                                    ${Array.from({ length: 4 }).map(() => `<div class="surface-inset p-3">${sk('height:14px;width:68%;', 'mb-2')}${sk('height:11px;width:46%;', 'lobey-skeleton--subtle')}</div>`).join('')}
+                                </div>
+                            </div>
+                            <div class="col-lg-7">
+                                <div class="surface-card lp-elevated-panel p-4 p-md-5">
+                                    ${sk('height:18px;width:74%;', 'mb-3')}
+                                    <div class="row g-2 mb-4">
+                                        ${Array.from({ length: 4 }).map(() => `<div class="col-6"><div class="surface-inset p-2">${sk('height:11px;width:54%;', 'mb-2 lobey-skeleton--subtle')}${sk('height:14px;width:72%;')}</div></div>`).join('')}
+                                    </div>
+                                    ${sk('height:9px;width:100%;', 'lobey-skeleton--pill mb-4')}
+                                    <div class="d-flex flex-wrap gap-2">
+                                        ${Array.from({ length: 6 }).map(() => sk('height:28px;width:70px;', 'lobey-skeleton--pill lobey-skeleton--subtle')).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="pricing" class="py-5 section-divider lp-section lp-pattern-pricing">
+                    <div class="container py-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+                            <div>
+                                ${sk('height:13px;width:180px;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:34px;width:380px;max-width:90vw;', 'mb-2')}
+                                ${sk('height:12px;width:330px;max-width:84vw;', 'lobey-skeleton--subtle')}
+                            </div>
+                            <div class="lobey-subtabs lp-liquid-glass">
+                                ${sk('height:30px;width:82px;', 'lobey-skeleton--pill')}
+                                ${sk('height:30px;width:102px;', 'lobey-skeleton--pill lobey-skeleton--subtle')}
+                            </div>
+                        </div>
+                        <div class="lp-mobile-swipe-hint d-md-none mb-2">${sk('height:11px;width:92px;', 'lobey-skeleton--subtle')}</div>
+                        <div class="row g-3 lp-hscroll-row">
+                            ${Array.from({ length: 3 }).map((_, i) => `
+                                <div class="col-md-6 col-lg-4">
+                                    <div class="surface-card p-4 h-100">
+                                        ${sk('height:13px;width:82px;', 'mb-3 lobey-skeleton--pill')}
+                                        ${sk('height:20px;width:56%;', 'mb-2')}
+                                        ${sk('height:12px;width:88%;', 'mb-4 lobey-skeleton--subtle')}
+                                        ${sk('height:30px;width:58%;', 'mb-3')}
+                                        ${Array.from({ length: 4 }).map(() => sk('height:12px;width:92%;', 'mb-2 lobey-skeleton--subtle')).join('')}
+                                        ${sk('height:38px;width:100%;', 'lobey-skeleton--btn mt-3')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </section>
+
+                <section id="modules" class="py-5 section-divider lp-section lp-pattern-rings">
+                    <div class="container py-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+                            <div>
+                                ${sk('height:13px;width:172px;', 'mb-2 lobey-skeleton--subtle')}
+                                ${sk('height:34px;width:420px;max-width:90vw;', 'mb-2')}
+                                ${sk('height:12px;width:350px;max-width:86vw;', 'lobey-skeleton--subtle')}
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                ${[72, 82, 88, 96].map((w) => sk(`height:30px;width:${w}px;`, 'lobey-skeleton--pill lobey-skeleton--subtle')).join('')}
+                            </div>
+                        </div>
+                        <div class="lp-mobile-swipe-hint d-md-none mb-2">${sk('height:11px;width:76px;', 'lobey-skeleton--subtle')}</div>
+                        <div class="row g-3 lp-hscroll-row">
+                            ${Array.from({ length: 6 }).map(() => `
+                                <div class="col-md-6 col-xl-4">
+                                    <article class="appstore-card">
+                                        <div class="d-flex align-items-center gap-3 mb-3">
+                                            ${sk('height:40px;width:40px;border-radius:10px;')}
+                                            ${sk('height:16px;width:56%;')}
+                                        </div>
+                                        ${sk('height:12px;width:96%;', 'mb-2 lobey-skeleton--subtle')}
+                                        ${sk('height:12px;width:76%;', 'lobey-skeleton--subtle')}
+                                    </article>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </section>
+
+                <section id="schools" class="py-5 section-divider lp-section lp-pattern-mesh">
                     <div class="container py-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
                             <div>
-                                ${sk('height:13px;width:74px;', 'mb-2')}
+                                ${sk('height:13px;width:140px;', 'mb-2 lobey-skeleton--subtle')}
                                 ${sk('height:34px;width:240px;')}
                             </div>
-                            ${sk('width:136px;', 'lobey-skeleton--btn')}
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                ${sk('height:36px;width:230px;', 'lobey-skeleton--input')}
+                                <div class="lobey-subtabs lp-liquid-glass">
+                                    ${[40, 68, 72].map((w, i) => sk(`height:30px;width:${w}px;`, `lobey-skeleton--pill ${i ? 'lobey-skeleton--subtle' : ''}`)).join('')}
+                                </div>
+                            </div>
                         </div>
-                        <div class="row g-3">
-                            ${Array.from({ length: 3 }).map(() => `
+                        <div class="lp-mobile-swipe-hint d-md-none mb-2">${sk('height:11px;width:94px;', 'lobey-skeleton--subtle')}</div>
+                        <div class="row g-3 lp-hscroll-row">
+                            ${Array.from({ length: 3 }).map((_, i) => `
                                 <div class="col-md-6 col-lg-4">
-                                    <div class="surface-card p-4 d-flex flex-column justify-content-between h-100">
-                                        <div class="mb-4">
-                                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                                ${sk('height:12px;width:82px;')}
-                                                ${sk('height:12px;width:56px;')}
-                                            </div>
-                                            ${sk('height:20px;width:72%;', 'mb-2')}
-                                            ${sk('height:13px;width:58%;', 'lobey-skeleton--subtle')}
+                                    <div class="surface-card p-4 h-100">
+                                        <div class="d-flex justify-content-between mb-3">
+                                            ${sk('height:14px;width:148px;')}
+                                            ${sk('height:22px;width:72px;', 'lobey-skeleton--pill')}
                                         </div>
-                                        ${sk('width:100%;', 'lobey-skeleton--btn')}
+                                        ${sk('height:12px;width:74%;', 'mb-4 lobey-skeleton--subtle')}
+                                        ${sk('height:34px;width:100%;', 'lobey-skeleton--btn')}
                                     </div>
                                 </div>
                             `).join('')}
@@ -200,6 +393,31 @@ export function renderPlatformHomeSkeleton() {
                     </div>
                 </section>
             </main>
+
+            <footer class="lobey-footer section-divider pt-5 pb-4 mt-auto">
+                <div class="container pt-2">
+                    <div class="row g-4 pb-5">
+                        <div class="col-lg-4 pe-lg-5">
+                            ${sk('height:52px;width:104px;', 'mb-2')}
+                            ${sk('height:12px;width:96%;', 'mb-2 lobey-skeleton--subtle')}
+                            ${sk('height:12px;width:80%;', 'mb-3 lobey-skeleton--subtle')}
+                            ${sk('height:12px;width:68%;', 'lobey-skeleton--subtle')}
+                        </div>
+                        ${Array.from({ length: 3 }).map(() => `
+                            <div class="col-6 col-md-4 col-lg-2">
+                                ${sk('height:13px;width:90px;', 'mb-3')}
+                                ${Array.from({ length: 4 }).map(() => sk('height:11px;width:82%;', 'mb-2 lobey-skeleton--subtle')).join('')}
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="section-divider pt-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+                        ${sk('height:11px;width:250px;', 'lobey-skeleton--subtle')}
+                        <div class="d-flex flex-wrap justify-content-center gap-3">
+                            ${Array.from({ length: 4 }).map(() => sk('height:11px;width:44px;', 'lobey-skeleton--subtle')).join('')}
+                        </div>
+                    </div>
+                </div>
+            </footer>
         </div>
     `);
 }
@@ -222,7 +440,7 @@ export function renderRegisterWizardSkeleton() {
                 ${sk('height:30px;width:280px;', 'mb-2')}
                 ${sk('height:14px;width:72%;max-width:440px;', 'mb-4')}
 
-                <div class="lobey-form-narrow mx-0" style="max-width:520px;">
+                <div class="lobey-form-narrow mx-0" style="max-width:600px;">
                     <div class="mb-3">
                         ${sk('height:13px;width:118px;', 'mb-2')}
                         ${sk('', 'lobey-skeleton--input')}
@@ -235,6 +453,26 @@ export function renderRegisterWizardSkeleton() {
                     <div class="surface-inset p-3 mt-3">
                         ${sk('height:12px;width:44%;', 'mb-2')}
                         ${sk('height:16px;width:68%;')}
+                    </div>
+                    <div class="mt-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            ${sk('height:13px;width:188px;')}
+                            ${sk('height:12px;width:116px;', 'lobey-skeleton--subtle')}
+                        </div>
+                        <div class="row g-2">
+                            ${Array.from({ length: 3 }).map((_, i) => `
+                                <div class="col-md-4">
+                                    <div class="lobey-plan-choice-card ${i ? 'opacity-75' : ''}" aria-hidden="true">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            ${sk('height:12px;width:60px;')}
+                                            ${sk('height:16px;width:64px;', 'lobey-skeleton--pill lobey-skeleton--subtle')}
+                                        </div>
+                                        ${sk('height:18px;width:78%;', 'mb-3')}
+                                        ${Array.from({ length: 4 }).map(() => sk('height:10px;width:92%;', 'mb-2 lobey-skeleton--subtle')).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
                     </div>
                 </div>
 
@@ -257,13 +495,17 @@ export function renderPlatformLoginSkeleton() {
         </div>
         <div class="lobey-form-narrow">
             <div class="surface-card p-4 p-md-5">
+                ${sk('height:24px;width:186px;', 'lobey-skeleton--pill lobey-skeleton--subtle mb-3')}
                 ${sk('height:30px;width:190px;', 'mb-2')}
                 ${sk('height:14px;width:92%;', 'mb-2')}
                 ${sk('height:14px;width:66%;', 'mb-4')}
 
                 <div class="mb-3">
                     ${sk('height:13px;width:162px;', 'mb-2')}
-                    ${sk('', 'lobey-skeleton--input')}
+                    <div class="input-group">
+                        ${sk('', 'lobey-skeleton--input')}
+                        ${sk('height:42px;width:120px;', 'lobey-skeleton--input lobey-skeleton--subtle')}
+                    </div>
                 </div>
 
                 ${sk('height:40px;width:100%;', 'lobey-skeleton--btn')}
@@ -291,7 +533,10 @@ export function renderVerifyPageSkeleton() {
                 ${sk('height:14px;width:88%;', 'mb-4')}
                 <div class="mb-4">
                     ${sk('height:13px;width:130px;', 'mb-2')}
-                    ${sk('', 'lobey-skeleton--input mb-3')}
+                    <div class="input-group mb-3">
+                        ${sk('', 'lobey-skeleton--input')}
+                        ${sk('height:42px;width:120px;', 'lobey-skeleton--input lobey-skeleton--subtle')}
+                    </div>
                     ${sk('height:40px;width:100%;', 'lobey-skeleton--btn')}
                 </div>
             </div>
@@ -402,20 +647,25 @@ export function renderOsShellSkeleton(effectivePath = '/', { sidebarCollapsed = 
         <div class="os-shell">
             <header class="os-topbar no-print" aria-hidden="true">
                 <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
-                    ${sk('height:34px;width:34px;border-radius:0.5rem;flex-shrink:0;')}
-                    <div class="d-flex align-items-center gap-2">
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;flex-shrink:0;', 'os-skeleton-mobile-control')}
+                    <a href="/" class="d-flex align-items-center gap-2 text-decoration-none min-w-0" aria-label="Home Dashboard" tabindex="-1">
                         ${sk('height:30px;width:30px;border-radius:0.5rem;flex-shrink:0;')}
-                        ${sk('height:15px;width:136px;', 'd-none d-md-block')}
-                    </div>
-                    ${effectivePath !== '/' ? `${sk('height:13px;width:8px;', 'd-none d-lg-block lobey-skeleton--subtle')}${sk('height:14px;width:124px;', 'd-none d-lg-block')}` : ''}
+                        ${sk('height:15px;width:136px;', 'd-none d-xl-block')}
+                    </a>
+                    ${sk('height:14px;width:96px;max-width:42vw;', 'd-inline d-lg-none lobey-skeleton--subtle')}
+                    ${effectivePath !== '/' ? `${sk('height:13px;width:8px;', 'd-none d-lg-inline-block lobey-skeleton--subtle')}${sk('height:14px;width:124px;', 'd-none d-lg-inline-block')}` : ''}
                 </div>
-                <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                    ${sk('height:34px;width:128px;border-radius:0.5rem;', 'd-none d-md-block')}
-                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'd-none d-sm-block lobey-skeleton--subtle')}
-                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'lobey-skeleton--subtle')}
-                    ${sk('height:32px;width:136px;', 'lobey-skeleton--pill')}
-                    <div class="ps-2 border-start border-secondary border-opacity-25">
-                        ${sk('height:34px;width:104px;border-radius:999px;')}
+                <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'os-skeleton-mobile-search d-none d-sm-block d-md-none lobey-skeleton--subtle')}
+                    ${sk('height:34px;width:128px;border-radius:0.5rem;', 'os-skeleton-mobile-search d-none d-md-block')}
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'os-skeleton-mobile-control lobey-skeleton--subtle')}
+                    ${sk('height:34px;width:34px;border-radius:0.5rem;', 'os-skeleton-mobile-control d-inline-flex d-lg-none lobey-skeleton--subtle')}
+                    <div class="ps-1 ps-sm-2 border-start border-secondary border-opacity-25">
+                        <div class="os-account-pill os-menubar-btn">
+                            ${sk('height:26px;width:26px;border-radius:50%;flex-shrink:0;')}
+                            ${sk('height:12px;width:42px;', 'd-none d-md-block')}
+                            ${sk('height:7px;width:7px;border-radius:2px;', 'lobey-skeleton--subtle')}
+                        </div>
                     </div>
                 </div>
             </header>
@@ -459,10 +709,10 @@ export function renderOsShellSkeleton(effectivePath = '/', { sidebarCollapsed = 
             </nav>
 
             <nav class="os-mobile-tabbar no-print" aria-hidden="true">
-                ${Array.from({ length: 5 }).map(() => `
+                ${[30, 36, 34, 28, 26].map((labelWidth) => `
                     <div class="os-mobile-tab">
                         ${sk('width:20px;height:20px;border-radius:6px;')}
-                        ${sk('width:36px;height:9px;', 'mt-1 lobey-skeleton--subtle')}
+                        ${sk(`width:${labelWidth}px;height:9px;`, 'mt-1 lobey-skeleton--subtle')}
                     </div>
                 `).join('')}
             </nav>
@@ -3300,7 +3550,31 @@ export function renderMandatoryOnboardingSkeleton() {
                     ${sk('height:38px;width:390px;max-width:90%;', 'mb-2')}
                     ${sk('height:14px;width:480px;max-width:94%;', 'lobey-skeleton--subtle')}
                 </div>
+                <div class="surface-card p-3 mb-4 border border-primary border-opacity-25">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div class="flex-grow-1">
+                            ${sk('height:14px;width:290px;max-width:90%;', 'mb-2')}
+                            ${sk('height:12px;width:96%;', 'mb-2 lobey-skeleton--subtle')}
+                            ${sk('height:12px;width:72%;', 'lobey-skeleton--subtle')}
+                        </div>
+                        ${sk('height:32px;width:148px;', 'lobey-skeleton--btn')}
+                    </div>
+                </div>
                 <div class="surface-card p-4 p-md-5">
+                    <div class="surface-inset p-3 mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            ${sk('height:14px;width:76%;')}
+                            ${sk('height:20px;width:70px;', 'lobey-skeleton--pill lobey-skeleton--subtle')}
+                        </div>
+                        <div class="row g-3">
+                            ${Array.from({ length: 2 }).map(() => `
+                                <div class="col-md-6">
+                                    ${sk('height:12px;width:76%;', 'mb-2')}
+                                    ${sk('height:36px;width:100%;', 'lobey-skeleton--input')}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
                     <div class="d-flex flex-wrap gap-2 pb-3 mb-4 border-bottom border-secondary border-opacity-10">
                         ${[112, 108, 118, 114, 102].map((w, i) => sk(`height:30px;width:${w}px;`, `lobey-skeleton--pill ${i === 0 ? '' : 'lobey-skeleton--subtle'}`)).join('')}
                     </div>
@@ -3312,13 +3586,16 @@ export function renderMandatoryOnboardingSkeleton() {
                             </div>
                         `).join('')}
                     </div>
-                    <div class="row g-3 mb-4">
-                        ${Array.from({ length: 4 }).map(() => `
+                    <div class="row g-3 mb-3">
+                        ${Array.from({ length: 8 }).map(() => `
                             <div class="col-md-6">
                                 ${sk('height:12px;width:110px;', 'mb-2')}
                                 ${sk('', 'lobey-skeleton--input')}
                             </div>
                         `).join('')}
+                    </div>
+                    <div class="surface-inset p-3 mt-3 mb-4">
+                        ${sk('height:14px;width:94%;', 'lobey-skeleton--subtle')}
                     </div>
                     <div class="d-flex justify-content-end">
                         ${sk('height:38px;width:168px;', 'lobey-skeleton--btn')}
@@ -3853,7 +4130,7 @@ export function renderSuperadminShellSkeleton(tab = 'overview', { sidebarCollaps
             </nav>
 
             <nav class="os-mobile-tabbar no-print" aria-hidden="true">
-                ${Array.from({ length: 5 }).map(() => `
+                ${Array.from({ length: 4 }).map(() => `
                     <div class="os-mobile-tab">
                         ${sk('width:20px;height:20px;border-radius:5px;')}
                         ${sk('height:9px;width:36px;', 'lobey-skeleton--subtle')}

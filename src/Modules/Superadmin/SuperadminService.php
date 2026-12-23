@@ -447,9 +447,9 @@ class SuperadminService {
 
         // If renewing/upgrading (not expiring), restore any eligible apps that were previously revoked
         if (!$expireNow) {
-            $allowed = json_decode((string)($plan['allowed_modules_json'] ?? '[]'), true) ?: [];
             try {
                 PlanEntitlementGuard::ensureSchema($this->pdo);
+                $allowed = PlanEntitlementGuard::resolveHierarchicalModulesForPlan($this->pdo, $cleanSlug);
                 $revStmt = $this->pdo->prepare("
                     SELECT module_slug FROM tenant_modules
                     WHERE tenant_id = :tid AND is_enabled = 0 AND revoked_reason IN ('plan_expired', 'plan_downgraded', 'plan_ineligible')
@@ -538,7 +538,9 @@ class SuperadminService {
         if ($unlockTerminals) {
             $this->pdo->prepare("UPDATE terminal_devices SET is_authorized = 1, updated_at = :now WHERE tenant_id = :tid")
                 ->execute([':now' => $nowMs, ':tid' => $tenantId]);
-            $this->pdo->prepare("DELETE FROM auth_rate_limits WHERE scope = 'auth_login'")->execute();
+            // Only purge already-expired lockouts rather than clearing active auth lockouts across unrelated tenants
+            $this->pdo->prepare("DELETE FROM auth_rate_limits WHERE locked_until_ms > 0 AND locked_until_ms <= :now")
+                ->execute([':now' => $nowMs]);
             $changes[] = 'terminals_unlocked';
         }
 
@@ -625,9 +627,12 @@ class SuperadminService {
         string $scheme,
         string $baseDomain,
         string $ipAddress = '127.0.0.1',
-        ?string $userAgent = null
+        ?string $userAgent = null,
+        string $controlMode = 'read_only'
     ): array {
         Phase13Migrator::ensure($this->pdo);
+        $controlMode = $controlMode === 'full_control' ? 'full_control' : 'read_only';
+        $isReadOnly = $controlMode === 'read_only';
 
         $tStmt = $this->pdo->prepare("SELECT id, school_name, subdomain, verification_status FROM tenants WHERE id = :id LIMIT 1");
         $tStmt->execute([':id' => $tenantId]);
@@ -648,10 +653,10 @@ class SuperadminService {
         $stmt = $this->pdo->prepare("
             INSERT INTO support_impersonation_logs (
                 id, superadmin_user_id, target_tenant_id, token_hash,
-                issued_at_ms, expires_at_ms, consumed_at_ms, ip_address, user_agent
+                issued_at_ms, expires_at_ms, consumed_at_ms, ip_address, user_agent, control_mode
             ) VALUES (
                 :id, :aid, :tid, :hash,
-                :issued, :expires, NULL, :ip, :ua
+                :issued, :expires, NULL, :ip, :ua, :control_mode
             )
         ");
         $stmt->execute([
@@ -663,6 +668,7 @@ class SuperadminService {
             ':expires' => $expiresAtMs,
             ':ip'      => substr($ipAddress, 0, 45),
             ':ua'      => $userAgent ? substr($userAgent, 0, 255) : null,
+            ':control_mode' => $controlMode,
         ]);
 
         $this->logAudit(
@@ -676,6 +682,8 @@ class SuperadminService {
                 'target_tenant' => $tenant['subdomain'],
                 'expires_at_ms' => $expiresAtMs,
                 'ip_address'    => $ipAddress,
+                'control_mode'  => $controlMode,
+                'read_only'     => $isReadOnly,
             ]
         );
 
@@ -687,6 +695,8 @@ class SuperadminService {
             'redirect_url'   => $redirectUrl,
             'launch_url'     => $redirectUrl,
             'expires_at_ms'  => $expiresAtMs,
+            'control_mode'   => $controlMode,
+            'read_only'      => $isReadOnly,
             'target_tenant'  => [
                 'id'          => $tenant['id'],
                 'school_name' => $tenant['school_name'],
@@ -761,6 +771,9 @@ class SuperadminService {
         $tStmt->execute([':tid' => $tenantId]);
         $tenant = $tStmt->fetch(PDO::FETCH_ASSOC);
 
+        $controlMode = (string)($log['control_mode'] ?? 'read_only');
+        $isReadOnly = $controlMode !== 'full_control';
+
         // Issue stateless HMAC-SHA256 JWT with special claims: role: 'support_auditor' and is_impersonating: true
         $jwtPayload = [
             'sub'                  => $admin['id'],
@@ -768,7 +781,8 @@ class SuperadminService {
             'full_name'            => $admin['full_name'],
             'role'                 => 'support_auditor',
             'is_impersonating'     => true,
-            'is_support_read_only' => true,
+            'is_support_read_only' => $isReadOnly,
+            'control_mode'         => $controlMode,
             'tenant_id'            => $tenantId,
             'permissions'          => [
                 'read_only'    => true,
@@ -806,15 +820,16 @@ class SuperadminService {
             'operator' => [
                 'id'                   => 'support_' . $admin['id'],
                 'tenant_id'            => $tenantId,
-                'full_name'            => 'Support Auditor (' . $admin['email'] . ')',
+                'full_name'            => ($isReadOnly ? 'Support Auditor (' : 'Superadmin (' ) . $admin['email'] . ')',
                 'email'                => $admin['email'],
                 'code'                 => 'SUP-AUDIT',
                 'role'                 => 'support_auditor',
-                'role_name'            => 'Support Auditor (Read-Only)',
+                'role_name'            => $isReadOnly ? 'Support Auditor (Read-Only)' : 'Superadmin (Full Control)',
                 'is_impersonating'     => true,
-                'is_support_read_only' => true,
+                'is_support_read_only' => $isReadOnly,
+                'control_mode'         => $controlMode,
                 'permissions'          => [
-                    'read_only'    => true,
+                    'read_only'    => $isReadOnly,
                     'can_view_all' => true,
                 ],
             ],

@@ -99,7 +99,7 @@ class MaintenanceEngine {
 
         // 4. Stale sliding-window rate limit buckets (rate_limits)
         try {
-            $stmt = $this->pdo->prepare("DELETE FROM rate_limits WHERE reset_at < (UNIX_TIMESTAMP() - 86400)");
+            $stmt = $this->pdo->prepare("DELETE FROM rate_limits WHERE ts < (UNIX_TIMESTAMP() - 86400)");
             $stmt->execute();
             $results['api_rate_limits_pruned'] = $stmt->rowCount();
         } catch (Throwable) {

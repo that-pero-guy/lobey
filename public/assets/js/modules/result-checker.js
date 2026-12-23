@@ -3,14 +3,10 @@ import { escapeHtml, setButtonLoading, renderEmptyState } from '../ui/components
 import { toast } from '../ui/notifications.js';
 import { computeGrade } from './report-cards.js';
 import { getAvailableSessions, fetchTermsForSession, wireSessionTermSelects } from './academic-session.js';
+import { getAuthHeaders } from '../api-client.js';
 
 function authHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 /**
@@ -114,7 +110,6 @@ export async function renderResultCheckerApp(container, { tenant, operator }) {
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Scratch-Card Termly Verification</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Result PIN Checker</h1>
                 </div>
                 <div class="lobey-subtabs">

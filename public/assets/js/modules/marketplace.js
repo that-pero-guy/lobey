@@ -937,10 +937,6 @@ export async function renderMarketplaceModule(container, {
             <!-- App Store Header -->
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">
-                        Lobey App Store \u00b7 ${escapeHtml(currentPlanName)} Plan
-                        ${planInfo.is_expired ? `<span class="lobey-status-pill is-suspended ms-2" style="font-size:0.66rem;">Expired \u00b7 On ${escapeHtml(effectivePlanName)}</span>` : (planInfo.plan_expires_at ? `<span class="text-subtle-ink ms-1">\u00b7 Renews ${escapeHtml(formatShortDate(planInfo.plan_expires_at))}</span>` : '')}
-                    </p>
                     <h1 class="font-editorial display-6 text-white mb-0">School Apps &amp; Integrations</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">

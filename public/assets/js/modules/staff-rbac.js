@@ -3,6 +3,7 @@ import { escapeHtml, renderEmptyState, setButtonLoading, renderCollapsibleSectio
 import { toast, confirmDialog } from '../ui/notifications.js';
 import { renderIcon } from '../ui/icons.js';
 import { openMenu } from '../ui/overlays.js';
+import { getAuthHeaders } from '../api-client.js';
 import { renderPresenceDot, renderPresenceBadge, formatHeartbeatAgo } from '../ui/presence.js';
 import {
     PAGE_GROUPS,
@@ -75,14 +76,11 @@ export function hasCapability(operator, capability) {
 }
 
 function authHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
     const supportToken = sessionStorage.getItem('lobey_support_token') || '';
-    return {
+    return getAuthHeaders(tenantId, operator, {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {}),
         ...(supportToken ? { 'X-Lobey-Support-Token': supportToken } : {})
-    };
+    });
 }
 
 function emptyMatrix() {
@@ -215,7 +213,6 @@ export async function renderStaffRbacModule(container, { tenant, operator, initi
         container.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Unified Accounts, Family Portals &amp; Access Governance</p>
                     <h1 class="font-editorial display-6 text-white mb-0">User Configuration Suite</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">

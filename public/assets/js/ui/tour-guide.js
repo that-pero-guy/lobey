@@ -820,18 +820,6 @@ export function startLobeyOsTour({ tenant, operator, apps = [], navigateTo }) {
         },
         {
             chapter: '1 \u00b7 OS Workspace',
-            icon: 'plus',
-            target: ['#os-menu-workspace-btn'],
-            title: 'Quick Create & Actions Menu (+)',
-            description: 'An icon-only action button in the topbar for your most frequent daily operations.',
-            highlights: [
-                'Enroll students, record tuition receipts, or enter grades in 1 click without navigating away.',
-                'Filters available tasks automatically based on your active role permissions.'
-            ],
-            tip: 'Tap + from anywhere to start a new task in one tap.'
-        },
-        {
-            chapter: '1 \u00b7 OS Workspace',
             icon: 'wifi',
             target: ['#tenant-sync-slot'],
             title: 'Live Connectivity, Thinking Orbs & Sync',
@@ -1131,18 +1119,9 @@ export const PAGE_TOUR_REGISTRY = {
     // ------------------------------------------------------------------------
     // 1. HOME LAUNCHER (/)
     // ------------------------------------------------------------------------
-    '/': ({ tenant, operator }) => {
+    '/': ({ tenant }) => {
         const currName = tenant?.curriculum?.name || 'Standard Curriculum';
-        const roleLabel = (operator?.role || 'Staff').replace(/_/g, ' ');
         return [
-            {
-                target: ['#os-menu-workspace-btn'],
-                icon: 'plus',
-                iconOnly: true,
-                title: 'Quick Create Action Menu (+)',
-                description: 'An icon-only action button in the topbar. Tap it from any screen to enroll a student, record a tuition payment, or grade assessments.',
-                configNotice: `Permitted actions are filtered automatically for your active role (${roleLabel}).`
-            },
             {
                 target: ['#os-sysnav-trigger', '#os-home-search-bar'],
                 icon: 'search',

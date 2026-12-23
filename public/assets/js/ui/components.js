@@ -480,7 +480,7 @@ export function buildMonogramFaviconUrl(letter = 'L', accent = '#14171D') {
 
 /**
  * Synchronize the browser tab favicon & Apple touch icon with the school's uploaded crest
- * (falling back cleanly to a generated school monogram SVG when no crest is set).
+ * (falling back to the Lobey app icon outside tenant workspaces).
  */
 export function applySchoolFavicon(tenantOrLogo = null, fallbackName = 'Lobey') {
     if (typeof document === 'undefined') return;
@@ -500,7 +500,9 @@ export function applySchoolFavicon(tenantOrLogo = null, fallbackName = 'Lobey') 
 
     const href = (logoUrl && logoUrl.startsWith('data:image/'))
         ? logoUrl
-        : buildMonogramFaviconUrl(initial, accent);
+        : tenantOrLogo == null
+            ? '/assets/images/lobey-icon.png'
+            : buildMonogramFaviconUrl(initial, accent);
 
     const setOrCreateLink = (id, rel) => {
         let el = document.getElementById(id) || document.querySelector(`link[rel="${rel}"]`);

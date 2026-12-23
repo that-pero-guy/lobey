@@ -283,7 +283,6 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
         mountEl.innerHTML = `
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Academic Progression &amp; Hierarchy</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Sections &amp; Promotion Matrix</h1>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
@@ -297,7 +296,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
             </div>
 
             <!-- Executive KPI Strip -->
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4 lobey-dashboard-grid">
                 <div class="col-6 col-lg-3">
                     <div class="lobey-kpi-card">
                         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -348,7 +347,7 @@ export async function mountSectionsPromotionView({ mountEl, tenant, operator, na
 
             <!-- Sub-Navigation Tabs -->
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--lobey-border-subtle);">
-                <div class="d-flex gap-2">
+                <div class="sp-promotion-tabs d-flex gap-2">
                     <button type="button" data-sptab="matrix" class="sp-tab-btn btn btn-sm ${activeTab === 'matrix' ? 'btn-primary-minimal' : 'btn-ghost-minimal'}">
                         <i class="fa-solid fa-arrow-right-arrow-left me-1" aria-hidden="true"></i>Promotion Mapping Matrix
                     </button>

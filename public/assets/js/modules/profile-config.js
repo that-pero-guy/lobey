@@ -8,6 +8,7 @@ import {
 } from '../ui/components.js';
 import { bindFileDropzone } from '../ui/drag-drop.js';
 import { renderIcon } from '../ui/icons.js';
+import { getAuthHeaders } from '../api-client.js';
 import { toast } from '../ui/notifications.js';
 import { getDockPreferences, saveDockPreferences, openDockCustomizer } from '../ui/dock-status-tray.js';
 import { buildInstalledAppRoster } from './os-launcher.js';
@@ -34,12 +35,7 @@ const LANDING_OPTIONS = [
 ];
 
 function authHeaders(tenantId, operator) {
-    const token = localStorage.getItem(`lobey_jwt_${tenantId}`) || '';
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        ...(operator?.id ? { 'X-Lobey-Operator': operator.id } : {})
-    };
+    return getAuthHeaders(tenantId, operator, { 'Content-Type': 'application/json' });
 }
 
 function compressSquareAvatar(file) {
@@ -226,7 +222,6 @@ export async function renderProfileConfigPage(container, {
                 <!-- Quiet Page Header -->
                 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                     <div>
-                        <p class="text-subtle-ink small mb-1">Account &amp; Terminal</p>
                         <h1 class="font-editorial display-6 text-white mb-0">Profile Setup</h1>
                     </div>
                     <div class="d-flex flex-wrap gap-2">

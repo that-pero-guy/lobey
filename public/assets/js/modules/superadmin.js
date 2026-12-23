@@ -246,6 +246,7 @@ function buildPlanDonutSvg(planMetrics, totalSchools) {
 }
 
 let activeOfficeKeyHandler = null;
+let activeOfficeTablesObserver = null;
 
 /**
  * Lobey OS - Office Superadmin Command Center (/admin)
@@ -344,12 +345,14 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         presenceTracker.stop({ silent: true });
         document.body.classList.remove('os-authenticated-shell');
         shellMounted = false;
+        activeOfficeTablesObserver?.disconnect();
+        activeOfficeTablesObserver = null;
         closeAllSlideOvers();
         root.innerHTML = `
             <div class="min-vh-100 d-flex flex-column justify-content-between p-4" style="background: var(--lobey-bg-canvas);">
                 <header class="container d-flex justify-content-between align-items-center gap-2">
                     <a href="/" data-spa-link class="d-flex align-items-center gap-2 text-white fw-semibold text-decoration-none text-nowrap">
-                        <div class="lobey-brand-monogram flex-shrink-0" style="width:30px;height:30px;font-size:0.95rem;">L</div>
+                        <img src="/assets/images/lobey-logo.png" alt="Lobey" width="48" height="30" style="width:48px;height:30px;object-fit:contain;" />
                         <span>Lobey <span class="text-subtle-ink fw-normal small ms-1 d-none d-sm-inline">Office Operations</span></span>
                     </a>
                     <a href="/" data-spa-link class="btn btn-ghost-minimal btn-sm px-3 text-nowrap">Back to Platform</a>
@@ -514,10 +517,17 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         if (subtab) registrySubtab = subtab;
         selectedTenantId = null;
         closeAllSlideOvers();
-        if (tabChanged || showSkeleton) {
-            await loadAllAndDraw({ showTabSkeleton: showSkeleton });
+        const update = async () => {
+            if (tabChanged || showSkeleton) {
+                await loadAllAndDraw({ showTabSkeleton: showSkeleton });
+            } else {
+                drawActiveViewport();
+            }
+        };
+        if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            await document.startViewTransition(update).finished;
         } else {
-            drawActiveViewport();
+            await update();
         }
     }
 
@@ -645,6 +655,8 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
         const titleEl = root.querySelector('#office-topbar-title');
         if (titleEl) titleEl.textContent = title;
+        const mobileTitleEl = root.querySelector('#office-topbar-mobile-title');
+        if (mobileTitleEl) mobileTitleEl.textContent = title;
 
         const syncLbl = root.querySelector('#office-sync-label');
         if (syncLbl) {
@@ -1047,20 +1059,18 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
         root.innerHTML = `
             <a href="#office-tab-body" class="skip-link">Skip to content</a>
-            <div class="os-shell">
+            <div class="os-shell office-shell">
                 <!-- Persistent Top OS Bar -->
-                <header class="os-topbar no-print">
+                <header class="os-topbar office-topbar no-print">
                     <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
-                        <button type="button" id="office-sidebar-toggle" class="lobey-icon-btn" data-tooltip="Toggle Sidebar" data-tooltip-pos="bottom" aria-label="Toggle sidebar navigation">
+                        <button type="button" id="office-sidebar-toggle" class="lobey-icon-btn" data-tooltip="Toggle Sidebar" data-tooltip-pos="bottom" aria-label="Toggle sidebar navigation" aria-expanded="false" aria-controls="office-sidebar">
                             ${renderIcon('menu', { size: 18 })}
                         </button>
 
                         <button type="button" id="office-brand-home" class="btn btn-link p-0 d-flex align-items-center gap-2 text-decoration-none min-w-0 border-0">
-                            <div class="lobey-brand-monogram" style="width:30px;height:30px;font-size:1rem;">L</div>
-                            <span class="fw-semibold text-white text-truncate d-none d-md-inline" style="font-size:0.9rem;">Lobey Office</span>
+                            <img src="/assets/images/lobey-logo.png" alt="Lobey" width="48" height="30" style="width:48px;height:30px;object-fit:contain;" />
+                            <span id="office-topbar-mobile-title" class="small fw-semibold text-white text-truncate d-md-none">Executive Analytics</span>
                         </button>
-
-                        <span class="text-subtle-ink small d-none d-lg-inline">/</span>
                         <span id="office-topbar-title" class="small fw-semibold text-white text-truncate d-none d-lg-inline">Executive Analytics</span>
                     </div>
 
@@ -1180,7 +1190,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 </nav>
 
                 <!-- Mobile Bottom Navigation Bar (< 768px) -->
-                <nav class="os-mobile-tabbar no-print" aria-label="Mobile office navigation">
+                <nav class="os-mobile-tabbar office-mobile-tabbar no-print" aria-label="Mobile office navigation">
                     <button type="button" class="os-mobile-tab" data-office-nav="overview">
                         ${renderIcon('analytics', { size: 19 })}
                         <span>Overview</span>
@@ -1193,39 +1203,63 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                         ${renderIcon('sparkles', { size: 19 })}
                         <span>Plans</span>
                     </button>
-                    <button type="button" class="os-mobile-tab" data-office-nav="workflows">
-                        ${renderIcon('workflow', { size: 19 })}
-                        <span>Workflows</span>
-                    </button>
-                    <button type="button" class="os-mobile-tab" data-office-nav="support">
-                        ${renderIcon('help-circle', { size: 19 })}
-                        <span>Support</span>
-                    </button>
-                    <button type="button" id="office-mobile-nav-btn" class="os-mobile-tab">
-                        ${renderIcon('compass', { size: 19 })}
-                        <span>Search</span>
+                    <button type="button" id="office-mobile-menu-btn" class="os-mobile-tab" aria-expanded="false" aria-controls="office-sidebar" aria-label="Open all office sections">
+                        ${renderIcon('menu', { size: 19 })}
+                        <span>More</span>
                     </button>
                 </nav>
             </div>
         `;
+
+        const labelOfficeTables = (container) => {
+            const tables = [];
+            if (container.matches?.('table')) tables.push(container);
+            tables.push(...container.querySelectorAll('table'));
+            tables.forEach((table) => {
+                const headers = [...table.querySelectorAll('thead tr:last-child th')]
+                    .map((header) => header.textContent.replace(/\s+/g, ' ').trim());
+                if (!headers.length) return;
+                table.classList.add('office-mobile-card-table');
+                table.querySelectorAll('tbody tr').forEach((row) => {
+                    const cells = [...row.children].filter((cell) => cell.matches('td'));
+                    if (cells.length !== headers.length) return;
+                    cells.forEach((cell, index) => cell.setAttribute('data-label', headers[index]));
+                });
+            });
+        };
+        labelOfficeTables(root);
+        activeOfficeTablesObserver?.disconnect();
+        activeOfficeTablesObserver = new MutationObserver((records) => {
+            records.forEach((record) => record.addedNodes.forEach((node) => {
+                if (node instanceof Element) labelOfficeTables(node);
+            }));
+        });
+        activeOfficeTablesObserver.observe(root, { childList: true, subtree: true });
 
         bindGlobalLinksAndLegals?.();
         applyOfficePreferences();
 
         const sidebarEl = root.querySelector('#office-sidebar');
         const backdropEl = root.querySelector('#office-sidebar-backdrop');
+        const mobileMenuBtn = root.querySelector('#office-mobile-menu-btn');
+        const sidebarToggleBtn = root.querySelector('#office-sidebar-toggle');
+        sidebarToggleBtn?.setAttribute('aria-expanded', String(window.innerWidth >= 992 && !sidebarEl?.classList.contains('collapsed')));
+        const setMobileNavigationOpen = (open) => {
+            sidebarEl?.classList.toggle('mobile-open', open);
+            backdropEl?.classList.toggle('open', open);
+            mobileMenuBtn?.setAttribute('aria-expanded', String(open));
+            sidebarToggleBtn?.setAttribute('aria-expanded', String(open));
+        };
         const closeMobileSidebar = () => {
-            sidebarEl?.classList.remove('mobile-open');
-            backdropEl?.classList.remove('open');
+            setMobileNavigationOpen(false);
         };
         const toggleSidebar = () => {
             if (window.innerWidth < 992) {
-                const open = !sidebarEl?.classList.contains('mobile-open');
-                sidebarEl?.classList.toggle('mobile-open', open);
-                backdropEl?.classList.toggle('open', open);
+                setMobileNavigationOpen(!sidebarEl?.classList.contains('mobile-open'));
             } else {
                 const collapsed = !sidebarEl?.classList.contains('collapsed');
                 sidebarEl?.classList.toggle('collapsed', collapsed);
+                sidebarToggleBtn?.setAttribute('aria-expanded', String(!collapsed));
                 localStorage.setItem('lobey-office-sidebar-collapsed', collapsed ? '1' : '0');
                 const cBtn = root.querySelector('#office-sidebar-collapse-btn');
                 const iconSlot = root.querySelector('#office-sb-collapse-icon');
@@ -1241,7 +1275,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         root.querySelector('#office-nav-trigger')?.addEventListener('click', openOfficeNavigator);
         root.querySelector('#office-customize-btn')?.addEventListener('click', openOfficeCustomizer);
         root.querySelector('#office-dock-nav-btn')?.addEventListener('click', openOfficeNavigator);
-        root.querySelector('#office-mobile-nav-btn')?.addEventListener('click', openOfficeNavigator);
+        mobileMenuBtn?.addEventListener('click', toggleSidebar);
 
         root.querySelector('#office-sync-pill')?.addEventListener('click', async () => {
             await loadAllAndDraw({ showTabSkeleton: false });
@@ -1731,7 +1765,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             <!-- Header matching School Admin Executive Analytics -->
             <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Global Platform Telemetry \u00b7 ${Number(k.total_schools || 0)} institutional workspace${Number(k.total_schools) === 1 ? '' : 's'}</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Executive Analytics</h1>
                 </div>
 
@@ -1764,7 +1797,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
             </div>
 
             <!-- TOP ROW: 4 Calm Executive KPI Cards (Horizontally scrollable on mobile, identical to School Admin) -->
-            <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact">
+            <div class="row g-3 mb-4 lp-hscroll-row lp-hscroll-row--compact lobey-dashboard-grid">
                 <div class="col-sm-6 col-xl-3">
                     <div class="lobey-kpi-card" id="kpi-schools-card" style="cursor:pointer;" data-tooltip="Open Schools Directory">
                         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -1987,7 +2020,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Tenant Lifecycle &amp; Verification Queue</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Schools Directory</h1>
                 </div>
             </div>
@@ -2400,18 +2432,23 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
 
                     ${renderCollapsibleSection({
                         id: 'sa-sec-impersonation',
-                        title: 'Support Impersonation (Read-Only Audit Mode)',
-                        subtitle: 'Stateless 5-min handoff; financial & academic writes blocked',
+                        title: 'School Impersonation',
+                        subtitle: 'Open this school for audit or full configuration',
                         icon: 'fa-solid fa-eye',
                         open: false,
                         badgeHtml: '<span class="lobey-pill text-warning">5 min single-use \u00b7 Logged</span>',
                         bodyHtml: `
                             <p class="text-muted-ink mb-3" style="font-size:0.76rem;">
-                                Inspect this school's live workspace to diagnose issues without passwords or offline PINs. An immutable audit record is stored immediately.
+                                Open the workspace without a school password or PIN. Every session is recorded.
                             </p>
-                            <button type="button" id="drawer-impersonate-btn" class="btn btn-ghost-minimal btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-2 mb-3" ${t.verification_status !== 'verified' ? 'disabled' : ''}>
-                                ${renderIcon('eye', { size: 14 })}<span>Impersonate &amp; Support (Audit Mode)</span>
-                            </button>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <button type="button" id="drawer-impersonate-readonly-btn" class="btn btn-ghost-minimal btn-sm flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2" ${t.verification_status !== 'verified' ? 'disabled' : ''}>
+                                    ${renderIcon('eye', { size: 14 })}<span>Audit</span>
+                                </button>
+                                <button type="button" id="drawer-impersonate-full-btn" class="btn btn-primary-minimal btn-sm flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2" ${t.verification_status !== 'verified' ? 'disabled' : ''}>
+                                    ${renderIcon('sliders', { size: 14 })}<span>Configure</span>
+                                </button>
+                            </div>
                             <div>
                                 <div class="d-flex align-items-center justify-content-between mb-1">
                                     <span class="text-subtle-ink fw-semibold" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em;">Impersonation Audit Trail</span>
@@ -2487,9 +2524,11 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 </div>
             `,
             onClose: () => {
+                document.getElementById('lobey-singleton-drawer')?.classList.remove('office-tenant-detail-sheet');
                 selectedTenantId = null;
             },
-            onMount: ({ bodyEl, close }) => {
+            onMount: ({ el: drawerEl, bodyEl, close }) => {
+                drawerEl?.classList.add('office-tenant-detail-sheet');
                 bindCollapsibleSections(bodyEl);
                 bodyEl.querySelector('#drawer-copy-url-btn')?.addEventListener('click', async () => {
                     try {
@@ -2581,11 +2620,12 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                             const stBadge = isConsumed
                                 ? '<span class="badge bg-success bg-opacity-25 text-success" style="font-size:0.6rem;">Consumed</span>'
                                 : (isExpired ? '<span class="badge bg-secondary bg-opacity-25 text-subtle-ink" style="font-size:0.6rem;">Expired</span>' : '<span class="badge bg-warning bg-opacity-25 text-warning" style="font-size:0.6rem;">Active</span>');
+                            const controlLabel = l.control_mode === 'full_control' ? 'Configure' : 'Audit';
                             return `
                                 <div class="d-flex justify-content-between align-items-center py-1 border-bottom border-secondary border-opacity-10">
                                     <div class="text-truncate me-2" style="max-width: 65%;">
                                         <div class="text-white fw-medium text-truncate">${escapeHtml(l.admin_email || 'Superadmin')}</div>
-                                        <div class="text-subtle-ink" style="font-size:0.65rem;">IP: ${escapeHtml(l.ip_address || '\u2014')} \u00b7 ${formatRelativeTime(l.issued_at_ms)}</div>
+                                        <div class="text-subtle-ink" style="font-size:0.65rem;">${controlLabel} \u00b7 IP: ${escapeHtml(l.ip_address || '\u2014')} \u00b7 ${formatRelativeTime(l.issued_at_ms)}</div>
                                     </div>
                                     <div>${stBadge}</div>
                                 </div>
@@ -2599,26 +2639,39 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 loadImpersonationLogs();
                 bodyEl.querySelector('#drawer-refresh-imp-logs-btn')?.addEventListener('click', loadImpersonationLogs);
 
-                bodyEl.querySelector('#drawer-impersonate-btn')?.addEventListener('click', async (e) => {
+                const startImpersonation = async (e, controlMode) => {
                     const btn = e.currentTarget;
-                    setButtonLoading(btn, true, 'Issuing token...');
+                    if (controlMode === 'full_control') {
+                        const confirmed = await confirmDialog({
+                            title: `Configure ${t.school_name}?`,
+                            message: 'Open this school with Superadmin full-control access. Changes are allowed and will be recorded in the audit trail.',
+                            detail: `${t.subdomain}.${baseDomain}`,
+                            confirmLabel: 'Open Full Control',
+                            variant: 'danger'
+                        });
+                        if (!confirmed) return;
+                    }
+                    setButtonLoading(btn, true, 'Opening...');
                     try {
                         const res = await officeFetch('/api/v1/superadmin/impersonate/init', {
                             method: 'POST',
-                            body: JSON.stringify({ tenant_id: t.id })
+                            body: JSON.stringify({ tenant_id: t.id, control_mode: controlMode })
                         });
-                        toast.warning('Support session issued', 'Token expires in 5 minutes. Opening workspace in Read-Only Audit Mode.');
+                        toast.warning(
+                            controlMode === 'full_control' ? 'Full-control session issued' : 'Audit session issued',
+                            'The 5-minute school access token is ready.'
+                        );
                         const launchUrl = res.launch_url || res.redirect_url;
-                        if (launchUrl) {
-                            window.open(launchUrl, '_blank', 'noopener');
-                        }
+                        if (launchUrl) window.open(launchUrl, '_blank', 'noopener');
                         loadImpersonationLogs();
                     } catch (err) {
                         toast.error('Impersonation failed', err.message);
                     } finally {
                         setButtonLoading(btn, false);
                     }
-                });
+                };
+                bodyEl.querySelector('#drawer-impersonate-readonly-btn')?.addEventListener('click', (e) => startImpersonation(e, 'read_only'));
+                bodyEl.querySelector('#drawer-impersonate-full-btn')?.addEventListener('click', (e) => startImpersonation(e, 'full_control'));
 
                 bodyEl.querySelector('#drawer-plan-form')?.addEventListener('submit', async (e) => {
                     e.preventDefault();
@@ -2724,7 +2777,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Global Platform Registries</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Curricula, App Store &amp; Plans</h1>
                 </div>
                 <div class="lobey-subtabs" role="tablist" aria-label="Global registry managers">
@@ -3260,7 +3312,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Platform Communications</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Broadcast Banners</h1>
                 </div>
                 <span class="lobey-pill text-white">${banners.filter((b) => b.is_active).length} active \u00b7 ${banners.length} total</span>
@@ -3482,7 +3533,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Compliance &amp; Traceability</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Immutable Office Audit Log</h1>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -3666,9 +3716,14 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                                         ${tk.created_by_email ? `\u00b7 ${escapeHtml(tk.created_by_email)}` : ''}
                                     </div>
                                 </div>
-                                <button type="button" id="sa-sup-impersonate-btn" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1 flex-shrink-0">
-                                    ${renderIcon('eye', { size: 13 })}<span>Read-Only Audit</span>
-                                </button>
+                                <div class="d-flex gap-2 flex-shrink-0">
+                                    <button type="button" id="sa-sup-impersonate-readonly-btn" class="btn btn-ghost-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1">
+                                        ${renderIcon('eye', { size: 13 })}<span>Audit</span>
+                                    </button>
+                                    <button type="button" id="sa-sup-impersonate-full-btn" class="btn btn-primary-minimal btn-sm px-2 py-1 d-inline-flex align-items-center gap-1">
+                                        ${renderIcon('sliders', { size: 13 })}<span>Configure</span>
+                                    </button>
+                                </div>
                             </div>
                             <div class="row g-2 align-items-center pt-2 border-top border-secondary border-opacity-10">
                                 <div class="col-sm-4">
@@ -3846,25 +3901,40 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                     api.bodyEl.querySelector('#sa-sup-assign-btn')?.addEventListener('click', () => {
                         applyTicketUpdate({ assign_to_me: true }, `Assigned ${tk.ticket_no} to ${admin?.full_name || 'you'}.`);
                     });
-                    api.bodyEl.querySelector('#sa-sup-impersonate-btn')?.addEventListener('click', async (ev) => {
+                    const startSupportImpersonation = async (ev, controlMode) => {
                         const btn = ev.currentTarget;
+                        if (controlMode === 'full_control') {
+                            const confirmed = await confirmDialog({
+                                title: `Configure ${tk.school_name}?`,
+                                message: 'Open full-control workspace access. Allowed changes are recorded in the immutable audit trail.',
+                                detail: tk.tenant_subdomain ? `${tk.tenant_subdomain}.${baseDomain}` : tk.school_name,
+                                confirmLabel: 'Open Full Control',
+                                variant: 'danger'
+                            });
+                            if (!confirmed) return;
+                        }
                         setButtonLoading(btn, true, 'Opening...');
                         try {
                             const imp = await officeFetch('/api/v1/superadmin/impersonate/init', {
                                 method: 'POST',
-                                body: JSON.stringify({ tenant_id: tk.tenant_id })
+                                body: JSON.stringify({ tenant_id: tk.tenant_id, control_mode: controlMode })
                             });
                             const launchUrl = imp.launch_url || imp.redirect_url || imp.impersonate_url;
                             if (launchUrl) {
                                 window.open(launchUrl, '_blank', 'noopener');
-                                toast.warning('Support session issued', `Opened ${tk.school_name} in Read-Only Audit Mode (5 min token).`);
+                                toast.warning(
+                                    controlMode === 'full_control' ? 'Full-control session issued' : 'Audit session issued',
+                                    `Opened ${tk.school_name} (5 min token).`
+                                );
                             }
                         } catch (err) {
-                            toast.error('Audit launch failed', err.message);
+                            toast.error('Impersonation failed', err.message);
                         } finally {
                             setButtonLoading(btn, false);
                         }
-                    });
+                    };
+                    api.bodyEl.querySelector('#sa-sup-impersonate-readonly-btn')?.addEventListener('click', (ev) => startSupportImpersonation(ev, 'read_only'));
+                    api.bodyEl.querySelector('#sa-sup-impersonate-full-btn')?.addEventListener('click', (ev) => startSupportImpersonation(ev, 'full_control'));
 
                     // Sync unread badge in background now that thread is read
                     officeFetch('/api/v1/superadmin/support/tickets').then((r) => {
@@ -3884,7 +3954,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Office Operations \u00b7 Bi-Directional School Relay</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Support Relay Desk</h1>
                 </div>
                 <button type="button" id="sa-sup-refresh-btn" class="btn btn-ghost-minimal btn-sm px-3 py-2 d-inline-flex align-items-center gap-2">
@@ -3892,7 +3961,7 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
                 </button>
             </div>
 
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-4 lobey-dashboard-grid">
                 <div class="col-6 col-lg-3">
                     <div class="lobey-kpi-card">
                         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -4072,7 +4141,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Global Platform Content</p>
                     <h1 class="font-editorial display-6 text-white mb-0">Legals &amp; FAQs CMS</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -4366,7 +4434,6 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
         el.innerHTML = `
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
                 <div>
-                    <p class="text-subtle-ink small mb-1">Platform Releases</p>
                     <h1 class="font-editorial display-6 text-white mb-0">What's New Manager</h1>
                 </div>
                 <div class="d-flex align-items-center gap-2">

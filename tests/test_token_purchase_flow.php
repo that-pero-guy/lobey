@@ -184,11 +184,11 @@ try {
         ['table_name' => 'students', 'headers' => ['name', 'admission_no'], 'sample_rows' => []]
     ]);
 } catch (RuntimeException $e) {
-    if ($e->getCode() === 400 && str_contains($e->getMessage(), 'quota exhausted')) {
+    if ($e->getCode() === 402 && str_contains($e->getMessage(), 'quota exhausted')) {
         $blocked = true;
     }
 }
-assertCondition($blocked, "AI action blocked with 400 when quota is exhausted");
+assertCondition($blocked, "AI action blocked with 402 when quota is exhausted");
 
 // Verify quota exhausted audit log
 $qAudit = $pdo->prepare("SELECT * FROM audit_log WHERE tenant_id = :tid AND action = 'ai_quota_exhausted' ORDER BY created_at DESC LIMIT 1");
