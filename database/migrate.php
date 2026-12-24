@@ -31,28 +31,50 @@ echo "  Target Database: {$db}@{$host}:{$port}\n";
 echo "======================================================================\n\n";
 
 try {
-    // 1. Connect without database first to ensure database exists
-    $rootPdo = new PDO("mysql:host={$host};port={$port};charset=utf8mb4", $user, $pass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    ]);
-    $rootPdo->exec("CREATE DATABASE IF NOT EXISTS `{$db}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    echo "✓ Verified database `{$db}` exists.\n";
+    // 1. Connect directly to target database first (cPanel / shared hosts disallow CREATE DATABASE)
+    try {
+        $pdo = new PDO("mysql:host={$host};port={$port};dbname={$db};charset=utf8mb4", $user, $pass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        ]);
+        echo "✓ Connected directly to database `{$db}`.\n";
+    } catch (Throwable $connectErr) {
+        // Fresh local/CI environment where the database has not been created yet
+        $rootPdo = new PDO("mysql:host={$host};port={$port};charset=utf8mb4", $user, $pass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        ]);
+        $rootPdo->exec("CREATE DATABASE IF NOT EXISTS `{$db}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        echo "✓ Created/verified database `{$db}`.\n";
 
-    // 2. Connect to target database
-    $pdo = new PDO("mysql:host={$host};port={$port};dbname={$db};charset=utf8mb4", $user, $pass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    ]);
-    @$pdo->exec("SET GLOBAL sort_buffer_size = 16777216");
-    @$pdo->exec("SET GLOBAL max_allowed_packet = 67108864");
-    @$pdo->exec("SET SESSION sort_buffer_size = 16777216");
+        $pdo = new PDO("mysql:host={$host};port={$port};dbname={$db};charset=utf8mb4", $user, $pass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        ]);
+    }
 
-    // 3. Execute base schema
+    // Best-effort buffer tuning (restricted MySQL users on cPanel lack SUPER privilege)
+    foreach ([
+        "SET GLOBAL sort_buffer_size = 16777216",
+        "SET GLOBAL max_allowed_packet = 67108864",
+        "SET SESSION sort_buffer_size = 16777216",
+    ] as $tuneSql) {
+        try {
+            $pdo->exec($tuneSql);
+        } catch (Throwable $tuneErr) {
+            // Non-fatal on shared hosting
+        }
+    }
+
+    // 3. Execute base schema only on fresh databases (strip hardcoded CREATE DATABASE / USE lobey_os)
     $baseSchemaFile = __DIR__ . '/lobey_os_schema.sql';
-    if (file_exists($baseSchemaFile)) {
+    $hasTenantsTable = (bool)$pdo->query("SHOW TABLES LIKE 'tenants'")->fetchColumn();
+    if (!$hasTenantsTable && file_exists($baseSchemaFile)) {
         echo "→ Executing base schema (lobey_os_schema.sql)...\n";
-        $sql = file_get_contents($baseSchemaFile);
+        $sql = (string)file_get_contents($baseSchemaFile);
+        $sql = preg_replace('/^\s*CREATE\s+DATABASE\b[^;]*;\s*$/mi', '', $sql) ?? $sql;
+        $sql = preg_replace('/^\s*USE\s+`?[^`;]+`?\s*;\s*$/mi', '', $sql) ?? $sql;
         $pdo->exec($sql);
         echo "✓ Base schema applied.\n";
+    } elseif ($hasTenantsTable) {
+        echo "✓ Base schema tables already present (skipping raw CREATE DATABASE bootstrap).\n";
     }
 
     // 4. Execute phase SQL schemas
@@ -61,7 +83,9 @@ try {
         if (file_exists($phaseFile)) {
             echo "→ Executing phase {$phase} SQL schema...\n";
             try {
-                $sql = file_get_contents($phaseFile);
+                $sql = (string)file_get_contents($phaseFile);
+                $sql = preg_replace('/^\s*CREATE\s+DATABASE\b[^;]*;\s*$/mi', '', $sql) ?? $sql;
+                $sql = preg_replace('/^\s*USE\s+`?[^`;]+`?\s*;\s*$/mi', '', $sql) ?? $sql;
                 $pdo->exec($sql);
                 echo "✓ Phase {$phase} SQL applied.\n";
             } catch (Throwable $pe) {
@@ -142,7 +166,8 @@ try {
     // Repair any polluted Terms of Service row left by historical XSS tests
     try {
         $tosRow = $pdo->query("SELECT content_json FROM platform_content WHERE document_slug = 'terms_of_service' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-        if ($tosRow && (str_contains((string)$tosRow['content_json'], 'alert("xss")') || str_contains((string)$tosRow['content_json'], 'alert(\\"xss\\")'))) {
+        $tosJson = (string)($tosRow['content_json'] ?? '');
+        if ($tosRow && (stripos($tosJson, 'alert(') !== false || stripos($tosJson, '<script') !== false)) {
             $pdo->exec("DELETE FROM platform_content WHERE document_slug = 'terms_of_service'");
             \Lobey\Database\Phase13Migrator::reseedMissingDefaults($pdo);
             echo "✓ Restored clean Terms of Service document in platform_content.\n";
