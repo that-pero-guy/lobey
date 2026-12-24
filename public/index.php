@@ -58,7 +58,7 @@ if (str_ends_with(strtolower($uri), '.php')) {
     exit('Not Found');
 }
 
-const LOBEY_OS_KERNEL_VERSION = 'v131';
+const LOBEY_OS_KERNEL_VERSION = 'v132';
 
 function lobey_uuid_v4(): string {
     $bytes = random_bytes(16);
@@ -530,64 +530,35 @@ if (str_starts_with($uri, '/api/v1/')) {
     // 2. Superadmin & Landing Page Overview
     if ($uri === '/api/v1/superadmin/overview' && $method === 'GET') {
         header('Cache-Control: public, max-age=30, stale-while-revalidate=300');
-        $cacheKey = 'platform-overview:v131:' . hash('sha256', $baseDomain);
+        $cacheKey = 'platform-overview:' . LOBEY_OS_KERNEL_VERSION . ':' . hash('sha256', $baseDomain);
         $cachedOverview = ResponseCache::get($cacheKey);
         if (is_array($cachedOverview)) {
             lobey_json($cachedOverview);
         }
-        Phase8Migrator::ensure($pdo);
-        $curricula = $pdo->query("SELECT id, code, name, region, calendar_structure, level_hierarchy, assessment_schema, grading_scale FROM curriculum_presets ORDER BY name ASC")->fetchAll();
-        $hierarchy = PlanEntitlementGuard::getPlanHierarchy($pdo);
-        $modules = $pdo->query("SELECT slug, name, category, description, is_core_mandatory, min_plan_slug FROM marketplace_modules ORDER BY is_core_mandatory DESC, name ASC")->fetchAll();
-        foreach ($modules as &$m) {
-            $minSlug = strtolower(trim((string)($m['min_plan_slug'] ?? 'starter')));
-            $m['min_plan_slug'] = $minSlug;
-            $m['min_plan_name'] = $hierarchy[$minSlug]['name'] ?? ucfirst($minSlug);
-            $m['min_plan_rank'] = ((int)($m['is_core_mandatory'] ?? 0) === 1) ? 1 : ($hierarchy[$minSlug]['rank'] ?? 1);
-        }
-        unset($m);
+        $overview = ResponseCache::remember($cacheKey, 120, static function () use ($pdo, $baseDomain, $scheme): array {
+            Phase8Migrator::ensure($pdo);
+            $curricula = $pdo->query("SELECT id, code, name, region, calendar_structure, level_hierarchy, assessment_schema, grading_scale FROM curriculum_presets ORDER BY name ASC")->fetchAll();
+            $catalog = PlanEntitlementGuard::resolveAllPlansAndModules($pdo, true);
+            $tenantStmt = $pdo->prepare("
+                SELECT t.id, t.subdomain, t.school_name, t.verification_status, t.created_at, c.code AS curriculum_code, c.name AS curriculum_name
+                FROM tenants t
+                JOIN curriculum_presets c ON t.curriculum_preset_id = c.id
+                WHERE t.verification_status = 'verified'
+                ORDER BY t.created_at DESC
+                LIMIT 100
+            ");
+            $tenantStmt->execute();
+            $tenants = $tenantStmt->fetchAll();
 
-        $rawPlans = $pdo->query("SELECT * FROM subscription_plans WHERE COALESCE(is_public, 1) = 1 ORDER BY sort_order ASC, price_termly ASC")->fetchAll();
-        $plans = array_map(static function (array $p) use ($pdo): array {
-            $hier = PlanEntitlementGuard::resolveHierarchicalModulesForPlan($pdo, (string)$p['slug']);
             return [
-                'slug'                   => $p['slug'],
-                'name'                   => $p['name'],
-                'tagline'                => $p['tagline'] ?? '',
-                'price_termly'           => (float)($p['price_termly'] ?? 0),
-                'annual_discount_pct'    => max(0, min(50, (int)($p['annual_discount_pct'] ?? 10))),
-                'currency'               => $p['currency'] ?? 'NGN',
-                'max_students'           => $p['max_students'] !== null ? (int)$p['max_students'] : null,
-                'tier_rank'              => $hier['tier_rank'],
-                'allowed_modules'        => $hier['allowed_modules'],
-                'inherited_modules'      => $hier['inherited_modules'],
-                'tier_exclusive_modules' => $hier['tier_exclusive_modules'],
-                'highlights'             => json_decode((string)($p['highlights_json'] ?? '[]'), true) ?: [],
-                'sort_order'             => (int)($p['sort_order'] ?? 1),
-                'is_featured'            => (int)($p['is_featured'] ?? 0) === 1,
-                'badge_label'            => $p['badge_label'] ?? null,
+                'base_domain' => $baseDomain,
+                'scheme'      => $scheme,
+                'curricula'   => $curricula,
+                'modules'     => $catalog['modules'],
+                'plans'       => $catalog['plans'],
+                'tenants'     => $tenants,
             ];
-        }, $rawPlans);
-        $tenantStmt = $pdo->prepare("
-            SELECT t.id, t.subdomain, t.school_name, t.verification_status, t.created_at, c.code AS curriculum_code, c.name AS curriculum_name
-            FROM tenants t
-            JOIN curriculum_presets c ON t.curriculum_preset_id = c.id
-            WHERE t.verification_status = 'verified'
-            ORDER BY t.created_at DESC
-            LIMIT 100
-        ");
-        $tenantStmt->execute();
-        $tenants = $tenantStmt->fetchAll();
-
-        $overview = [
-            'base_domain' => $baseDomain,
-            'scheme'      => $scheme,
-            'curricula'   => $curricula,
-            'modules'     => $modules,
-            'plans'       => $plans,
-            'tenants'     => $tenants,
-        ];
-        ResponseCache::set($cacheKey, $overview, 60);
+        }, 600);
         lobey_json($overview);
     }
 
@@ -1329,6 +1300,17 @@ if (str_starts_with($uri, '/api/v1/')) {
         PresenceService::endSession($pdo, $sid !== '' ? $sid : null, $uid !== '' ? $uid : null, null);
         PresenceService::clearSessionCookie(PresenceService::OFFICE_COOKIE_NAME, $scheme === 'https');
         lobey_json(['status' => 'logged_out', 'active_status' => 'offline']);
+    }
+
+    if ($uri === '/api/v1/superadmin/auth/me' && $method === 'GET') {
+        header('Cache-Control: no-store');
+        $svc = new SuperadminService($pdo, $masterKey);
+        try {
+            $officeAdmin = $svc->requireAuthenticatedAdmin();
+            lobey_json(['status' => 'ok', 'authenticated' => true, 'admin' => $officeAdmin, 'base_domain' => $baseDomain, 'scheme' => $scheme]);
+        } catch (Throwable) {
+            lobey_json(['status' => 'unauthenticated', 'authenticated' => false, 'admin' => null, 'base_domain' => $baseDomain, 'scheme' => $scheme]);
+        }
     }
 
     if (str_starts_with($uri, '/api/v1/superadmin/') && $uri !== '/api/v1/superadmin/overview' && $uri !== '/api/v1/superadmin/provision') {
@@ -4631,16 +4613,20 @@ if (str_starts_with($uri, '/api/v1/')) {
     // GLOBAL PLATFORM CONTENT CMS (LEGALS & FAQS)
     // ========================================================================
     if ($uri === '/api/v1/content' && $method === 'GET') {
-        $slug = (string)($_GET['slug'] ?? '');
+        header('Cache-Control: public, max-age=300, stale-while-revalidate=600');
+        $slug = strtolower(trim((string)($_GET['slug'] ?? '')));
         $svc = new SuperadminService($pdo, $masterKey);
         if ($slug !== '') {
-            $doc = $svc->getPlatformContent($slug);
+            $cacheKey = 'platform-content:' . LOBEY_OS_KERNEL_VERSION . ':' . $slug;
+            $doc = ResponseCache::remember($cacheKey, 300, static fn() => $svc->getPlatformContent($slug), 600);
             if (!$doc) {
+                ResponseCache::delete($cacheKey);
                 lobey_json(['error' => 'Document not found.'], 404);
             }
             lobey_json(['status' => 'ok', 'document' => $doc]);
         } else {
-            lobey_json(['status' => 'ok', 'documents' => $svc->listPlatformContent()]);
+            $docs = ResponseCache::remember('platform-content:' . LOBEY_OS_KERNEL_VERSION . ':all', 300, static fn() => $svc->listPlatformContent(), 600);
+            lobey_json(['status' => 'ok', 'documents' => $docs]);
         }
     }
 
@@ -4648,12 +4634,14 @@ if (str_starts_with($uri, '/api/v1/')) {
     // PLATFORM CHANGELOGS (WHAT'S NEW)
     // ========================================================================
     if (($uri === '/api/v1/changelogs' || $uri === '/api/v1/changelogs/latest') && $method === 'GET') {
+        header('Cache-Control: public, max-age=300, stale-while-revalidate=600');
         $svc = new SuperadminService($pdo, $masterKey);
         if ($uri === '/api/v1/changelogs/latest') {
-            $latest = $svc->getLatestPublishedChangelog();
+            $latest = ResponseCache::remember('platform-changelogs:' . LOBEY_OS_KERNEL_VERSION . ':latest', 300, static fn() => $svc->getLatestPublishedChangelog(), 600);
             lobey_json(['status' => 'ok', 'changelog' => $latest]);
         } else {
-            lobey_json(['status' => 'ok', 'changelogs' => $svc->listChangelogs(true)]);
+            $list = ResponseCache::remember('platform-changelogs:' . LOBEY_OS_KERNEL_VERSION . ':list', 300, static fn() => $svc->listChangelogs(true), 600);
+            lobey_json(['status' => 'ok', 'changelogs' => $list]);
         }
     }
 
@@ -4708,12 +4696,11 @@ if ($resolved['mode'] === 'not_found') {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link href="/assets/css/app.css?v={$kernelVersion}" rel="stylesheet" />
-    <link href="/assets/css/coconut-ui.css?v={$kernelVersion}" rel="stylesheet" />
-    <link href="/assets/css/workflow-studio.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/{$kernelVersion}/css/app.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/{$kernelVersion}/css/coconut-ui.css?v={$kernelVersion}" rel="stylesheet" />
     <script>
         (function(){
             var t = 'default';
@@ -4796,12 +4783,11 @@ if ($resolved['mode'] === 'unverified') {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link href="/assets/css/app.css?v={$kernelVersion}" rel="stylesheet" />
-    <link href="/assets/css/coconut-ui.css?v={$kernelVersion}" rel="stylesheet" />
-    <link href="/assets/css/workflow-studio.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/{$kernelVersion}/css/app.css?v={$kernelVersion}" rel="stylesheet" />
+    <link href="/assets/{$kernelVersion}/css/coconut-ui.css?v={$kernelVersion}" rel="stylesheet" />
     <script>
         (function(){
             var t = 'default';
@@ -4944,6 +4930,18 @@ if ($faviconHref === '' && !empty($resolved['tenant'])) {
     $faviconHref = 'data:image/svg+xml,' . rawurlencode($svgFavicon);
 }
 $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
+if ($pageMode === 'platform_root') {
+    $routeTitles = [
+        '/login'    => 'Sign In - Lobey OS',
+        '/register' => 'Register School - Lobey OS',
+        '/verify'   => 'Verification Status - Lobey OS',
+        '/admin'    => 'Office Console - Lobey OS',
+    ];
+    if (isset($routeTitles[$uri])) {
+        $pageTitle = htmlspecialchars($routeTitles[$uri], ENT_QUOTES, 'UTF-8');
+    }
+}
+header('Cache-Control: no-cache, must-revalidate');
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -4964,15 +4962,14 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
-    <link rel="modulepreload" href="/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>" />
-    <link rel="modulepreload" href="/assets/js/api-client.js" />
-    <link rel="modulepreload" href="/assets/js/utils.js" />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="modulepreload" href="/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>" />
+    <link rel="modulepreload" href="/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/js/api-client.js" />
+    <link rel="modulepreload" href="/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/js/utils.js" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link href="/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
-    <link href="/assets/css/coconut-ui.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
-    <link href="/assets/css/workflow-studio.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
+    <link href="/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
+    <link href="/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/css/coconut-ui.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>" rel="stylesheet" />
     <script>
         (function(){
             var t = 'default';
@@ -5009,6 +5006,6 @@ $faviconEsc = htmlspecialchars($faviconHref, ENT_QUOTES, 'UTF-8');
     <div id="lobey-toast-root" class="lobey-toast-stack" role="region" aria-label="Notifications" aria-live="polite" aria-atomic="false"></div>
     <div id="theme-fab"></div>
     <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script type="module" src="/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>"></script>
+    <script type="module" src="/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>"></script>
 </body>
 </html>

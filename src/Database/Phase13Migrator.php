@@ -17,7 +17,8 @@ class Phase13Migrator {
     private static bool $attempted = false;
 
     public static function ensure(PDO $pdo): bool {
-        if (self::$attempted) {
+        if (self::$attempted || MigrationStampCache::isFresh($pdo, self::class, __FILE__)) {
+            self::$attempted = true;
             return true;
         }
         self::$attempted = true;
@@ -84,6 +85,7 @@ class Phase13Migrator {
             self::seedDefaultContent($pdo);
             self::seedDefaultChangelog($pdo);
 
+            MigrationStampCache::markFresh($pdo, self::class, __FILE__);
             return true;
         } catch (Throwable $e) {
             error_log('Phase13Migrator error: ' . $e->getMessage());
@@ -91,10 +93,16 @@ class Phase13Migrator {
         }
     }
 
-    private static function seedDefaultContent(PDO $pdo): void {
-        $count = (int)$pdo->query("SELECT COUNT(*) FROM platform_content")->fetchColumn();
-        if ($count > 0) {
-            return;
+    public static function reseedMissingDefaults(PDO $pdo): void {
+        self::seedDefaultContent($pdo, true);
+    }
+
+    private static function seedDefaultContent(PDO $pdo, bool $insertMissingOnly = false): void {
+        if (!$insertMissingOnly) {
+            $count = (int)$pdo->query("SELECT COUNT(*) FROM platform_content")->fetchColumn();
+            if ($count > 0) {
+                return;
+            }
         }
 
         $now = (int)(microtime(true) * 1000);
@@ -203,7 +211,7 @@ class Phase13Migrator {
         ];
 
         $stmt = $pdo->prepare("
-            INSERT INTO platform_content (document_slug, title, content_json, last_updated_at, published_by)
+            INSERT IGNORE INTO platform_content (document_slug, title, content_json, last_updated_at, published_by)
             VALUES (:slug, :title, :content, :now, NULL)
         ");
 

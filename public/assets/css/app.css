@@ -9800,6 +9800,10 @@ body {
     }
 
     /* Public/unauthenticated mobile Theme FAB safe-area clearance */
+    body:not(.os-authenticated-shell) #app-root {
+        padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    }
+
     #theme-fab {
         bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
         left: 1rem;

@@ -92,7 +92,7 @@ jobs:
             set -e
             DEV_DEPLOY_PATH="$1"
             SHA="$2"
-            mkdir -p "$DEV_DEPLOY_PATH"
+            mkdir -p "$DEV_DEPLOY_PATH" "$DEV_DEPLOY_PATH/storage/cache" "$DEV_DEPLOY_PATH/storage/temp" "$DEV_DEPLOY_PATH/storage/logs" "$DEV_DEPLOY_PATH/backups"
             tar -xzf "/tmp/lobey-dev-build-$SHA.tar.gz" -C "$DEV_DEPLOY_PATH"
             rm -f "/tmp/lobey-dev-build-$SHA.tar.gz"
             rm -f \
@@ -102,12 +102,24 @@ jobs:
               "$DEV_DEPLOY_PATH/public/assets/js/ui/audio-tactile.js" \
               "$DEV_DEPLOY_PATH/website-studio.css"
             chmod -R 775 "$DEV_DEPLOY_PATH/storage" "$DEV_DEPLOY_PATH/backups"
+            PHP_BIN="$(command -v ea-php83 || command -v ea-php82 || command -v php83 || command -v php82 || command -v /usr/local/bin/php || command -v php || true)"
+            if [ -n "$PHP_BIN" ] && [ -f "$DEV_DEPLOY_PATH/.env" ] && [ -f "$DEV_DEPLOY_PATH/database/migrate.php" ]; then
+              "$PHP_BIN" "$DEV_DEPLOY_PATH/database/migrate.php" || echo "Migration notice: exited non-zero"
+            fi
           EOF
           rm -f ~/.ssh/deploy_key
           echo "Development deployment completed successfully."
 
       - name: Post-Deployment Smoke Test (Development)
         run: |
-          DEV_URL="${{ vars.DEV_APP_URL || 'https://dev.lobey.app' }}"
+          set -eu
+          DEV_URL="${{ vars.DEV_APP_URL || 'https://lobey.stac.ink' }}"
           echo "Deployment target: $DEV_URL"
+          HTTP_STATUS="$(curl --connect-timeout 10 --max-time 30 -sS -o /dev/null -w "%{http_code}" "$DEV_URL")"
+          case "$HTTP_STATUS" in
+            2??) ;;
+            *) echo "::error::Development smoke test returned HTTP $HTTP_STATUS."; exit 1 ;;
+          esac
+          LIVE_VER="$(curl --connect-timeout 10 --max-time 30 -fsS "$DEV_URL" | grep -oE '\?v=v[0-9]+' | sed -n '1p' || true)"
+          echo "Detected live asset version: ${LIVE_VER:-unknown}"
           echo "Development environment successfully updated with commit ${{ github.sha }}."

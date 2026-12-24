@@ -15,7 +15,8 @@ class Phase5Migrator {
     private static bool $attempted = false;
 
     public static function ensure(PDO $pdo): bool {
-        if (self::$attempted) {
+        if (self::$attempted || MigrationStampCache::isFresh($pdo, self::class, __FILE__)) {
+            self::$attempted = true;
             return true;
         }
         self::$attempted = true;
@@ -144,6 +145,7 @@ class Phase5Migrator {
                 $pdo->exec("ALTER TABLE tenants ADD CONSTRAINT fk_tenant_plan FOREIGN KEY (plan_slug) REFERENCES subscription_plans(slug)");
             }
 
+            MigrationStampCache::markFresh($pdo, self::class, __FILE__);
             return true;
         } catch (Throwable) {
             return false;

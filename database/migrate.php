@@ -99,6 +99,64 @@ try {
     \Lobey\Modules\Settings\TenantConfigService::ensureSubjectEnrollmentsTable($pdo);
     echo "✓ TenantConfigService subject enrollments table ensured.\n";
 
+    // 5b. Catalog deduplication, PRIMARY KEY enforcement, & CMS hygiene repair
+    echo "→ Verifying catalog uniqueness constraints & platform content hygiene...\n";
+    foreach (['subscription_plans', 'marketplace_modules'] as $catalogTable) {
+        try {
+            $hasPk = (int)$pdo->query("
+                SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = '{$catalogTable}'
+                  AND CONSTRAINT_TYPE IN ('PRIMARY KEY', 'UNIQUE')
+            ")->fetchColumn();
+
+            $dupStats = $pdo->query("SELECT COUNT(*) AS total_rows, COUNT(DISTINCT slug) AS unique_slugs FROM `{$catalogTable}`")
+                ->fetch(PDO::FETCH_ASSOC);
+            $totalRows = (int)($dupStats['total_rows'] ?? 0);
+            $uniqueSlugs = (int)($dupStats['unique_slugs'] ?? 0);
+
+            if ($totalRows > $uniqueSlugs) {
+                echo "  Deduplicating {$catalogTable} ({$totalRows} rows -> {$uniqueSlugs} unique slugs)...\n";
+                $tmpTable = "{$catalogTable}_dedup_tmp";
+                $pdo->exec("DROP TABLE IF EXISTS `{$tmpTable}`");
+                $pdo->exec("CREATE TABLE `{$tmpTable}` LIKE `{$catalogTable}`");
+                if ($hasPk === 0) {
+                    $pdo->exec("ALTER TABLE `{$tmpTable}` ADD PRIMARY KEY (`slug`)");
+                }
+                $pdo->exec("INSERT IGNORE INTO `{$tmpTable}` SELECT * FROM `{$catalogTable}`");
+                $pdo->exec("RENAME TABLE `{$catalogTable}` TO `{$catalogTable}_old_dups`, `{$tmpTable}` TO `{$catalogTable}`");
+                $pdo->exec("DROP TABLE `{$catalogTable}_old_dups`");
+                $hasPk = 1;
+                echo "✓ {$catalogTable} deduplicated cleanly.\n";
+            }
+
+            if ($hasPk === 0) {
+                $pdo->exec("ALTER TABLE `{$catalogTable}` ADD PRIMARY KEY (`slug`)");
+                echo "✓ Added PRIMARY KEY (slug) to {$catalogTable}.\n";
+            }
+        } catch (Throwable $ce) {
+            echo "  Notice on {$catalogTable} integrity check: {$ce->getMessage()}\n";
+        }
+    }
+
+    // Repair any polluted Terms of Service row left by historical XSS tests
+    try {
+        $tosRow = $pdo->query("SELECT content_json FROM platform_content WHERE document_slug = 'terms_of_service' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        if ($tosRow && (str_contains((string)$tosRow['content_json'], 'alert("xss")') || str_contains((string)$tosRow['content_json'], 'alert(\\"xss\\")'))) {
+            $pdo->exec("DELETE FROM platform_content WHERE document_slug = 'terms_of_service'");
+            \Lobey\Database\Phase13Migrator::reseedMissingDefaults($pdo);
+            echo "✓ Restored clean Terms of Service document in platform_content.\n";
+        }
+    } catch (Throwable $te) {
+        echo "  Notice on platform_content hygiene check: {$te->getMessage()}\n";
+    }
+
+    // Flush stale local file response cache after migrations
+    $flushed = \Lobey\Core\ResponseCache::flushLocalFiles();
+    if ($flushed > 0) {
+        echo "✓ Flushed {$flushed} stale local cache file(s).\n";
+    }
+
     // 6. Check if baseline fixtures need to be loaded
     $withFixtures = in_array('--with-fixtures', $argv ?? [], true);
     $tenantCount = (int)$pdo->query("SELECT COUNT(*) FROM tenants")->fetchColumn();

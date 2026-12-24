@@ -7,7 +7,7 @@ class ResponseCache {
     private static ?object $redis = null;
     private static bool $redisAttempted = false;
 
-    public static function get(string $key): mixed {
+    public static function get(string $key, bool $allowStale = false, int $staleGraceSeconds = 300): mixed {
         $key = self::key($key);
         if (function_exists('apcu_fetch')) {
             $value = @apcu_fetch($key, $success);
@@ -31,8 +31,15 @@ class ResponseCache {
         if (!is_string($raw) || $raw === '') return null;
         $record = json_decode($raw, true);
         if (!is_array($record)) return null;
-        if ((int)($record['expires'] ?? 0) < time()) {
-            @unlink($file);
+        $expires = (int)($record['expires'] ?? 0);
+        $now = time();
+        if ($expires < $now) {
+            if ($allowStale && ($expires + max(0, $staleGraceSeconds)) >= $now) {
+                return $record['value'] ?? null;
+            }
+            if (($expires + max(0, $staleGraceSeconds)) < $now) {
+                @unlink($file);
+            }
             return null;
         }
         return $record['value'] ?? null;
@@ -60,7 +67,98 @@ class ResponseCache {
             'expires' => time() + $ttlSeconds,
             'value' => $value,
         ], JSON_UNESCAPED_SLASHES);
-        return is_string($payload) && @file_put_contents($file, $payload, LOCK_EX) !== false;
+        if (!is_string($payload)) return false;
+
+        $tmp = $file . '.' . getmypid() . '.' . mt_rand(1000, 9999) . '.tmp';
+        if (@file_put_contents($tmp, $payload, LOCK_EX) === false) {
+            return false;
+        }
+        if (!@rename($tmp, $file)) {
+            @unlink($tmp);
+            return @file_put_contents($file, $payload, LOCK_EX) !== false;
+        }
+        return true;
+    }
+
+    /**
+     * Single-flight cache helper with stale-while-revalidate fallback.
+     * Prevents concurrent workers from stampeding expensive DB producers.
+     */
+    public static function remember(
+        string $key,
+        int $ttlSeconds,
+        callable $producer,
+        int $staleGraceSeconds = 300
+    ): mixed {
+        $fresh = self::get($key, false, $staleGraceSeconds);
+        if ($fresh !== null) {
+            return $fresh;
+        }
+
+        $hashedKey = self::key($key);
+        $lockFile = self::filePath($hashedKey) . '.lock';
+        $dir = dirname($lockFile);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $fp = @fopen($lockFile, 'c+');
+        if (!$fp) {
+            $value = $producer();
+            self::set($key, $value, $ttlSeconds);
+            return $value;
+        }
+
+        $gotLock = @flock($fp, LOCK_EX | LOCK_NB);
+        if (!$gotLock) {
+            // Another worker is refreshing: serve stale data immediately if available.
+            $stale = self::get($key, true, $staleGraceSeconds);
+            if ($stale !== null) {
+                @fclose($fp);
+                return $stale;
+            }
+            @flock($fp, LOCK_EX);
+        }
+
+        try {
+            $afterLock = self::get($key, false, $staleGraceSeconds);
+            if ($afterLock !== null) {
+                return $afterLock;
+            }
+            $value = $producer();
+            self::set($key, $value, $ttlSeconds);
+            return $value;
+        } finally {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        }
+    }
+
+    public static function delete(string $key): void {
+        $hashedKey = self::key($key);
+        if (function_exists('apcu_delete')) {
+            @apcu_delete($hashedKey);
+        }
+        $redis = self::redis();
+        if ($redis) {
+            try {
+                $redis->del($hashedKey);
+            } catch (\Throwable) {}
+        }
+        $file = self::filePath($hashedKey);
+        if (is_file($file)) {
+            @unlink($file);
+        }
+    }
+
+    public static function flushLocalFiles(): int {
+        $dir = dirname(__DIR__, 2) . '/storage/cache';
+        if (!is_dir($dir)) return 0;
+        $removed = 0;
+        foreach (glob($dir . '/*.json') ?: [] as $f) {
+            if (@unlink($f)) $removed++;
+        }
+        return $removed;
     }
 
     private static function key(string $key): string {

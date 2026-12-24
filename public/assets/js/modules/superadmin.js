@@ -329,6 +329,11 @@ export async function renderSuperadminCommandCenter(root, { navigateTo, bindGlob
     async function checkSession() {
         try {
             const me = await officeFetch('/api/v1/superadmin/auth/me');
+            if (!me || me.authenticated === false || !me.admin) {
+                admin = null;
+                presenceTracker.stop({ silent: true });
+                return false;
+            }
             admin = me.admin;
             baseDomain = me.base_domain || baseDomain;
             scheme = me.scheme || scheme;

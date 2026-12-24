@@ -355,11 +355,13 @@ assertCondition(
     "public/index.php defines LOBEY_OS_KERNEL_VERSION constant"
 );
 assertCondition(
-    str_contains($indexPhp, '/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>'),
+    str_contains($indexPhp, '/assets/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>')
+        || str_contains($indexPhp, '/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/css/app.css?v=<?= LOBEY_OS_KERNEL_VERSION ?>'),
     "public/index.php appends LOBEY_OS_KERNEL_VERSION to CSS static assets"
 );
 assertCondition(
-    str_contains($indexPhp, '/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>'),
+    str_contains($indexPhp, '/assets/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>')
+        || str_contains($indexPhp, '/assets/<?= LOBEY_OS_KERNEL_VERSION ?>/js/app.js?v=<?= LOBEY_OS_KERNEL_VERSION ?>'),
     "public/index.php appends LOBEY_OS_KERNEL_VERSION to JS static assets"
 );
 assertCondition(

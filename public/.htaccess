@@ -23,14 +23,33 @@ AddDefaultCharset UTF-8
     AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
 </IfModule>
 
+<IfModule mod_setenvif.c>
+    SetEnvIf Request_URI "^/assets/v[0-9]+/" LOBEY_IMMUTABLE=1
+</IfModule>
+
 <IfModule mod_headers.c>
-    # Versioned SPA assets are immutable; HTML and the manifest remain revalidated.
+    # Unversioned JS/CSS always revalidate; versioned /assets/v<N>/ assets are immutable for 1 year.
     <FilesMatch "\.(js|css)$">
-        Header set Cache-Control "public, max-age=31536000, immutable"
+        Header set Cache-Control "public, max-age=0, must-revalidate"
+        Header set Cache-Control "public, max-age=31536000, immutable" env=LOBEY_IMMUTABLE
+        Header set Cache-Control "public, max-age=31536000, immutable" env=LOBEY_VERSIONED_ASSET
+        Header set Cache-Control "public, max-age=31536000, immutable" env=REDIRECT_LOBEY_VERSIONED_ASSET
+        Header unset Expires env=LOBEY_IMMUTABLE
+        Header unset Expires env=LOBEY_VERSIONED_ASSET
+        Header unset Expires env=REDIRECT_LOBEY_VERSIONED_ASSET
     </FilesMatch>
+
+    # Service worker must never be cached immutably so PWA updates roll out immediately
+    <FilesMatch "^sw\.js$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header unset Expires
+    </FilesMatch>
+
     <FilesMatch "\.(png|jpg|jpeg|gif|webp|svg|ico|woff|woff2)$">
-        Header set Cache-Control "public, max-age=2592000, immutable"
+        Header set Cache-Control "public, max-age=2592000"
+        Header set Cache-Control "public, max-age=31536000, immutable" env=LOBEY_IMMUTABLE
     </FilesMatch>
+
     <FilesMatch "\.(json|webmanifest)$">
         Header set Cache-Control "public, max-age=3600, must-revalidate"
     </FilesMatch>
@@ -62,6 +81,9 @@ AddDefaultCharset UTF-8
     # 3. Block any external URL containing .php (returns 404 so .php never leaks)
     RewriteCond %{THE_REQUEST} \s/+(.+?)\.php[\s?] [NC]
     RewriteRule ^ - [R=404,L]
+
+    # 3b. Map versioned asset prefix /assets/v<N>/... -> /assets/... so every relative ES import inherits version
+    RewriteRule ^assets/v[0-9]+/(.+)$ assets/$1 [E=LOBEY_VERSIONED_ASSET:1,L]
 
     # 4. Serve existing static assets directly (JS, CSS, manifest.json, sw.js, icons)
     RewriteCond %{REQUEST_FILENAME} -f

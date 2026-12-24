@@ -880,41 +880,49 @@ class SuperadminService {
         return $row;
     }
 
+    /**
+     * Strip <script>/<style> blocks including inner code before removing remaining HTML tags.
+     */
+    private static function sanitizePlainText(string $raw): string {
+        $noBlocks = (string)preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', '', $raw);
+        return trim(strip_tags($noBlocks));
+    }
+
     public function savePlatformContent(array $admin, string $slug, string $title, array $content): array {
         Phase13Migrator::ensure($this->pdo);
         $slug = strtolower(trim($slug));
         if (!preg_match('/^[a-z0-9_]{3,64}$/', $slug)) {
             throw new RuntimeException('Invalid document slug. Use lowercase alphanumeric characters and underscores.', 400);
         }
-        $title = trim($title);
+        $title = self::sanitizePlainText($title);
         if ($title === '') {
             throw new RuntimeException('Document title cannot be empty.', 400);
         }
 
-        // Validate structured JSON (no raw HTML injection)
+        // Validate structured JSON (no raw HTML or script body injection)
         $cleanContent = [];
         if ($slug === 'faqs') {
             foreach ($content as $item) {
                 if (!is_array($item)) continue;
-                $q = trim((string)($item['question'] ?? ''));
-                $a = trim((string)($item['answer'] ?? ''));
-                $cat = trim((string)($item['category'] ?? 'General'));
+                $q = self::sanitizePlainText((string)($item['question'] ?? ''));
+                $a = self::sanitizePlainText((string)($item['answer'] ?? ''));
+                $cat = self::sanitizePlainText((string)($item['category'] ?? 'General'));
                 if ($q === '' || $a === '') continue;
                 $cleanContent[] = [
-                    'category' => strip_tags($cat),
-                    'question' => strip_tags($q),
-                    'answer'   => strip_tags($a),
+                    'category' => $cat !== '' ? $cat : 'General',
+                    'question' => $q,
+                    'answer'   => $a,
                 ];
             }
         } else {
             foreach ($content as $sec) {
                 if (!is_array($sec)) continue;
-                $h = trim((string)($sec['heading'] ?? ''));
-                $b = trim((string)($sec['body'] ?? ''));
+                $h = self::sanitizePlainText((string)($sec['heading'] ?? ''));
+                $b = self::sanitizePlainText((string)($sec['body'] ?? ''));
                 if ($h === '' && $b === '') continue;
                 $cleanContent[] = [
-                    'heading' => strip_tags($h),
-                    'body'    => strip_tags($b),
+                    'heading' => $h,
+                    'body'    => $b,
                 ];
             }
         }
@@ -1013,9 +1021,9 @@ class SuperadminService {
             $d = trim((string)($f['description'] ?? ''));
             if ($t === '') continue;
             $cleanFeatures[] = [
-                'category'    => strip_tags($cat),
-                'title'       => strip_tags($t),
-                'description' => strip_tags($d),
+                'category'    => self::sanitizePlainText($cat),
+                'title'       => self::sanitizePlainText($t),
+                'description' => self::sanitizePlainText($d),
             ];
         }
 
@@ -1064,6 +1072,7 @@ class SuperadminService {
             "Saved release {$versionTag}: {$title} (" . ($isPublished ? 'Published' : 'Draft') . ")",
             ['version_tag' => $versionTag, 'is_published' => $isPublished, 'features_count' => count($cleanFeatures)]
         );
+        \Lobey\Core\ResponseCache::flushLocalFiles();
 
         return [
             'id'              => $id,
@@ -1091,6 +1100,7 @@ class SuperadminService {
             $id,
             ($publish ? 'Published' : 'Unpublished') . " platform changelog release"
         );
+        \Lobey\Core\ResponseCache::flushLocalFiles();
 
         return ['id' => $id, 'is_published' => $pubVal];
     }
@@ -1099,6 +1109,7 @@ class SuperadminService {
         Phase13Migrator::ensure($this->pdo);
         $this->pdo->prepare("DELETE FROM platform_changelogs WHERE id = :id")->execute([':id' => $id]);
         $this->logAudit($admin, 'platform_changelog_deleted', 'changelog', $id, "Deleted platform changelog entry");
+        \Lobey\Core\ResponseCache::flushLocalFiles();
     }
 
     // ========================================================================

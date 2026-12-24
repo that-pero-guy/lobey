@@ -17,7 +17,8 @@ class Phase15Migrator {
     private static bool $attempted = false;
 
     public static function ensure(PDO $pdo): bool {
-        if (self::$attempted) {
+        if (self::$attempted || MigrationStampCache::isFresh($pdo, self::class, __FILE__)) {
+            self::$attempted = true;
             return true;
         }
         self::$attempted = true;
@@ -72,6 +73,7 @@ class Phase15Migrator {
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
 
+            MigrationStampCache::markFresh($pdo, self::class, __FILE__);
             return true;
         } catch (Throwable $e) {
             error_log('Phase15Migrator failed: ' . $e->getMessage());

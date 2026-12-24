@@ -385,6 +385,14 @@ export async function logoutRemoteSession({ mode = 'tenant', tenantId = null, op
     if (operatorId) {
         clearSessionId(tenantId, operatorId);
     }
+    // Clear any cached API responses in Service Worker Cache Storage to prevent cross-user leakage on shared terminals
+    try {
+        if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.filter((k) => k.startsWith('lobey-os-api-')).map((k) => caches.delete(k)));
+        }
+        navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_API_CACHE' });
+    } catch { /* ignore cache cleanup errors */ }
     broadcastSessionEvent('logout', { mode, tenantId, operatorId });
 }
 

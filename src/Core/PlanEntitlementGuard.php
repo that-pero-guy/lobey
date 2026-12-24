@@ -345,6 +345,88 @@ class PlanEntitlementGuard {
     }
 
     /**
+     * Bulk zero-N+1 loader for all plans and modules with hierarchical entitlements.
+     * Deduplicates rows by slug defensively even if a legacy DB lacks a PK.
+     */
+    public static function resolveAllPlansAndModules(PDO $pdo, bool $publicOnly = true): array {
+        $hierarchy = self::getPlanHierarchy($pdo);
+
+        $rawMods = $pdo->query("
+            SELECT slug, name, category, description, is_core_mandatory, min_plan_slug
+            FROM marketplace_modules
+            ORDER BY is_core_mandatory DESC, name ASC
+        ")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $modulesBySlug = [];
+        foreach ($rawMods as $m) {
+            $slug = strtolower(trim((string)($m['slug'] ?? '')));
+            if ($slug === '' || isset($modulesBySlug[$slug])) {
+                continue;
+            }
+            $minSlug = strtolower(trim((string)($m['min_plan_slug'] ?? 'starter')));
+            $m['slug'] = $slug;
+            $m['min_plan_slug'] = $minSlug;
+            $m['min_plan_name'] = $hierarchy[$minSlug]['name'] ?? ucfirst($minSlug);
+            $m['min_plan_rank'] = ((int)($m['is_core_mandatory'] ?? 0) === 1) ? 1 : ($hierarchy[$minSlug]['rank'] ?? 1);
+            $modulesBySlug[$slug] = $m;
+        }
+        $modules = array_values($modulesBySlug);
+
+        $where = $publicOnly ? 'WHERE COALESCE(is_public, 1) = 1' : '';
+        $rawPlans = $pdo->query("SELECT * FROM subscription_plans {$where} ORDER BY sort_order ASC, price_termly ASC")
+            ->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $plansBySlug = [];
+        foreach ($rawPlans as $p) {
+            $slug = strtolower(trim((string)($p['slug'] ?? '')));
+            if ($slug === '' || isset($plansBySlug[$slug])) {
+                continue;
+            }
+            $targetRank = $hierarchy[$slug]['rank'] ?? 1;
+            $allowed = [];
+            $inherited = [];
+            $exclusive = [];
+
+            foreach ($modules as $m) {
+                $isCore = (int)($m['is_core_mandatory'] ?? 0) === 1;
+                $minRank = (int)($m['min_plan_rank'] ?? 1);
+                if ($isCore || $minRank <= $targetRank) {
+                    $allowed[] = $m['slug'];
+                    if ($minRank < $targetRank) {
+                        $inherited[] = $m['slug'];
+                    } else {
+                        $exclusive[] = $m['slug'];
+                    }
+                }
+            }
+
+            $plansBySlug[$slug] = [
+                'slug'                   => $slug,
+                'name'                   => $p['name'],
+                'tagline'                => $p['tagline'] ?? '',
+                'price_termly'           => (float)($p['price_termly'] ?? 0),
+                'annual_discount_pct'    => max(0, min(50, (int)($p['annual_discount_pct'] ?? 10))),
+                'currency'               => $p['currency'] ?? 'NGN',
+                'max_students'           => $p['max_students'] !== null ? (int)$p['max_students'] : null,
+                'tier_rank'              => $targetRank,
+                'allowed_modules'        => $allowed,
+                'inherited_modules'      => $inherited,
+                'tier_exclusive_modules' => $exclusive,
+                'highlights'             => json_decode((string)($p['highlights_json'] ?? '[]'), true) ?: [],
+                'sort_order'             => (int)($p['sort_order'] ?? 1),
+                'is_featured'            => (int)($p['is_featured'] ?? 0) === 1,
+                'badge_label'            => $p['badge_label'] ?? null,
+            ];
+        }
+
+        return [
+            'hierarchy' => $hierarchy,
+            'modules'   => $modules,
+            'plans'     => array_values($plansBySlug),
+        ];
+    }
+
+    /**
      * Recompute and persist subscription_plans.allowed_modules_json for every tier
      * from the hierarchical min_plan_slug truth so cached JSON stays in sync.
      */

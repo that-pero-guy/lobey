@@ -68,9 +68,13 @@ export function renderPlatformHomeSkeleton() {
                             ${sk('height:34px;width:128px;', 'lobey-skeleton--btn')}
                         </div>
                     </div>
-                    <button type="button" class="navbar-toggler border-0 text-white ms-auto d-lg-none" aria-hidden="true" tabindex="-1">
-                        ${sk('height:20px;width:20px;border-radius:0.25rem;')}
-                    </button>
+                    <div class="d-flex align-items-center gap-2 ms-auto d-lg-none">
+                        <a href="/login" data-spa-link class="btn btn-ghost-minimal btn-sm px-2">Sign In</a>
+                        <a href="/register" data-spa-link class="btn btn-primary-minimal btn-sm px-2">Register</a>
+                        <button type="button" class="navbar-toggler border-0 text-white d-lg-none" aria-hidden="true" tabindex="-1">
+                            ${sk('height:20px;width:20px;border-radius:0.25rem;')}
+                        </button>
+                    </div>
                 </div>
             </nav>
 

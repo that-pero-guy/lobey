@@ -88,6 +88,10 @@ if (!$mockAdmin) {
     ];
 }
 
+// Snapshot live seeded legal docs so the XSS test never pollutes the database
+$origTosRow = $pdo->query("SELECT * FROM platform_content WHERE document_slug = 'terms_of_service' LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: null;
+$origFaqRow = $pdo->query("SELECT * FROM platform_content WHERE document_slug = 'faqs' LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: null;
+
 // 2.1 Save Legal Document with XSS injection attempt
 $xssPayload = [
     [
@@ -109,10 +113,10 @@ $saveDocRes = $svc->savePlatformContent(
 assertTest(!empty($saveDocRes['document_slug']), "savePlatformContent succeeds for terms_of_service");
 assertTest($saveDocRes['title'] === 'Updated Terms of Service 2026', "Document title correctly updated");
 
-// Verify XSS tags were stripped into safe text
+// Verify XSS tags AND script body were stripped into safe text
 $cleanedSections = $saveDocRes['content_parsed'];
 assertTest(is_array($cleanedSections) && count($cleanedSections) === 2, "Structured sections array preserved");
-assertTest(!str_contains($cleanedSections[0]['heading'], '<script>'), "Raw <script> tag stripped from heading");
+assertTest(!str_contains($cleanedSections[0]['heading'], '<script>') && !str_contains($cleanedSections[0]['heading'], 'alert("xss")'), "Raw <script> tag and script body stripped from heading");
 assertTest(!str_contains($cleanedSections[0]['body'], '<img'), "Raw <img> tag stripped from body");
 assertTest(str_contains($cleanedSections[0]['body'], 'Each institution operates in strict isolation.'), "Prose body text intact");
 
@@ -432,6 +436,23 @@ try {
     $normalStaffAllowed = false;
 }
 assertTest($normalStaffAllowed, "PermissionGuard allows normal staff (is_impersonating = false) mutations");
+
+// Restore original platform_content rows so test runs never pollute live/dev DB
+foreach (['terms_of_service' => $origTosRow, 'faqs' => $origFaqRow] as $restoreSlug => $origRow) {
+    if (is_array($origRow)) {
+        $pdo->prepare("
+            UPDATE platform_content
+            SET title = :title, content_json = :content, last_updated_at = :ts, published_by = :by
+            WHERE document_slug = :slug
+        ")->execute([
+            ':title'   => $origRow['title'],
+            ':content' => $origRow['content_json'],
+            ':ts'      => $origRow['last_updated_at'],
+            ':by'      => $origRow['published_by'],
+            ':slug'    => $restoreSlug,
+        ]);
+    }
+}
 
 // -------------------------------------------------------------
 // SUMMARY

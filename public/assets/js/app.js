@@ -66,27 +66,6 @@ import {
 import { SyncStatusBar } from './ui/sync-status-bar.js';
 import { SystemNavigator } from './ui/system-navigator.js';
 import { initTooltips, cleanTooltips } from './ui/tooltip.js';
-import { startLobeyOsTour, startPageTour } from './ui/tour-guide.js';
-import {
-    mountRegisterWizard,
-    mountVerifyStatusPage,
-    mountPlatformLoginPage
-} from './modules/onboarding.js';
-import { mountCheckoutView } from './modules/checkout.js';
-import {
-    mountWorkspaceDashboard,
-    mountDirectoryView,
-    mountMarketplaceView,
-    mountTerminalsView
-} from './modules/workspace-views.js';
-import { renderAcademicsModule } from './modules/academics.js';
-import { renderBursaryModule } from './modules/bursary.js';
-import { renderMarketplaceModule } from './modules/marketplace.js';
-import { renderSettingsWorkspace } from './modules/settings.js';
-import { renderPublishedSchoolWebsite } from './modules/website-builder.js';
-import { renderStudentParentPortal } from './modules/portal.js';
-import { renderSuperadminCommandCenter } from './modules/superadmin.js';
-import { renderInteractiveLandingPage } from './modules/landing.js';
 import {
     initGlobalInteractions,
     initCoconutUI,
@@ -98,22 +77,52 @@ import {
     canAccessAnyPage,
     isSupportReadOnly
 } from './ui/permissions.js';
-import { renderCbtApp } from './modules/cbt.js';
-import { renderTeacherPortalApp } from './modules/teacher-portal.js';
-import { renderResultCheckerApp } from './modules/result-checker.js';
-import { renderStaffRbacModule } from './modules/staff-rbac.js';
-import { renderProfileConfigPage } from './modules/profile-config.js';
-import { mountTokenBadge, initTokenCallbackHandler, showPurchaseModal } from './modules/ai-token-manager.js';
-import { renderDataToolsModule } from './modules/data-tools.js';
-import { mountSectionsPromotionView } from './modules/sections-promotion.js';
-import { renderReportCardsApp } from './modules/report-cards.js';
-import {
-    isMandatoryOnboardingRequired,
-    mountMandatorySchoolOnboarding
-} from './modules/first-run-setup.js';
-import { renderOsHomeLauncher, buildInstalledAppRoster } from './modules/os-launcher.js';
-import { renderWorkflowStudio } from './modules/workflow-studio.js';
-import { renderSupportWorkspace, flushOfflineSupportQueue } from './modules/support.js';
+
+// Route-level lazy loaders (avoids pulling 3.9 MB / 63 modules on initial boot)
+const startLobeyOsTour = async (...a) => (await import('./ui/tour-guide.js')).startLobeyOsTour(...a);
+const startPageTour = async (...a) => (await import('./ui/tour-guide.js')).startPageTour(...a);
+let _osLauncherMod = null;
+async function getOsLauncher() {
+    if (!_osLauncherMod) {
+        _osLauncherMod = await import('./modules/os-launcher.js');
+    }
+    return _osLauncherMod;
+}
+function buildInstalledAppRoster(tenant, operator) {
+    if (!_osLauncherMod) return { schoolApps: [], systemApps: [], allApps: [] };
+    return _osLauncherMod.buildInstalledAppRoster(tenant, operator);
+}
+const renderOsHomeLauncher = async (...a) => (await getOsLauncher()).renderOsHomeLauncher(...a);
+const mountRegisterWizard = async (...a) => (await import('./modules/onboarding.js')).mountRegisterWizard(...a);
+const mountVerifyStatusPage = async (...a) => (await import('./modules/onboarding.js')).mountVerifyStatusPage(...a);
+const mountPlatformLoginPage = async (...a) => (await import('./modules/onboarding.js')).mountPlatformLoginPage(...a);
+const mountCheckoutView = async (...a) => (await import('./modules/checkout.js')).mountCheckoutView(...a);
+const mountWorkspaceDashboard = async (...a) => (await import('./modules/workspace-views.js')).mountWorkspaceDashboard(...a);
+const mountDirectoryView = async (...a) => (await import('./modules/workspace-views.js')).mountDirectoryView(...a);
+const mountTerminalsView = async (...a) => (await import('./modules/workspace-views.js')).mountTerminalsView(...a);
+const renderAcademicsModule = async (...a) => (await import('./modules/academics.js')).renderAcademicsModule(...a);
+const renderBursaryModule = async (...a) => (await import('./modules/bursary.js')).renderBursaryModule(...a);
+const renderMarketplaceModule = async (...a) => (await import('./modules/marketplace.js')).renderMarketplaceModule(...a);
+const renderSettingsWorkspace = async (...a) => (await import('./modules/settings.js')).renderSettingsWorkspace(...a);
+const renderPublishedSchoolWebsite = async (...a) => (await import('./modules/website-builder.js')).renderPublishedSchoolWebsite(...a);
+const renderStudentParentPortal = async (...a) => (await import('./modules/portal.js')).renderStudentParentPortal(...a);
+const renderSuperadminCommandCenter = async (...a) => (await import('./modules/superadmin.js')).renderSuperadminCommandCenter(...a);
+const renderInteractiveLandingPage = async (...a) => (await import('./modules/landing.js')).renderInteractiveLandingPage(...a);
+const renderCbtApp = async (...a) => (await import('./modules/cbt.js')).renderCbtApp(...a);
+const renderTeacherPortalApp = async (...a) => (await import('./modules/teacher-portal.js')).renderTeacherPortalApp(...a);
+const renderResultCheckerApp = async (...a) => (await import('./modules/result-checker.js')).renderResultCheckerApp(...a);
+const renderStaffRbacModule = async (...a) => (await import('./modules/staff-rbac.js')).renderStaffRbacModule(...a);
+const renderProfileConfigPage = async (...a) => (await import('./modules/profile-config.js')).renderProfileConfigPage(...a);
+const mountTokenBadge = async (...a) => (await import('./modules/ai-token-manager.js')).mountTokenBadge(...a);
+const initTokenCallbackHandler = async (...a) => (await import('./modules/ai-token-manager.js')).initTokenCallbackHandler(...a);
+const renderDataToolsModule = async (...a) => (await import('./modules/data-tools.js')).renderDataToolsModule(...a);
+const mountSectionsPromotionView = async (...a) => (await import('./modules/sections-promotion.js')).mountSectionsPromotionView(...a);
+const renderReportCardsApp = async (...a) => (await import('./modules/report-cards.js')).renderReportCardsApp(...a);
+const isMandatoryOnboardingRequired = async (...a) => (await import('./modules/first-run-setup.js')).isMandatoryOnboardingRequired(...a);
+const mountMandatorySchoolOnboarding = async (...a) => (await import('./modules/first-run-setup.js')).mountMandatorySchoolOnboarding(...a);
+const renderWorkflowStudio = async (...a) => (await import('./modules/workflow-studio.js')).renderWorkflowStudio(...a);
+const renderSupportWorkspace = async (...a) => (await import('./modules/support.js')).renderSupportWorkspace(...a);
+const flushOfflineSupportQueue = async (...a) => (await import('./modules/support.js')).flushOfflineSupportQueue(...a);
 
 const APP_MODE = document.body.dataset.mode || 'tenant';
 const SUBDOMAIN = document.body.dataset.subdomain || '';
@@ -132,7 +141,7 @@ let liveLaunchPageTour = null;
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch((err) => console.error('SW registration failed:', err));
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch((err) => console.error('SW registration failed:', err));
     });
 }
 
@@ -342,10 +351,10 @@ function renderSharedFooter(baseDomain) {
                     <div class="col-6 col-md-4 col-lg-2">
                         <h4 class="text-white small fw-semibold mb-3">Access</h4>
                         <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
-                            <li><a href="/login" data-spa-link class="footer-link">School Sign In</a></li>
-                            <li><a href="/register" data-spa-link class="footer-link">Register a School</a></li>
+                            <li><a href="/login" data-spa-link class="footer-link">Sign In</a></li>
+                            <li><a href="/register" data-spa-link class="footer-link">Register School</a></li>
                             <li><a href="/verify" data-spa-link class="footer-link">Verification Status</a></li>
-                            <li><a href="/admin" data-spa-link class="footer-link">Verification Queue</a></li>
+                            <li><a href="/admin" data-spa-link class="footer-link">Verification Console</a></li>
                         </ul>
                     </div>
 
@@ -590,15 +599,61 @@ function showCelebratoryWhatsNewModal(changelog, onDismiss) {
 // ============================================================================
 // PLATFORM ROOT VIEWS (lobey.local: /, /register, /login, /verify, /admin)
 // ============================================================================
-async function fetchPlatformOverview() {
-    let data = { base_domain: 'lobey.local', curricula: [], modules: [], tenants: [] };
+const PLATFORM_OVERVIEW_CACHE_KEY = 'lobey_platform_overview_v132';
+
+function buildDefaultPlatformOverview() {
+    const host = window.location.hostname || 'lobey.local';
+    return {
+        base_domain: host,
+        scheme: window.location.protocol === 'https:' ? 'https' : 'http',
+        curricula: [
+            { id: 'curr-ng-nerdc-01', code: 'NG-NERDC', name: 'Nigerian National Curriculum (NERDC / WAEC / NECO)', region: 'Nigeria' },
+            { id: 'curr-uk-igcse-01', code: 'UK-IGCSE', name: 'British International Curriculum (EYFS / Cambridge IGCSE)', region: 'International' },
+            { id: 'curr-us-k12-01',   code: 'US-K12',   name: 'American K-12 Standards (GPA & AP)', region: 'North America' }
+        ],
+        modules: [],
+        plans: [
+            { slug: 'starter',    name: 'Starter',    tagline: 'Essential offline academic and directory operations for growing schools.', price_termly: 0,      annual_discount_pct: 10, currency: 'NGN', max_students: 250,  tier_rank: 1, allowed_modules: ['core_directory', 'core_academics', 'custom_smtp_mailer'], highlights: ['Up to 250 active students', 'Offline PWA & Shared Terminal PINs', 'Global Curriculum & Assessment Grid', 'Custom School Website & Letterhead Branding'], sort_order: 1, is_featured: false },
+            { slug: 'growth',     name: 'Growth',     tagline: 'Complete academic, bursary ledger, and online fee collection suite.',       price_termly: 75000,  annual_discount_pct: 10, currency: 'NGN', max_students: 1000, tier_rank: 2, allowed_modules: ['core_directory', 'core_academics', 'custom_smtp_mailer', 'bursary_ledger', 'paystack_gateway'], highlights: ['Up to 1,000 active students', 'Append-Only Bursary & Fee Ledger', 'Offline Receipt Minting', 'Paystack Split-Subaccount Integration'], sort_order: 2, is_featured: true, badge_label: 'Popular' },
+            { slug: 'enterprise', name: 'Enterprise', tagline: 'Unlimited capacity with automated direct debit mandates and priority support.', price_termly: 180000, annual_discount_pct: 10, currency: 'NGN', max_students: null, tier_rank: 3, allowed_modules: ['core_directory', 'core_academics', 'custom_smtp_mailer', 'bursary_ledger', 'paystack_gateway', 'mono_direct_debit'], highlights: ['Unlimited students & staff terminals', 'All Growth modules included', 'Mono Direct Debit Tuition Mandates', 'Custom Domain & Dedicated Onboarding'], sort_order: 3, is_featured: false }
+        ],
+        tenants: []
+    };
+}
+
+function readCachedPlatformOverview() {
     try {
-        const res = await fetch('/api/v1/superadmin/overview');
-        if (res.ok) data = await res.json();
+        const raw = localStorage.getItem(PLATFORM_OVERVIEW_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.data && (Date.now() - (parsed.ts || 0)) < 600000) {
+            return parsed.data;
+        }
+    } catch { /* ignore storage errors */ }
+    return null;
+}
+
+async function fetchPlatformOverview({ timeoutMs = 5000 } = {}) {
+    const fallback = readCachedPlatformOverview() || buildDefaultPlatformOverview();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+        const res = await fetch('/api/v1/superadmin/overview', controller ? { signal: controller.signal } : {});
+        if (res.ok) {
+            const live = await res.json();
+            if (live && typeof live === 'object') {
+                try {
+                    localStorage.setItem(PLATFORM_OVERVIEW_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: live }));
+                } catch { /* ignore quota errors */ }
+                return live;
+            }
+        }
     } catch (err) {
-        console.warn('Could not fetch platform overview:', err);
+        console.warn('Could not fetch platform overview (using cached/fallback):', err);
+    } finally {
+        if (timer) clearTimeout(timer);
     }
-    return data;
+    return fallback;
 }
 
 function renderPlatformFrame({ baseDomain, rightActionHtml, bodyHtml }) {
@@ -626,28 +681,40 @@ function renderPlatformFrame({ baseDomain, rightActionHtml, bodyHtml }) {
     `;
 }
 
-// VIEW A: Platform Home (/) - Interactive Landing Experience
+// VIEW A: Platform Home (/) - Non-blocking Interactive Landing Experience
 async function renderPlatformHome() {
+    document.title = 'Lobey - School Operating System';
     const root = document.getElementById('app-root');
-    root.innerHTML = renderPlatformHomeSkeleton();
-    bindGlobalLinksAndLegals();
+    const initialData = readCachedPlatformOverview() || buildDefaultPlatformOverview();
 
-    const data = await fetchPlatformOverview();
-    renderInteractiveLandingPage(root, {
-        data,
+    // Render immediately with cached/default catalog so / never blocks on network latency
+    await renderInteractiveLandingPage(root, {
+        data: initialData,
         navigateTo,
         renderSharedFooter,
         bindGlobalLinksAndLegals
     });
+
+    // Silently refresh live catalog in the background and re-render only if still on / and changed
+    const liveData = await fetchPlatformOverview({ timeoutMs: 6000 });
+    if (window.location.pathname === '/' && JSON.stringify(liveData) !== JSON.stringify(initialData)) {
+        await renderInteractiveLandingPage(root, {
+            data: liveData,
+            navigateTo,
+            renderSharedFooter,
+            bindGlobalLinksAndLegals
+        });
+    }
 }
 
 // VIEW B: Dedicated 4-Step Onboarding Wizard (/register)
 async function renderRegisterPage() {
+    document.title = 'Register School - Lobey OS';
     const root = document.getElementById('app-root');
     const hostFallback = window.location.hostname || 'lobey.local';
     root.innerHTML = renderPlatformFrame({
         baseDomain: hostFallback,
-        rightActionHtml: `<span class="small text-muted-ink">Already registered? <a href="/login" data-spa-link class="text-white text-decoration-underline ms-1">Sign in</a></span>`,
+        rightActionHtml: `<span class="small text-muted-ink">Already registered? <a href="/login" data-spa-link class="text-white text-decoration-underline ms-1">Sign In</a></span>`,
         bodyHtml: renderRegisterWizardSkeleton()
     });
     bindGlobalLinksAndLegals();
@@ -656,7 +723,7 @@ async function renderRegisterPage() {
 
     root.innerHTML = renderPlatformFrame({
         baseDomain: data.base_domain,
-        rightActionHtml: `<span class="small text-muted-ink">Already registered? <a href="/login" data-spa-link class="text-white text-decoration-underline ms-1">Sign in</a></span>`,
+        rightActionHtml: `<span class="small text-muted-ink">Already registered? <a href="/login" data-spa-link class="text-white text-decoration-underline ms-1">Sign In</a></span>`,
         bodyHtml: `
             <div class="lobey-wizard-container mb-4">
                 <a href="/" data-spa-link class="text-muted-ink text-decoration-none small d-inline-flex align-items-center gap-1">
@@ -678,11 +745,12 @@ async function renderRegisterPage() {
 
 // VIEW C: Dedicated Platform Login / Workspace Finder (/login)
 async function renderPlatformLoginPage() {
+    document.title = 'Sign In - Lobey OS';
     const root = document.getElementById('app-root');
     const hostFallback = window.location.hostname || 'lobey.local';
     root.innerHTML = renderPlatformFrame({
         baseDomain: hostFallback,
-        rightActionHtml: `<span class="small text-muted-ink">New school? <a href="/register" data-spa-link class="text-white text-decoration-underline ms-1">Register</a></span>`,
+        rightActionHtml: `<span class="small text-muted-ink">New school? <a href="/register" data-spa-link class="text-white text-decoration-underline ms-1">Register School</a></span>`,
         bodyHtml: renderPlatformLoginSkeleton()
     });
     bindGlobalLinksAndLegals();
@@ -691,7 +759,7 @@ async function renderPlatformLoginPage() {
 
     root.innerHTML = renderPlatformFrame({
         baseDomain: data.base_domain,
-        rightActionHtml: `<span class="small text-muted-ink">New school? <a href="/register" data-spa-link class="text-white text-decoration-underline ms-1">Register</a></span>`,
+        rightActionHtml: `<span class="small text-muted-ink">New school? <a href="/register" data-spa-link class="text-white text-decoration-underline ms-1">Register School</a></span>`,
         bodyHtml: `
             <div class="lobey-form-narrow mb-4">
                 <a href="/" data-spa-link class="text-muted-ink text-decoration-none small">
@@ -703,7 +771,7 @@ async function renderPlatformLoginPage() {
     });
 
     bindGlobalLinksAndLegals();
-    mountPlatformLoginPage({
+    await mountPlatformLoginPage({
         mountEl: document.getElementById('platform-login-mount'),
         baseDomain: data.base_domain,
         navigateTo
@@ -712,6 +780,7 @@ async function renderPlatformLoginPage() {
 
 // VIEW D: Dedicated Verification Status Tracker (/verify)
 async function renderVerifyPage() {
+    document.title = 'Verification Status - Lobey OS';
     const root = document.getElementById('app-root');
     const hostFallback = window.location.hostname || 'lobey.local';
     root.innerHTML = renderPlatformFrame({
@@ -747,6 +816,7 @@ async function renderVerifyPage() {
 
 // VIEW E: Office Superadmin Command Center (/admin)
 async function renderSuperadminQueuePage() {
+    document.title = 'Office Console - Lobey OS';
     const root = document.getElementById('app-root');
     await renderSuperadminCommandCenter(root, {
         navigateTo,
@@ -1571,6 +1641,7 @@ async function renderTenantShell(tenant, renderId = currentRouteRenderId) {
     liveEffectivePath = effectivePath;
     const isHomeLauncher = effectivePath === '/';
     const resolvedBaseDomain = tenant.base_domain || window.location.hostname.replace(/^[^.]+\./, '') || 'lobey.local';
+    await getOsLauncher();
     const { schoolApps, systemApps, allApps } = buildInstalledAppRoster(tenant, operator);
 
     const routeLabels = {

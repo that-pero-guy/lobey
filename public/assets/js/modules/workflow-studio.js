@@ -19,6 +19,16 @@ import { openSlideOver, openMenu, closeAllSlideOvers } from '../ui/overlays.js';
 import { renderWorkflowStudioSkeleton } from '../ui/skeletons.js';
 import { getAuthHeaders } from '../api-client.js';
 
+// Lazily load workflow-studio.css only when the Workflow Studio module is imported
+(function ensureWorkflowStudioStylesheet() {
+    if (typeof document === 'undefined' || document.getElementById('lobey-workflow-studio-css')) return;
+    const link = document.createElement('link');
+    link.id = 'lobey-workflow-studio-css';
+    link.rel = 'stylesheet';
+    link.href = new URL('../../css/workflow-studio.css', import.meta.url).href;
+    document.head.appendChild(link);
+})();
+
 // ============================================================================
 // 0. CANVAS GEOMETRY & LAYOUT CONSTANTS (Even n8n Proportions)
 // ============================================================================

@@ -21,6 +21,16 @@ import {
 import { toast } from '../ui/notifications.js';
 import { openMenu } from '../ui/overlays.js';
 
+// Lazily load Website Builder display font families only when Website Studio or a school site renders
+(function ensureWebsiteBuilderFonts() {
+    if (typeof document === 'undefined' || document.getElementById('lobey-wb-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'lobey-wb-fonts';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Nunito:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(link);
+})();
+
 const DEFAULT_WEBSITE_SECTION_ORDER = ['stats', 'about', 'features', 'programs', 'testimonials', 'announcements', 'contact'];
 const WEBSITE_SECTION_META = {
     stats: { key: 'show_stats', label: 'Key Highlights / Stats' },

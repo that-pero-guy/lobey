@@ -16,7 +16,8 @@ class Phase14Migrator {
     private static bool $attempted = false;
 
     public static function ensure(PDO $pdo): bool {
-        if (self::$attempted) {
+        if (self::$attempted || MigrationStampCache::isFresh($pdo, self::class, __FILE__)) {
+            self::$attempted = true;
             return true;
         }
         self::$attempted = true;
@@ -104,6 +105,7 @@ class Phase14Migrator {
             // Seed all 20 school module integrations & their corresponding n8n workflow apps
             self::seedSchoolModuleIntegrations($pdo);
 
+            MigrationStampCache::markFresh($pdo, self::class, __FILE__);
             return true;
         } catch (Throwable $e) {
             error_log('Phase14Migrator error: ' . $e->getMessage());
